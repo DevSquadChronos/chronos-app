@@ -2,24 +2,36 @@
 
 Guidance for Claude Code when working in this repository.
 
+Governing principles: `.ds/memory/constitution.md` (v1.2.0).
+Shared agent guide: `AGENTS.md` (keep in sync).
+Path-scoped traps: `.ai/rules/` — read `index.md` before editing matched paths.
+
+## Skills activation
+
+Activate before editing the matching domain (`.ai/skills/`, also under `.claude/skills/`):
+
+- `ds-electron-ipc` — main / preload / `window.api` / IPC contracts
+- `ds-electron-renderer` — `src/renderer/**`
+- `ds-electron-security-audit` — security review / new native capability
+
 ## Overview
 
 `dtt-app` is an Electron desktop application with a React 19 renderer bundled by
 Vite 8 and styled with Tailwind CSS 4. The Electron main and preload processes are TypeScript,
 bundled separately by esbuild through `build.js`.
 
+Treat **Secure IPC Bridge** as non-negotiable.
+
 ## Commands
 
-- `pnpm dev` — Vite dev server on `DEV_SERVER_PORT` (strict) + esbuild dev bundle + `electron .`
-- `pnpm build` — `vite build` (renderer to `dist/app/`) then `node build.js --prod` (main/preload to `dist/`)
+- `pnpm dev` — Vite on `DEV_SERVER_PORT` + esbuild main/preload + `electron .`
+- `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
 
-There are no tests and no lint script. Use `pnpm`, never `npm` or `yarn` (pnpm workspace + `allowBuilds`).
+No tests and no lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm build`.
 
 ## Architecture
-
-Three separate build targets, do not mix their module systems:
 
 | Process  | Source                   | Bundler | Output             | Module |
 | -------- | ------------------------ | ------- | ------------------ | ------ |
@@ -27,35 +39,43 @@ Three separate build targets, do not mix their module systems:
 | preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
 
-- `package.json` sets `"type": "module"`, so the esbuild outputs must keep the `.cjs` extension.
-- `build.js` hardcodes `process.platform`, `process.env.NODE_ENV` and `process.env.DEV_SERVER_PORT`
-  at bundle time via `define`. `isDev` and the dev port in the main process are therefore decided by
-  which build ran, not by runtime env — editing `.env` requires a rebuild (`pnpm dev` does it).
-- Config lives in `.env` (git-ignored, template in `.env.example`). `DEV_SERVER_PORT` defaults to
-  `5174` and is read in two places: `vite.config.js` via `loadEnv` (no prefix filter) and `build.js`
-  via `process.loadEnvFile`, which injects it into the main bundle.
-- In dev the main process loads `http://localhost:${devServerPort}`; in prod it loads
-  `dist/app/index.html` relative to `__dirname`. Changing the Vite `outDir` or `base` requires
-  updating `main.ts`.
-- Security posture: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false`.
-  Keep it that way — expose renderer capabilities through the preload bridge, never by relaxing these.
-- IPC: main registers handlers with `ipcMain.handle` (currently `app:info`). Add new channels there
-  and surface them from `src/preload/preload.ts`.
+- `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
+- `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT` via `define` —
+  `.env` edits need a rebuild (`pnpm dev` does it)
+- Config: `.env` (git-ignored; template `.env.example`). `DEV_SERVER_PORT` default `5174`,
+  read by `vite.config.js` (`loadEnv`) and `build.js` (`process.loadEnvFile`)
+- Dev loads `http://localhost:${devServerPort}`; prod loads `dist/app/index.html` from `__dirname`
+
+## Electron security & IPC
+
+Posture (keep): `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`,
+`sandbox: false` (minimal bridge; prefer `sandbox: true` when preload only needs Electron APIs).
+
+Required pattern:
+
+1. Main registers `ipcMain.handle('domain:action', …)` in `src/main/`
+2. Preload exposes a **named** method via `contextBridge.exposeInMainWorld('api', { … })`
+3. Renderer calls only `window.api.<method>(…)` — never imports `electron`
+
+Never expose raw `ipcRenderer` or generic `invoke`/`send`/`on(channel, …)` passthrough.
+Prefer `invoke`/`handle`. Validate payloads in main. Push listeners strip `IpcRendererEvent`,
+forward serializable args, return unsubscribe. Ship main + preload + renderer + `contracts/`
+together. Guard navigation / `shell.openExternal`.
+
+Current surface: `app:info` → `window.api.getAppInfo()`.
 
 ## Renderer conventions
 
-- Vite `root` is `src/renderer/`, so `index.html` lives there and asset paths are relative (`base: './'`).
-- Alias `@` -> `src/renderer`, declared in **three** places that must stay in sync:
-  `vite.config.js` (`resolve.alias`), `tsconfig.json` (`paths`), and `components.json` (`aliases`).
-- Components are shadcn/ui, `new-york` style, **JSX not TSX** (`"tsx": false` in `components.json`).
-  Add components with `pnpm dlx shadcn@latest add <name>`; they land in `src/renderer/components/ui/`.
-- Tailwind 4 is configured through `@tailwindcss/vite`, with no `tailwind.config.js`. Theme lives in
-  CSS variables in `src/renderer/styles/globals.css`.
-- `cn()` from `src/renderer/lib/utils.js` (clsx + tailwind-merge) is the class-merging helper.
-- Icons: `lucide-react`. Primitives: `radix-ui`. Variants: `class-variance-authority`.
+- Vite `root` is `src/renderer/` (`base: './'`)
+- Alias `@` → `src/renderer` synced in `vite.config.js`, `tsconfig.json`, `components.json`
+- shadcn/ui `new-york`, **JSX not TSX** — `pnpm dlx shadcn@latest add <name>`
+- Tailwind 4 via `@tailwindcss/vite`; theme in `src/renderer/styles/globals.css`
+- `cn()` from `src/renderer/lib/utils.js`
+- Icons: `lucide-react`. Primitives: `radix-ui`. Variants: `class-variance-authority`
+- No `dangerouslySetInnerHTML` / `innerHTML` with untrusted data
 
 ## Style
 
-Prettier is the source of truth: 4-space indent, single quotes, semicolons, 100 columns, no trailing
-commas. Renderer code is `.jsx`/`.js`; main and preload code is `.ts` with `strict` TypeScript.
-`tsconfig.json` is `noEmit` — it type-checks only, esbuild does the transpiling and does not type-check.
+Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
+Main/preload: strict TypeScript (`tsconfig.json` `noEmit`). Renderer: `.jsx`/`.js`.
+No narration comments; JSDoc/docblocks for types only. Type `window.api` for consumers.
