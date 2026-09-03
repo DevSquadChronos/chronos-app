@@ -37,14 +37,21 @@ Be concise in replies — focus on what matters.
 | `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                         |
 | `pnpm format`                       | Prettier over the repo                                          |
 
-Use **pnpm** only — never npm or yarn. No test suite and no lint script today;
-`pnpm build` is the verification gate. Format with Prettier before handoff.
+Use **pnpm** only — never npm or yarn. No lint script today; `pnpm build` and `pnpm test`
+are the verification gates. Format with Prettier before handoff.
+
+## Testing
+
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+`electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
+Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
+`pnpm test:watch` for local development.
 
 ## Git hooks
 
 Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
-`commit-msg` requires a `@devsquad.com` git email and prefixes the message with the Jira
-code found in the branch name; `pre-push` runs `prettier --check` then `pnpm build`.
+`commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm test`, then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
 

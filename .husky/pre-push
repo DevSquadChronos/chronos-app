@@ -17,12 +17,22 @@ if [ $STATUS_CODE -ne 0 ]; then
     exit 1
 fi
 
-# 2. Build
-printf "%b2. Build%b\n" "$BBlue" "$NC"
+# 2. Tests
+printf "%b2. Tests%b\n" "$BBlue" "$NC"
+pnpm test
+
+STATUS_CODE=$?
+if [ $STATUS_CODE -ne 0 ]; then
+    printf "%b2.... tests%b\n" "$BRed" "$NC"
+    exit 1
+fi
+
+# 3. Build
+printf "%b3. Build%b\n" "$BBlue" "$NC"
 pnpm build
 
 STATUS_CODE=$?
 if [ $STATUS_CODE -ne 0 ]; then
-    printf "%b2.... build%b\n" "$BRed" "$NC"
+    printf "%b3.... build%b\n" "$BRed" "$NC"
     exit 1
 fi
