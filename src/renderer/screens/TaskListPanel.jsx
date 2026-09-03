@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Input } from '@/components/ui/input.jsx';
 
 function SidebarItem({ label, active = false }) {
     return (
@@ -24,11 +25,11 @@ export default function TaskListPanel({ projects }) {
         <aside className="flex w-72 shrink-0 flex-col border-r border-border">
             <div className="relative p-3">
                 <Search className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
+                <Input
                     type="text"
                     placeholder="Search projects & tasks"
                     disabled
-                    className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground disabled:cursor-default disabled:opacity-100"
+                    className="py-2 pr-3 pl-9"
                 />
             </div>
 
