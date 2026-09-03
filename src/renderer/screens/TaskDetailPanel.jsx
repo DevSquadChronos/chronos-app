@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 export default function TaskDetailPanel({ task }) {
     return (
         <section className="flex-1 overflow-auto p-4">
-            <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
+            <div className="flex items-center justify-between">
                 <span className="truncate text-sm font-medium text-card-foreground">
                     {task.name}
                 </span>

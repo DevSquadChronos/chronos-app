@@ -28,6 +28,8 @@ function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
         width: 690,
         height: 700,
+        minWidth: 640,
+        minHeight: 480,
         show: false,
         resizable: true,
         fullscreenable: false,

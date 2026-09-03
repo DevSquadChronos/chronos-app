@@ -22,8 +22,8 @@ export default function TimerScreen({ email }) {
             </div>
 
             <div className="min-h-0 flex-1 p-4">
-                <Card className="h-full">
-                    <CardContent className="flex min-h-0 flex-1">
+                <Card className="h-full py-1">
+                    <CardContent className="flex min-h-0 flex-1 p-1">
                         <TaskListPanel projects={MOCK_PROJECTS} />
                         <TaskDetailPanel task={MOCK_SELECTED_TASK} />
                     </CardContent>
