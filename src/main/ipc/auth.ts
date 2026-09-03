@@ -5,13 +5,12 @@ import {
     revokeSession,
     signInWithPassword,
     toSessionSummary,
-    validateSession,
-    type AuthError,
-    type AuthErrorCode,
-    type SessionSummary
-} from './auth-service';
-import { clearSession, readSession, writeSession } from './session-store';
-import { startGoogleSignInFlow } from './google-oauth';
+    validateSession
+} from '../services/auth';
+import { clearSession, readSession, writeSession } from '../services/storage';
+import { startGoogleSignInFlow } from '../services/google-oauth';
+import type { SessionSummary } from '../types/models';
+import type { AuthError, AuthErrorCode } from '../constants/auth-error';
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
