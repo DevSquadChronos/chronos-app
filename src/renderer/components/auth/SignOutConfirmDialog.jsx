@@ -12,23 +12,13 @@ import {
 export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
+    const [hasActiveEntry, setHasActiveEntry] = useState(false);
 
     async function beginSignOut() {
         if (pending) return;
 
         const activeEntry = await window.api?.tracking?.getActiveEntry?.();
-
-        if (!activeEntry) {
-            setPending(true);
-            try {
-                await window.api?.auth.signOut();
-                onSignedOut?.();
-            } finally {
-                setPending(false);
-            }
-            return;
-        }
-
+        setHasActiveEntry(Boolean(activeEntry));
         setOpen(true);
     }
 
@@ -37,8 +27,10 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
         setPending(true);
 
         try {
-            await window.api?.tracking?.stopActiveEntry?.();
-            await window.api?.auth.signOut({ force: true });
+            if (hasActiveEntry) {
+                await window.api?.tracking?.stopActiveEntry?.();
+            }
+            await window.api?.auth.signOut({ force: hasActiveEntry });
             setOpen(false);
             onSignedOut?.();
         } finally {
@@ -51,7 +43,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
             {trigger ? (
                 <span onClick={beginSignOut}>{trigger}</span>
             ) : (
-                <Button variant="outline" disabled={pending} onClick={beginSignOut}>
+                <Button variant="destructive-soft" disabled={pending} onClick={beginSignOut}>
                     Sign out
                 </Button>
             )}
@@ -59,10 +51,13 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
             <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Stop tracking and sign out?</DialogTitle>
+                        <DialogTitle>
+                            {hasActiveEntry ? 'Stop tracking and sign out?' : 'Sign out?'}
+                        </DialogTitle>
                         <DialogDescription>
-                            You have an active time entry. Signing out will stop it first. This
-                            can&apos;t be undone.
+                            {hasActiveEntry
+                                ? "You have an active time entry. Signing out will stop it first. This can't be undone."
+                                : "You'll need to sign in again to continue tracking time."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -71,7 +66,11 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                             Cancel
                         </Button>
                         <Button variant="destructive" disabled={pending} onClick={confirmSignOut}>
-                            {pending ? 'Signing out…' : 'Stop tracking and sign out'}
+                            {pending
+                                ? 'Signing out…'
+                                : hasActiveEntry
+                                  ? 'Stop tracking and sign out'
+                                  : 'Sign out'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
