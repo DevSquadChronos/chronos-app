@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Moon, Sun } from 'lucide-react';
 import SignInScreen from '@/components/auth/SignInScreen';
-import SignOutConfirmDialog from '@/components/auth/SignOutConfirmDialog';
+import AppShell from '@/components/layout/AppShell';
+import IconRail from '@/components/layout/IconRail';
+import TimerScreen from '@/screens/TimerScreen';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
 
 export default function App() {
     const [dark, setDark] = useState(false);
-    const [appInfo, setAppInfo] = useState(null);
+    const [platform, setPlatform] = useState(null);
     const [authStatus, setAuthStatus] = useState('loading');
     const [session, setSession] = useState(null);
     const [signInNotice, setSignInNotice] = useState(null);
@@ -18,7 +18,7 @@ export default function App() {
     }, [dark]);
 
     useEffect(() => {
-        window.api?.getAppInfo().then(setAppInfo);
+        window.api?.getAppInfo().then((info) => setPlatform(info?.platform ?? null));
     }, []);
 
     useEffect(() => {
@@ -78,34 +78,18 @@ export default function App() {
     }
 
     return (
-        <main className="flex h-screen flex-col items-center justify-center gap-6 bg-background text-foreground">
-            <h1 className="text-4xl font-bold tracking-tight">Chronos</h1>
-
-            {session?.email && (
-                <p className="text-sm text-muted-foreground">Signed in as {session.email}</p>
-            )}
-
-            {appInfo && (
-                <p className="text-sm text-muted-foreground">
-                    v{appInfo.version} — {appInfo.platform}
-                </p>
-            )}
-
-            <div className="flex items-center gap-3">
-                {dark ? (
-                    <Button variant="outline" onClick={() => setDark(false)}>
-                        <Sun className="mr-2 h-4 w-4" />
-                        Light Mode
-                    </Button>
-                ) : (
-                    <Button variant="outline" onClick={() => setDark(true)}>
-                        <Moon className="mr-2 h-4 w-4" />
-                        Dark Mode
-                    </Button>
-                )}
-
-                <SignOutConfirmDialog onSignedOut={handleSignedOut} />
-            </div>
-        </main>
+        <AppShell
+            withTitleBarSpacer={platform === 'darwin'}
+            rail={
+                <IconRail
+                    email={session?.email}
+                    dark={dark}
+                    onToggleDark={() => setDark((value) => !value)}
+                    onSignedOut={handleSignedOut}
+                />
+            }
+        >
+            <TimerScreen email={session?.email} />
+        </AppShell>
     );
 }
