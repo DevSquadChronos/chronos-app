@@ -9,7 +9,7 @@ function SidebarItem({ label, active = false }) {
         <button
             type="button"
             className={cn(
-                'w-full rounded-md px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent',
+                'w-full truncate rounded-md px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent',
                 active && 'bg-accent'
             )}
         >
@@ -22,7 +22,7 @@ export default function TaskListPanel({ projects }) {
     const [projectsOpen, setProjectsOpen] = useState(true);
 
     return (
-        <aside className="flex w-72 shrink-0 flex-col border-r border-border">
+        <aside className="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-border xl:w-72">
             <div className="relative p-3">
                 <Search className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
