@@ -8,6 +8,7 @@
 
 import { app, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
+import { resolve as resolvePath } from 'node:path';
 
 const CALLBACK_PROTOCOL = 'dtt-app';
 const CALLBACK_HOST = 'auth';
@@ -76,7 +77,17 @@ export function registerGoogleCallbackProtocol(): void {
     protocolRegistered = true;
 
     if (!app.isDefaultProtocolClient(CALLBACK_PROTOCOL)) {
-        app.setAsDefaultProtocolClient(CALLBACK_PROTOCOL);
+        // Running unpackaged (`electron .`) reuses the generic Electron binary
+        // as the OS-registered handler — without passing execPath + this
+        // script's resolved path, the OS has no way to know which app.on('open-url')
+        // to deliver the callback to, so the deep link silently goes nowhere.
+        if (process.defaultApp && process.argv.length >= 2) {
+            app.setAsDefaultProtocolClient(CALLBACK_PROTOCOL, process.execPath, [
+                resolvePath(process.argv[1])
+            ]);
+        } else {
+            app.setAsDefaultProtocolClient(CALLBACK_PROTOCOL);
+        }
     }
 
     // macOS hands the URL via this event, including for an already-running app.
