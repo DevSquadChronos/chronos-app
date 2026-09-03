@@ -30,10 +30,6 @@ export interface AuthError {
 export type AuthOutcome<T> = { ok: true; value: T } | { ok: false; error: AuthError };
 
 interface BackendMember {
-    // dtt-admin's MemberResource serializes `id` as the Eloquent model's
-    // integer primary key (JSON number), not a string — normalize to string
-    // when building a Session (see toSession), since a restored session's
-    // memberId must round-trip through JSON.parse the same way it went in.
     id: string | number;
     email: string;
 }
