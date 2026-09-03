@@ -37,7 +37,7 @@ function RailButton({ label, icon: Icon, active = false, onClick }) {
 
 export default function IconRail({ email, dark, onToggleDark, onSignedOut }) {
     return (
-        <nav className="flex w-16 shrink-0 flex-col items-center gap-4 border-r border-sidebar-border bg-sidebar py-4">
+        <nav className="flex w-16 shrink-0 flex-col items-center gap-4 border-r border-sidebar-border bg-card py-4">
             <div
                 className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
                 title={email}

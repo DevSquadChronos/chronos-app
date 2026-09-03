@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 function SidebarItem({ label, active = false }) {
     return (
@@ -36,28 +37,22 @@ export default function TaskListPanel({ projects }) {
                 <SidebarItem label="Starred Tasks" />
             </div>
 
-            <div className="mt-4 px-3">
-                <button
-                    type="button"
-                    onClick={() => setProjectsOpen((open) => !open)}
-                    className="flex w-full items-center justify-between px-3 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                >
+            <Collapsible open={projectsOpen} onOpenChange={setProjectsOpen} className="mt-4 px-3">
+                <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     Projects
                     {projectsOpen ? (
                         <ChevronUp className="size-3.5" />
                     ) : (
                         <ChevronDown className="size-3.5" />
                     )}
-                </button>
+                </CollapsibleTrigger>
 
-                {projectsOpen && (
-                    <div className="mt-1 flex flex-col gap-1">
-                        {projects.map((project) => (
-                            <SidebarItem key={project} label={project} />
-                        ))}
-                    </div>
-                )}
-            </div>
+                <CollapsibleContent className="mt-1 flex flex-col gap-1">
+                    {projects.map((project) => (
+                        <SidebarItem key={project} label={project} />
+                    ))}
+                </CollapsibleContent>
+            </Collapsible>
         </aside>
     );
 }
