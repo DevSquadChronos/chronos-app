@@ -6,7 +6,7 @@ describe('App', () => {
     beforeEach(() => {
         window.api = {
             getAppInfo: vi.fn().mockResolvedValue({
-                name: 'DevSquad Time Tracker',
+                name: 'Chronos',
                 version: '0.1.0',
                 platform: 'darwin'
             }),

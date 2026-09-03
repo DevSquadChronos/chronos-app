@@ -5,7 +5,7 @@ const handlers: Record<string, (...args: unknown[]) => unknown> = {};
 vi.mock('electron', () => ({
     app: {
         whenReady: vi.fn().mockResolvedValue(undefined),
-        getName: vi.fn().mockReturnValue('DevSquad Time Tracker'),
+        getName: vi.fn().mockReturnValue('Chronos'),
         getVersion: vi.fn().mockReturnValue('0.1.0'),
         getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test'),
         on: vi.fn(),
@@ -60,7 +60,7 @@ describe('main', () => {
 
         expect(handlers['app:info']).toBeTypeOf('function');
         expect(handlers['app:info']()).toEqual({
-            name: 'DevSquad Time Tracker',
+            name: 'Chronos',
             version: '0.1.0',
             platform: process.platform
         });

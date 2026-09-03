@@ -75,7 +75,7 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
             <div className="w-full max-w-sm space-y-6">
                 <div className="space-y-1 text-center">
                     <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
-                    <p className="text-sm text-muted-foreground">DevSquad Time Tracker</p>
+                    <p className="text-sm text-muted-foreground">Chronos</p>
                 </div>
 
                 {message && (
