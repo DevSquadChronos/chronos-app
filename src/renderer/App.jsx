@@ -79,7 +79,7 @@ export default function App() {
 
     return (
         <main className="flex h-screen flex-col items-center justify-center gap-6 bg-background text-foreground">
-            <h1 className="text-4xl font-bold tracking-tight">DevSquad Time Tracker</h1>
+            <h1 className="text-4xl font-bold tracking-tight">Chronos</h1>
 
             {session?.email && (
                 <p className="text-sm text-muted-foreground">Signed in as {session.email}</p>
