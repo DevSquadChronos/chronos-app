@@ -1,8 +1,8 @@
 {
-    "name": "dtt-app",
+    "name": "chronos-app",
     "version": "0.1.0",
     "private": true,
-    "description": "DevSquad Time Tracker",
+    "description": "Chronos is a desktop application for tracking time, managing tasks, and monitoring productivity.",
     "author": "DevSquad",
     "main": "dist/main.cjs",
     "type": "module",
@@ -16,7 +16,7 @@
     },
     "build": {
         "appId": "com.devsquad.dttapp",
-        "productName": "DevSquad Time Tracker",
+        "productName": "Chronos",
         "files": [
             "**/*",
             "!node_modules${/*}"
