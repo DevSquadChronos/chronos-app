@@ -1,0 +1,28 @@
+#!/bin/sh
+
+NC='\033[0m'
+BBlue='\033[1;34m'
+BRed='\033[1;31m'
+
+NAME=$(git branch | grep '*' | sed 's/* //')
+printf "Running pre-push hook on: %b%s%b\n" "$BBlue" "$NAME" "$NC"
+
+# 1. Prettier
+printf "%b1. Prettier%b\n" "$BBlue" "$NC"
+pnpm exec prettier . --check
+
+STATUS_CODE=$?
+if [ $STATUS_CODE -ne 0 ]; then
+    printf "%b1.... Prettier%b\n" "$BRed" "$NC"
+    exit 1
+fi
+
+# 2. Build
+printf "%b2. Build%b\n" "$BBlue" "$NC"
+pnpm build
+
+STATUS_CODE=$?
+if [ $STATUS_CODE -ne 0 ]; then
+    printf "%b2.... build%b\n" "$BRed" "$NC"
+    exit 1
+fi
