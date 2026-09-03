@@ -1,9 +1,9 @@
 ---
 paths:
-  - 'src/renderer/**/*.js'
-  - 'src/renderer/**/*.jsx'
-  - 'src/renderer/**/*.css'
-  - 'src/renderer/**/*.html'
+    - 'src/renderer/**/*.js'
+    - 'src/renderer/**/*.jsx'
+    - 'src/renderer/**/*.css'
+    - 'src/renderer/**/*.html'
 ---
 
 # Renderer (React + shadcn)

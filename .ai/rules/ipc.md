@@ -1,7 +1,7 @@
 ---
 paths:
-  - 'src/main/**/*.ts'
-  - 'src/preload/**/*.ts'
+    - 'src/main/**/*.ts'
+    - 'src/preload/**/*.ts'
 ---
 
 # Main & Preload IPC
