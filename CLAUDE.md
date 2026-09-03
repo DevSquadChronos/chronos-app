@@ -29,13 +29,20 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
 
-No tests and no lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm build`.
+No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm build` + `pnpm test`.
+
+## Testing
+
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+`electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
+Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
+`pnpm test:watch` for local development.
 
 ## Git hooks
 
 Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
-`commit-msg` requires a `@devsquad.com` git email and prefixes the message with the Jira
-code found in the branch name; `pre-push` runs `prettier --check` then `pnpm build`.
+`commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm test`, then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
 
