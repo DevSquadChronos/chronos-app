@@ -1,17 +1,9 @@
 import type { SVGAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-export default function GoogleIcon({
-    className,
-    ...props
-}: Readonly<SVGAttributes<SVGElement>>) {
+export default function GoogleIcon({ className, ...props }: Readonly<SVGAttributes<SVGElement>>) {
     return (
-        <svg
-            {...props}
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className={cn('size-4', className)}
-        >
+        <svg {...props} viewBox="0 0 24 24" aria-hidden="true" className={cn('size-4', className)}>
             <path
                 fill="#4285F4"
                 d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z"
