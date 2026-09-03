@@ -1,12 +1,5 @@
-/**
- * Backend HTTP client for dtt-admin's auth API (contracts/backend-auth-api.md).
- * Owns the closed `AuthError` code set and the `Session`/`SessionSummary` shapes
- * from data-model.md. Only ever imported from main-process code.
- */
-
 export type SignInMethod = 'password' | 'google';
 
-/** Persisted, main-process-only session shape (data-model.md `Session`). */
 export interface Session {
     token: string;
     memberId: string;
@@ -15,14 +8,12 @@ export interface Session {
     createdAt: string;
 }
 
-/** Renderer-visible, token-free view of a session (data-model.md `SessionSummary`). */
 export interface SessionSummary {
     signedIn: boolean;
     email: string | null;
     signInMethod: SignInMethod | null;
 }
 
-/** Closed error-code set — never carries raw backend text (data-model.md `AuthError`). */
 export type AuthErrorCode =
     | 'invalid_credentials'
     | 'email_not_verified'
@@ -50,7 +41,6 @@ interface BackendTokenResponse {
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
-/** Base URL for dtt-admin's API. Overridable via `DTT_ADMIN_API_URL` (build.js define). */
 export function apiBaseUrl(): string {
     return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
 }
@@ -102,7 +92,6 @@ function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): S
     };
 }
 
-/** Derives the renderer-safe summary from a full session (or its absence). */
 export function toSessionSummary(session: Session | null): SessionSummary {
     if (!session) {
         return { signedIn: false, email: null, signInMethod: null };
@@ -111,7 +100,6 @@ export function toSessionSummary(session: Session | null): SessionSummary {
     return { signedIn: true, email: session.email, signInMethod: session.signInMethod };
 }
 
-/** `POST /api/auth/login` (contracts/backend-auth-api.md). */
 export async function signInWithPassword(
     email: string,
     password: string
@@ -137,7 +125,6 @@ export async function signInWithPassword(
     }
 }
 
-/** `POST /api/auth/google/exchange` — trades the one-time code for the real token. */
 export async function exchangeGoogleCode(code: string): Promise<AuthOutcome<Session>> {
     const result = await backendFetch<BackendTokenResponse>('/api/auth/google/exchange', {
         method: 'POST',
@@ -154,7 +141,6 @@ export async function exchangeGoogleCode(code: string): Promise<AuthOutcome<Sess
     }
 }
 
-/** `GET /api/auth/me` — launch/resume-time session validation (FR-010). */
 export async function validateSession(token: string): Promise<AuthOutcome<BackendMember>> {
     const result = await backendFetch<{ member: BackendMember }>('/api/auth/me', {
         method: 'GET',
@@ -174,7 +160,6 @@ export async function validateSession(token: string): Promise<AuthOutcome<Backen
     }
 }
 
-/** `POST /api/auth/logout` — best-effort, never blocks local sign-out. */
 export async function revokeSession(token: string): Promise<void> {
     await backendFetch('/api/auth/logout', { method: 'POST', token });
 }

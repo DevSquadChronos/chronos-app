@@ -1,8 +1,3 @@
-/**
- * Registers the `auth:*` IPC surface (contracts/feature-DTT-95/contracts/ipc-auth.md).
- * Every payload from the renderer is validated here before any backend call.
- */
-
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
     apiBaseUrl,
@@ -35,13 +30,6 @@ function isNonEmptyString(value: unknown): value is string {
     return typeof value === 'string' && value.length > 0;
 }
 
-/**
- * Registers every `auth:*` handler. The `auth:on-session-invalidated` push
- * channel is not driven from here — main.ts calls `revalidateSessionOnResume`
- * (below) on window focus, since only it holds a live `BrowserWindow`
- * reference (plan.md: "session validity is checked on launch/resume only",
- * no sustained polling).
- */
 export function registerAuthHandlers(ipc: IpcMain): void {
     ipc.handle(
         'auth:sign-in-with-password',
@@ -89,9 +77,6 @@ export function registerAuthHandlers(ipc: IpcMain): void {
     });
 
     ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResponse> => {
-        // `force` is validated for shape only — the confirm-before-sign-out
-        // decision (FR-007-FR-009) is entirely a renderer-side concern per
-        // contracts/ipc-auth.md; main has no tracking awareness.
         const raw = (payload ?? {}) as { force?: unknown };
         void (typeof raw.force === 'boolean' ? raw.force : undefined);
 
@@ -99,7 +84,6 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         clearSession();
 
         if (existing) {
-            // Best-effort, never blocks the local sign-out on its result.
             void revokeSession(existing.token);
         }
 
@@ -118,26 +102,16 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             return { signedIn: false, reason: 'session_expired' };
         }
 
-        // A network/unknown error while validating does not sign the member
-        // out — only an explicit server-side rejection does (spec Assumptions:
-        // "long-lived, silently-renewed", not tied to connectivity blips).
         const summary = toSessionSummary(stored);
         return { email: summary.email, signInMethod: summary.signInMethod, signedIn: true };
     });
 }
 
-/** Emits the `auth:on-session-invalidated` push event to the renderer. */
 function emitSessionInvalidated(win: BrowserWindow | null): void {
     if (!win || win.isDestroyed()) return;
     win.webContents.send('auth:on-session-invalidated', { reason: 'session_expired' });
 }
 
-/**
- * Re-validates the stored session against dtt-admin and, if it has been
- * explicitly revoked/expired server-side, clears it and notifies the
- * renderer via the push channel (FR-010, spec Edge Cases). Intended to be
- * called on app/window resume, not on a timer.
- */
 export async function revalidateSessionOnResume(win: BrowserWindow | null): Promise<void> {
     const stored = readSession();
     if (!stored) return;

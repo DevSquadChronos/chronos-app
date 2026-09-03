@@ -1,10 +1,3 @@
-/**
- * Renderer-facing shape of the `window.api` bridge exposed by
- * `src/preload/preload.ts`. Keep in sync with it and with
- * `specs/feature-DTT-95/contracts/ipc-auth.md` (`.ai/rules/renderer.md` —
- * "Bridge typing"). Documentation only — renderer files are `.jsx`/`.js`.
- */
-
 export type SignInMethod = 'password' | 'google';
 
 export interface SessionSummary {
@@ -43,12 +36,6 @@ export interface AuthApi {
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
 }
 
-/**
- * The optional, not-yet-implemented tracking interface referenced by
- * SignOutConfirmDialog (research.md — "Tracking-session interaction at
- * sign-out"). Always accessed via `window.api.tracking?.`; treat its absence
- * as "not tracking", never build it out here.
- */
 export interface TrackingApi {
     getActiveEntry: () => Promise<{ id: string } | null>;
     stopActiveEntry: () => Promise<void>;

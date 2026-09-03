@@ -9,9 +9,6 @@ const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
 
 let mainWindow: BrowserWindow | null = null;
 
-// Google sign-in's deep-link callback (`dtt-app://auth/callback`) launches a
-// second instance on Windows/Linux; forward its argv to the running instance
-// instead of spawning a duplicate window (google-oauth.ts).
 const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
@@ -44,16 +41,10 @@ function createWindow(): BrowserWindow {
         }
     });
 
-    // Google sign-in introduces shell.openExternal — deny any renderer-driven
-    // window.open/new-window navigation so it can't be repurposed as an
-    // embedded auth surface (plan.md Security Review, MEDIUM finding).
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
     win.once('ready-to-show', () => win.show());
 
-    // Session validity is checked on launch/resume only, never polled
-    // (plan.md Performance Goals) — re-validate whenever the window regains
-    // focus so a server-side revocation is caught promptly (FR-010).
     win.on('focus', () => {
         void revalidateSessionOnResume(win);
     });

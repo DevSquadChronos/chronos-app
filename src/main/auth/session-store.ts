@@ -1,9 +1,3 @@
-/**
- * Persists the encrypted session blob under `app.getPath('userData')` using
- * Electron's built-in `safeStorage` (OS Keychain/DPAPI/libsecret) — never a
- * plain-text file (spec FR-014, data-model.md Storage). No new dependency.
- */
-
 import { app, safeStorage } from 'electron';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +22,6 @@ function isValidSession(value: unknown): value is Session {
     );
 }
 
-/** Reads and decrypts the persisted session, or `null` if none/invalid/unreadable. */
 export function readSession(): Session | null {
     const filePath = sessionFilePath();
 
@@ -46,10 +39,6 @@ export function readSession(): Session | null {
     }
 }
 
-/**
- * Encrypts and persists a session. No-ops (does not fall back to plain text)
- * when OS-native encryption is unavailable on this platform.
- */
 export function writeSession(session: Session): void {
     if (!safeStorage.isEncryptionAvailable()) {
         return;
@@ -59,7 +48,6 @@ export function writeSession(session: Session): void {
     writeFileSync(sessionFilePath(), encrypted);
 }
 
-/** Removes the persisted session file, if any. */
 export function clearSession(): void {
     const filePath = sessionFilePath();
 
@@ -67,8 +55,7 @@ export function clearSession(): void {
         try {
             unlinkSync(filePath);
         } catch {
-            // best-effort — a leftover file is re-checked (and fails to decrypt
-            // meaningfully) on next read, never treated as a valid session
+            //
         }
     }
 }

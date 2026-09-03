@@ -9,13 +9,6 @@ import {
     DialogTitle
 } from '@/components/ui/dialog';
 
-/**
- * Sign-out entry point (FR-005). Checks tracking state via the optional,
- * not-yet-built `window.api.tracking` interface (research.md — always
- * "not tracking" until a real tracking feature exists): with no active
- * tracking, signs out immediately (FR-006); with active tracking, shows a
- * confirmation dialog and stops the entry before signing out (FR-007-FR-009).
- */
 export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);

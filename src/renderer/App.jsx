@@ -9,7 +9,6 @@ const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.
 export default function App() {
     const [dark, setDark] = useState(false);
     const [appInfo, setAppInfo] = useState(null);
-    // 'loading' | 'signed-out' | 'signed-in'
     const [authStatus, setAuthStatus] = useState('loading');
     const [session, setSession] = useState(null);
     const [signInNotice, setSignInNotice] = useState(null);

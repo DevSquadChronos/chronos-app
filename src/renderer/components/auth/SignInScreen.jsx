@@ -4,11 +4,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
-/**
- * Renderer copy for each closed AuthError code (data-model.md `AuthError`).
- * `google_cancelled` intentionally renders nothing — a cancelled Google
- * consent flow silently returns to sign-in (contracts/ipc-auth.md).
- */
 const ERROR_COPY = {
     invalid_credentials: 'Incorrect email or password.',
     email_not_verified: 'Please verify your email before signing in.',
@@ -25,7 +20,7 @@ function errorMessage(code) {
 export default function SignInScreen({ initialMessage = null, onSignedIn }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [pending, setPending] = useState(null); // null | 'password' | 'google'
+    const [pending, setPending] = useState(null);
     const [message, setMessage] = useState(initialMessage);
 
     async function handlePasswordSubmit(event) {
@@ -65,7 +60,6 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
                 return;
             }
 
-            // google_cancelled renders no message by design.
             setMessage(errorMessage(result?.error?.code));
         } catch {
             setMessage(errorMessage('unknown_error'));
