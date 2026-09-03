@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import GoogleIcon from '@/icons/google.tsx';
+import PasswordInput from '@/components/password-input.tsx';
 
 const ERROR_COPY = {
     invalid_credentials: 'Incorrect email or password.',
@@ -91,6 +93,7 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
                         <Input
                             id="email"
                             type="email"
+                            placeholder="Email"
                             autoComplete="email"
                             required
                             value={email}
@@ -101,9 +104,11 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
 
                     <div className="space-y-2">
                         <Label htmlFor="password">Password</Label>
-                        <Input
+                        <PasswordInput
                             id="password"
-                            type="password"
+                            name="password"
+                            placeholder="Password"
+                            autoFocus
                             autoComplete="current-password"
                             required
                             value={password}
@@ -117,19 +122,23 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
                     </Button>
                 </form>
 
-                <div className="flex items-center gap-3">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground">or</span>
-                    <div className="h-px flex-1 bg-border" />
+                <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
                 </div>
 
                 <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className={cn('w-full')}
                     disabled={pending !== null}
                     onClick={handleGoogleSignIn}
                 >
+                    <GoogleIcon className="size-5" />
                     {pending === 'google' ? 'Waiting for Google…' : 'Sign in with Google'}
                 </Button>
             </div>
