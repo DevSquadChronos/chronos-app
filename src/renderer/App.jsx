@@ -83,6 +83,8 @@ export default function App() {
             rail={
                 <IconRail
                     email={session?.email}
+                    name={session?.name}
+                    avatar={session?.avatar}
                     dark={dark}
                     onToggleDark={() => setDark((value) => !value)}
                     onSignedOut={handleSignedOut}

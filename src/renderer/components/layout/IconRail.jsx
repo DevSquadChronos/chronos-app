@@ -11,10 +11,17 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import SignOutConfirmDialog from '@/components/auth/SignOutConfirmDialog';
+import UserAvatar from '@/components/user-avatar';
 
-function getInitials(email) {
+function displayNameFromEmail(email) {
     if (!email) return '';
-    return email.split('@')[0].slice(0, 2).toUpperCase();
+
+    return email
+        .split('@')[0]
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map((part) => part[0].toUpperCase() + part.slice(1))
+        .join(' ');
 }
 
 function RailButton({ label, icon: Icon, active = false, onClick }) {
@@ -35,15 +42,14 @@ function RailButton({ label, icon: Icon, active = false, onClick }) {
     );
 }
 
-export default function IconRail({ email, dark, onToggleDark, onSignedOut }) {
+export default function IconRail({ email, name, avatar, dark, onToggleDark, onSignedOut }) {
     return (
         <nav className="flex w-16 shrink-0 flex-col items-center gap-4 border-r border-sidebar-border bg-card py-4">
-            <div
-                className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-                title={email}
-            >
-                {getInitials(email)}
-            </div>
+            <UserAvatar
+                user={{ name: name || displayNameFromEmail(email), avatar }}
+                size="lg"
+                fallbackClassName="bg-primary text-primary-foreground"
+            />
 
             <div className="flex flex-1 flex-col items-center gap-1">
                 <RailButton label="Timer" icon={Timer} active onClick={() => {}} />

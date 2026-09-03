@@ -1,4 +1,4 @@
-export const MOCK_WORKSPACES = [
+export const MOCK_ORGANIZATIONS = [
     { id: 'devstats', name: 'DevStats', role: 'owner' },
     { id: 'atlas-labs', name: 'Atlas Labs', role: 'member' },
     { id: 'counting-works', name: 'CountingWorks', role: 'admin' }

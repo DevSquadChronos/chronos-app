@@ -4,6 +4,8 @@ export interface Session {
     token: string;
     memberId: string;
     email: string;
+    name: string | null;
+    avatar: string | null;
     signInMethod: SignInMethod;
     createdAt: string;
 }
@@ -11,6 +13,8 @@ export interface Session {
 export interface SessionSummary {
     signedIn: boolean;
     email: string | null;
+    name: string | null;
+    avatar: string | null;
     signInMethod: SignInMethod | null;
 }
 
@@ -32,6 +36,8 @@ export type AuthOutcome<T> = { ok: true; value: T } | { ok: false; error: AuthEr
 interface BackendMember {
     id: string | number;
     email: string;
+    name?: string | null;
+    avatar?: string | null;
 }
 
 interface BackendTokenResponse {
@@ -87,6 +93,8 @@ function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): S
         token: payload.token,
         memberId: String(payload.member.id),
         email: payload.member.email,
+        name: payload.member.name ?? null,
+        avatar: payload.member.avatar ?? null,
         signInMethod,
         createdAt: new Date().toISOString()
     };
@@ -94,10 +102,16 @@ function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): S
 
 export function toSessionSummary(session: Session | null): SessionSummary {
     if (!session) {
-        return { signedIn: false, email: null, signInMethod: null };
+        return { signedIn: false, email: null, name: null, avatar: null, signInMethod: null };
     }
 
-    return { signedIn: true, email: session.email, signInMethod: session.signInMethod };
+    return {
+        signedIn: true,
+        email: session.email,
+        name: session.name,
+        avatar: session.avatar,
+        signInMethod: session.signInMethod
+    };
 }
 
 export async function signInWithPassword(

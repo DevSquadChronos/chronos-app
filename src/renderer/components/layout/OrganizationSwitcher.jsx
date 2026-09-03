@@ -11,41 +11,43 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button.jsx';
 
-export default function WorkspaceSwitcher({ workspaces, activeWorkspaceId, onSelect }) {
-    const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId);
+export default function OrganizationSwitcher({ organizations, activeOrganizationId, onSelect }) {
+    const activeOrganization = organizations.find(
+        (organization) => organization.id === activeOrganizationId
+    );
 
-    if (!activeWorkspace) return null;
+    if (!activeOrganization) return null;
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="outline" type="button">
                     <Building2 className="size-4 text-muted-foreground" />
-                    {activeWorkspace.name}
+                    {activeOrganization.name}
                     <ChevronsUpDown className="size-3.5 text-muted-foreground" />
                 </Button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="start" sideOffset={4} className="w-64">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Workspaces
+                    Organizations
                 </DropdownMenuLabel>
 
-                {workspaces.map((workspace) => {
-                    const isActive = workspace.id === activeWorkspaceId;
+                {organizations.map((organization) => {
+                    const isActive = organization.id === activeOrganizationId;
 
                     return (
                         <DropdownMenuItem
-                            key={workspace.id}
+                            key={organization.id}
                             className={cn('gap-2', isActive && 'bg-accent text-accent-foreground')}
                             onSelect={(event) => {
                                 event.preventDefault();
-                                onSelect?.(workspace.id);
+                                onSelect?.(organization.id);
                             }}
                         >
-                            <span className="flex-1 truncate">{workspace.name}</span>
+                            <span className="flex-1 truncate">{organization.name}</span>
                             <DropdownMenuShortcut className="max-w-24 truncate text-[11px] capitalize">
-                                {workspace.role}
+                                {organization.role}
                             </DropdownMenuShortcut>
                             {isActive && <Check className="size-4" />}
                         </DropdownMenuItem>
@@ -58,7 +60,7 @@ export default function WorkspaceSwitcher({ workspaces, activeWorkspaceId, onSel
                     <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
                         <Plus className="size-4" />
                     </div>
-                    <span className="font-medium text-muted-foreground">Add workspace</span>
+                    <span className="font-medium text-muted-foreground">Add organization</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

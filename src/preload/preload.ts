@@ -6,6 +6,8 @@ type SignInMethod = 'password' | 'google';
 interface SessionSummary {
     signedIn: boolean;
     email: string | null;
+    name: string | null;
+    avatar: string | null;
     signInMethod: SignInMethod | null;
 }
 

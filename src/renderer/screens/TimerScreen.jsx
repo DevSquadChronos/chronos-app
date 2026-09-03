@@ -3,20 +3,20 @@ import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import TaskListPanel from '@/screens/TaskListPanel';
 import TaskDetailPanel from '@/screens/TaskDetailPanel';
-import { MOCK_PROJECTS, MOCK_SELECTED_TASK, MOCK_WORKSPACES } from '@/screens/timer-mock-data';
+import { MOCK_ORGANIZATIONS, MOCK_PROJECTS, MOCK_SELECTED_TASK } from '@/screens/timer-mock-data';
 import { Card, CardContent } from '@/components/ui/card.tsx';
 
 export default function TimerScreen({ email }) {
-    const [activeWorkspaceId, setActiveWorkspaceId] = useState(MOCK_WORKSPACES[0].id);
+    const [activeOrganizationId, setActiveOrganizationId] = useState(MOCK_ORGANIZATIONS[0].id);
 
     return (
         <>
             <div className="bg-card">
                 <TopBar />
                 <WorkspaceBar
-                    workspaces={MOCK_WORKSPACES}
-                    activeWorkspaceId={activeWorkspaceId}
-                    onSelectWorkspace={setActiveWorkspaceId}
+                    organizations={MOCK_ORGANIZATIONS}
+                    activeOrganizationId={activeOrganizationId}
+                    onSelectOrganization={setActiveOrganizationId}
                     email={email}
                 />
             </div>

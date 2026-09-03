@@ -1,14 +1,19 @@
 import { Info, User } from 'lucide-react';
-import WorkspaceSwitcher from '@/components/layout/WorkspaceSwitcher';
+import OrganizationSwitcher from '@/components/layout/OrganizationSwitcher';
 
-export default function WorkspaceBar({ workspaces, activeWorkspaceId, onSelectWorkspace, email }) {
+export default function WorkspaceBar({
+    organizations,
+    activeOrganizationId,
+    onSelectOrganization,
+    email
+}) {
     return (
         <div className="flex items-center justify-between border-b border-border px-6 py-3">
             <div className="flex items-center gap-4">
-                <WorkspaceSwitcher
-                    workspaces={workspaces}
-                    activeWorkspaceId={activeWorkspaceId}
-                    onSelect={onSelectWorkspace}
+                <OrganizationSwitcher
+                    organizations={organizations}
+                    activeOrganizationId={activeOrganizationId}
+                    onSelect={onSelectOrganization}
                 />
 
                 {email && (
