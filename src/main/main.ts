@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
-import { registerAuthHandlers, revalidateSessionOnResume } from './auth/ipc-handlers';
-import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './auth/google-oauth';
+import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
+import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
