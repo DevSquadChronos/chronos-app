@@ -6,6 +6,11 @@ const CALLBACK_PROTOCOL = 'dtt-app';
 const CALLBACK_HOST = 'auth';
 const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
 
+export const GOOGLE_CALLBACK_ERROR = {
+    NO_ACCOUNT: 'no_account',
+    CANCELLED: 'cancelled'
+} as const;
+
 export interface GoogleCallbackResult {
     code?: string;
     error?: string;
@@ -92,7 +97,7 @@ export async function startGoogleSignInFlow(baseUrl: string): Promise<GoogleCall
     const resultPromise = new Promise<GoogleCallbackResult>((resolve) => {
         const timeoutHandle = setTimeout(() => {
             pendingFlows.delete(state);
-            resolve({ error: 'cancelled' });
+            resolve({ error: GOOGLE_CALLBACK_ERROR.CANCELLED });
         }, FLOW_TIMEOUT_MS);
 
         pendingFlows.set(state, { resolve, timeoutHandle });
