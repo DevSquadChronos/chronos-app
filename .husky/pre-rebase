@@ -1,0 +1,6 @@
+#!/bin/sh
+
+NC='\033[0m'
+BRed='\033[1;31m'
+
+printf "%bpre-rebase: Rebasing is dangerous. Don't do it.%b\n" "$BRed" "$NC"

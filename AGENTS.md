@@ -8,11 +8,11 @@ Path-scoped traps: `.ai/rules/` (read `index.md` before editing).
 Project skills live in `.ai/skills/` (symlinked for Claude/agents). Activate the
 matching skill before editing that domain — don't wait until you're stuck:
 
-| Skill | When |
-| --- | --- |
-| `ds-electron-ipc` | main handlers, preload bridge, `window.api`, IPC contracts |
-| `ds-electron-renderer` | anything under `src/renderer/` |
-| `ds-electron-security-audit` | security review, new native capability, PR security pass |
+| Skill                        | When                                                       |
+| ---------------------------- | ---------------------------------------------------------- |
+| `ds-electron-ipc`            | main handlers, preload bridge, `window.api`, IPC contracts |
+| `ds-electron-renderer`       | anything under `src/renderer/`                             |
+| `ds-electron-security-audit` | security review, new native capability, PR security pass   |
 
 ## Foundational context
 
@@ -30,23 +30,31 @@ Be concise in replies — focus on what matters.
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Vite on `DEV_SERVER_PORT` + esbuild main/preload + `electron .` |
-| `pnpm build` | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs` |
-| `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/` |
-| `pnpm format` | Prettier over the repo |
+| Command                             | Purpose                                                         |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `pnpm dev`                          | Vite on `DEV_SERVER_PORT` + esbuild main/preload + `electron .` |
+| `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`  |
+| `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                         |
+| `pnpm format`                       | Prettier over the repo                                          |
 
 Use **pnpm** only — never npm or yarn. No test suite and no lint script today;
 `pnpm build` is the verification gate. Format with Prettier before handoff.
 
+## Git hooks
+
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+`commit-msg` requires a `@devsquad.com` git email and prefixes the message with the Jira
+code found in the branch name; `pre-push` runs `prettier --check` then `pnpm build`.
+`.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
+reformatted) and `pnpm-lock.yaml`.
+
 ## Architecture (3 processes)
 
-| Process | Source | Bundler | Output | Module |
-| --- | --- | --- | --- | --- |
-| main | `src/main/main.ts` | esbuild | `dist/main.cjs` | CJS |
-| preload | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS |
-| renderer | `src/renderer/` | Vite | `dist/app/` | ESM |
+| Process  | Source                   | Bundler | Output             | Module |
+| -------- | ------------------------ | ------- | ------------------ | ------ |
+| main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
+| preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
+| renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT` at bundle

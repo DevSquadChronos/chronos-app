@@ -31,6 +31,14 @@ Treat **Secure IPC Bridge** as non-negotiable.
 
 No tests and no lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm build`.
 
+## Git hooks
+
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+`commit-msg` requires a `@devsquad.com` git email and prefixes the message with the Jira
+code found in the branch name; `pre-push` runs `prettier --check` then `pnpm build`.
+`.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
+reformatted) and `pnpm-lock.yaml`.
+
 ## Architecture
 
 | Process  | Source                   | Bundler | Output             | Module |
