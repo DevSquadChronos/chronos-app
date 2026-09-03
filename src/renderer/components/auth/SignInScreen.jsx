@@ -71,7 +71,7 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
     }
 
     return (
-        <main className="flex h-screen flex-col items-center justify-center gap-6 bg-background px-6 text-foreground">
+        <main className="flex h-screen flex-col items-center justify-center gap-6 bg-card px-6 text-foreground">
             <div className="w-full max-w-sm space-y-6">
                 <div className="space-y-1 text-center">
                     <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
