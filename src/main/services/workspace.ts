@@ -1,4 +1,4 @@
-import type { OrganizationSummary } from '../types/models';
+import type { AssignedTask, OrganizationSummary } from '../types/models';
 import type { Outcome } from '../types/global';
 import type { TasksError, TasksErrorCode } from '../constants/tasks-error';
 import { HTTP_STATUS } from '../constants/http-status';
@@ -34,6 +34,30 @@ function toOrganizationSummary(value: unknown): OrganizationSummary | null {
     };
 }
 
+function toAssignedTask(value: unknown): AssignedTask | null {
+    if (!value || typeof value !== 'object') return null;
+
+    const candidate = value as Record<string, unknown>;
+    const project = (candidate.project ?? null) as Record<string, unknown> | null;
+
+    if (
+        !isPositiveInteger(candidate.id) ||
+        !isNonEmptyString(candidate.title) ||
+        !project ||
+        typeof project !== 'object' ||
+        !isPositiveInteger(project.id) ||
+        !isNonEmptyString(project.name)
+    ) {
+        return null;
+    }
+
+    return {
+        id: candidate.id,
+        title: candidate.title,
+        project: { id: project.id, name: project.name }
+    };
+}
+
 function toValidList<T>(value: unknown, map: (item: unknown) => T | null): T[] {
     if (!Array.isArray(value)) return [];
 
@@ -64,6 +88,23 @@ export async function listOrganizations(
                 ok: true,
                 value: toValidList(result.data.organizations, toOrganizationSummary)
             };
+        case 'network-error':
+            return { ok: false, error: { code: 'network_error' } };
+        case 'http-error':
+            return { ok: false, error: { code: httpErrorCode(result.status) } };
+    }
+}
+
+export async function listAssignedTasks(
+    token: string,
+    organizationSlug: string
+): Promise<Outcome<AssignedTask[], TasksError>> {
+    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks/assigned`;
+    const result = await backendFetch<{ tasks: unknown }>(path, { method: 'GET', token });
+
+    switch (result.kind) {
+        case 'success':
+            return { ok: true, value: toValidList(result.data.tasks, toAssignedTask) };
         case 'network-error':
             return { ok: false, error: { code: 'network_error' } };
         case 'http-error':

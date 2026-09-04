@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listOrganizations } from '../../src/main/services/workspace';
+import { listAssignedTasks, listOrganizations } from '../../src/main/services/workspace';
 
 const fetchMock = vi.fn();
 
@@ -97,6 +97,82 @@ describe('workspace service', () => {
             await expect(listOrganizations('token-123')).resolves.toEqual({
                 ok: false,
                 error: { code: 'network_error' }
+            });
+        });
+    });
+
+    describe('listAssignedTasks', () => {
+        it('requests the organization scoped path with an encoded slug', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [] }));
+
+            await listAssignedTasks('token-123', 'atlas-labs');
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock.mock.calls[0][0]).toContain(
+                '/api/organizations/atlas-labs/tasks/assigned'
+            );
+            expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+        });
+
+        it('maps tasks with their project', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }
+                    ]
+                })
+            );
+
+            const result = await listAssignedTasks('token-123', 'atlas-labs');
+
+            expect(result).toEqual({
+                ok: true,
+                value: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
+            });
+        });
+
+        it('drops tasks with a missing or malformed project', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
+                        { id: 502, title: 'No project' },
+                        { id: 503, title: 'Bad project', project: { id: 0, name: '' } },
+                        { id: 504, title: '', project: { id: 7, name: 'Mobile App' } }
+                    ]
+                })
+            );
+
+            const result = await listAssignedTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value).toHaveLength(1);
+            expect(result.ok && result.value[0].id).toBe(501);
+        });
+
+        it('returns forbidden on 403', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 403));
+
+            await expect(listAssignedTasks('token-123', 'atlas-labs')).resolves.toEqual({
+                ok: false,
+                error: { code: 'forbidden' }
+            });
+        });
+
+        it('treats a 404 as forbidden, since the backend hides organizations the member cannot see', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 404));
+
+            await expect(listAssignedTasks('token-123', 'not-mine')).resolves.toEqual({
+                ok: false,
+                error: { code: 'forbidden' }
+            });
+        });
+
+        it('returns an empty list when the member has no assignments', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [] }));
+
+            await expect(listAssignedTasks('token-123', 'atlas-labs')).resolves.toEqual({
+                ok: true,
+                value: []
             });
         });
     });

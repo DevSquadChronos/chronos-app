@@ -37,3 +37,14 @@ export interface OrganizationSummary {
     role: string;
     isCurrent: boolean;
 }
+
+export interface AssignedTaskProject {
+    id: number;
+    name: string;
+}
+
+export interface AssignedTask {
+    id: number;
+    title: string;
+    project: AssignedTaskProject;
+}
