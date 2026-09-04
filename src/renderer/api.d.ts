@@ -59,6 +59,19 @@ export interface OrganizationsApi {
     list: () => Promise<ListOrganizationsResult>;
 }
 
+export interface AssignedTask {
+    id: number;
+    title: string;
+    project: { id: number; name: string };
+}
+
+export type ListAssignedTasksResult =
+    { ok: true; tasks: AssignedTask[] } | { ok: false; error: TasksError };
+
+export interface TasksApi {
+    listAssigned: (organizationSlug: string) => Promise<ListAssignedTasksResult>;
+}
+
 export interface TrackingApi {
     getActiveEntry: () => Promise<{ id: string } | null>;
     stopActiveEntry: () => Promise<void>;
@@ -68,6 +81,7 @@ export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
     organizations: OrganizationsApi;
+    tasks: TasksApi;
     tracking?: TrackingApi;
 }
 

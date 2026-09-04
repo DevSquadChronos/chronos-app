@@ -43,6 +43,18 @@ describe('preload', () => {
         expect(ipcRenderer.invoke).toHaveBeenCalledWith('organizations:list');
     });
 
+    it('exposes window.api.tasks.listAssigned wired to the tasks:list-assigned channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const api = exposed.api as { tasks: { listAssigned: (slug: string) => Promise<unknown> } };
+        await api.tasks.listAssigned('atlas-labs');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tasks:list-assigned', {
+            organizationSlug: 'atlas-labs'
+        });
+    });
+
     it('never exposes a generic channel passthrough', async () => {
         await import('../../src/preload/preload.ts');
 

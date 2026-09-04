@@ -46,6 +46,15 @@ interface TasksError {
 type ListOrganizationsResult =
     { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
 
+interface AssignedTask {
+    id: number;
+    title: string;
+    project: { id: number; name: string };
+}
+
+type ListAssignedTasksResult =
+    { ok: true; tasks: AssignedTask[] } | { ok: false; error: TasksError };
+
 interface SessionInvalidatedPayload {
     reason: string;
 }
@@ -78,5 +87,10 @@ contextBridge.exposeInMainWorld('api', {
 
     organizations: {
         list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+    },
+
+    tasks: {
+        listAssigned: (organizationSlug: string): Promise<ListAssignedTasksResult> =>
+            ipcRenderer.invoke('tasks:list-assigned', { organizationSlug })
     }
 });

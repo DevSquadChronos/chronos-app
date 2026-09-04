@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
+import { registerTaskHandlers } from './ipc/tasks';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -71,6 +72,7 @@ app.whenReady().then(() => {
 
     registerAuthHandlers(ipcMain);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
+    registerTaskHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
 
     mainWindow = createWindow();
