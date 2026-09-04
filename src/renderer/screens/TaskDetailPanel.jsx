@@ -1,25 +1,22 @@
-import { Star } from 'lucide-react';
-import { cn } from '@/lib/utils';
+export default function TaskDetailPanel({ task = null }) {
+    if (!task) {
+        return (
+            <section className="flex-1 overflow-auto p-4">
+                <p className="text-sm text-muted-foreground">No task selected</p>
+            </section>
+        );
+    }
 
-export default function TaskDetailPanel({ task }) {
     return (
         <section className="flex-1 overflow-auto p-4">
             <div className="flex items-center justify-between">
                 <span className="truncate text-sm font-medium text-card-foreground">
-                    {task.name}
+                    {task.title}
                 </span>
 
-                <div className="flex shrink-0 items-center gap-3">
-                    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-                        {task.project}
-                    </span>
-                    <Star
-                        className={cn(
-                            'size-4 text-muted-foreground',
-                            task.starred && 'fill-current text-yellow-500'
-                        )}
-                    />
-                </div>
+                <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
+                    {task.project.name}
+                </span>
             </div>
         </section>
     );
