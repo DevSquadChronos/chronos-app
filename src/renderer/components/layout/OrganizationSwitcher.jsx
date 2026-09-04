@@ -40,10 +40,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                         <DropdownMenuItem
                             key={organization.id}
                             className={cn('gap-2', isActive && 'bg-accent text-accent-foreground')}
-                            onSelect={(event) => {
-                                event.preventDefault();
-                                onSelect?.(organization.id);
-                            }}
+                            onSelect={() => onSelect?.(organization.id)}
                         >
                             <span className="flex-1 truncate">{organization.name}</span>
                             <DropdownMenuShortcut className="max-w-24 truncate text-[11px] capitalize">
