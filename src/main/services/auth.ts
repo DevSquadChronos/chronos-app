@@ -15,7 +15,7 @@ export function apiBaseUrl(): string {
     return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
 }
 
-async function backendFetch<T>(
+export async function backendFetch<T>(
     path: string,
     init: { method: 'GET' | 'POST'; body?: unknown; token?: string }
 ): Promise<BackendResult<T>> {
