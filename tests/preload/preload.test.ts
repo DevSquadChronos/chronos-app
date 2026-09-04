@@ -32,4 +32,25 @@ describe('preload', () => {
             platform: 'darwin'
         });
     });
+
+    it('exposes window.api.organizations.list wired to the organizations:list channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const api = exposed.api as { organizations: { list: () => Promise<unknown> } };
+        await api.organizations.list();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('organizations:list');
+    });
+
+    it('never exposes a generic channel passthrough', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const api = exposed.api as Record<string, unknown>;
+
+        expect(api.invoke).toBeUndefined();
+        expect(api.send).toBeUndefined();
+        expect(api.on).toBeUndefined();
+        expect(api.ipcRenderer).toBeUndefined();
+    });
 });

@@ -29,6 +29,23 @@ type SignInResult = { ok: true; session: SessionSummary } | { ok: false; error: 
 type GetSessionResult =
     ({ signedIn: true } & SessionSummary) | { signedIn: false; reason: 'session_expired' | null };
 
+interface OrganizationSummary {
+    id: number;
+    slug: string;
+    name: string;
+    role: string;
+    isCurrent: boolean;
+}
+
+type TasksErrorCode = 'network_error' | 'session_expired' | 'forbidden' | 'unknown_error';
+
+interface TasksError {
+    code: TasksErrorCode;
+}
+
+type ListOrganizationsResult =
+    { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
+
 interface SessionInvalidatedPayload {
     reason: string;
 }
@@ -57,5 +74,9 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.on('auth:on-session-invalidated', handler);
             return () => ipcRenderer.removeListener('auth:on-session-invalidated', handler);
         }
+    },
+
+    organizations: {
+        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
     }
 });

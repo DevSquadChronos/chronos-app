@@ -38,6 +38,27 @@ export interface AuthApi {
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
 }
 
+export interface OrganizationSummary {
+    id: number;
+    slug: string;
+    name: string;
+    role: string;
+    isCurrent: boolean;
+}
+
+export type TasksErrorCode = 'network_error' | 'session_expired' | 'forbidden' | 'unknown_error';
+
+export interface TasksError {
+    code: TasksErrorCode;
+}
+
+export type ListOrganizationsResult =
+    { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
+
+export interface OrganizationsApi {
+    list: () => Promise<ListOrganizationsResult>;
+}
+
 export interface TrackingApi {
     getActiveEntry: () => Promise<{ id: string } | null>;
     stopActiveEntry: () => Promise<void>;
@@ -46,6 +67,7 @@ export interface TrackingApi {
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
+    organizations: OrganizationsApi;
     tracking?: TrackingApi;
 }
 

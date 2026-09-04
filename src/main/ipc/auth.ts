@@ -9,6 +9,7 @@ import {
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { startGoogleSignInFlow } from '../services/google-oauth';
+import { emitSessionInvalidated } from './session-events';
 import type { SessionSummary } from '../types/models';
 import type { AuthError, AuthErrorCode } from '../constants/auth-error';
 
@@ -112,11 +113,6 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             signInMethod: summary.signInMethod
         };
     });
-}
-
-function emitSessionInvalidated(win: BrowserWindow | null): void {
-    if (!win || win.isDestroyed()) return;
-    win.webContents.send('auth:on-session-invalidated', { reason: 'session_expired' });
 }
 
 export async function revalidateSessionOnResume(win: BrowserWindow | null): Promise<void> {
