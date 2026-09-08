@@ -1,0 +1,298 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const readSession = vi.fn();
+const clearSession = vi.fn();
+const startSession = vi.fn();
+const pauseSession = vi.fn();
+const resumeSession = vi.fn();
+const stopSession = vi.fn();
+const abandonSession = vi.fn();
+const getSession = vi.fn();
+const setSyncState = vi.fn();
+const upsertTrackingSession = vi.fn();
+
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
+}));
+
+vi.mock('../../src/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args),
+    clearSession: (...args: unknown[]) => clearSession(...args),
+    writeSession: vi.fn()
+}));
+
+vi.mock('../../src/main/services/tracking', async () => {
+    const actual = await vi.importActual<typeof import('../../src/main/services/tracking')>(
+        '../../src/main/services/tracking'
+    );
+
+    return {
+        ...actual,
+        startSession: (...args: unknown[]) => startSession(...args),
+        pauseSession: (...args: unknown[]) => pauseSession(...args),
+        resumeSession: (...args: unknown[]) => resumeSession(...args),
+        stopSession: (...args: unknown[]) => stopSession(...args),
+        abandonSession: (...args: unknown[]) => abandonSession(...args),
+        getSession: (...args: unknown[]) => getSession(...args),
+        setSyncState: (...args: unknown[]) => setSyncState(...args)
+    };
+});
+
+vi.mock('../../src/main/services/tracking-api', () => ({
+    upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
+}));
+
+type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
+
+function createWindow() {
+    return {
+        isDestroyed: () => false,
+        webContents: { send: vi.fn() }
+    };
+}
+
+function trackingSession(overrides: Record<string, unknown> = {}) {
+    return {
+        clientSessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        taskTitle: 'Offline sync',
+        projectName: 'Mobile App',
+        status: 'running',
+        startedAt: '2026-09-04T13:00:00.000Z',
+        accumulatedMs: 0,
+        runningSince: 1_757_000_000_000,
+        runningSinceMono: 1000,
+        periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }],
+        syncState: 'pending',
+        ...overrides
+    };
+}
+
+async function register(win: ReturnType<typeof createWindow>) {
+    const { registerTrackingHandlers } = await import('../../src/main/ipc/tracking');
+    const handlers: Record<string, Handler> = {};
+
+    registerTrackingHandlers(
+        { handle: (channel: string, handler: Handler) => (handlers[channel] = handler) } as never,
+        () => win as never
+    );
+
+    return handlers;
+}
+
+const VALID_START = {
+    organizationSlug: 'atlas-labs',
+    taskId: 501,
+    taskTitle: 'Offline sync',
+    projectName: 'Mobile App'
+};
+
+describe('tracking IPC', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        clearSession.mockReset();
+        startSession.mockReset();
+        pauseSession.mockReset();
+        resumeSession.mockReset();
+        stopSession.mockReset();
+        abandonSession.mockReset();
+        getSession.mockReset();
+        setSyncState.mockReset();
+        upsertTrackingSession.mockReset();
+
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        getSession.mockReturnValue(null);
+        setSyncState.mockReturnValue(null);
+        upsertTrackingSession.mockResolvedValue({ ok: true, value: undefined });
+    });
+
+    it('registers every tracking channel', async () => {
+        const handlers = await register(createWindow());
+
+        expect(handlers['tracking:get-state']).toBeTypeOf('function');
+        expect(handlers['tracking:start']).toBeTypeOf('function');
+        expect(handlers['tracking:pause']).toBeTypeOf('function');
+        expect(handlers['tracking:resume']).toBeTypeOf('function');
+        expect(handlers['tracking:stop']).toBeTypeOf('function');
+    });
+
+    it('reports no open session at rest without touching the network', async () => {
+        const handlers = await register(createWindow());
+        const result = await handlers['tracking:get-state']({});
+
+        expect(result).toEqual({ ok: true, tracking: null });
+        expect(upsertTrackingSession).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a non-object payload', 'atlas-labs'],
+        ['a non-string slug', { ...VALID_START, organizationSlug: 42 }],
+        ['an empty slug', { ...VALID_START, organizationSlug: '' }],
+        [
+            'a slug with a path traversal segment',
+            { ...VALID_START, organizationSlug: '../../api/auth/me' }
+        ],
+        ['a slug with a slash', { ...VALID_START, organizationSlug: 'atlas/labs' }],
+        ['a slug with uppercase characters', { ...VALID_START, organizationSlug: 'Atlas-Labs' }],
+        ['a slug starting with a hyphen', { ...VALID_START, organizationSlug: '-atlas' }],
+        ['an over-long slug', { ...VALID_START, organizationSlug: 'a'.repeat(65) }],
+        ['a zero task id', { ...VALID_START, taskId: 0 }],
+        ['a negative task id', { ...VALID_START, taskId: -1 }],
+        ['a fractional task id', { ...VALID_START, taskId: 1.5 }],
+        ['a non-number task id', { ...VALID_START, taskId: '501' }],
+        ['an empty task title', { ...VALID_START, taskTitle: '' }],
+        ['an over-long task title', { ...VALID_START, taskTitle: 'a'.repeat(256) }],
+        ['a non-string task title', { ...VALID_START, taskTitle: null }],
+        ['an empty project name', { ...VALID_START, projectName: '' }],
+        ['an over-long project name', { ...VALID_START, projectName: 'a'.repeat(256) }]
+    ])('rejects %s without opening a session', async (_label, payload) => {
+        const handlers = await register(createWindow());
+        const result = await handlers['tracking:start']({}, payload);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(startSession).not.toHaveBeenCalled();
+        expect(upsertTrackingSession).not.toHaveBeenCalled();
+    });
+
+    it('returns session_expired without opening a session when nobody is signed in', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tracking:start']({}, VALID_START);
+
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+        expect(startSession).not.toHaveBeenCalled();
+    });
+
+    it('passes a valid payload through and answers with the snapshot', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tracking:start']({}, VALID_START);
+
+        expect(startSession).toHaveBeenCalledWith(VALID_START, 'member-1');
+        expect(result).toEqual({
+            ok: true,
+            tracking: {
+                sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+                organizationSlug: 'atlas-labs',
+                task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                status: 'running',
+                startedAt: '2026-09-04T13:00:00.000Z',
+                accumulatedMs: 0,
+                runningSince: 1_757_000_000_000,
+                syncState: 'pending'
+            }
+        });
+    });
+
+    it('never leaks the monotonic origin or the raw periods over the bridge', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tracking:start']({}, VALID_START)) as {
+            tracking: Record<string, unknown>;
+        };
+
+        expect(result.tracking.runningSinceMono).toBeUndefined();
+        expect(result.tracking.periods).toBeUndefined();
+    });
+
+    it.each([
+        ['tracking:pause', 'not_tracking'],
+        ['tracking:resume', 'not_tracking'],
+        ['tracking:stop', 'not_tracking']
+    ])('passes the %s rejection through untouched', async (channel, code) => {
+        pauseSession.mockReturnValue({ ok: false, error: { code } });
+        resumeSession.mockReturnValue({ ok: false, error: { code } });
+        stopSession.mockReturnValue({ ok: false, error: { code } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        const result = await handlers[channel]({});
+
+        expect(result).toEqual({ ok: false, error: { code } });
+        expect(upsertTrackingSession).not.toHaveBeenCalled();
+        expect(win.webContents.send).not.toHaveBeenCalled();
+    });
+
+    it('answers stop with no open session', async () => {
+        stopSession.mockReturnValue({
+            ok: true,
+            value: trackingSession({ status: 'stopped', runningSince: null })
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tracking:stop']({});
+
+        expect(result).toEqual({ ok: true, tracking: null });
+    });
+
+    it('does not wait for the backend before answering a command', async () => {
+        let settle: (value: unknown) => void = () => {};
+        upsertTrackingSession.mockReturnValue(
+            new Promise((resolve) => {
+                settle = resolve;
+            })
+        );
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tracking:start']({}, VALID_START)) as {
+            ok: boolean;
+            tracking: { syncState: string };
+        };
+
+        expect(result.ok).toBe(true);
+        expect(result.tracking.syncState).toBe('pending');
+
+        settle({ ok: true, value: undefined });
+    });
+
+    it('clears the session and notifies the window when the backend rejects the token', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        getSession.mockReturnValue(trackingSession());
+        stopSession.mockReturnValue({
+            ok: true,
+            value: trackingSession({ status: 'stopped', runningSince: null })
+        });
+        upsertTrackingSession.mockResolvedValue({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+        await vi.waitFor(() => expect(clearSession).toHaveBeenCalledTimes(1));
+
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+            reason: 'session_expired'
+        });
+        expect(abandonSession).toHaveBeenCalledTimes(1);
+        expect(stopSession).not.toHaveBeenCalled();
+    });
+
+    it('pushes a failed sync state to the renderer without disturbing the session', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        setSyncState.mockReturnValue(trackingSession({ syncState: 'failed' }));
+        upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        await vi.waitFor(() =>
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ syncState: 'failed' })
+            )
+        );
+
+        expect(clearSession).not.toHaveBeenCalled();
+        expect(abandonSession).not.toHaveBeenCalled();
+    });
+});

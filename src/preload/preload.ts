@@ -59,6 +59,40 @@ interface SessionInvalidatedPayload {
     reason: string;
 }
 
+type TrackingStatus = 'running' | 'paused';
+
+type TrackingSyncState = 'synced' | 'pending' | 'failed';
+
+interface TrackingSnapshot {
+    sessionId: string;
+    organizationSlug: string;
+    task: { id: number; title: string; projectName: string };
+    status: TrackingStatus;
+    startedAt: string;
+    accumulatedMs: number;
+    runningSince: number | null;
+    syncState: TrackingSyncState;
+}
+
+interface StartTrackingInput {
+    organizationSlug: string;
+    taskId: number;
+    taskTitle: string;
+    projectName: string;
+}
+
+type TrackingErrorCode =
+    | 'already_tracking'
+    | 'not_tracking'
+    | 'not_running'
+    | 'not_paused'
+    | 'session_expired'
+    | 'unknown_error';
+
+type TrackingResult =
+    | { ok: true; tracking: TrackingSnapshot | null }
+    | { ok: false; error: { code: TrackingErrorCode } };
+
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
         ipcRenderer.invoke('app:info'),
@@ -92,5 +126,25 @@ contextBridge.exposeInMainWorld('api', {
     tasks: {
         listAssigned: (organizationSlug: string): Promise<ListAssignedTasksResult> =>
             ipcRenderer.invoke('tasks:list-assigned', { organizationSlug })
+    },
+
+    tracking: {
+        getState: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:get-state'),
+
+        start: (input: StartTrackingInput): Promise<TrackingResult> =>
+            ipcRenderer.invoke('tracking:start', input),
+
+        pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
+
+        resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
+
+        stop: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:stop'),
+
+        onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) => {
+            const handler = (_event: IpcRendererEvent, snapshot: TrackingSnapshot | null) =>
+                callback(snapshot);
+            ipcRenderer.on('tracking:on-state-changed', handler);
+            return () => ipcRenderer.removeListener('tracking:on-state-changed', handler);
+        }
     }
 });

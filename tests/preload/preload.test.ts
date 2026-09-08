@@ -13,7 +13,9 @@ vi.mock('electron', () => ({
             name: 'Chronos',
             version: '0.1.0',
             platform: 'darwin'
-        })
+        }),
+        on: vi.fn(),
+        removeListener: vi.fn()
     }
 }));
 
@@ -64,5 +66,90 @@ describe('preload', () => {
         expect(api.send).toBeUndefined();
         expect(api.on).toBeUndefined();
         expect(api.ipcRenderer).toBeUndefined();
+    });
+
+    it('exposes the tracking commands as named methods only', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const tracking = (exposed.api as { tracking: Record<string, unknown> }).tracking;
+
+        expect(Object.keys(tracking).sort()).toEqual([
+            'getState',
+            'onStateChanged',
+            'pause',
+            'resume',
+            'start',
+            'stop'
+        ]);
+        expect(tracking.invoke).toBeUndefined();
+        expect(tracking.send).toBeUndefined();
+        expect(tracking.on).toBeUndefined();
+    });
+
+    it.each([
+        ['getState', 'tracking:get-state'],
+        ['pause', 'tracking:pause'],
+        ['resume', 'tracking:resume'],
+        ['stop', 'tracking:stop']
+    ])('wires tracking.%s to the %s channel', async (method, channel) => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const tracking = (exposed.api as { tracking: Record<string, () => Promise<unknown>> })
+            .tracking;
+        await tracking[method]();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel);
+    });
+
+    it('forwards the start payload to the tracking:start channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const input = {
+            organizationSlug: 'atlas-labs',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App'
+        };
+
+        const tracking = (
+            exposed.api as { tracking: { start: (input: unknown) => Promise<unknown> } }
+        ).tracking;
+        await tracking.start(input);
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tracking:start', input);
+    });
+
+    it('strips the IPC event from pushed snapshots and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const tracking = (
+            exposed.api as {
+                tracking: { onStateChanged: (cb: (snapshot: unknown) => void) => () => void };
+            }
+        ).tracking;
+
+        const unsubscribe = tracking.onStateChanged((snapshot) => received.push(snapshot));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, snapshot: unknown) => void
+        ];
+
+        expect(channel).toBe('tracking:on-state-changed');
+
+        handler({ sender: 'ipc-event' }, { sessionId: 'abc', status: 'running' });
+
+        expect(received).toEqual([{ sessionId: 'abc', status: 'running' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'tracking:on-state-changed',
+            handler
+        );
     });
 });

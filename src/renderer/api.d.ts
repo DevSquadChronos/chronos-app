@@ -72,9 +72,50 @@ export interface TasksApi {
     listAssigned: (organizationSlug: string) => Promise<ListAssignedTasksResult>;
 }
 
+export type TrackingStatus = 'running' | 'paused';
+
+export type TrackingSyncState = 'synced' | 'pending' | 'failed';
+
+export interface TrackingSnapshot {
+    sessionId: string;
+    organizationSlug: string;
+    task: { id: number; title: string; projectName: string };
+    status: TrackingStatus;
+    startedAt: string;
+    accumulatedMs: number;
+    runningSince: number | null;
+    syncState: TrackingSyncState;
+}
+
+export interface StartTrackingInput {
+    organizationSlug: string;
+    taskId: number;
+    taskTitle: string;
+    projectName: string;
+}
+
+export type TrackingErrorCode =
+    | 'already_tracking'
+    | 'not_tracking'
+    | 'not_running'
+    | 'not_paused'
+    | 'session_expired'
+    | 'unknown_error';
+
+export interface TrackingError {
+    code: TrackingErrorCode;
+}
+
+export type TrackingResult =
+    { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: TrackingError };
+
 export interface TrackingApi {
-    getActiveEntry: () => Promise<{ id: string } | null>;
-    stopActiveEntry: () => Promise<void>;
+    getState: () => Promise<TrackingResult>;
+    start: (input: StartTrackingInput) => Promise<TrackingResult>;
+    pause: () => Promise<TrackingResult>;
+    resume: () => Promise<TrackingResult>;
+    stop: () => Promise<TrackingResult>;
+    onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
 
 export interface WindowApi {
@@ -82,7 +123,7 @@ export interface WindowApi {
     auth: AuthApi;
     organizations: OrganizationsApi;
     tasks: TasksApi;
-    tracking?: TrackingApi;
+    tracking: TrackingApi;
 }
 
 declare global {

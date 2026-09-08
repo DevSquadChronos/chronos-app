@@ -1,0 +1,159 @@
+import type { BrowserWindow, IpcMain } from 'electron';
+import {
+    abandonSession,
+    getSession,
+    getSnapshot,
+    pauseSession,
+    resumeSession,
+    setSyncState,
+    startSession,
+    stopSession,
+    toSnapshot
+} from '../services/tracking';
+import { upsertTrackingSession } from '../services/tracking-api';
+import { clearSession, readSession } from '../services/storage';
+import { emitSessionInvalidated, emitTrackingStateChanged } from './session-events';
+import type { Outcome } from '../types/global';
+import type { StartTrackingInput, TrackingSession, TrackingSnapshot } from '../types/models';
+import type { TrackingError } from '../constants/tracking-error';
+
+const SLUG_SHAPE = /^[a-z0-9][a-z0-9-]*$/;
+const SLUG_MAX_LENGTH = 64;
+const DISPLAY_MAX_LENGTH = 255;
+
+type TrackingResponse =
+    { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: TrackingError };
+
+type Transition = () => Outcome<TrackingSession, TrackingError>;
+
+function isValidSlug(value: unknown): value is string {
+    return (
+        typeof value === 'string' &&
+        value.length > 0 &&
+        value.length <= SLUG_MAX_LENGTH &&
+        SLUG_SHAPE.test(value)
+    );
+}
+
+function isValidTaskId(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function isValidDisplayText(value: unknown): value is string {
+    return typeof value === 'string' && value.length > 0 && value.length <= DISPLAY_MAX_LENGTH;
+}
+
+function toStartInput(payload: unknown): StartTrackingInput | null {
+    if (!payload || typeof payload !== 'object') return null;
+
+    const raw = payload as Record<string, unknown>;
+
+    if (
+        !isValidSlug(raw.organizationSlug) ||
+        !isValidTaskId(raw.taskId) ||
+        !isValidDisplayText(raw.taskTitle) ||
+        !isValidDisplayText(raw.projectName)
+    ) {
+        return null;
+    }
+
+    return {
+        organizationSlug: raw.organizationSlug,
+        taskId: raw.taskId,
+        taskTitle: raw.taskTitle,
+        projectName: raw.projectName
+    };
+}
+
+function syncInBackground(
+    session: TrackingSession,
+    token: string,
+    getWindow: () => BrowserWindow | null
+): void {
+    void upsertTrackingSession(token, session).then((result) => {
+        if (result.ok) {
+            const updated = setSyncState(session.clientSessionId, 'synced');
+            if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
+            return;
+        }
+
+        if (result.error.code === 'session_expired') {
+            clearSession();
+            abandonSession();
+            emitTrackingStateChanged(getWindow(), null);
+            emitSessionInvalidated(getWindow());
+            return;
+        }
+
+        const updated = setSyncState(session.clientSessionId, 'failed');
+        if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
+    });
+}
+
+function runTransition(
+    transition: Transition,
+    getWindow: () => BrowserWindow | null
+): TrackingResponse {
+    const result = transition();
+
+    if (!result.ok) {
+        return { ok: false, error: result.error };
+    }
+
+    const snapshot = toSnapshot(result.value);
+    const stored = readSession();
+
+    if (stored) {
+        syncInBackground(result.value, stored.token, getWindow);
+    }
+
+    emitTrackingStateChanged(getWindow(), snapshot);
+
+    return { ok: true, tracking: snapshot };
+}
+
+export function registerTrackingHandlers(
+    ipc: IpcMain,
+    getWindow: () => BrowserWindow | null
+): void {
+    ipc.handle('tracking:get-state', async (): Promise<TrackingResponse> => {
+        return { ok: true, tracking: getSnapshot() };
+    });
+
+    ipc.handle('tracking:start', async (_event, payload: unknown): Promise<TrackingResponse> => {
+        const input = toStartInput(payload);
+
+        if (!input) {
+            return { ok: false, error: { code: 'unknown_error' } };
+        }
+
+        const stored = readSession();
+
+        if (!stored) {
+            return { ok: false, error: { code: 'session_expired' } };
+        }
+
+        return runTransition(() => startSession(input, stored.memberId), getWindow);
+    });
+
+    ipc.handle('tracking:pause', async (): Promise<TrackingResponse> => {
+        return runTransition(pauseSession, getWindow);
+    });
+
+    ipc.handle('tracking:resume', async (): Promise<TrackingResponse> => {
+        return runTransition(resumeSession, getWindow);
+    });
+
+    ipc.handle('tracking:stop', async (): Promise<TrackingResponse> => {
+        return runTransition(stopSession, getWindow);
+    });
+}
+
+export function syncOnQuit(): void {
+    const session = getSession();
+    const stored = readSession();
+
+    if (!session || !stored) return;
+
+    void upsertTrackingSession(stored.token, session);
+}
