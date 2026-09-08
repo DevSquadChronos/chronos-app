@@ -9,17 +9,17 @@ import {
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
-import type { SessionSummary } from '../types/models';
-import { AUTH_ERROR_CODE, type AuthError, type AuthErrorCode } from '../constants/auth-error';
+import {
+    AUTH_ERROR_CODE,
+    type AuthError,
+    type AuthErrorCode,
+    type GetSessionResult,
+    type SignInResult
+} from '../../contracts/auth';
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type SignInResponse = { ok: true; session: SessionSummary } | { ok: false; error: AuthError };
-
 type SignOutResponse = { ok: true };
-
-type GetSessionResponse =
-    ({ signedIn: true } & SessionSummary) | { signedIn: false; reason: 'session_expired' | null };
 
 function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
@@ -32,7 +32,7 @@ function isNonEmptyString(value: unknown): value is string {
 export function registerAuthHandlers(ipc: IpcMain): void {
     ipc.handle(
         'auth:sign-in-with-password',
-        async (_event, payload: unknown): Promise<SignInResponse> => {
+        async (_event, payload: unknown): Promise<SignInResult> => {
             const { email, password } = (payload ?? {}) as { email?: unknown; password?: unknown };
 
             if (
@@ -48,12 +48,15 @@ export function registerAuthHandlers(ipc: IpcMain): void {
                 return { ok: false, error: result.error };
             }
 
-            writeSession(result.value);
+            if (!writeSession(result.value)) {
+                return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
+            }
+
             return { ok: true, session: toSessionSummary(result.value) };
         }
     );
 
-    ipc.handle('auth:sign-in-with-google', async (): Promise<SignInResponse> => {
+    ipc.handle('auth:sign-in-with-google', async (): Promise<SignInResult> => {
         const callback = await startGoogleSignInFlow(apiBaseUrl());
 
         if (callback.error) {
@@ -73,7 +76,10 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             return { ok: false, error: result.error };
         }
 
-        writeSession(result.value);
+        if (!writeSession(result.value)) {
+            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
@@ -91,7 +97,7 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         return { ok: true };
     });
 
-    ipc.handle('auth:get-session', async (): Promise<GetSessionResponse> => {
+    ipc.handle('auth:get-session', async (): Promise<GetSessionResult> => {
         const stored = readSession();
         if (!stored) {
             return { signedIn: false, reason: null };

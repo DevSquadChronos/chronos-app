@@ -1,3 +1,11 @@
+export type SignInMethod = 'password' | 'google';
+
+export interface SessionSummary {
+    signedIn: boolean;
+    email: string | null;
+    signInMethod: SignInMethod | null;
+}
+
 export const AUTH_ERROR_CODE = {
     INVALID_CREDENTIALS: 'invalid_credentials',
     EMAIL_NOT_VERIFIED: 'email_not_verified',
@@ -12,4 +20,13 @@ export type AuthErrorCode = (typeof AUTH_ERROR_CODE)[keyof typeof AUTH_ERROR_COD
 
 export interface AuthError {
     code: AuthErrorCode;
+}
+
+export type SignInResult = { ok: true; session: SessionSummary } | { ok: false; error: AuthError };
+
+export type GetSessionResult =
+    ({ signedIn: true } & SessionSummary) | { signedIn: false; reason: 'session_expired' | null };
+
+export interface SessionInvalidatedPayload {
+    reason: string;
 }

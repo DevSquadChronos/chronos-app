@@ -48,7 +48,7 @@ function handleCallbackUrl(rawUrl: string): void {
         return;
     }
 
-    if (parsed.protocol !== `${CALLBACK_PROTOCOL}:`) {
+    if (parsed.protocol !== `${CALLBACK_PROTOCOL}:` || parsed.host !== CALLBACK_HOST) {
         return;
     }
 

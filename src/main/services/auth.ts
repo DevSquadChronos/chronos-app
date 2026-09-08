@@ -1,12 +1,6 @@
-import type {
-    BackendMember,
-    BackendTokenResponse,
-    Session,
-    SessionSummary,
-    SignInMethod
-} from '../types/models';
+import type { BackendMember, BackendTokenResponse, Session, SignInMethod } from '../types/models';
 import type { BackendResult, Outcome } from '../types/global';
-import { AUTH_ERROR_CODE, type AuthError } from '../constants/auth-error';
+import { AUTH_ERROR_CODE, type AuthError, type SessionSummary } from '../../contracts/auth';
 import { HTTP_STATUS } from '../constants/http-status';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
