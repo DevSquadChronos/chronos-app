@@ -1,10 +1,10 @@
 export const MOCK_ORGANIZATIONS = [
-    { id: 'devstats', name: 'DevStats', role: 'owner' },
-    { id: 'atlas-labs', name: 'Atlas Labs', role: 'member' },
-    { id: 'counting-works', name: 'CountingWorks', role: 'admin' }
+    { id: 'acme', name: 'Acme Inc', role: 'owner' },
+    { id: 'nimbus-labs', name: 'Nimbus Labs', role: 'member' },
+    { id: 'bluebird-studio', name: 'Bluebird Studio', role: 'admin' }
 ];
 
-export const MOCK_PROJECTS = ['Atlas Redesign', 'CountingWorks', 'Internal Tools', 'Mobile App'];
+export const MOCK_PROJECTS = ['Website Redesign', 'Marketing Site', 'Internal Tools', 'Mobile App'];
 
 export const MOCK_SELECTED_TASK = {
     name: 'Offline sync',
