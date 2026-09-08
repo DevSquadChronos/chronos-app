@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { upsertTrackingSession } from '../../src/main/services/tracking-api';
+import type { TrackingSession } from '../../src/main/types/models';
+
+const fetchMock = vi.fn();
+
+function jsonResponse(body: unknown, status = 200): Response {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => body
+    } as Response;
+}
+
+function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
+    return {
+        clientSessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        taskTitle: 'Offline sync',
+        projectName: 'Mobile App',
+        status: 'paused',
+        startedAt: '2026-09-04T13:00:00.000Z',
+        endedAt: null,
+        accumulatedMs: 3_000_000,
+        runningSince: null,
+        runningSinceMono: null,
+        periods: [
+            { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:25:00.000Z' },
+            { startedAt: '2026-09-04T13:40:00.000Z', endedAt: '2026-09-04T14:05:00.000Z' }
+        ],
+        syncState: 'pending',
+        ...overrides
+    };
+}
+
+function lastBody(): Record<string, unknown> {
+    return JSON.parse(fetchMock.mock.calls[0][1].body) as Record<string, unknown>;
+}
+
+describe('tracking api', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('posts the session to the organization scoped path with the bearer token', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session());
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toContain(
+            '/api/organizations/atlas-labs/tracking/sessions'
+        );
+        expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+        expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+    });
+
+    it('sends the whole session, in the backend contract shape', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session());
+
+        expect(lastBody()).toEqual({
+            client_session_id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+            task_id: 501,
+            started_at: '2026-09-04T13:00:00.000Z',
+            ended_at: null,
+            status: 'paused',
+            periods: [
+                { started_at: '2026-09-04T13:00:00.000Z', ended_at: '2026-09-04T13:25:00.000Z' },
+                { started_at: '2026-09-04T13:40:00.000Z', ended_at: '2026-09-04T14:05:00.000Z' }
+            ]
+        });
+    });
+
+    it('never sends a user id, the task title, or the project name', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session());
+
+        const body = lastBody();
+
+        expect(body.user_id).toBeUndefined();
+        expect(body.task_title).toBeUndefined();
+        expect(body.project_name).toBeUndefined();
+        expect(JSON.stringify(body)).not.toContain('Offline sync');
+        expect(JSON.stringify(body)).not.toContain('Mobile App');
+    });
+
+    it('never sends a duration for the backend to trust', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session());
+
+        expect(lastBody().duration_seconds).toBeUndefined();
+        expect(lastBody().accumulated_ms).toBeUndefined();
+    });
+
+    it('encodes the slug into the path', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session({ organizationSlug: 'atlas labs' }));
+
+        expect(fetchMock.mock.calls[0][0]).toContain('/api/organizations/atlas%20labs/tracking');
+    });
+
+    it('reports session_expired on 401', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+    });
+
+    it('resolves rather than throwing when the request fails', async () => {
+        fetchMock.mockRejectedValue(new Error('offline'));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+    });
+
+    it('reports a stopped session with its end timestamp', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession(
+            'token-123',
+            session({
+                status: 'stopped',
+                endedAt: '2026-09-04T14:05:00.000Z'
+            })
+        );
+
+        expect(lastBody().status).toBe('stopped');
+        expect(lastBody().ended_at).toBe('2026-09-04T14:05:00.000Z');
+    });
+});
