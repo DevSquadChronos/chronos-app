@@ -1,12 +1,11 @@
-import type {
-    BackendMember,
-    BackendTokenResponse,
-    Session,
-    SessionSummary,
-    SignInMethod
-} from '../types/models';
+import type { BackendMember, BackendTokenResponse, Session } from '../types/models';
 import type { BackendResult, Outcome } from '../types/global';
-import type { AuthError } from '../constants/auth-error';
+import {
+    AUTH_ERROR_CODE,
+    type AuthError,
+    type SessionSummary,
+    type SignInMethod
+} from '../../contracts/auth';
 import { HTTP_STATUS } from '../constants/http-status';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
@@ -86,18 +85,18 @@ export async function signInWithPassword(
         case 'success':
             return { ok: true, value: toSession(result.data, 'password') };
         case 'network-error':
-            return { ok: false, error: { code: 'network_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
             if (result.status === HTTP_STATUS.FORBIDDEN) {
-                return { ok: false, error: { code: 'email_not_verified' } };
+                return { ok: false, error: { code: AUTH_ERROR_CODE.EMAIL_NOT_VERIFIED } };
             }
             if (
                 result.status === HTTP_STATUS.UNAUTHORIZED ||
                 result.status === HTTP_STATUS.UNPROCESSABLE_ENTITY
             ) {
-                return { ok: false, error: { code: 'invalid_credentials' } };
+                return { ok: false, error: { code: AUTH_ERROR_CODE.INVALID_CREDENTIALS } };
             }
-            return { ok: false, error: { code: 'unknown_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
     }
 }
 
@@ -111,9 +110,9 @@ export async function exchangeGoogleCode(code: string): Promise<Outcome<Session,
         case 'success':
             return { ok: true, value: toSession(result.data, 'google') };
         case 'network-error':
-            return { ok: false, error: { code: 'network_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
-            return { ok: false, error: { code: 'unknown_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
     }
 }
 
@@ -127,12 +126,12 @@ export async function validateSession(token: string): Promise<Outcome<BackendMem
         case 'success':
             return { ok: true, value: result.data.member };
         case 'network-error':
-            return { ok: false, error: { code: 'network_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
             if (result.status === HTTP_STATUS.UNAUTHORIZED) {
-                return { ok: false, error: { code: 'session_expired' } };
+                return { ok: false, error: { code: AUTH_ERROR_CODE.SESSION_EXPIRED } };
             }
-            return { ok: false, error: { code: 'unknown_error' } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
     }
 }
 

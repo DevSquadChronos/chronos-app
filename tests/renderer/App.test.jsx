@@ -23,7 +23,7 @@ describe('App', () => {
                 list: vi.fn().mockResolvedValue({ ok: true, organizations: [] })
             },
             tasks: {
-                listAssigned: vi.fn().mockResolvedValue({ ok: true, tasks: [] })
+                list: vi.fn().mockResolvedValue({ ok: true, tasks: [] })
             },
             tracking: {
                 getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),

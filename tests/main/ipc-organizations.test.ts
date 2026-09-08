@@ -12,7 +12,7 @@ vi.mock('../../src/main/services/storage', () => ({
 
 vi.mock('../../src/main/services/workspace', () => ({
     listOrganizations: (...args: unknown[]) => listOrganizations(...args),
-    listAssignedTasks: vi.fn()
+    listOrganizationTasks: vi.fn()
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;

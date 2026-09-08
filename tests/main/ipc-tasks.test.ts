@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
-const listAssignedTasks = vi.fn();
+const listOrganizationTasks = vi.fn();
 
 vi.mock('../../src/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -12,7 +12,7 @@ vi.mock('../../src/main/services/storage', () => ({
 
 vi.mock('../../src/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
-    listAssignedTasks: (...args: unknown[]) => listAssignedTasks(...args)
+    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -41,14 +41,14 @@ describe('tasks IPC', () => {
         vi.resetModules();
         readSession.mockReset();
         clearSession.mockReset();
-        listAssignedTasks.mockReset();
+        listOrganizationTasks.mockReset();
         readSession.mockReturnValue({ token: 'token-123' });
     });
 
-    it('registers the tasks:list-assigned channel', async () => {
+    it('registers the tasks:list channel', async () => {
         const handlers = await register(createWindow());
 
-        expect(handlers['tasks:list-assigned']).toBeTypeOf('function');
+        expect(handlers['tasks:list']).toBeTypeOf('function');
     });
 
     it.each([
@@ -63,65 +63,53 @@ describe('tasks IPC', () => {
         ['an over-long slug', { organizationSlug: 'a'.repeat(65) }]
     ])('rejects %s without calling the backend', async (_label, payload) => {
         const handlers = await register(createWindow());
-        const result = await handlers['tasks:list-assigned']({}, payload);
+        const result = await handlers['tasks:list']({}, payload);
 
         expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
-        expect(listAssignedTasks).not.toHaveBeenCalled();
+        expect(listOrganizationTasks).not.toHaveBeenCalled();
     });
 
     it('returns session_expired without calling the backend when no session is stored', async () => {
         readSession.mockReturnValue(null);
 
         const handlers = await register(createWindow());
-        const result = await handlers['tasks:list-assigned'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
+        const result = await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
 
         expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
-        expect(listAssignedTasks).not.toHaveBeenCalled();
+        expect(listOrganizationTasks).not.toHaveBeenCalled();
     });
 
     it('passes a valid slug and the stored token to the service', async () => {
-        listAssignedTasks.mockResolvedValue({
+        listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
         });
 
         const handlers = await register(createWindow());
-        const result = await handlers['tasks:list-assigned'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
+        const result = await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
 
-        expect(listAssignedTasks).toHaveBeenCalledWith('token-123', 'atlas-labs');
+        expect(listOrganizationTasks).toHaveBeenCalledWith('token-123', 'atlas-labs');
         expect(result).toEqual({
             ok: true,
             tasks: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
         });
     });
 
-    it('treats an empty assignment list as success', async () => {
-        listAssignedTasks.mockResolvedValue({ ok: true, value: [] });
+    it('treats an empty task list as success', async () => {
+        listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
 
         const handlers = await register(createWindow());
-        const result = await handlers['tasks:list-assigned'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
+        const result = await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
 
         expect(result).toEqual({ ok: true, tasks: [] });
     });
 
     it('clears the session and notifies the window when the backend rejects the token', async () => {
-        listAssignedTasks.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
 
         const win = createWindow();
         const handlers = await register(win);
-        const result = await handlers['tasks:list-assigned'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
+        const result = await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
 
         expect(clearSession).toHaveBeenCalledTimes(1);
         expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
@@ -131,11 +119,11 @@ describe('tasks IPC', () => {
     });
 
     it('passes a forbidden organization through without clearing the session', async () => {
-        listAssignedTasks.mockResolvedValue({ ok: false, error: { code: 'forbidden' } });
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'forbidden' } });
 
         const win = createWindow();
         const handlers = await register(win);
-        const result = await handlers['tasks:list-assigned']({}, { organizationSlug: 'other-org' });
+        const result = await handlers['tasks:list']({}, { organizationSlug: 'other-org' });
 
         expect(clearSession).not.toHaveBeenCalled();
         expect(win.webContents.send).not.toHaveBeenCalled();

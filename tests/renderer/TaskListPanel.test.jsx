@@ -2,22 +2,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TaskListPanel from '@/screens/TaskListPanel';
 
-const TASKS = [
-    { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
-    { id: 502, title: 'Push notifications', project: { id: 7, name: 'Mobile App' } },
-    { id: 503, title: 'Dark mode audit', project: { id: 9, name: 'Atlas Redesign' } }
-];
+const PROJECT = {
+    id: 7,
+    name: 'Mobile App',
+    tasks: [
+        { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
+        { id: 502, title: 'Push notifications', project: { id: 7, name: 'Mobile App' } },
+        { id: 504, title: 'Retry queue', project: { id: 7, name: 'Mobile App' } }
+    ]
+};
 
 function renderPanel(props = {}) {
     return render(
         <TaskListPanel
             status="ready"
-            tasks={TASKS}
-            search=""
-            onSearchChange={() => {}}
+            project={PROJECT}
+            tasks={PROJECT.tasks}
             selectedTaskId={null}
             onSelectTask={() => {}}
-            onRetry={() => {}}
             {...props}
         />
     );
@@ -26,34 +28,29 @@ function renderPanel(props = {}) {
 describe('TaskListPanel', () => {
     afterEach(cleanup);
 
-    it('groups tasks under their project', () => {
+    it('lists every task of the selected project, whoever it is assigned to', () => {
         renderPanel();
 
-        expect(screen.getByText('Mobile App')).toBeInTheDocument();
-        expect(screen.getByText('Atlas Redesign')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Push notifications' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
     });
 
-    it('shows only the tasks it was given', () => {
+    it('heads the list with the project name and its task count', () => {
         renderPanel();
 
-        expect(
-            screen.queryByRole('button', { name: 'Someone elses task' })
-        ).not.toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /sync|notifications|audit/i })).toHaveLength(
-            3
-        );
+        expect(screen.getByRole('heading', { name: 'Mobile App' })).toBeInTheDocument();
+        expect(screen.getByText('3 tasks')).toBeInTheDocument();
     });
 
     it('reports the picked task and marks it selected', () => {
         const onSelectTask = vi.fn();
-        renderPanel({ onSelectTask, selectedTaskId: 503 });
+        renderPanel({ onSelectTask, selectedTaskId: 502 });
 
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
 
         expect(onSelectTask).toHaveBeenCalledWith(501);
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: 'Push notifications' })).toHaveAttribute(
             'aria-pressed',
             'true'
         );
@@ -63,95 +60,84 @@ describe('TaskListPanel', () => {
         );
     });
 
-    it('filters by task title', () => {
-        renderPanel({ search: 'offline' });
+    it('shows only the tasks it was given', () => {
+        renderPanel({ tasks: [PROJECT.tasks[2]] });
 
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
-        expect(screen.queryByText('Atlas Redesign')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        expect(screen.getByText('1 task')).toBeInTheDocument();
     });
 
-    it('filters by project name, keeping the project heading', () => {
-        renderPanel({ search: 'atlas' });
+    it('asks for a project while none is selected', () => {
+        renderPanel({ project: null });
 
-        expect(screen.getByText('Atlas Redesign')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.queryByText('Mobile App')).not.toBeInTheDocument();
-    });
-
-    it('matches case-insensitively', () => {
-        renderPanel({ search: 'OFFLINE SYNC' });
-
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-    });
-
-    it('reports when nothing matches and offers to clear the search', () => {
-        const onSearchChange = vi.fn();
-        renderPanel({ search: 'nothing matches this', onSearchChange });
-
-        expect(screen.getByText(/no assigned task matches/i)).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
-
-        expect(onSearchChange).toHaveBeenCalledWith('');
-    });
-
-    it('restores the full list when the search is cleared', () => {
-        const { rerender } = renderPanel({ search: 'offline' });
-
-        rerender(
-            <TaskListPanel
-                status="ready"
-                tasks={TASKS}
-                search=""
-                onSearchChange={() => {}}
-                selectedTaskId={null}
-                onSelectTask={() => {}}
-                onRetry={() => {}}
-            />
-        );
-
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-    });
-
-    it('renders a loading state while the list is pending', () => {
-        renderPanel({ status: 'loading', tasks: [] });
-
-        expect(screen.getByText(/loading tasks/i)).toBeInTheDocument();
+        expect(screen.getByText(/select a project to see its tasks/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
-    it('directs the member to their Product Manager or Owner when nothing is assigned', () => {
-        renderPanel({ status: 'empty', tasks: [] });
+    it('stays quiet while the list is not ready', () => {
+        renderPanel({ status: 'loading', project: null });
 
-        const empty = screen.getByText(/no assigned tasks/i);
-
-        expect(empty).toBeInTheDocument();
-        expect(empty.textContent).toMatch(/product manager/i);
-        expect(empty.textContent).toMatch(/owner/i);
-        expect(screen.queryByText(/no assigned task matches/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/select a project/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
-    it('hides the search box when there is nothing to filter', () => {
-        renderPanel({ status: 'empty', tasks: [] });
+    describe('while a search is active', () => {
+        const MATCHES = [
+            PROJECT.tasks[2],
+            { id: 505, title: 'Retry backoff', project: { id: 9, name: 'Atlas Redesign' } }
+        ];
 
-        expect(screen.queryByPlaceholderText(/search projects & tasks/i)).not.toBeInTheDocument();
-    });
+        function renderSearch(props = {}) {
+            return renderPanel({
+                project: null,
+                tasks: MATCHES,
+                searchTerm: 'retry',
+                listedProjectIds: new Set([7]),
+                ...props
+            });
+        }
 
-    it('says access is gone and offers no retry when the organization is refused', () => {
-        renderPanel({ status: 'error', errorCode: 'forbidden', tasks: [] });
+        it('lists the matching tasks of every project under one heading', () => {
+            renderSearch();
 
-        expect(screen.getByText(/no longer have access to this organization/i)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
-    });
+            expect(screen.getByRole('heading', { name: /matching tasks/i })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /Retry queue/ })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /Retry backoff/ })).toBeInTheDocument();
+            expect(screen.getByText('2 tasks')).toBeInTheDocument();
+        });
 
-    it('renders an error state with a retry control', () => {
-        const onRetry = vi.fn();
-        renderPanel({ status: 'error', tasks: [], onRetry });
+        it('labels a task whose project is not listed on the left', () => {
+            renderSearch();
 
-        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+            expect(screen.getByRole('button', { name: /Retry backoff/ }).textContent).toContain(
+                'Atlas Redesign'
+            );
+        });
 
-        expect(onRetry).toHaveBeenCalledTimes(1);
+        it('leaves a task whose project is listed on the left unlabelled', () => {
+            renderSearch();
+
+            expect(screen.getByRole('button', { name: /Retry queue/ }).textContent).not.toContain(
+                'Mobile App'
+            );
+        });
+
+        it('reports the picked task from the results', () => {
+            const onSelectTask = vi.fn();
+            renderSearch({ onSelectTask });
+
+            fireEvent.click(screen.getByRole('button', { name: /Retry backoff/ }));
+
+            expect(onSelectTask).toHaveBeenCalledWith(505);
+        });
+
+        it('says no task matches when the results are empty', () => {
+            renderSearch({ tasks: [] });
+
+            expect(screen.getByText(/no task matches/i)).toBeInTheDocument();
+            expect(screen.getByText(/retry/)).toBeInTheDocument();
+            expect(screen.queryByText(/select a project/i)).not.toBeInTheDocument();
+        });
     });
 });
