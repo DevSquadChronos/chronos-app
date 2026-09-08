@@ -39,13 +39,14 @@ export function readSession(): Session | null {
     }
 }
 
-export function writeSession(session: Session): void {
+export function writeSession(session: Session): boolean {
     if (!safeStorage.isEncryptionAvailable()) {
-        return;
+        return false;
     }
 
     const encrypted = safeStorage.encryptString(JSON.stringify(session));
     writeFileSync(sessionFilePath(), encrypted);
+    return true;
 }
 
 export function clearSession(): void {

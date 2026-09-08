@@ -1,37 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-
-type SignInMethod = 'password' | 'google';
-
-interface SessionSummary {
-    signedIn: boolean;
-    email: string | null;
-    name: string | null;
-    avatar: string | null;
-    signInMethod: SignInMethod | null;
-}
-
-type AuthErrorCode =
-    | 'invalid_credentials'
-    | 'email_not_verified'
-    | 'google_no_account'
-    | 'google_cancelled'
-    | 'network_error'
-    | 'session_expired'
-    | 'unknown_error';
-
-interface AuthError {
-    code: AuthErrorCode;
-}
-
-type SignInResult = { ok: true; session: SessionSummary } | { ok: false; error: AuthError };
-
-type GetSessionResult =
-    ({ signedIn: true } & SessionSummary) | { signedIn: false; reason: 'session_expired' | null };
-
-interface SessionInvalidatedPayload {
-    reason: string;
-}
+import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
