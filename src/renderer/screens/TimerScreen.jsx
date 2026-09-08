@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
+import ProjectListPanel from '@/screens/ProjectListPanel';
 import TaskListPanel from '@/screens/TaskListPanel';
-import TaskDetailPanel from '@/screens/TaskDetailPanel';
+import {
+    filterProjectsByName,
+    filterTasksByTitle,
+    groupTasksByProject
+} from '@/screens/task-grouping';
 import { Card, CardContent } from '@/components/ui/card.tsx';
 
 export default function TimerScreen({ email }) {
@@ -13,6 +18,7 @@ export default function TimerScreen({ email }) {
     const [tasks, setTasks] = useState([]);
     const [tasksStatus, setTasksStatus] = useState('loading');
     const [tasksError, setTasksError] = useState(null);
+    const [selectedProjectId, setSelectedProjectId] = useState(null);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
@@ -47,7 +53,9 @@ export default function TimerScreen({ email }) {
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
 
     useEffect(() => {
+        setSelectedProjectId(null);
         setSelectedTaskId(null);
+        setSearch('');
     }, [activeOrganizationSlug]);
 
     useEffect(() => {
@@ -63,7 +71,7 @@ export default function TimerScreen({ email }) {
 
         setTasksStatus('loading');
 
-        window.api?.tasks.listAssigned(activeOrganizationSlug).then((result) => {
+        window.api?.tasks.list(activeOrganizationSlug).then((result) => {
             if (cancelled) return;
 
             if (!result?.ok) {
@@ -82,7 +90,30 @@ export default function TimerScreen({ email }) {
         };
     }, [activeOrganizationSlug, organizationsStatus, reloadToken]);
 
+    const searchTerm = search.trim();
+    const allProjects = groupTasksByProject(tasks);
+    const projects = filterProjectsByName(allProjects, searchTerm);
+    const listedProjectIds = new Set(projects.map((project) => project.id));
+    const activeProject = searchTerm
+        ? null
+        : (allProjects.find((project) => project.id === selectedProjectId) ?? null);
+    const visibleTasks = searchTerm
+        ? filterTasksByTitle(tasks, searchTerm)
+        : (activeProject?.tasks ?? []);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
+
+    function selectProject(projectId) {
+        setSelectedProjectId(projectId);
+        setSearch('');
+    }
+
+    function selectTask(taskId) {
+        const picked = tasks.find((task) => task.id === taskId);
+
+        setSelectedTaskId(taskId);
+
+        if (picked) setSelectedProjectId(picked.project.id);
+    }
 
     return (
         <>
@@ -104,17 +135,25 @@ export default function TimerScreen({ email }) {
             <div className="min-h-0 flex-1 p-4">
                 <Card className="h-full py-1">
                     <CardContent className="flex min-h-0 flex-1 p-1">
-                        <TaskListPanel
+                        <ProjectListPanel
                             status={tasksStatus}
                             errorCode={tasksError}
-                            tasks={tasks}
+                            projects={projects}
                             search={search}
                             onSearchChange={setSearch}
-                            selectedTaskId={selectedTaskId}
-                            onSelectTask={setSelectedTaskId}
+                            selectedProjectId={selectedProjectId}
+                            onSelectProject={selectProject}
                             onRetry={() => setReloadToken((token) => token + 1)}
                         />
-                        <TaskDetailPanel task={selectedTask} />
+                        <TaskListPanel
+                            status={tasksStatus}
+                            project={activeProject}
+                            tasks={visibleTasks}
+                            searchTerm={searchTerm}
+                            listedProjectIds={listedProjectIds}
+                            selectedTaskId={selectedTaskId}
+                            onSelectTask={selectTask}
+                        />
                     </CardContent>
                 </Card>
             </div>

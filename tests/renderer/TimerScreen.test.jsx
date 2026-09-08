@@ -4,7 +4,9 @@ import TimerScreen from '@/screens/TimerScreen';
 
 const TASKS = [
     { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
-    { id: 503, title: 'Dark mode audit', project: { id: 9, name: 'Atlas Redesign' } }
+    { id: 502, title: 'Retry queue', project: { id: 7, name: 'Mobile App' } },
+    { id: 503, title: 'Dark mode audit', project: { id: 9, name: 'Atlas Redesign' } },
+    { id: 504, title: 'Retry backoff', project: { id: 9, name: 'Atlas Redesign' } }
 ];
 
 const ORGANIZATIONS = [
@@ -18,7 +20,7 @@ function mockApi({ organizations = ORGANIZATIONS, tasks = [] } = {}) {
             list: vi.fn().mockResolvedValue({ ok: true, organizations })
         },
         tasks: {
-            listAssigned: vi.fn().mockResolvedValue({ ok: true, tasks })
+            list: vi.fn().mockResolvedValue({ ok: true, tasks })
         }
     };
 }
@@ -61,7 +63,7 @@ describe('TimerScreen organizations', () => {
     });
 });
 
-describe('TimerScreen start gate', () => {
+describe('TimerScreen project and task panels', () => {
     beforeEach(() => {
         mockApi({ tasks: TASKS });
     });
@@ -75,13 +77,46 @@ describe('TimerScreen start gate', () => {
         return screen.getByRole('button', { name: /start timer/i });
     }
 
+    async function pickProject(name) {
+        fireEvent.click(await screen.findByRole('button', { name: new RegExp(name) }));
+    }
+
+    it('lists the projects on the left and no task until one is picked', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        expect(await screen.findByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        expect(screen.getByText(/select a project to see its tasks/i)).toBeInTheDocument();
+    });
+
+    it('shows every task of the picked project on the right', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickProject('Mobile App');
+
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+    });
+
+    it('swaps the task list when another project is picked', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickProject('Mobile App');
+        await pickProject('Atlas Redesign');
+
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+    });
+
     it('keeps the start control unavailable until a task is picked', async () => {
         render(<TimerScreen email="member@example.com" />);
 
-        const task = await screen.findByRole('button', { name: 'Offline sync' });
+        await pickProject('Mobile App');
         expect(startButton()).toBeDisabled();
 
-        fireEvent.click(task);
+        fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
 
         expect(startButton()).toBeEnabled();
     });
@@ -89,10 +124,11 @@ describe('TimerScreen start gate', () => {
     it('replaces the selection when another task is picked', async () => {
         render(<TimerScreen email="member@example.com" />);
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Offline sync' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Dark mode audit' }));
+        await pickProject('Mobile App');
+        fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Retry queue' }));
 
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toHaveAttribute(
             'aria-pressed',
             'true'
         );
@@ -102,9 +138,127 @@ describe('TimerScreen start gate', () => {
         );
     });
 
+    it('shows the selected task and its project in the header', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickProject('Atlas Redesign');
+        fireEvent.click(screen.getByRole('button', { name: 'Dark mode audit' }));
+
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+    });
+
+    it('lists only the projects whose own name matches the search', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'mobile' } });
+
+        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Atlas Redesign/ })).not.toBeInTheDocument();
+    });
+
+    it('lists only the tasks whose own title matches the search', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'retry' } });
+
+        expect(screen.getByRole('button', { name: /Retry queue/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Offline sync/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Dark mode audit/ })).not.toBeInTheDocument();
+    });
+
+    it('lists no task of a project matched only by its name', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'mobile' } });
+
+        expect(screen.queryByRole('button', { name: /Offline sync/ })).not.toBeInTheDocument();
+        expect(screen.getByText(/no task matches/i)).toBeInTheDocument();
+    });
+
+    it('lists matching tasks across projects and labels them with their project', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'retry' } });
+
+        expect(screen.getByText(/no project matches/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Retry queue/ }).textContent).toContain(
+            'Mobile App'
+        );
+        expect(screen.getByRole('button', { name: /Retry backoff/ }).textContent).toContain(
+            'Atlas Redesign'
+        );
+    });
+
+    it('reports when no project matches and offers to clear the search', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'retry' } });
+
+        expect(screen.getByText(/no project matches/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
+
+        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+    });
+
+    it('picking a project from the results clears the search and opens that project', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'mobile' } });
+        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
+
+        expect(search).toHaveValue('');
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+    });
+
+    it('picking a task from the results opens its project once the search is cleared', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'dark mode' } });
+        fireEvent.click(screen.getByRole('button', { name: /Dark mode audit/ }));
+
+        expect(startButton()).toBeEnabled();
+
+        fireEvent.change(search, { target: { value: '' } });
+
+        expect(screen.getByRole('heading', { name: 'Atlas Redesign' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+    });
+
+    it('restores the full list when the search is cleared', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'retry' } });
+        fireEvent.change(search, { target: { value: '' } });
+
+        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+    });
+
     it('keeps the start control unavailable when the task list fails to load', async () => {
         mockApi();
-        window.api.tasks.listAssigned = vi
+        window.api.tasks.list = vi
             .fn()
             .mockResolvedValue({ ok: false, error: { code: 'network_error' } });
 
@@ -114,30 +268,31 @@ describe('TimerScreen start gate', () => {
         expect(startButton()).toBeDisabled();
     });
 
-    it('keeps the start control unavailable when the member has no assigned tasks', async () => {
+    it('keeps the start control unavailable when the member is on no project', async () => {
         mockApi({ tasks: [] });
 
         render(<TimerScreen email="member@example.com" />);
 
-        expect(await screen.findByText(/no assigned tasks/i)).toBeInTheDocument();
+        expect(await screen.findByText(/not on any project with tasks/i)).toBeInTheDocument();
         expect(startButton()).toBeDisabled();
     });
 
     it('fetches tasks for the active organization and clears the selection on switch', async () => {
         render(<TimerScreen email="member@example.com" />);
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Offline sync' }));
+        await pickProject('Mobile App');
+        fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
         expect(startButton()).toBeEnabled();
 
-        expect(window.api.tasks.listAssigned).toHaveBeenCalledWith('counting-works');
+        expect(window.api.tasks.list).toHaveBeenCalledWith('counting-works');
 
         fireEvent.keyDown(screen.getByRole('button', { name: /CountingWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
 
-        expect(await screen.findByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(window.api.tasks.listAssigned).toHaveBeenCalledWith('atlas-labs');
+        expect(await screen.findByText(/select a project to see its tasks/i)).toBeInTheDocument();
+        expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs');
         expect(startButton()).toBeDisabled();
     });
 });
