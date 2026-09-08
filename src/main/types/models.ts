@@ -48,3 +48,49 @@ export interface AssignedTask {
     title: string;
     project: AssignedTaskProject;
 }
+
+export type TrackingStatus = 'running' | 'paused';
+
+export type TrackingSessionStatus = TrackingStatus | 'stopped';
+
+export type TrackingSyncState = 'synced' | 'pending' | 'failed';
+
+export interface RunningPeriod {
+    startedAt: string;
+    endedAt: string | null;
+}
+
+export interface TrackingSession {
+    clientSessionId: string;
+    memberId: string;
+    organizationSlug: string;
+    taskId: number;
+    taskTitle: string;
+    projectName: string;
+    status: TrackingSessionStatus;
+    startedAt: string;
+    endedAt: string | null;
+    accumulatedMs: number;
+    runningSince: number | null;
+    runningSinceMono: number | null;
+    periods: RunningPeriod[];
+    syncState: TrackingSyncState;
+}
+
+export interface TrackingSnapshot {
+    sessionId: string;
+    organizationSlug: string;
+    task: { id: number; title: string; projectName: string };
+    status: TrackingStatus;
+    startedAt: string;
+    accumulatedMs: number;
+    runningSince: number | null;
+    syncState: TrackingSyncState;
+}
+
+export interface StartTrackingInput {
+    organizationSlug: string;
+    taskId: number;
+    taskTitle: string;
+    projectName: string;
+}
