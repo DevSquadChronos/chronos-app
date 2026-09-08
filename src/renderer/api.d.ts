@@ -59,17 +59,17 @@ export interface OrganizationsApi {
     list: () => Promise<ListOrganizationsResult>;
 }
 
-export interface AssignedTask {
+export interface WorkspaceTask {
     id: number;
     title: string;
     project: { id: number; name: string };
 }
 
-export type ListAssignedTasksResult =
-    { ok: true; tasks: AssignedTask[] } | { ok: false; error: TasksError };
+export type ListTasksResult =
+    { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
 
 export interface TasksApi {
-    listAssigned: (organizationSlug: string) => Promise<ListAssignedTasksResult>;
+    list: (organizationSlug: string) => Promise<ListTasksResult>;
 }
 
 export interface TrackingApi {
