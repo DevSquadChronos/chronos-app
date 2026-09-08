@@ -17,8 +17,8 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     async function beginSignOut() {
         if (pending) return;
 
-        const activeEntry = await window.api?.tracking?.getActiveEntry?.();
-        setHasActiveEntry(Boolean(activeEntry));
+        const result = await window.api?.tracking.getState();
+        setHasActiveEntry(Boolean(result?.ok && result.tracking));
         setOpen(true);
     }
 
@@ -28,7 +28,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
 
         try {
             if (hasActiveEntry) {
-                await window.api?.tracking?.stopActiveEntry?.();
+                await window.api?.tracking.stop();
             }
             await window.api?.auth.signOut({ force: hasActiveEntry });
             setOpen(false);

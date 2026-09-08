@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useState } from 'react';
+
+function elapsedFrom(snapshot) {
+    if (!snapshot) return 0;
+
+    const open = snapshot.runningSince ? Date.now() - snapshot.runningSince : 0;
+
+    return snapshot.accumulatedMs + Math.max(0, open);
+}
+
+export default function useTracking() {
+    const [tracking, setTracking] = useState(null);
+    const [error, setError] = useState(null);
+    const [, setTick] = useState(0);
+
+    const apply = useCallback((snapshot) => {
+        setTracking(snapshot);
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        window.api?.tracking.getState().then((result) => {
+            if (cancelled || !result?.ok) return;
+            apply(result.tracking);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [apply]);
+
+    useEffect(() => {
+        const unsubscribe = window.api?.tracking.onStateChanged((snapshot) => apply(snapshot));
+
+        return () => unsubscribe?.();
+    }, [apply]);
+
+    useEffect(() => {
+        if (tracking?.status !== 'running') return undefined;
+
+        const id = setInterval(() => setTick((value) => value + 1), 1000);
+
+        return () => clearInterval(id);
+    }, [tracking]);
+
+    const run = useCallback(
+        async (command) => {
+            const result = await command();
+
+            if (!result?.ok) {
+                setError(result?.error?.code ?? 'unknown_error');
+                return result;
+            }
+
+            setError(null);
+            apply(result.tracking);
+
+            return result;
+        },
+        [apply]
+    );
+
+    return {
+        tracking,
+        elapsedMs: elapsedFrom(tracking),
+        error,
+        start: useCallback((input) => run(() => window.api.tracking.start(input)), [run]),
+        pause: useCallback(() => run(() => window.api.tracking.pause()), [run]),
+        resume: useCallback(() => run(() => window.api.tracking.resume()), [run]),
+        stop: useCallback(() => run(() => window.api.tracking.stop()), [run])
+    };
+}

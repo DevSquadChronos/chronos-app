@@ -3,6 +3,7 @@ import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import TaskListPanel from '@/screens/TaskListPanel';
 import TaskDetailPanel from '@/screens/TaskDetailPanel';
+import useTracking from '@/hooks/use-tracking';
 import { Card, CardContent } from '@/components/ui/card.tsx';
 
 export default function TimerScreen({ email }) {
@@ -16,6 +17,8 @@ export default function TimerScreen({ email }) {
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+
+    const { tracking, elapsedMs, error: trackingError, start, pause, resume, stop } = useTracking();
 
     useEffect(() => {
         let cancelled = false;
@@ -84,10 +87,36 @@ export default function TimerScreen({ email }) {
 
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
 
+    async function handleStart() {
+        if (!selectedTask || !activeOrganizationSlug) return;
+
+        await start({
+            organizationSlug: activeOrganizationSlug,
+            taskId: selectedTask.id,
+            taskTitle: selectedTask.title,
+            projectName: selectedTask.project.name
+        });
+    }
+
+    async function handleStop() {
+        const result = await stop();
+
+        if (result?.ok) setSelectedTaskId(null);
+    }
+
     return (
         <>
             <div className="bg-card">
-                <TopBar selectedTask={selectedTask} />
+                <TopBar
+                    selectedTask={selectedTask}
+                    tracking={tracking}
+                    elapsedMs={elapsedMs}
+                    error={trackingError}
+                    onStart={handleStart}
+                    onPause={pause}
+                    onResume={resume}
+                    onStop={handleStop}
+                />
                 <WorkspaceBar
                     organizations={organizations}
                     activeOrganizationId={activeOrganizationId}
