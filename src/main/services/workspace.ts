@@ -1,4 +1,4 @@
-import type { AssignedTask, OrganizationSummary } from '../types/models';
+import type { WorkspaceTask, OrganizationSummary } from '../types/models';
 import type { Outcome } from '../types/global';
 import type { TasksError, TasksErrorCode } from '../constants/tasks-error';
 import { HTTP_STATUS } from '../constants/http-status';
@@ -34,7 +34,7 @@ function toOrganizationSummary(value: unknown): OrganizationSummary | null {
     };
 }
 
-function toAssignedTask(value: unknown): AssignedTask | null {
+function toWorkspaceTask(value: unknown): WorkspaceTask | null {
     if (!value || typeof value !== 'object') return null;
 
     const candidate = value as Record<string, unknown>;
@@ -95,16 +95,16 @@ export async function listOrganizations(
     }
 }
 
-export async function listAssignedTasks(
+export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
-): Promise<Outcome<AssignedTask[], TasksError>> {
-    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks/assigned`;
+): Promise<Outcome<WorkspaceTask[], TasksError>> {
+    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks`;
     const result = await backendFetch<{ tasks: unknown }>(path, { method: 'GET', token });
 
     switch (result.kind) {
         case 'success':
-            return { ok: true, value: toValidList(result.data.tasks, toAssignedTask) };
+            return { ok: true, value: toValidList(result.data.tasks, toWorkspaceTask) };
         case 'network-error':
             return { ok: false, error: { code: 'network_error' } };
         case 'http-error':

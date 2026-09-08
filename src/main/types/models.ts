@@ -38,13 +38,13 @@ export interface OrganizationSummary {
     isCurrent: boolean;
 }
 
-export interface AssignedTaskProject {
+export interface WorkspaceTaskProject {
     id: number;
     name: string;
 }
 
-export interface AssignedTask {
+export interface WorkspaceTask {
     id: number;
     title: string;
-    project: AssignedTaskProject;
+    project: WorkspaceTaskProject;
 }
