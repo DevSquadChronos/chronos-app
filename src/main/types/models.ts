@@ -1,4 +1,4 @@
-export type SignInMethod = 'password' | 'google';
+import type { SignInMethod } from '../../contracts/auth';
 
 export interface Session {
     token: string;
@@ -8,14 +8,6 @@ export interface Session {
     avatar: string | null;
     signInMethod: SignInMethod;
     createdAt: string;
-}
-
-export interface SessionSummary {
-    signedIn: boolean;
-    email: string | null;
-    name: string | null;
-    avatar: string | null;
-    signInMethod: SignInMethod | null;
 }
 
 export interface BackendMember {
