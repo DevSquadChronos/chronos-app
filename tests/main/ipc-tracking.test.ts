@@ -6,7 +6,6 @@ const startSession = vi.fn();
 const pauseSession = vi.fn();
 const resumeSession = vi.fn();
 const abandonSession = vi.fn();
-const discardSession = vi.fn();
 const getSession = vi.fn();
 const setSyncState = vi.fn();
 const upsertTrackingSession = vi.fn();
@@ -32,7 +31,6 @@ vi.mock('../../src/main/services/tracking', async () => {
         pauseSession: (...args: unknown[]) => pauseSession(...args),
         resumeSession: (...args: unknown[]) => resumeSession(...args),
         abandonSession: (...args: unknown[]) => abandonSession(...args),
-        discardSession: (...args: unknown[]) => discardSession(...args),
         getSession: (...args: unknown[]) => getSession(...args),
         setSyncState: (...args: unknown[]) => setSyncState(...args)
     };
@@ -97,7 +95,6 @@ describe('tracking IPC', () => {
         pauseSession.mockReset();
         resumeSession.mockReset();
         abandonSession.mockReset();
-        discardSession.mockReset();
         getSession.mockReset();
         setSyncState.mockReset();
         upsertTrackingSession.mockReset();
@@ -115,7 +112,6 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:start']).toBeTypeOf('function');
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
-        expect(handlers['tracking:discard']).toBeTypeOf('function');
     });
 
     it('reports no open session at rest without touching the network', async () => {
@@ -281,21 +277,7 @@ describe('tracking IPC', () => {
 
         expect(setSyncState).toHaveBeenCalledWith(expect.any(String), 'rejected');
         expect(clearSession).not.toHaveBeenCalled();
-        expect(discardSession).not.toHaveBeenCalled();
-    });
-
-    it('drops the session and its checkpoint when the renderer discards it', async () => {
-        const win = createWindow();
-        const handlers = await register(win);
-        const result = (await handlers['tracking:discard']({})) as {
-            ok: boolean;
-            tracking: unknown;
-        };
-
-        expect(result).toEqual({ ok: true, tracking: null });
-        expect(discardSession).toHaveBeenCalledTimes(1);
         expect(abandonSession).not.toHaveBeenCalled();
-        expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
     });
 
     it('pushes a failed sync state to the renderer without disturbing the session', async () => {

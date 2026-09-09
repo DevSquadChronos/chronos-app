@@ -67,7 +67,6 @@ export default function useTracking() {
         elapsedMs: elapsedFrom(tracking),
         error,
         start: useCallback((input) => run(() => window.api.tracking.start(input)), [run]),
-        discard: useCallback(() => run(() => window.api.tracking.discard()), [run]),
         pause: useCallback(() => run(() => window.api.tracking.pause()), [run]),
         resume: useCallback(() => run(() => window.api.tracking.resume()), [run])
     };

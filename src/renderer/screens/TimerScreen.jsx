@@ -26,15 +26,7 @@ export default function TimerScreen({ email }) {
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
 
-    const {
-        tracking,
-        elapsedMs,
-        error: trackingError,
-        start,
-        pause,
-        resume,
-        discard
-    } = useTracking();
+    const { tracking, elapsedMs, error: trackingError, start, pause, resume } = useTracking();
 
     useEffect(() => {
         let cancelled = false;
@@ -152,7 +144,6 @@ export default function TimerScreen({ email }) {
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}
-                    onDiscard={discard}
                 />
                 <WorkspaceBar
                     organizations={organizations}
