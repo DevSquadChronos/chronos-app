@@ -1,7 +1,6 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { listOrganizationTasks } from '../services/workspace';
-import { clearSession, readSession } from '../services/storage';
-import { emitSessionInvalidated } from './session-events';
+import { withSession } from './with-session';
 import { TASKS_ERROR_CODE, type ListTasksResult } from '../../contracts/organizations';
 
 const SLUG_SHAPE = /^[a-z0-9][a-z0-9-]*$/;
@@ -24,23 +23,9 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
-        const session = readSession();
+        const slug = raw.organizationSlug;
+        const result = await withSession(getWindow, (token) => listOrganizationTasks(token, slug));
 
-        if (!session) {
-            return { ok: false, error: { code: TASKS_ERROR_CODE.SESSION_EXPIRED } };
-        }
-
-        const result = await listOrganizationTasks(session.token, raw.organizationSlug);
-
-        if (!result.ok) {
-            if (result.error.code === TASKS_ERROR_CODE.SESSION_EXPIRED) {
-                clearSession();
-                emitSessionInvalidated(getWindow());
-            }
-
-            return { ok: false, error: result.error };
-        }
-
-        return { ok: true, tasks: result.value };
+        return result.ok ? { ok: true, tasks: result.value } : { ok: false, error: result.error };
     });
 }

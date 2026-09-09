@@ -7,7 +7,7 @@ import {
 } from '../../contracts/organizations';
 import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
-import { backendFetch } from './auth';
+import { api } from './api';
 
 function isNonEmptyString(value: unknown): value is string {
     return typeof value === 'string' && value.length > 0;
@@ -84,10 +84,7 @@ function httpErrorCode(status: number): TasksErrorCode {
 export async function listOrganizations(
     token: string
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
-    const result = await backendFetch<{ organizations: unknown }>('/api/organizations', {
-        method: 'GET',
-        token
-    });
+    const result = await api.get<{ organizations: unknown }>('/api/organizations', { token });
 
     switch (result.kind) {
         case 'success':
@@ -107,7 +104,7 @@ export async function listOrganizationTasks(
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
     const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks`;
-    const result = await backendFetch<{ tasks: unknown }>(path, { method: 'GET', token });
+    const result = await api.get<{ tasks: unknown }>(path, { token });
 
     switch (result.kind) {
         case 'success':
