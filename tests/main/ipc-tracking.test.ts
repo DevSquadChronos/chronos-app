@@ -5,7 +5,6 @@ const clearSession = vi.fn();
 const startSession = vi.fn();
 const pauseSession = vi.fn();
 const resumeSession = vi.fn();
-const stopSession = vi.fn();
 const abandonSession = vi.fn();
 const getSession = vi.fn();
 const setSyncState = vi.fn();
@@ -31,7 +30,6 @@ vi.mock('../../src/main/services/tracking', async () => {
         startSession: (...args: unknown[]) => startSession(...args),
         pauseSession: (...args: unknown[]) => pauseSession(...args),
         resumeSession: (...args: unknown[]) => resumeSession(...args),
-        stopSession: (...args: unknown[]) => stopSession(...args),
         abandonSession: (...args: unknown[]) => abandonSession(...args),
         getSession: (...args: unknown[]) => getSession(...args),
         setSyncState: (...args: unknown[]) => setSyncState(...args)
@@ -96,7 +94,6 @@ describe('tracking IPC', () => {
         startSession.mockReset();
         pauseSession.mockReset();
         resumeSession.mockReset();
-        stopSession.mockReset();
         abandonSession.mockReset();
         getSession.mockReset();
         setSyncState.mockReset();
@@ -115,7 +112,6 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:start']).toBeTypeOf('function');
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
-        expect(handlers['tracking:stop']).toBeTypeOf('function');
     });
 
     it('reports no open session at rest without touching the network', async () => {
@@ -203,12 +199,10 @@ describe('tracking IPC', () => {
 
     it.each([
         ['tracking:pause', 'not_tracking'],
-        ['tracking:resume', 'not_tracking'],
-        ['tracking:stop', 'not_tracking']
+        ['tracking:resume', 'not_tracking']
     ])('passes the %s rejection through untouched', async (channel, code) => {
         pauseSession.mockReturnValue({ ok: false, error: { code } });
         resumeSession.mockReturnValue({ ok: false, error: { code } });
-        stopSession.mockReturnValue({ ok: false, error: { code } });
 
         const win = createWindow();
         const handlers = await register(win);
@@ -219,16 +213,10 @@ describe('tracking IPC', () => {
         expect(win.webContents.send).not.toHaveBeenCalled();
     });
 
-    it('answers stop with no open session', async () => {
-        stopSession.mockReturnValue({
-            ok: true,
-            value: trackingSession({ status: 'stopped', runningSince: null })
-        });
-
+    it('exposes no channel able to end a session', async () => {
         const handlers = await register(createWindow());
-        const result = await handlers['tracking:stop']({});
 
-        expect(result).toEqual({ ok: true, tracking: null });
+        expect(handlers['tracking:stop']).toBeUndefined();
     });
 
     it('does not wait for the backend before answering a command', async () => {
@@ -255,10 +243,6 @@ describe('tracking IPC', () => {
     it('clears the session and notifies the window when the backend rejects the token', async () => {
         startSession.mockReturnValue({ ok: true, value: trackingSession() });
         getSession.mockReturnValue(trackingSession());
-        stopSession.mockReturnValue({
-            ok: true,
-            value: trackingSession({ status: 'stopped', runningSince: null })
-        });
         upsertTrackingSession.mockResolvedValue({
             ok: false,
             error: { code: 'session_expired' }
@@ -273,7 +257,6 @@ describe('tracking IPC', () => {
             reason: 'session_expired'
         });
         expect(abandonSession).toHaveBeenCalledTimes(1);
-        expect(stopSession).not.toHaveBeenCalled();
     });
 
     it('pushes a failed sync state to the renderer without disturbing the session', async () => {

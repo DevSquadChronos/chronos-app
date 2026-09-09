@@ -21,7 +21,6 @@ function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
         projectName: 'Mobile App',
         status: 'paused',
         startedAt: '2026-09-04T13:00:00.000Z',
-        endedAt: null,
         accumulatedMs: 3_000_000,
         runningSince: null,
         runningSinceMono: null,
@@ -70,7 +69,6 @@ describe('tracking api', () => {
             client_session_id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
             task_id: 501,
             started_at: '2026-09-04T13:00:00.000Z',
-            ended_at: null,
             status: 'paused',
             periods: [
                 { started_at: '2026-09-04T13:00:00.000Z', ended_at: '2026-09-04T13:25:00.000Z' },
@@ -128,18 +126,32 @@ describe('tracking api', () => {
         });
     });
 
-    it('reports a stopped session with its end timestamp', async () => {
+    it('never sends an end timestamp for the session itself', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
+
+        await upsertTrackingSession('token-123', session());
+
+        expect(lastBody()).not.toHaveProperty('ended_at');
+    });
+
+    it('reports a running session with its last period still open', async () => {
         fetchMock.mockResolvedValue(jsonResponse({ session: {} }));
 
         await upsertTrackingSession(
             'token-123',
             session({
-                status: 'stopped',
-                endedAt: '2026-09-04T14:05:00.000Z'
+                status: 'running',
+                periods: [
+                    { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:25:00.000Z' },
+                    { startedAt: '2026-09-04T13:40:00.000Z', endedAt: null }
+                ]
             })
         );
 
-        expect(lastBody().status).toBe('stopped');
-        expect(lastBody().ended_at).toBe('2026-09-04T14:05:00.000Z');
+        expect(lastBody().status).toBe('running');
+        expect(lastBody().periods).toEqual([
+            { started_at: '2026-09-04T13:00:00.000Z', ended_at: '2026-09-04T13:25:00.000Z' },
+            { started_at: '2026-09-04T13:40:00.000Z', ended_at: null }
+        ]);
     });
 });

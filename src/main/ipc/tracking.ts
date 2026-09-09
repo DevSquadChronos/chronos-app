@@ -7,7 +7,6 @@ import {
     resumeSession,
     setSyncState,
     startSession,
-    stopSession,
     toSnapshot
 } from '../services/tracking';
 import { upsertTrackingSession } from '../services/tracking-api';
@@ -142,10 +141,6 @@ export function registerTrackingHandlers(
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResponse> => {
         return runTransition(resumeSession, getWindow);
-    });
-
-    ipc.handle('tracking:stop', async (): Promise<TrackingResponse> => {
-        return runTransition(stopSession, getWindow);
     });
 }
 

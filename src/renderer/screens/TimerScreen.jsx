@@ -24,7 +24,7 @@ export default function TimerScreen({ email }) {
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
 
-    const { tracking, elapsedMs, error: trackingError, start, pause, resume, stop } = useTracking();
+    const { tracking, elapsedMs, error: trackingError, start, pause, resume } = useTracking();
 
     useEffect(() => {
         let cancelled = false;
@@ -129,12 +129,6 @@ export default function TimerScreen({ email }) {
         });
     }
 
-    async function handleStop() {
-        const result = await stop();
-
-        if (result?.ok) setSelectedTaskId(null);
-    }
-
     return (
         <>
             <div className="bg-card">
@@ -146,7 +140,6 @@ export default function TimerScreen({ email }) {
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}
-                    onStop={handleStop}
                 />
                 <WorkspaceBar
                     organizations={organizations}

@@ -170,7 +170,6 @@ export function restoreSession(memberId: string): TrackingSession | null {
         ...parsed,
         periods: parsed.periods.map((period) => ({ ...period })),
         status: 'paused',
-        endedAt: null,
         runningSince: null,
         runningSinceMono: null,
         syncState: 'pending'
@@ -184,7 +183,7 @@ export function getSession(): TrackingSession | null {
 }
 
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
-    if (!value || value.status === 'stopped') return null;
+    if (!value) return null;
 
     return {
         sessionId: value.clientSessionId,
@@ -246,7 +245,6 @@ export function startSession(
         projectName: input.projectName,
         status: 'running',
         startedAt,
-        endedAt: null,
         accumulatedMs: 0,
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
@@ -290,28 +288,6 @@ export function resumeSession(): Outcome<TrackingSession, TrackingError> {
     startCheckpointTimer();
 
     return { ok: true, value: session };
-}
-
-export function stopSession(): Outcome<TrackingSession, TrackingError> {
-    if (!session) return failure('not_tracking');
-
-    const endedAt = new Date().toISOString();
-
-    if (session.status === 'running') {
-        closeOpenPeriod(session, endedAt);
-    }
-
-    session.status = 'stopped';
-    session.endedAt = endedAt;
-    session.syncState = 'pending';
-
-    const finished = session;
-    session = null;
-
-    stopCheckpointTimer();
-    clearCheckpoint();
-
-    return { ok: true, value: finished };
 }
 
 export function abandonSession(): TrackingSession | null {

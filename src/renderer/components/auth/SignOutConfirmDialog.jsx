@@ -13,12 +13,16 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [hasActiveEntry, setHasActiveEntry] = useState(false);
+    const [isRunning, setIsRunning] = useState(false);
 
     async function beginSignOut() {
         if (pending) return;
 
         const result = await window.api?.tracking.getState();
-        setHasActiveEntry(Boolean(result?.ok && result.tracking));
+        const tracking = result?.ok ? result.tracking : null;
+
+        setHasActiveEntry(Boolean(tracking));
+        setIsRunning(tracking?.status === 'running');
         setOpen(true);
     }
 
@@ -27,8 +31,8 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
         setPending(true);
 
         try {
-            if (hasActiveEntry) {
-                await window.api?.tracking.stop();
+            if (isRunning) {
+                await window.api?.tracking.pause();
             }
             await window.api?.auth.signOut({ force: hasActiveEntry });
             setOpen(false);
@@ -52,12 +56,14 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            {hasActiveEntry ? 'Stop tracking and sign out?' : 'Sign out?'}
+                            {isRunning ? 'Pause tracking and sign out?' : 'Sign out?'}
                         </DialogTitle>
                         <DialogDescription>
-                            {hasActiveEntry
-                                ? "You have an active time entry. Signing out will stop it first. This can't be undone."
-                                : "You'll need to sign in again to continue tracking time."}
+                            {isRunning
+                                ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                : hasActiveEntry
+                                  ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
+                                  : "You'll need to sign in again to continue tracking time."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -68,8 +74,8 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                         <Button variant="destructive" disabled={pending} onClick={confirmSignOut}>
                             {pending
                                 ? 'Signing out…'
-                                : hasActiveEntry
-                                  ? 'Stop tracking and sign out'
+                                : isRunning
+                                  ? 'Pause tracking and sign out'
                                   : 'Sign out'}
                         </Button>
                     </DialogFooter>

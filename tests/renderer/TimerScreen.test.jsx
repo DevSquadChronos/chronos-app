@@ -44,7 +44,6 @@ function mockApi({ organizations = ORGANIZATIONS, tasks = [], tracking = null } 
                 tracking: trackingSnapshot({ status: 'paused' })
             }),
             resume: vi.fn().mockResolvedValue({ ok: true, tracking: trackingSnapshot() }),
-            stop: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onStateChanged: vi.fn().mockReturnValue(() => {})
         }
     };
@@ -351,19 +350,15 @@ describe('TimerScreen tracking', () => {
         });
     });
 
-    it('clears the picked task when the session stops, re-arming the gate', async () => {
+    it('offers no way to end the session once it is open', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
-        fireEvent.click(await screen.findByRole('button', { name: /stop timer/i }));
+        await screen.findByRole('button', { name: /pause timer/i });
 
-        expect(await screen.findByRole('button', { name: /start timer/i })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toHaveAttribute(
-            'aria-pressed',
-            'false'
-        );
+        expect(screen.queryByRole('button', { name: /stop timer/i })).not.toBeInTheDocument();
     });
 
     it('adopts a session that was already open when the screen mounted', async () => {
@@ -438,32 +433,6 @@ describe('TimerScreen elapsed display', () => {
         });
 
         expect(elapsed()).toBe('00:00:03');
-    });
-
-    it('resets to zero on stop, even if a tick was in flight', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
-
-        render(<TimerScreen email="member@example.com" />);
-
-        await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
-        await screen.findByRole('button', { name: /pause timer/i });
-
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(5000);
-        });
-
-        expect(elapsed()).toBe('00:00:05');
-
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: /stop timer/i }));
-            await vi.advanceTimersByTimeAsync(2000);
-        });
-
-        expect(elapsed()).toBe('00:00:00');
     });
 
     it('freezes while the session is paused', async () => {

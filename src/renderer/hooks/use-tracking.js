@@ -67,7 +67,6 @@ export default function useTracking() {
         error,
         start: useCallback((input) => run(() => window.api.tracking.start(input)), [run]),
         pause: useCallback(() => run(() => window.api.tracking.pause()), [run]),
-        resume: useCallback(() => run(() => window.api.tracking.resume()), [run]),
-        stop: useCallback(() => run(() => window.api.tracking.stop()), [run])
+        resume: useCallback(() => run(() => window.api.tracking.resume()), [run])
     };
 }

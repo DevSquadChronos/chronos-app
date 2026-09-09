@@ -30,7 +30,6 @@ describe('App', () => {
                 start: vi.fn(),
                 pause: vi.fn(),
                 resume: vi.fn(),
-                stop: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
                 onStateChanged: vi.fn().mockReturnValue(() => {})
             }
         };

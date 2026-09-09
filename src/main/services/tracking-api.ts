@@ -17,7 +17,6 @@ export async function upsertTrackingSession(
             client_session_id: session.clientSessionId,
             task_id: session.taskId,
             started_at: session.startedAt,
-            ended_at: session.endedAt,
             status: session.status,
             periods: session.periods.map((period) => ({
                 started_at: period.startedAt,

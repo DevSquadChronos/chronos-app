@@ -43,8 +43,6 @@ export interface WorkspaceTask {
 
 export type TrackingStatus = 'running' | 'paused';
 
-export type TrackingSessionStatus = TrackingStatus | 'stopped';
-
 export type TrackingSyncState = 'synced' | 'pending' | 'failed';
 
 export interface RunningPeriod {
@@ -59,9 +57,8 @@ export interface TrackingSession {
     taskId: number;
     taskTitle: string;
     projectName: string;
-    status: TrackingSessionStatus;
+    status: TrackingStatus;
     startedAt: string;
-    endedAt: string | null;
     accumulatedMs: number;
     runningSince: number | null;
     runningSinceMono: number | null;

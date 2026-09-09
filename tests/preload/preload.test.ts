@@ -78,8 +78,7 @@ describe('preload', () => {
             'onStateChanged',
             'pause',
             'resume',
-            'start',
-            'stop'
+            'start'
         ]);
         expect(tracking.invoke).toBeUndefined();
         expect(tracking.send).toBeUndefined();
@@ -89,8 +88,7 @@ describe('preload', () => {
     it.each([
         ['getState', 'tracking:get-state'],
         ['pause', 'tracking:pause'],
-        ['resume', 'tracking:resume'],
-        ['stop', 'tracking:stop']
+        ['resume', 'tracking:resume']
     ])('wires tracking.%s to the %s channel', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('../../src/preload/preload.ts');

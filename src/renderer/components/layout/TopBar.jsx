@@ -1,4 +1,4 @@
-import { Pause, Play, Square } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { cn, formatElapsed } from '@/lib/utils';
 
 const ERROR_MESSAGES = {
@@ -12,7 +12,7 @@ const ERROR_MESSAGES = {
 const CONTROL_CLASSES =
     'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
-function ControlButton({ label, onClick, disabled = false, variant = 'primary', children }) {
+function ControlButton({ label, onClick, disabled = false, children }) {
     return (
         <button
             type="button"
@@ -22,10 +22,7 @@ function ControlButton({ label, onClick, disabled = false, variant = 'primary', 
             onClick={onClick}
             className={cn(
                 CONTROL_CLASSES,
-                variant === 'primary' &&
-                    'bg-primary text-primary-foreground hover:bg-primary/90 disabled:hover:bg-primary',
-                variant === 'secondary' &&
-                    'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+                'bg-primary text-primary-foreground hover:bg-primary/90 disabled:hover:bg-primary'
             )}
         >
             {children}
@@ -40,8 +37,7 @@ export default function TopBar({
     error = null,
     onStart,
     onPause,
-    onResume,
-    onStop
+    onResume
 }) {
     const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'Not tracking');
     const subtitle = tracking
@@ -87,12 +83,6 @@ export default function TopBar({
                     {tracking?.status === 'paused' && (
                         <ControlButton label="Resume timer" onClick={onResume}>
                             <Play className="size-5 fill-current" />
-                        </ControlButton>
-                    )}
-
-                    {tracking && (
-                        <ControlButton label="Stop timer" variant="secondary" onClick={onStop}>
-                            <Square className="size-4 fill-current" />
                         </ControlButton>
                     )}
                 </div>
