@@ -1,66 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
-
-interface OrganizationSummary {
-    id: number;
-    slug: string;
-    name: string;
-    role: string;
-    isCurrent: boolean;
-}
-
-type TasksErrorCode = 'network_error' | 'session_expired' | 'forbidden' | 'unknown_error';
-
-interface TasksError {
-    code: TasksErrorCode;
-}
-
-type ListOrganizationsResult =
-    { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
-
-interface WorkspaceTask {
-    id: number;
-    title: string;
-    project: { id: number; name: string };
-    trackedSecondsToday: number;
-}
-
-type ListTasksResult = { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
-
-type TrackingStatus = 'running' | 'paused';
-
-type TrackingSyncState = 'synced' | 'pending' | 'failed';
-
-interface TrackingSnapshot {
-    sessionId: string;
-    organizationSlug: string;
-    task: { id: number; title: string; projectName: string };
-    status: TrackingStatus;
-    startedAt: string;
-    accumulatedMs: number;
-    runningSince: number | null;
-    syncState: TrackingSyncState;
-}
-
-interface StartTrackingInput {
-    organizationSlug: string;
-    taskId: number;
-    taskTitle: string;
-    projectName: string;
-}
-
-type TrackingErrorCode =
-    | 'already_tracking'
-    | 'not_tracking'
-    | 'not_running'
-    | 'not_paused'
-    | 'session_expired'
-    | 'unknown_error';
-
-type TrackingResult =
-    | { ok: true; tracking: TrackingSnapshot | null }
-    | { ok: false; error: { code: TrackingErrorCode } };
+import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -106,8 +48,6 @@ contextBridge.exposeInMainWorld('api', {
         pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
 
         resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
-
-        stop: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:stop'),
 
         switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
             ipcRenderer.invoke('tracking:switch', input),

@@ -10,14 +10,16 @@ import {
     groupTasksByProject
 } from '@/screens/task-grouping';
 import { Card, CardContent } from '@/components/ui/card.tsx';
+import { LOAD_STATUS } from '@/lib/status';
+import { TASKS_ERROR_CODE } from '../../contracts/organizations';
 
 export default function TimerScreen({ email }) {
     const [organizations, setOrganizations] = useState([]);
-    const [organizationsStatus, setOrganizationsStatus] = useState('loading');
+    const [organizationsStatus, setOrganizationsStatus] = useState(LOAD_STATUS.LOADING);
     const [activeOrganizationId, setActiveOrganizationId] = useState(null);
 
     const [tasks, setTasks] = useState([]);
-    const [tasksStatus, setTasksStatus] = useState('loading');
+    const [tasksStatus, setTasksStatus] = useState(LOAD_STATUS.LOADING);
     const [tasksError, setTasksError] = useState(null);
     const [selectedProjectId, setSelectedProjectId] = useState(null);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
@@ -35,7 +37,6 @@ export default function TimerScreen({ email }) {
         start,
         pause,
         resume,
-        stop,
         switchTask
     } = useTracking();
 
@@ -47,7 +48,7 @@ export default function TimerScreen({ email }) {
 
             if (!result?.ok) {
                 setOrganizations([]);
-                setOrganizationsStatus('error');
+                setOrganizationsStatus(LOAD_STATUS.ERROR);
                 return;
             }
 
@@ -55,7 +56,7 @@ export default function TimerScreen({ email }) {
             const initial = list.find((organization) => organization.isCurrent) ?? list[0];
 
             setOrganizations(list);
-            setOrganizationsStatus('ready');
+            setOrganizationsStatus(LOAD_STATUS.READY);
             setActiveOrganizationId(initial?.id ?? null);
         });
 
@@ -75,30 +76,32 @@ export default function TimerScreen({ email }) {
     }, [activeOrganizationSlug]);
 
     useEffect(() => {
-        if (organizationsStatus === 'loading') return undefined;
+        if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
 
         if (!activeOrganizationSlug) {
             setTasks([]);
-            setTasksStatus(organizationsStatus === 'error' ? 'error' : 'empty');
+            setTasksStatus(
+                organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
+            );
             return undefined;
         }
 
         let cancelled = false;
 
-        setTasksStatus('loading');
+        setTasksStatus(LOAD_STATUS.LOADING);
 
         window.api?.tasks.list(activeOrganizationSlug).then((result) => {
             if (cancelled) return;
 
             if (!result?.ok) {
                 setTasks([]);
-                setTasksError(result?.error?.code ?? 'unknown_error');
-                setTasksStatus('error');
+                setTasksError(result?.error?.code ?? TASKS_ERROR_CODE.UNKNOWN_ERROR);
+                setTasksStatus(LOAD_STATUS.ERROR);
                 return;
             }
 
             setTasks(result.tasks);
-            setTasksStatus(result.tasks.length === 0 ? 'empty' : 'ready');
+            setTasksStatus(result.tasks.length === 0 ? LOAD_STATUS.EMPTY : LOAD_STATUS.READY);
             setDailyMs((current) => {
                 const next = { ...current };
 
@@ -184,12 +187,6 @@ export default function TimerScreen({ email }) {
         });
     }
 
-    async function handleStop() {
-        const result = await stop();
-
-        if (result?.ok) setSelectedTaskId(null);
-    }
-
     return (
         <>
             <div className="bg-card">
@@ -201,14 +198,13 @@ export default function TimerScreen({ email }) {
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}
-                    onStop={handleStop}
                 />
                 <WorkspaceBar
                     organizations={organizations}
                     activeOrganizationId={activeOrganizationId}
                     onSelectOrganization={setActiveOrganizationId}
                     emptyLabel={
-                        organizationsStatus === 'error'
+                        organizationsStatus === LOAD_STATUS.ERROR
                             ? 'Organizations unavailable'
                             : 'No organizations yet'
                     }

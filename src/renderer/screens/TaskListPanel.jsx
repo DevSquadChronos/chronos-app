@@ -1,4 +1,5 @@
 import { cn, formatDurationShort, formatElapsed } from '@/lib/utils';
+import { LOAD_STATUS } from '@/lib/status';
 
 function TaskItem({ task, selected, tracked, dailyMs, projectLabel, onSelect }) {
     const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
@@ -52,7 +53,7 @@ export default function TaskListPanel({
     selectedTaskId = null,
     onSelectTask
 }) {
-    if (status !== 'ready') {
+    if (status !== LOAD_STATUS.READY) {
         return <section className="min-w-0 flex-1 overflow-y-auto" />;
     }
 

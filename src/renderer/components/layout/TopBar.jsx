@@ -1,18 +1,23 @@
-import { Pause, Play, Square } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { cn, formatElapsed } from '@/lib/utils';
+import {
+    TRACKING_ERROR_CODE,
+    TRACKING_STATUS,
+    TRACKING_SYNC_STATE
+} from '../../../contracts/tracking';
 
 const ERROR_MESSAGES = {
-    already_tracking: 'You are already tracking a task.',
-    not_tracking: 'There is no session to change.',
-    not_running: 'The timer is already paused.',
-    not_paused: 'The timer is already running.',
-    session_expired: 'Your session has expired.'
+    [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
+    [TRACKING_ERROR_CODE.NOT_TRACKING]: 'There is no session to change.',
+    [TRACKING_ERROR_CODE.NOT_RUNNING]: 'The timer is already paused.',
+    [TRACKING_ERROR_CODE.NOT_PAUSED]: 'The timer is already running.',
+    [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
 };
 
 const CONTROL_CLASSES =
     'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
-function ControlButton({ label, onClick, disabled = false, variant = 'primary', children }) {
+function ControlButton({ label, onClick, disabled = false, children }) {
     return (
         <button
             type="button"
@@ -22,10 +27,7 @@ function ControlButton({ label, onClick, disabled = false, variant = 'primary', 
             onClick={onClick}
             className={cn(
                 CONTROL_CLASSES,
-                variant === 'primary' &&
-                    'bg-primary text-primary-foreground hover:bg-primary/90 disabled:hover:bg-primary',
-                variant === 'secondary' &&
-                    'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+                'bg-primary text-primary-foreground hover:bg-primary/90 disabled:hover:bg-primary'
             )}
         >
             {children}
@@ -40,8 +42,7 @@ export default function TopBar({
     error = null,
     onStart,
     onPause,
-    onResume,
-    onStop
+    onResume
 }) {
     const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'Not tracking');
     const subtitle = tracking
@@ -50,7 +51,7 @@ export default function TopBar({
 
     const message = error
         ? (ERROR_MESSAGES[error] ?? 'We could not update the timer.')
-        : tracking?.syncState === 'failed'
+        : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
           ? 'Not saved to the server yet.'
           : null;
 
@@ -78,21 +79,15 @@ export default function TopBar({
                         </ControlButton>
                     )}
 
-                    {tracking?.status === 'running' && (
+                    {tracking?.status === TRACKING_STATUS.RUNNING && (
                         <ControlButton label="Pause timer" onClick={onPause}>
                             <Pause className="size-5 fill-current" />
                         </ControlButton>
                     )}
 
-                    {tracking?.status === 'paused' && (
+                    {tracking?.status === TRACKING_STATUS.PAUSED && (
                         <ControlButton label="Resume timer" onClick={onResume}>
                             <Play className="size-5 fill-current" />
-                        </ControlButton>
-                    )}
-
-                    {tracking && (
-                        <ControlButton label="Stop timer" variant="secondary" onClick={onStop}>
-                            <Square className="size-4 fill-current" />
                         </ControlButton>
                     )}
                 </div>

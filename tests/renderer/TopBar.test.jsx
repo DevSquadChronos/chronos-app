@@ -38,21 +38,21 @@ describe('TopBar', () => {
         expect(startButton()).toBeEnabled();
     });
 
-    it('offers pause and stop while a session runs', () => {
+    it('offers pause alone while a session runs', () => {
         render(<TopBar tracking={snapshot()} elapsedMs={45_296_000} />);
 
         expect(screen.getByRole('button', { name: /pause timer/i })).toBeEnabled();
-        expect(screen.getByRole('button', { name: /stop timer/i })).toBeEnabled();
         expect(screen.queryByRole('button', { name: /start timer/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /stop timer/i })).not.toBeInTheDocument();
         expect(screen.getByText('12:34:56')).toBeInTheDocument();
     });
 
-    it('offers resume and stop while a session is paused', () => {
+    it('offers resume alone while a session is paused', () => {
         render(<TopBar tracking={snapshot({ status: 'paused' })} elapsedMs={60_000} />);
 
         expect(screen.getByRole('button', { name: /resume timer/i })).toBeEnabled();
-        expect(screen.getByRole('button', { name: /stop timer/i })).toBeEnabled();
         expect(screen.queryByRole('button', { name: /pause timer/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /stop timer/i })).not.toBeInTheDocument();
         expect(screen.getByText('00:01:00')).toBeInTheDocument();
     });
 
@@ -77,18 +77,19 @@ describe('TopBar', () => {
     it('calls the handler behind each control', () => {
         const onStart = vi.fn();
         const onPause = vi.fn();
-        const onStop = vi.fn();
+        const onResume = vi.fn();
 
         const { rerender } = render(<TopBar selectedTask={SELECTED} onStart={onStart} />);
         startButton().click();
         expect(onStart).toHaveBeenCalledTimes(1);
 
-        rerender(<TopBar tracking={snapshot()} onPause={onPause} onStop={onStop} />);
+        rerender(<TopBar tracking={snapshot()} onPause={onPause} />);
         screen.getByRole('button', { name: /pause timer/i }).click();
-        screen.getByRole('button', { name: /stop timer/i }).click();
-
         expect(onPause).toHaveBeenCalledTimes(1);
-        expect(onStop).toHaveBeenCalledTimes(1);
+
+        rerender(<TopBar tracking={snapshot({ status: 'paused' })} onResume={onResume} />);
+        screen.getByRole('button', { name: /resume timer/i }).click();
+        expect(onResume).toHaveBeenCalledTimes(1);
     });
 
     it('warns when the session has not reached the server', () => {

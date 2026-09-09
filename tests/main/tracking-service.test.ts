@@ -53,7 +53,6 @@ describe('tracking service', () => {
             expect(session.projectName).toBe('Mobile App');
             expect(session.status).toBe('running');
             expect(session.startedAt).toBe('2026-09-04T13:00:00.000Z');
-            expect(session.endedAt).toBeNull();
             expect(session.accumulatedMs).toBe(0);
             expect(session.syncState).toBe('pending');
             expect(session.periods).toEqual([
@@ -97,13 +96,13 @@ describe('tracking service', () => {
     });
 
     describe('elapsed accounting', () => {
-        it('accumulates the running time when the session stops', async () => {
+        it('accumulates the running time when the session pauses', async () => {
             const tracking = await loadService();
 
             tracking.startSession(START, 'member-1');
             vi.advanceTimersByTime(90_000);
 
-            const session = expectOk<{ accumulatedMs: number }>(tracking.stopSession());
+            const session = expectOk<{ accumulatedMs: number }>(tracking.pauseSession());
 
             expect(session.accumulatedMs).toBe(90_000);
         });
@@ -117,51 +116,11 @@ describe('tracking service', () => {
             const jumped = new Date('2026-09-04T12:30:00.000Z').getTime();
             const dateNow = vi.spyOn(Date, 'now').mockReturnValue(jumped);
 
-            const session = expectOk<{ accumulatedMs: number }>(tracking.stopSession());
+            const session = expectOk<{ accumulatedMs: number }>(tracking.pauseSession());
 
             expect(session.accumulatedMs).toBe(60_000);
 
             dateNow.mockRestore();
-        });
-    });
-
-    describe('stop', () => {
-        it('closes the open period and ends the session', async () => {
-            const tracking = await loadService();
-
-            tracking.startSession(START, 'member-1');
-            vi.advanceTimersByTime(60_000);
-
-            const session = expectOk<Record<string, unknown>>(tracking.stopSession());
-
-            expect(session.status).toBe('stopped');
-            expect(session.endedAt).toBe('2026-09-04T13:01:00.000Z');
-            expect(session.runningSince).toBeNull();
-            expect(session.periods).toEqual([
-                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
-            ]);
-        });
-
-        it('leaves nothing open behind it', async () => {
-            const tracking = await loadService();
-
-            tracking.startSession(START, 'member-1');
-            tracking.stopSession();
-
-            expect(tracking.getSession()).toBeNull();
-            expect(tracking.getSnapshot()).toBeNull();
-        });
-
-        it('cannot be resumed once stopped', async () => {
-            const tracking = await loadService();
-
-            tracking.startSession(START, 'member-1');
-            tracking.stopSession();
-
-            expect(tracking.resumeSession()).toEqual({
-                ok: false,
-                error: { code: 'not_tracking' }
-            });
         });
     });
 
@@ -177,7 +136,6 @@ describe('tracking service', () => {
             expect(paused.status).toBe('paused');
             expect(paused.accumulatedMs).toBe(60_000);
             expect(paused.runningSince).toBeNull();
-            expect(paused.endedAt).toBeNull();
             expect(paused.periods).toEqual([
                 { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
             ]);
@@ -226,25 +184,10 @@ describe('tracking service', () => {
             }
 
             vi.advanceTimersByTime(60_000);
-            const session = expectOk<Record<string, unknown>>(tracking.stopSession());
+            const session = expectOk<Record<string, unknown>>(tracking.pauseSession());
 
             expect(session.accumulatedMs).toBe(240_000);
             expect(session.periods).toHaveLength(4);
-        });
-
-        it('ends normally when stopped from paused', async () => {
-            const tracking = await loadService();
-
-            tracking.startSession(START, 'member-1');
-            vi.advanceTimersByTime(60_000);
-            tracking.pauseSession();
-            vi.advanceTimersByTime(300_000);
-
-            const session = expectOk<Record<string, unknown>>(tracking.stopSession());
-
-            expect(session.status).toBe('stopped');
-            expect(session.accumulatedMs).toBe(60_000);
-            expect(tracking.getSession()).toBeNull();
         });
 
         it('refuses to pause a paused session, leaving it untouched', async () => {
@@ -276,7 +219,7 @@ describe('tracking service', () => {
     });
 
     describe('guards while idle', () => {
-        it.each(['pauseSession', 'resumeSession', 'stopSession'] as const)(
+        it.each(['pauseSession', 'resumeSession'] as const)(
             '%s reports there is nothing to act on',
             async (command) => {
                 const tracking = await loadService();
@@ -306,7 +249,6 @@ describe('tracking service', () => {
             organizationSlug: string;
             status: string;
             startedAt: string;
-            endedAt: string | null;
             accumulatedMs: number;
             runningSince: number | null;
             periods: Period[];
@@ -326,7 +268,6 @@ describe('tracking service', () => {
 
             const boundary = '2026-09-04T13:00:30.000Z';
 
-            expect(closed?.endedAt).toBe(boundary);
             expect(closed?.periods.at(-1)?.endedAt).toBe(boundary);
             expect(opened.startedAt).toBe(boundary);
             expect(opened.periods).toEqual([{ startedAt: boundary, endedAt: null }]);
@@ -343,7 +284,7 @@ describe('tracking service', () => {
             );
 
             expect(closed?.accumulatedMs).toBe(45_000);
-            expect(closed?.status).toBe('stopped');
+            expect(closed?.status).toBe('paused');
             expect(closed?.runningSince).toBeNull();
             expect(opened.accumulatedMs).toBe(0);
             expect(opened.status).toBe('running');
@@ -364,7 +305,6 @@ describe('tracking service', () => {
 
             expect(closed).toBeNull();
             expect(opened.clientSessionId).toBe(before.clientSessionId);
-            expect(opened.endedAt).toBeNull();
             expect(opened.status).toBe('running');
             expect(opened.periods).toEqual([
                 { startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }
@@ -401,7 +341,8 @@ describe('tracking service', () => {
             expect(opened.status).toBe('running');
             expect(opened.startedAt).toBe(boundary);
             expect(opened.periods).toEqual([{ startedAt: boundary, endedAt: null }]);
-            expect(closed?.endedAt).toBe(boundary);
+            expect(closed?.status).toBe('paused');
+            expect(closed?.periods.at(-1)?.endedAt).toBe('2026-09-04T13:00:20.000Z');
         });
 
         it('leaves the paused stretch out of both sessions', async () => {
@@ -484,11 +425,10 @@ describe('tracking service', () => {
             expect(tracking.getSnapshot()?.syncState).toBe('synced');
         });
 
-        it('ignores a sync result for a session that is no longer open', async () => {
+        it('ignores a sync result addressed to another session', async () => {
             const tracking = await loadService();
 
             tracking.startSession(START, 'member-1');
-            tracking.stopSession();
 
             expect(
                 tracking.setSyncState('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 'synced')
@@ -550,7 +490,7 @@ describe('tracking service', () => {
             tracking.checkpointNow();
             vi.advanceTimersByTime(60_000);
 
-            const session = expectOk<{ accumulatedMs: number }>(tracking.stopSession());
+            const session = expectOk<{ accumulatedMs: number }>(tracking.pauseSession());
 
             expect(session.accumulatedMs).toBe(120_000);
         });
@@ -564,23 +504,17 @@ describe('tracking service', () => {
             expect(readCheckpoint().accumulatedMs).toBe(45_000);
         });
 
-        it('deletes the checkpoint when the session stops', async () => {
+        it('stops the periodic checkpoint once the session pauses', async () => {
             const tracking = await loadService();
 
             tracking.startSession(START, 'member-1');
-            tracking.stopSession();
+            vi.advanceTimersByTime(60_000);
+            tracking.pauseSession();
+            const afterPause = readFileSync(CHECKPOINT_PATH, 'utf8');
 
-            expect(existsSync(CHECKPOINT_PATH)).toBe(false);
-        });
-
-        it('stops checkpointing once the session is stopped', async () => {
-            const tracking = await loadService();
-
-            tracking.startSession(START, 'member-1');
-            tracking.stopSession();
             vi.advanceTimersByTime(120_000);
 
-            expect(existsSync(CHECKPOINT_PATH)).toBe(false);
+            expect(readFileSync(CHECKPOINT_PATH, 'utf8')).toBe(afterPause);
         });
     });
 
@@ -622,9 +556,8 @@ describe('tracking service', () => {
 
             const second = await loadService();
             second.restoreSession('member-1');
-            const session = expectOk<{ accumulatedMs: number }>(second.stopSession());
 
-            expect(session.accumulatedMs).toBe(60_000);
+            expect(second.getSession()?.accumulatedMs).toBe(60_000);
         });
 
         it('keeps the same session identity across the restart', async () => {
@@ -655,7 +588,7 @@ describe('tracking service', () => {
             vi.advanceTimersByTime(60_000);
 
             const session = expectOk<{ accumulatedMs: number; periods: unknown[] }>(
-                second.stopSession()
+                second.pauseSession()
             );
 
             expect(session.accumulatedMs).toBe(120_000);
