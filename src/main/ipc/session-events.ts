@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import type { TrackingSnapshot } from '../types/models';
+import type { TrackingSnapshot } from '../../contracts/tracking';
 import { AUTH_ERROR_CODE } from '../../contracts/auth';
 
 export function emitSessionInvalidated(win: BrowserWindow | null): void {

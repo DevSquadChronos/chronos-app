@@ -1,5 +1,7 @@
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { LOAD_STATUS } from '@/lib/status';
+import { TASKS_ERROR_CODE } from '../../contracts/organizations';
 import { Input } from '@/components/ui/input.jsx';
 import { Button } from '@/components/ui/button.jsx';
 
@@ -36,11 +38,11 @@ export default function ProjectListPanel({
     onSelectProject,
     onRetry
 }) {
-    const noMatch = status === 'ready' && projects.length === 0;
+    const noMatch = status === LOAD_STATUS.READY && projects.length === 0;
 
     return (
         <aside className="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-border xl:w-72">
-            {status !== 'empty' && (
+            {status !== LOAD_STATUS.EMPTY && (
                 <div className="relative p-3">
                     <Search className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
@@ -53,20 +55,20 @@ export default function ProjectListPanel({
                 </div>
             )}
 
-            {status === 'loading' && <PanelMessage>Loading projects…</PanelMessage>}
+            {status === LOAD_STATUS.LOADING && <PanelMessage>Loading projects…</PanelMessage>}
 
-            {status === 'empty' && (
+            {status === LOAD_STATUS.EMPTY && (
                 <PanelMessage>
                     You are not on any project with tasks yet. Contact your Product Manager or Owner
                     to get access.
                 </PanelMessage>
             )}
 
-            {status === 'error' && errorCode === 'forbidden' && (
+            {status === LOAD_STATUS.ERROR && errorCode === TASKS_ERROR_CODE.FORBIDDEN && (
                 <PanelMessage>You no longer have access to this organization.</PanelMessage>
             )}
 
-            {status === 'error' && errorCode !== 'forbidden' && (
+            {status === LOAD_STATUS.ERROR && errorCode !== TASKS_ERROR_CODE.FORBIDDEN && (
                 <div className="flex flex-col items-start gap-2 px-6 py-4">
                     <p className="text-sm text-muted-foreground">
                         We couldn&apos;t load your projects.
@@ -93,7 +95,7 @@ export default function ProjectListPanel({
                 </div>
             )}
 
-            {status === 'ready' && projects.length > 0 && (
+            {status === LOAD_STATUS.READY && projects.length > 0 && (
                 <div className="mt-1 flex flex-col gap-1 px-3 pb-3">
                     <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Projects

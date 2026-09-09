@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '../../contracts/tracking';
 
 function elapsedFrom(snapshot) {
     if (!snapshot) return 0;
@@ -37,7 +38,7 @@ export default function useTracking() {
     }, [apply]);
 
     useEffect(() => {
-        if (tracking?.status !== 'running') return undefined;
+        if (tracking?.status !== TRACKING_STATUS.RUNNING) return undefined;
 
         const id = setInterval(() => setTick((value) => value + 1), 1000);
 
@@ -49,7 +50,7 @@ export default function useTracking() {
             const result = await command();
 
             if (!result?.ok) {
-                setError(result?.error?.code ?? 'unknown_error');
+                setError(result?.error?.code ?? TRACKING_ERROR_CODE.UNKNOWN_ERROR);
                 return result;
             }
 

@@ -1,8 +1,8 @@
 import type { Outcome } from '../types/global';
 import type { TrackingSession } from '../types/models';
-import type { TrackingError } from '../constants/tracking-error';
+import { TRACKING_ERROR_CODE, type TrackingError } from '../../contracts/tracking';
 import { HTTP_STATUS } from '../constants/http-status';
-import { backendFetch } from './auth';
+import { api } from './api';
 
 export async function upsertTrackingSession(
     token: string,
@@ -10,8 +10,7 @@ export async function upsertTrackingSession(
 ): Promise<Outcome<void, TrackingError>> {
     const path = `/api/organizations/${encodeURIComponent(session.organizationSlug)}/tracking/sessions`;
 
-    const result = await backendFetch<unknown>(path, {
-        method: 'POST',
+    const result = await api.post<unknown>(path, {
         token,
         body: {
             client_session_id: session.clientSessionId,
@@ -29,15 +28,15 @@ export async function upsertTrackingSession(
         case 'success':
             return { ok: true, value: undefined };
         case 'network-error':
-            return { ok: false, error: { code: 'unknown_error' } };
+            return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         case 'http-error':
             return {
                 ok: false,
                 error: {
                     code:
                         result.status === HTTP_STATUS.UNAUTHORIZED
-                            ? 'session_expired'
-                            : 'unknown_error'
+                            ? TRACKING_ERROR_CODE.SESSION_EXPIRED
+                            : TRACKING_ERROR_CODE.UNKNOWN_ERROR
                 }
             };
     }

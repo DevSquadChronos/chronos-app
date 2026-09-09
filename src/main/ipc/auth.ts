@@ -1,6 +1,5 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
-    apiBaseUrl,
     exchangeGoogleCode,
     revokeSession,
     signInWithPassword,
@@ -11,6 +10,7 @@ import { clearSession, readSession, writeSession } from '../services/storage';
 import { abandonSession } from '../services/tracking';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
 import { emitSessionInvalidated } from './session-events';
+import { apiBaseUrl } from '../services/api';
 import {
     AUTH_ERROR_CODE,
     type AuthError,

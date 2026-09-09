@@ -1,5 +1,5 @@
 import type { BackendMember, BackendTokenResponse, Session } from '../types/models';
-import type { BackendResult, Outcome } from '../types/global';
+import type { Outcome } from '../types/global';
 import {
     AUTH_ERROR_CODE,
     type AuthError,
@@ -7,44 +7,7 @@ import {
     type SignInMethod
 } from '../../contracts/auth';
 import { HTTP_STATUS } from '../constants/http-status';
-
-const DEFAULT_API_BASE_URL = 'http://localhost:8000';
-
-export function apiBaseUrl(): string {
-    return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
-}
-
-export async function backendFetch<T>(
-    path: string,
-    init: { method: 'GET' | 'POST'; body?: unknown; token?: string }
-): Promise<BackendResult<T>> {
-    let response: Response;
-
-    try {
-        response = await fetch(`${apiBaseUrl()}${path}`, {
-            method: init.method,
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                ...(init.token ? { Authorization: `Bearer ${init.token}` } : {})
-            },
-            body: init.body !== undefined ? JSON.stringify(init.body) : undefined
-        });
-    } catch {
-        return { kind: 'network-error' };
-    }
-
-    if (!response.ok) {
-        return { kind: 'http-error', status: response.status };
-    }
-
-    try {
-        const data = (await response.json()) as T;
-        return { kind: 'success', data };
-    } catch {
-        return { kind: 'http-error', status: response.status };
-    }
-}
+import { api } from './api';
 
 function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): Session {
     return {
@@ -76,8 +39,7 @@ export async function signInWithPassword(
     email: string,
     password: string
 ): Promise<Outcome<Session, AuthError>> {
-    const result = await backendFetch<BackendTokenResponse>('/api/auth/login', {
-        method: 'POST',
+    const result = await api.post<BackendTokenResponse>('/api/auth/login', {
         body: { email, password }
     });
 
@@ -101,8 +63,7 @@ export async function signInWithPassword(
 }
 
 export async function exchangeGoogleCode(code: string): Promise<Outcome<Session, AuthError>> {
-    const result = await backendFetch<BackendTokenResponse>('/api/auth/google/exchange', {
-        method: 'POST',
+    const result = await api.post<BackendTokenResponse>('/api/auth/google/exchange', {
         body: { code }
     });
 
@@ -117,10 +78,7 @@ export async function exchangeGoogleCode(code: string): Promise<Outcome<Session,
 }
 
 export async function validateSession(token: string): Promise<Outcome<BackendMember, AuthError>> {
-    const result = await backendFetch<{ member: BackendMember }>('/api/auth/me', {
-        method: 'GET',
-        token
-    });
+    const result = await api.get<{ member: BackendMember }>('/api/auth/me', { token });
 
     switch (result.kind) {
         case 'success':
@@ -136,5 +94,5 @@ export async function validateSession(token: string): Promise<Outcome<BackendMem
 }
 
 export async function revokeSession(token: string): Promise<void> {
-    await backendFetch('/api/auth/logout', { method: 'POST', token });
+    await api.post('/api/auth/logout', { token });
 }

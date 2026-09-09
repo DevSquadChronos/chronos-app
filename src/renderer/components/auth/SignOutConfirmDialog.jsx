@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TRACKING_STATUS } from '../../../contracts/tracking';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,7 +23,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
         const tracking = result?.ok ? result.tracking : null;
 
         setHasActiveEntry(Boolean(tracking));
-        setIsRunning(tracking?.status === 'running');
+        setIsRunning(tracking?.status === TRACKING_STATUS.RUNNING);
         setOpen(true);
     }
 

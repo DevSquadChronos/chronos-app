@@ -3,14 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Outcome } from '../types/global';
-import type {
-    RunningPeriod,
-    StartTrackingInput,
-    TrackingSession,
-    TrackingSnapshot,
-    TrackingSyncState
-} from '../types/models';
-import type { TrackingError } from '../constants/tracking-error';
+import type { RunningPeriod, TrackingSession } from '../types/models';
+import {
+    TRACKING_ERROR_CODE,
+    TRACKING_STATUS,
+    TRACKING_SYNC_STATE,
+    type StartTrackingInput,
+    type TrackingError,
+    type TrackingSnapshot,
+    type TrackingSyncState
+} from '../../contracts/tracking';
 
 const CHECKPOINT_FILE_NAME = 'tracking.json';
 const CHECKPOINT_MAX_BYTES = 64 * 1024;
@@ -169,10 +171,10 @@ export function restoreSession(memberId: string): TrackingSession | null {
     session = {
         ...parsed,
         periods: parsed.periods.map((period) => ({ ...period })),
-        status: 'paused',
+        status: TRACKING_STATUS.PAUSED,
         runningSince: null,
         runningSinceMono: null,
-        syncState: 'pending'
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     return session;
@@ -232,7 +234,7 @@ export function startSession(
     input: StartTrackingInput,
     memberId: string
 ): Outcome<TrackingSession, TrackingError> {
-    if (session) return failure('already_tracking');
+    if (session) return failure(TRACKING_ERROR_CODE.ALREADY_TRACKING);
 
     const startedAt = new Date().toISOString();
 
@@ -243,13 +245,13 @@ export function startSession(
         taskId: input.taskId,
         taskTitle: input.taskTitle,
         projectName: input.projectName,
-        status: 'running',
+        status: TRACKING_STATUS.RUNNING,
         startedAt,
         accumulatedMs: 0,
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: 'pending'
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
@@ -259,12 +261,12 @@ export function startSession(
 }
 
 export function pauseSession(): Outcome<TrackingSession, TrackingError> {
-    if (!session) return failure('not_tracking');
-    if (session.status !== 'running') return failure('not_running');
+    if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+    if (session.status !== TRACKING_STATUS.RUNNING) return failure(TRACKING_ERROR_CODE.NOT_RUNNING);
 
     closeOpenPeriod(session, new Date().toISOString());
-    session.status = 'paused';
-    session.syncState = 'pending';
+    session.status = TRACKING_STATUS.PAUSED;
+    session.syncState = TRACKING_SYNC_STATE.PENDING;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -273,16 +275,16 @@ export function pauseSession(): Outcome<TrackingSession, TrackingError> {
 }
 
 export function resumeSession(): Outcome<TrackingSession, TrackingError> {
-    if (!session) return failure('not_tracking');
-    if (session.status !== 'paused') return failure('not_paused');
+    if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+    if (session.status !== TRACKING_STATUS.PAUSED) return failure(TRACKING_ERROR_CODE.NOT_PAUSED);
 
     const startedAt = new Date().toISOString();
 
     session.periods.push({ startedAt, endedAt: null });
-    session.status = 'running';
+    session.status = TRACKING_STATUS.RUNNING;
     session.runningSince = Date.now();
     session.runningSinceMono = performance.now();
-    session.syncState = 'pending';
+    session.syncState = TRACKING_SYNC_STATE.PENDING;
 
     writeCheckpoint();
     startCheckpointTimer();
