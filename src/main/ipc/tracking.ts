@@ -8,6 +8,7 @@ import {
     setSyncState,
     startSession,
     stopSession,
+    switchSession,
     toSnapshot
 } from '../services/tracking';
 import { upsertTrackingSession } from '../services/tracking-api';
@@ -68,7 +69,8 @@ function toStartInput(payload: unknown): StartTrackingInput | null {
 function syncInBackground(
     session: TrackingSession,
     token: string,
-    getWindow: () => BrowserWindow | null
+    getWindow: () => BrowserWindow | null,
+    failureTarget: string = session.clientSessionId
 ): void {
     void upsertTrackingSession(token, session).then((result) => {
         if (result.ok) {
@@ -85,7 +87,7 @@ function syncInBackground(
             return;
         }
 
-        const updated = setSyncState(session.clientSessionId, 'failed');
+        const updated = setSyncState(failureTarget, 'failed');
         if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
     });
 }
@@ -134,6 +136,38 @@ export function registerTrackingHandlers(
         }
 
         return runTransition(() => startSession(input, stored.memberId), getWindow);
+    });
+
+    ipc.handle('tracking:switch', async (_event, payload: unknown): Promise<TrackingResponse> => {
+        const input = toStartInput(payload);
+
+        if (!input) {
+            return { ok: false, error: { code: 'unknown_error' } };
+        }
+
+        const stored = readSession();
+
+        if (!stored) {
+            return { ok: false, error: { code: 'session_expired' } };
+        }
+
+        const result = switchSession(input, stored.memberId);
+
+        if (!result.ok) {
+            return { ok: false, error: result.error };
+        }
+
+        const { closed, opened } = result.value;
+        const snapshot = toSnapshot(opened);
+
+        if (closed) {
+            syncInBackground(closed, stored.token, getWindow, opened.clientSessionId);
+        }
+
+        syncInBackground(opened, stored.token, getWindow);
+        emitTrackingStateChanged(getWindow(), snapshot);
+
+        return { ok: true, tracking: snapshot };
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResponse> => {

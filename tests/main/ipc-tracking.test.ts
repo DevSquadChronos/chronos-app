@@ -6,6 +6,7 @@ const startSession = vi.fn();
 const pauseSession = vi.fn();
 const resumeSession = vi.fn();
 const stopSession = vi.fn();
+const switchSession = vi.fn();
 const abandonSession = vi.fn();
 const getSession = vi.fn();
 const setSyncState = vi.fn();
@@ -32,6 +33,7 @@ vi.mock('../../src/main/services/tracking', async () => {
         pauseSession: (...args: unknown[]) => pauseSession(...args),
         resumeSession: (...args: unknown[]) => resumeSession(...args),
         stopSession: (...args: unknown[]) => stopSession(...args),
+        switchSession: (...args: unknown[]) => switchSession(...args),
         abandonSession: (...args: unknown[]) => abandonSession(...args),
         getSession: (...args: unknown[]) => getSession(...args),
         setSyncState: (...args: unknown[]) => setSyncState(...args)
@@ -97,6 +99,7 @@ describe('tracking IPC', () => {
         pauseSession.mockReset();
         resumeSession.mockReset();
         stopSession.mockReset();
+        switchSession.mockReset();
         abandonSession.mockReset();
         getSession.mockReset();
         setSyncState.mockReset();
@@ -116,6 +119,7 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
         expect(handlers['tracking:stop']).toBeTypeOf('function');
+        expect(handlers['tracking:switch']).toBeTypeOf('function');
     });
 
     it('reports no open session at rest without touching the network', async () => {
@@ -274,6 +278,167 @@ describe('tracking IPC', () => {
         });
         expect(abandonSession).toHaveBeenCalledTimes(1);
         expect(stopSession).not.toHaveBeenCalled();
+    });
+
+    describe('tracking:switch', () => {
+        const CLOSED = trackingSession({
+            clientSessionId: 'closed-0000-4000-8000-000000000000',
+            status: 'stopped',
+            endedAt: '2026-09-04T13:00:30.000Z',
+            accumulatedMs: 30_000,
+            runningSince: null,
+            runningSinceMono: null,
+            periods: [
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:30.000Z' }
+            ]
+        });
+        const OPENED = trackingSession({
+            clientSessionId: 'opened-0000-4000-8000-000000000000',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            startedAt: '2026-09-04T13:00:30.000Z',
+            periods: [{ startedAt: '2026-09-04T13:00:30.000Z', endedAt: null }]
+        });
+        const VALID_SWITCH = { ...VALID_START, taskId: 502, taskTitle: 'Retry queue' };
+
+        it.each([
+            ['a missing payload', undefined],
+            ['a non-object payload', 'atlas-labs'],
+            ['a non-string slug', { ...VALID_SWITCH, organizationSlug: 42 }],
+            [
+                'a slug with a path traversal segment',
+                { ...VALID_SWITCH, organizationSlug: '../me' }
+            ],
+            ['a zero task id', { ...VALID_SWITCH, taskId: 0 }],
+            ['a fractional task id', { ...VALID_SWITCH, taskId: 1.5 }],
+            ['an empty task title', { ...VALID_SWITCH, taskTitle: '' }],
+            ['an empty project name', { ...VALID_SWITCH, projectName: '' }]
+        ])('rejects %s without closing the open session', async (_label, payload) => {
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, payload);
+
+            expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+            expect(switchSession).not.toHaveBeenCalled();
+            expect(upsertTrackingSession).not.toHaveBeenCalled();
+        });
+
+        it('returns session_expired without switching when nobody is signed in', async () => {
+            readSession.mockReturnValue(null);
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+            expect(switchSession).not.toHaveBeenCalled();
+        });
+
+        it('passes the rejection through untouched when nothing is tracking', async () => {
+            switchSession.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(result).toEqual({ ok: false, error: { code: 'not_tracking' } });
+            expect(upsertTrackingSession).not.toHaveBeenCalled();
+        });
+
+        it('answers with the opened snapshot and pushes it to the renderer', async () => {
+            switchSession.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(switchSession).toHaveBeenCalledWith(VALID_SWITCH, 'member-1');
+            expect(result).toEqual({
+                ok: true,
+                tracking: expect.objectContaining({
+                    sessionId: 'opened-0000-4000-8000-000000000000',
+                    task: { id: 502, title: 'Retry queue', projectName: 'Mobile App' }
+                })
+            });
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ sessionId: 'opened-0000-4000-8000-000000000000' })
+            );
+        });
+
+        it('does not wait for the backend before answering', async () => {
+            switchSession.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockReturnValue(new Promise(() => {}));
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect((result as { ok: boolean }).ok).toBe(true);
+        });
+
+        it('sends both sessions to the backend, each under its own identity', async () => {
+            switchSession.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
+
+            const sent = upsertTrackingSession.mock.calls.map((call) => call[1]);
+
+            expect(sent).toEqual([
+                expect.objectContaining({
+                    clientSessionId: 'closed-0000-4000-8000-000000000000',
+                    status: 'stopped',
+                    endedAt: '2026-09-04T13:00:30.000Z'
+                }),
+                expect.objectContaining({
+                    clientSessionId: 'opened-0000-4000-8000-000000000000',
+                    status: 'running'
+                })
+            ]);
+        });
+
+        it('warns on the open session when the closed one fails to reach the server', async () => {
+            switchSession.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            setSyncState.mockReturnValue({ ...OPENED, syncState: 'failed' });
+            upsertTrackingSession.mockImplementation((_token: unknown, session: unknown) =>
+                Promise.resolve(
+                    (session as { status: string }).status === 'stopped'
+                        ? { ok: false, error: { code: 'unknown_error' } }
+                        : { ok: true, value: undefined }
+                )
+            );
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() =>
+                expect(setSyncState).toHaveBeenCalledWith(
+                    'opened-0000-4000-8000-000000000000',
+                    'failed'
+                )
+            );
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ syncState: 'failed' })
+            );
+        });
+
+        it('clears the session and notifies the window when the backend rejects the token', async () => {
+            switchSession.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockResolvedValue({
+                ok: false,
+                error: { code: 'session_expired' }
+            });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(clearSession).toHaveBeenCalled());
+            expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+                reason: 'session_expired'
+            });
+        });
     });
 
     it('pushes a failed sync state to the renderer without disturbing the session', async () => {
