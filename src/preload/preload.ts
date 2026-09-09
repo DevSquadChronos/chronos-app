@@ -1,31 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
-
-interface OrganizationSummary {
-    id: number;
-    slug: string;
-    name: string;
-    role: string;
-    isCurrent: boolean;
-}
-
-type TasksErrorCode = 'network_error' | 'session_expired' | 'forbidden' | 'unknown_error';
-
-interface TasksError {
-    code: TasksErrorCode;
-}
-
-type ListOrganizationsResult =
-    { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
-
-interface WorkspaceTask {
-    id: number;
-    title: string;
-    project: { id: number; name: string };
-}
-
-type ListTasksResult = { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
+import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
