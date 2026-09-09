@@ -96,5 +96,23 @@ describe('TopBar', () => {
         render(<TopBar tracking={snapshot({ syncState: 'failed' })} elapsedMs={0} />);
 
         expect(screen.getByText(/not saved to the server yet/i)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /discard session/i })).not.toBeInTheDocument();
+    });
+
+    it('offers a way out once the server has rejected the session for good', () => {
+        const onDiscard = vi.fn();
+
+        render(
+            <TopBar
+                tracking={snapshot({ syncState: 'rejected' })}
+                elapsedMs={0}
+                onDiscard={onDiscard}
+            />
+        );
+
+        expect(screen.getByText(/the server rejected this session/i)).toBeInTheDocument();
+
+        screen.getByRole('button', { name: /discard session/i }).click();
+        expect(onDiscard).toHaveBeenCalledTimes(1);
     });
 });

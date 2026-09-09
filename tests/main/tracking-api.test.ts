@@ -117,6 +117,24 @@ describe('tracking api', () => {
         });
     });
 
+    it.each([403, 404, 422])('reports session_rejected on %i', async (status) => {
+        fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_rejected' }
+        });
+    });
+
+    it('reports unknown_error on a server fault, which stays retryable', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+    });
+
     it('resolves rather than throwing when the request fails', async () => {
         fetchMock.mockRejectedValue(new Error('offline'));
 

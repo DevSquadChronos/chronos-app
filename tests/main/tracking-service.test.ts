@@ -518,6 +518,39 @@ describe('tracking service', () => {
         });
     });
 
+    describe('discard', () => {
+        it('drops the session and its checkpoint so it cannot come back', async () => {
+            const tracking = await loadService();
+
+            tracking.startSession(START, 'member-1');
+            tracking.checkpointNow();
+            expect(existsSync(CHECKPOINT_PATH)).toBe(true);
+
+            const discarded = tracking.discardSession();
+
+            expect(discarded?.taskId).toBe(501);
+            expect(tracking.getSession()).toBeNull();
+            expect(existsSync(CHECKPOINT_PATH)).toBe(false);
+
+            const next = await loadService();
+
+            expect(next.restoreSession('member-1')).toBeNull();
+        });
+
+        it('clears a checkpoint left behind even with nothing open in memory', async () => {
+            const first = await loadService();
+
+            first.startSession(START, 'member-1');
+            first.checkpointNow();
+
+            const second = await loadService();
+
+            expect(second.getSession()).toBeNull();
+            expect(second.discardSession()).toBeNull();
+            expect(existsSync(CHECKPOINT_PATH)).toBe(false);
+        });
+    });
+
     describe('restore', () => {
         it('reports nothing open when there is no checkpoint', async () => {
             const tracking = await loadService();
