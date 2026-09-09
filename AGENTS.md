@@ -36,9 +36,11 @@ Be concise in replies — focus on what matters.
 | `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`  |
 | `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                         |
 | `pnpm format`                       | Prettier over the repo                                          |
+| `pnpm typecheck`                    | `tsc --noEmit` over `src/`                                      |
 
-Use **pnpm** only — never npm or yarn. No lint script today; `pnpm build` and `pnpm test`
-are the verification gates. Format with Prettier before handoff.
+Use **pnpm** only — never npm or yarn. No lint script today; `pnpm typecheck`, `pnpm build`
+and `pnpm test` are the verification gates — esbuild and Vite strip types without checking
+them, so only `pnpm typecheck` catches a type error. Format with Prettier before handoff.
 
 ## Testing
 
@@ -51,7 +53,8 @@ Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-pu
 
 Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm test`, then `pnpm build`.
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then
+`pnpm test`, then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
 
