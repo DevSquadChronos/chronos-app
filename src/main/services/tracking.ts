@@ -314,6 +314,52 @@ export function stopSession(): Outcome<TrackingSession, TrackingError> {
     return { ok: true, value: finished };
 }
 
+export function switchSession(
+    input: StartTrackingInput,
+    memberId: string
+): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
+    if (!session) return { ok: false, error: { code: 'not_tracking' } };
+
+    if (session.taskId === input.taskId && session.organizationSlug === input.organizationSlug) {
+        return { ok: true, value: { closed: null, opened: session } };
+    }
+
+    const at = Date.now();
+    const boundary = new Date(at).toISOString();
+
+    if (session.status === 'running') {
+        closeOpenPeriod(session, boundary);
+    }
+
+    session.status = 'stopped';
+    session.endedAt = boundary;
+    session.syncState = 'pending';
+
+    const closed = session;
+
+    session = {
+        clientSessionId: randomUUID(),
+        memberId,
+        organizationSlug: input.organizationSlug,
+        taskId: input.taskId,
+        taskTitle: input.taskTitle,
+        projectName: input.projectName,
+        status: 'running',
+        startedAt: boundary,
+        endedAt: null,
+        accumulatedMs: 0,
+        runningSince: at,
+        runningSinceMono: performance.now(),
+        periods: [{ startedAt: boundary, endedAt: null }],
+        syncState: 'pending'
+    };
+
+    writeCheckpoint();
+    startCheckpointTimer();
+
+    return { ok: true, value: { closed, opened: session } };
+}
+
 export function abandonSession(): TrackingSession | null {
     if (!session) return null;
 
