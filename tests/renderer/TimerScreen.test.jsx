@@ -3,11 +3,35 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import TimerScreen from '@/screens/TimerScreen';
 
 const TASKS = [
-    { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
-    { id: 502, title: 'Retry queue', project: { id: 7, name: 'Mobile App' } },
-    { id: 503, title: 'Dark mode audit', project: { id: 9, name: 'Atlas Redesign' } },
-    { id: 504, title: 'Retry backoff', project: { id: 9, name: 'Atlas Redesign' } }
+    {
+        id: 501,
+        title: 'Offline sync',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0
+    },
+    {
+        id: 502,
+        title: 'Retry queue',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0
+    },
+    {
+        id: 503,
+        title: 'Dark mode audit',
+        project: { id: 9, name: 'Atlas Redesign' },
+        trackedSecondsToday: 0
+    },
+    {
+        id: 504,
+        title: 'Retry backoff',
+        project: { id: 9, name: 'Atlas Redesign' },
+        trackedSecondsToday: 0
+    }
 ];
+
+const TRACKED_TODAY = TASKS.map((task) =>
+    task.id === 501 ? { ...task, trackedSecondsToday: 7_980 } : task
+);
 
 const ORGANIZATIONS = [
     { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member', isCurrent: false },
@@ -58,7 +82,7 @@ function mockApi({ organizations = ORGANIZATIONS, tasks = [], tracking = null } 
 
 async function pickTask(projectName, taskTitle) {
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(projectName) }));
-    fireEvent.click(screen.getByRole('button', { name: taskTitle }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(taskTitle) }));
 }
 
 describe('TimerScreen organizations', () => {
@@ -460,6 +484,134 @@ describe('TimerScreen task switching', () => {
 
         expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
         expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+    });
+});
+
+describe("TimerScreen the day's time per task", () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    function elapsed() {
+        return within(screen.getByRole('banner')).getByText(/^\d{2}:\d{2}:\d{2}$/).textContent;
+    }
+
+    it('shows the time a task already carries today and continues the header from it', async () => {
+        mockApi({ tasks: TRACKED_TODAY });
+        window.api.tracking.start = vi
+            .fn()
+            .mockResolvedValue({ ok: true, tracking: trackingSnapshot({ runningSince: null }) });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+
+        expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).toContain(
+            '2h 13m'
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+
+        expect(await screen.findByRole('button', { name: /pause timer/i })).toBeInTheDocument();
+        expect(elapsed()).toBe('02:13:00');
+    });
+
+    it('does not jump across a pause and a resume', async () => {
+        mockApi({ tasks: TRACKED_TODAY });
+        window.api.tracking.start = vi
+            .fn()
+            .mockResolvedValue({ ok: true, tracking: trackingSnapshot({ runningSince: null }) });
+        window.api.tracking.pause = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({
+                status: 'paused',
+                accumulatedMs: 4_000,
+                runningSince: null
+            })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+
+        fireEvent.click(await screen.findByRole('button', { name: /pause timer/i }));
+
+        expect(await screen.findByRole('button', { name: /resume timer/i })).toBeInTheDocument();
+        expect(elapsed()).toBe('02:13:04');
+    });
+
+    it('resumes a task from the value it stopped at after switching away and back', async () => {
+        mockApi({ tasks: TRACKED_TODAY });
+        window.api.tracking.start = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 60_000, runningSince: null })
+        });
+        window.api.tracking.switchTask = vi
+            .fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                tracking: trackingSnapshot({
+                    sessionId: 'bbbbbbbb-1a2b-4c3d-9e0f-112233445566',
+                    task: { id: 502, title: 'Retry queue', projectName: 'Mobile App' },
+                    runningSince: null
+                })
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                tracking: trackingSnapshot({
+                    sessionId: 'cccccccc-1a2b-4c3d-9e0f-112233445566',
+                    runningSince: null
+                })
+            });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+        await screen.findByRole('button', { name: /pause timer/i });
+
+        fireEvent.click(screen.getByRole('button', { name: /Retry queue/ }));
+        await screen.findByRole('heading', { name: 'Retry queue' });
+        expect(elapsed()).toBe('00:00:00');
+
+        fireEvent.click(screen.getByRole('button', { name: /Offline sync/ }));
+
+        await screen.findByRole('heading', { name: 'Offline sync' });
+        expect(elapsed()).toBe('02:14:00');
+    });
+
+    it('leaves the tracked task total alone when the list is fetched again', async () => {
+        mockApi({ tasks: TRACKED_TODAY });
+        window.api.tasks.list = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, tasks: TRACKED_TODAY })
+            .mockResolvedValue({
+                ok: true,
+                tasks: TRACKED_TODAY.map((task) =>
+                    task.id === 501 ? { ...task, trackedSecondsToday: 8_100 } : task
+                )
+            });
+        window.api.tracking.start = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 60_000, runningSince: null })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+        await screen.findByRole('button', { name: /pause timer/i });
+        expect(elapsed()).toBe('02:14:00');
+
+        fireEvent.keyDown(screen.getByRole('button', { name: /CountingWorks/ }), {
+            key: 'ArrowDown'
+        });
+        fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
+
+        await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledTimes(2));
+        expect(elapsed()).toBe('02:14:00');
     });
 });
 
