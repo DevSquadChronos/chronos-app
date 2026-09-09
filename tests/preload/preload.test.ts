@@ -74,6 +74,7 @@ describe('preload', () => {
         const tracking = (exposed.api as { tracking: Record<string, unknown> }).tracking;
 
         expect(Object.keys(tracking).sort()).toEqual([
+            'discard',
             'getState',
             'onStateChanged',
             'pause',
@@ -87,6 +88,7 @@ describe('preload', () => {
 
     it.each([
         ['getState', 'tracking:get-state'],
+        ['discard', 'tracking:discard'],
         ['pause', 'tracking:pause'],
         ['resume', 'tracking:resume']
     ])('wires tracking.%s to the %s channel', async (method, channel) => {

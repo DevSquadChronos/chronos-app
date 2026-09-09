@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
     abandonSession,
+    discardSession,
     getSession,
     getSnapshot,
     pauseSession,
@@ -87,7 +88,12 @@ function syncInBackground(
             return;
         }
 
-        const updated = setSyncState(session.clientSessionId, TRACKING_SYNC_STATE.FAILED);
+        const syncState =
+            result.error.code === TRACKING_ERROR_CODE.SESSION_REJECTED
+                ? TRACKING_SYNC_STATE.REJECTED
+                : TRACKING_SYNC_STATE.FAILED;
+
+        const updated = setSyncState(session.clientSessionId, syncState);
         if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
     });
 }
@@ -136,6 +142,13 @@ export function registerTrackingHandlers(
         }
 
         return runTransition(() => startSession(input, stored.memberId), getWindow);
+    });
+
+    ipc.handle('tracking:discard', async (): Promise<TrackingResult> => {
+        discardSession();
+        emitTrackingStateChanged(getWindow(), null);
+
+        return { ok: true, tracking: null };
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {

@@ -1,8 +1,25 @@
 import type { Outcome } from '../types/global';
 import type { TrackingSession } from '../types/models';
-import { TRACKING_ERROR_CODE, type TrackingError } from '../../contracts/tracking';
+import {
+    TRACKING_ERROR_CODE,
+    type TrackingError,
+    type TrackingErrorCode
+} from '../../contracts/tracking';
 import { HTTP_STATUS } from '../constants/http-status';
 import { api } from './api';
+
+const REJECTING_STATUSES: readonly number[] = [
+    HTTP_STATUS.FORBIDDEN,
+    HTTP_STATUS.NOT_FOUND,
+    HTTP_STATUS.UNPROCESSABLE_ENTITY
+];
+
+function errorCode(status: number): TrackingErrorCode {
+    if (status === HTTP_STATUS.UNAUTHORIZED) return TRACKING_ERROR_CODE.SESSION_EXPIRED;
+    if (REJECTING_STATUSES.includes(status)) return TRACKING_ERROR_CODE.SESSION_REJECTED;
+
+    return TRACKING_ERROR_CODE.UNKNOWN_ERROR;
+}
 
 export async function upsertTrackingSession(
     token: string,
@@ -30,14 +47,6 @@ export async function upsertTrackingSession(
         case 'network-error':
             return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         case 'http-error':
-            return {
-                ok: false,
-                error: {
-                    code:
-                        result.status === HTTP_STATUS.UNAUTHORIZED
-                            ? TRACKING_ERROR_CODE.SESSION_EXPIRED
-                            : TRACKING_ERROR_CODE.UNKNOWN_ERROR
-                }
-            };
+            return { ok: false, error: { code: errorCode(result.status) } };
     }
 }

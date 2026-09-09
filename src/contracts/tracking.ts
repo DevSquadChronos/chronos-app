@@ -10,7 +10,8 @@ export type TrackingStatus = (typeof TRACKING_STATUS)[keyof typeof TRACKING_STAT
 export const TRACKING_SYNC_STATE = {
     SYNCED: 'synced',
     PENDING: 'pending',
-    FAILED: 'failed'
+    FAILED: 'failed',
+    REJECTED: 'rejected'
 } as const;
 
 export type TrackingSyncState = (typeof TRACKING_SYNC_STATE)[keyof typeof TRACKING_SYNC_STATE];
@@ -36,6 +37,7 @@ export interface StartTrackingInput {
 export const TRACKING_ERROR_CODE = {
     SESSION_EXPIRED: BASE_ERROR_CODE.SESSION_EXPIRED,
     UNKNOWN_ERROR: BASE_ERROR_CODE.UNKNOWN_ERROR,
+    SESSION_REJECTED: 'session_rejected',
     ALREADY_TRACKING: 'already_tracking',
     NOT_TRACKING: 'not_tracking',
     NOT_RUNNING: 'not_running',
