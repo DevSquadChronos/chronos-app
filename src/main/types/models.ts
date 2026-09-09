@@ -21,11 +21,3 @@ export interface BackendTokenResponse {
     token: string;
     member: BackendMember;
 }
-
-export interface OrganizationSummary {
-    id: number;
-    slug: string;
-    name: string;
-    role: string;
-    isCurrent: boolean;
-}

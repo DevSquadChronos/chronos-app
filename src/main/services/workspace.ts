@@ -1,6 +1,10 @@
-import type { OrganizationSummary } from '../types/models';
+import {
+    TASKS_ERROR_CODE,
+    type OrganizationSummary,
+    type TasksError,
+    type TasksErrorCode
+} from '../../contracts/organizations';
 import type { Outcome } from '../types/global';
-import type { TasksError, TasksErrorCode } from '../constants/tasks-error';
 import { HTTP_STATUS } from '../constants/http-status';
 import { backendFetch } from './auth';
 
@@ -45,9 +49,11 @@ function toValidList<T>(value: unknown, map: (item: unknown) => T | null): T[] {
 }
 
 function httpErrorCode(status: number): TasksErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return 'session_expired';
-    if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) return 'forbidden';
-    return 'unknown_error';
+    if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
+    if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
+        return TASKS_ERROR_CODE.FORBIDDEN;
+    }
+    return TASKS_ERROR_CODE.UNKNOWN_ERROR;
 }
 
 export async function listOrganizations(
@@ -65,7 +71,7 @@ export async function listOrganizations(
                 value: toValidList(result.data.organizations, toOrganizationSummary)
             };
         case 'network-error':
-            return { ok: false, error: { code: 'network_error' } };
+            return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
             return { ok: false, error: { code: httpErrorCode(result.status) } };
     }

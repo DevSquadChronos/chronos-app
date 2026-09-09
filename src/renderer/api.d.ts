@@ -1,4 +1,5 @@
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
+import type { ListOrganizationsResult } from '../contracts/organizations';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -7,23 +8,6 @@ export interface AuthApi {
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
 }
-
-export interface OrganizationSummary {
-    id: number;
-    slug: string;
-    name: string;
-    role: string;
-    isCurrent: boolean;
-}
-
-export type TasksErrorCode = 'network_error' | 'session_expired' | 'forbidden' | 'unknown_error';
-
-export interface TasksError {
-    code: TasksErrorCode;
-}
-
-export type ListOrganizationsResult =
-    { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
 
 export interface OrganizationsApi {
     list: () => Promise<ListOrganizationsResult>;
