@@ -96,23 +96,12 @@ describe('TopBar', () => {
         render(<TopBar tracking={snapshot({ syncState: 'failed' })} elapsedMs={0} />);
 
         expect(screen.getByText(/not saved to the server yet/i)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /discard session/i })).not.toBeInTheDocument();
     });
 
-    it('offers a way out once the server has rejected the session for good', () => {
-        const onDiscard = vi.fn();
+    it('says so plainly when the server has refused the session for good', () => {
+        render(<TopBar tracking={snapshot({ syncState: 'rejected' })} elapsedMs={0} />);
 
-        render(
-            <TopBar
-                tracking={snapshot({ syncState: 'rejected' })}
-                elapsedMs={0}
-                onDiscard={onDiscard}
-            />
-        );
-
-        expect(screen.getByText(/the server rejected this session/i)).toBeInTheDocument();
-
-        screen.getByRole('button', { name: /discard session/i }).click();
-        expect(onDiscard).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
+        expect(screen.queryByText(/not saved to the server yet/i)).not.toBeInTheDocument();
     });
 });

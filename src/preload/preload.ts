@@ -45,8 +45,6 @@ contextBridge.exposeInMainWorld('api', {
         start: (input: StartTrackingInput): Promise<TrackingResult> =>
             ipcRenderer.invoke('tracking:start', input),
 
-        discard: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:discard'),
-
         pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
 
         resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),

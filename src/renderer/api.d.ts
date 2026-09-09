@@ -21,7 +21,6 @@ export interface TasksApi {
 export interface TrackingApi {
     getState: () => Promise<TrackingResult>;
     start: (input: StartTrackingInput) => Promise<TrackingResult>;
-    discard: () => Promise<TrackingResult>;
     pause: () => Promise<TrackingResult>;
     resume: () => Promise<TrackingResult>;
     switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;

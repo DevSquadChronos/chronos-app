@@ -1,7 +1,6 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
     abandonSession,
-    discardSession,
     getSession,
     getSnapshot,
     pauseSession,
@@ -176,13 +175,6 @@ export function registerTrackingHandlers(
         emitTrackingStateChanged(getWindow(), snapshot);
 
         return { ok: true, tracking: snapshot };
-    });
-
-    ipc.handle('tracking:discard', async (): Promise<TrackingResult> => {
-        discardSession();
-        emitTrackingStateChanged(getWindow(), null);
-
-        return { ok: true, tracking: null };
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {

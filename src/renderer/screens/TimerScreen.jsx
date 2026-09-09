@@ -37,8 +37,7 @@ export default function TimerScreen({ email }) {
         start,
         pause,
         resume,
-        switchTask,
-        discard
+        switchTask
     } = useTracking();
 
     useEffect(() => {
@@ -199,7 +198,6 @@ export default function TimerScreen({ email }) {
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}
-                    onDiscard={discard}
                 />
                 <WorkspaceBar
                     organizations={organizations}

@@ -1,4 +1,4 @@
-import { Pause, Play, Trash2 } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { cn, formatElapsed } from '@/lib/utils';
 import {
     TRACKING_ERROR_CODE,
@@ -42,19 +42,17 @@ export default function TopBar({
     error = null,
     onStart,
     onPause,
-    onResume,
-    onDiscard
+    onResume
 }) {
     const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'Not tracking');
     const subtitle = tracking
         ? tracking.task.projectName
         : (selectedTask?.project.name ?? 'Pick a task below to start the timer');
 
-    const rejected = tracking?.syncState === TRACKING_SYNC_STATE.REJECTED;
     const message = error
         ? (ERROR_MESSAGES[error] ?? 'We could not update the timer.')
-        : rejected
-          ? 'The server rejected this session. Discard it to start a new one.'
+        : tracking?.syncState === TRACKING_SYNC_STATE.REJECTED
+          ? 'The server refused this session. It will not be saved.'
           : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
             ? 'Not saved to the server yet.'
             : null;
@@ -73,20 +71,6 @@ export default function TopBar({
                 </span>
 
                 <div className="flex shrink-0 items-center gap-2">
-                    {rejected && (
-                        <button
-                            type="button"
-                            onClick={onDiscard}
-                            className={cn(
-                                CONTROL_CLASSES,
-                                'bg-destructive text-white hover:bg-destructive/90'
-                            )}
-                            aria-label="Discard session"
-                        >
-                            <Trash2 className="size-5" />
-                        </button>
-                    )}
-
                     {!tracking && (
                         <ControlButton
                             label="Start timer"

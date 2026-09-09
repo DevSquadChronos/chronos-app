@@ -347,13 +347,3 @@ export function abandonSession(): TrackingSession | null {
 
     return abandoned;
 }
-
-export function discardSession(): TrackingSession | null {
-    const discarded = session;
-
-    stopCheckpointTimer();
-    clearCheckpoint();
-    session = null;
-
-    return discarded;
-}
