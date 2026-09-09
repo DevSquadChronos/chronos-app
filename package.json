@@ -13,6 +13,7 @@
         "build:mac": "pnpm build && electron-builder --mac --universal",
         "format": "prettier . --write",
         "test": "vitest run",
+        "typecheck": "tsc --noEmit",
         "test:watch": "vitest",
         "prepare": "husky"
     },
