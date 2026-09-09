@@ -68,6 +68,7 @@ export default function useTracking() {
         start: useCallback((input) => run(() => window.api.tracking.start(input)), [run]),
         pause: useCallback(() => run(() => window.api.tracking.pause()), [run]),
         resume: useCallback(() => run(() => window.api.tracking.resume()), [run]),
-        stop: useCallback(() => run(() => window.api.tracking.stop()), [run])
+        stop: useCallback(() => run(() => window.api.tracking.stop()), [run]),
+        switchTask: useCallback((input) => run(() => window.api.tracking.switchTask(input)), [run])
     };
 }

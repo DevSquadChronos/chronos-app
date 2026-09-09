@@ -45,6 +45,12 @@ function mockApi({ organizations = ORGANIZATIONS, tasks = [], tracking = null } 
             }),
             resume: vi.fn().mockResolvedValue({ ok: true, tracking: trackingSnapshot() }),
             stop: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            switchTask: vi.fn().mockResolvedValue({
+                ok: true,
+                tracking: trackingSnapshot({
+                    task: { id: 502, title: 'Retry queue', projectName: 'Mobile App' }
+                })
+            }),
             onStateChanged: vi.fn().mockReturnValue(() => {})
         }
     };
@@ -400,6 +406,60 @@ describe('TimerScreen tracking', () => {
 
         expect(await screen.findByText(/already tracking/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /start timer/i })).toBeInTheDocument();
+    });
+});
+
+describe('TimerScreen task switching', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('switches to the picked task while a session is running', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Retry queue');
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalledWith({
+            organizationSlug: 'counting-works',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        });
+        expect(await screen.findByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+    });
+
+    it('switches from a paused session too', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot({ status: 'paused' }) });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Retry queue');
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not switch when the tracked task is picked again', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+
+    it('only selects when nothing is tracking', async () => {
+        mockApi({ tasks: TASKS });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Retry queue');
+
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
     });
 });
 

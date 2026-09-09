@@ -24,7 +24,16 @@ export default function TimerScreen({ email }) {
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
 
-    const { tracking, elapsedMs, error: trackingError, start, pause, resume, stop } = useTracking();
+    const {
+        tracking,
+        elapsedMs,
+        error: trackingError,
+        start,
+        pause,
+        resume,
+        stop,
+        switchTask
+    } = useTracking();
 
     useEffect(() => {
         let cancelled = false;
@@ -115,7 +124,18 @@ export default function TimerScreen({ email }) {
 
         setSelectedTaskId(taskId);
 
-        if (picked) setSelectedProjectId(picked.project.id);
+        if (!picked) return;
+
+        setSelectedProjectId(picked.project.id);
+
+        if (!tracking || !activeOrganizationSlug || tracking.task.id === picked.id) return;
+
+        void switchTask({
+            organizationSlug: activeOrganizationSlug,
+            taskId: picked.id,
+            taskTitle: picked.title,
+            projectName: picked.project.name
+        });
     }
 
     async function handleStart() {
