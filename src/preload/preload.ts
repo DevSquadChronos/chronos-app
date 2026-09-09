@@ -108,6 +108,9 @@ contextBridge.exposeInMainWorld('api', {
 
         stop: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:stop'),
 
+        switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
+            ipcRenderer.invoke('tracking:switch', input),
+
         onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) => {
             const handler = (_event: IpcRendererEvent, snapshot: TrackingSnapshot | null) =>
                 callback(snapshot);

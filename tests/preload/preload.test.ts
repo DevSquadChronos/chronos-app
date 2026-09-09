@@ -79,7 +79,8 @@ describe('preload', () => {
             'pause',
             'resume',
             'start',
-            'stop'
+            'stop',
+            'switchTask'
         ]);
         expect(tracking.invoke).toBeUndefined();
         expect(tracking.send).toBeUndefined();
@@ -100,6 +101,25 @@ describe('preload', () => {
         await tracking[method]();
 
         expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel);
+    });
+
+    it('forwards the switch payload to the tracking:switch channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const input = {
+            organizationSlug: 'atlas-labs',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        };
+
+        const tracking = (
+            exposed.api as { tracking: { switchTask: (input: unknown) => Promise<unknown> } }
+        ).tracking;
+        await tracking.switchTask(input);
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tracking:switch', input);
     });
 
     it('forwards the start payload to the tracking:start channel', async () => {
