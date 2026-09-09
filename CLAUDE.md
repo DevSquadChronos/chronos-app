@@ -28,8 +28,11 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
+- `pnpm typecheck` — `tsc --noEmit` over `src/`
 
-No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm build` + `pnpm test`.
+No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm typecheck` +
+`pnpm build` + `pnpm test` (esbuild and Vite strip types without checking them, so only
+`pnpm typecheck` catches a type error).
 
 ## Testing
 
@@ -42,7 +45,8 @@ Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-pu
 
 Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm test`, then `pnpm build`.
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then `pnpm test`,
+then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
 
