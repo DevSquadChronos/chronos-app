@@ -23,6 +23,7 @@ interface WorkspaceTask {
     id: number;
     title: string;
     project: { id: number; name: string };
+    trackedSecondsToday: number;
 }
 
 type ListTasksResult = { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };

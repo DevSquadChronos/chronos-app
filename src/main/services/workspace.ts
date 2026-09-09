@@ -12,6 +12,20 @@ function isPositiveInteger(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
+function toNonNegativeInteger(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function localDayWindow(): { from: string; to: string } {
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+
+    const to = new Date(from);
+    to.setDate(to.getDate() + 1);
+
+    return { from: from.toISOString(), to: to.toISOString() };
+}
+
 function toOrganizationSummary(value: unknown): OrganizationSummary | null {
     if (!value || typeof value !== 'object') return null;
 
@@ -54,7 +68,8 @@ function toWorkspaceTask(value: unknown): WorkspaceTask | null {
     return {
         id: candidate.id,
         title: candidate.title,
-        project: { id: project.id, name: project.name }
+        project: { id: project.id, name: project.name },
+        trackedSecondsToday: toNonNegativeInteger(candidate.tracked_seconds_today)
     };
 }
 
@@ -99,7 +114,9 @@ export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks`;
+    const day = localDayWindow();
+    const query = new URLSearchParams({ from: day.from, to: day.to });
+    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks?${query}`;
     const result = await backendFetch<{ tasks: unknown }>(path, { method: 'GET', token });
 
     switch (result.kind) {

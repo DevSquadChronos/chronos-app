@@ -108,8 +108,88 @@ describe('workspace service', () => {
             await listOrganizationTasks('token-123', 'atlas-labs');
 
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/organizations\/atlas-labs\/tasks$/);
+            expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/organizations\/atlas-labs\/tasks\?/);
             expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+        });
+
+        it('asks for the window covering the machine own calendar day', async () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-09-09T18:30:00.000Z'));
+
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [] }));
+
+            await listOrganizationTasks('token-123', 'atlas-labs');
+
+            const url = new URL(fetchMock.mock.calls[0][0] as string);
+            const from = new Date(url.searchParams.get('from') as string);
+            const to = new Date(url.searchParams.get('to') as string);
+
+            const midnight = new Date();
+            midnight.setHours(0, 0, 0, 0);
+            const nextMidnight = new Date(midnight);
+            nextMidnight.setDate(nextMidnight.getDate() + 1);
+
+            expect(from.toISOString()).toBe(midnight.toISOString());
+            expect(to.toISOString()).toBe(nextMidnight.toISOString());
+            expect(to.getTime() - from.getTime()).toBe(86_400_000);
+
+            vi.useRealTimers();
+        });
+
+        it('maps the tracked seconds of the day onto the task', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Offline sync',
+                            project: { id: 7, name: 'Mobile App' },
+                            tracked_seconds_today: 8_013
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result).toEqual({
+                ok: true,
+                value: [
+                    {
+                        id: 501,
+                        title: 'Offline sync',
+                        project: { id: 7, name: 'Mobile App' },
+                        trackedSecondsToday: 8_013
+                    }
+                ]
+            });
+        });
+
+        it.each([
+            ['missing', undefined],
+            ['null', null],
+            ['negative', -5],
+            ['fractional', 12.5],
+            ['a string', '46'],
+            ['not a number', Number.NaN]
+        ])('falls back to zero for a %s total without dropping the task', async (_l, total) => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Offline sync',
+                            project: { id: 7, name: 'Mobile App' },
+                            tracked_seconds_today: total
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value).toHaveLength(1);
+            expect(result.ok && result.value[0].trackedSecondsToday).toBe(0);
         });
 
         it('maps tasks with their project', async () => {
@@ -125,7 +205,14 @@ describe('workspace service', () => {
 
             expect(result).toEqual({
                 ok: true,
-                value: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
+                value: [
+                    {
+                        id: 501,
+                        title: 'Offline sync',
+                        project: { id: 7, name: 'Mobile App' },
+                        trackedSecondsToday: 0
+                    }
+                ]
             });
         });
 
