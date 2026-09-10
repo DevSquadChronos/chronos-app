@@ -42,4 +42,5 @@ export interface TrackingSession {
     runningSinceMono: number | null;
     periods: RunningPeriod[];
     syncState: TrackingSyncState;
+    timeEntryId: number | null;
 }

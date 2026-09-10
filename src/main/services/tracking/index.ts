@@ -150,7 +150,8 @@ export function restoreSession(memberId: string): TrackingSession | null {
         status: TRACKING_STATUS.PAUSED,
         runningSince: null,
         runningSinceMono: null,
-        syncState: TRACKING_SYNC_STATE.PENDING
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
     };
 
     return session;
@@ -186,6 +187,16 @@ export function setSyncState(
     if (!session || session.clientSessionId !== clientSessionId) return null;
 
     session.syncState = syncState;
+    return session;
+}
+
+export function setTimeEntryId(
+    clientSessionId: string,
+    timeEntryId: number | null
+): TrackingSession | null {
+    if (!session || session.clientSessionId !== clientSessionId) return null;
+
+    session.timeEntryId = timeEntryId;
     return session;
 }
 
@@ -227,7 +238,8 @@ export function startSession(
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
     };
 
     writeCheckpoint();
@@ -243,6 +255,7 @@ export function pauseSession(): Outcome<TrackingSession, TrackingError> {
     closeOpenPeriod(session, new Date().toISOString());
     session.status = TRACKING_STATUS.PAUSED;
     session.syncState = TRACKING_SYNC_STATE.PENDING;
+    session.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -261,6 +274,7 @@ export function resumeSession(): Outcome<TrackingSession, TrackingError> {
     session.runningSince = Date.now();
     session.runningSinceMono = performance.now();
     session.syncState = TRACKING_SYNC_STATE.PENDING;
+    session.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();

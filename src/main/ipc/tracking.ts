@@ -7,6 +7,7 @@ import {
     pauseSession,
     resumeSession,
     setSyncState,
+    setTimeEntryId,
     startSession,
     toSnapshot
 } from '../services/tracking';
@@ -45,6 +46,8 @@ function syncInBackground(
 ): void {
     void upsertTrackingSession(token, session).then((result) => {
         if (result.ok) {
+            setTimeEntryId(session.clientSessionId, result.value);
+
             const updated = setSyncState(session.clientSessionId, TRACKING_SYNC_STATE.SYNCED);
             if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
             return;
