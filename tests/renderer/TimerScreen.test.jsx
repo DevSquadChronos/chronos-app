@@ -17,7 +17,7 @@ const ORGANIZATIONS = [
 function trackingSnapshot(overrides = {}) {
     return {
         sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-        organizationSlug: 'counting-works',
+        organizationSlug: 'orbit-works',
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
@@ -343,7 +343,7 @@ describe('TimerScreen tracking', () => {
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         expect(window.api.tracking.start).toHaveBeenCalledWith({
-            organizationSlug: 'counting-works',
+            organizationSlug: 'orbit-works',
             taskId: 501,
             taskTitle: 'Offline sync',
             projectName: 'Mobile App'
@@ -374,7 +374,7 @@ describe('TimerScreen tracking', () => {
 
         render(<TimerScreen email="member@example.com" />);
 
-        fireEvent.keyDown(await screen.findByRole('button', { name: /CountingWorks/ }), {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
