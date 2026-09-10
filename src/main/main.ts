@@ -5,7 +5,7 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
 import { checkpointNow, restoreSession } from './services/tracking';
-import { loadQueueIndex, setBlurWindowProvider } from './services/screenshot';
+import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
@@ -80,7 +80,7 @@ app.whenReady().then(() => {
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
-    setBlurWindowProvider(() => mainWindow);
+    setMainWindowProvider(() => mainWindow);
 
     const storedSession = readSession();
 

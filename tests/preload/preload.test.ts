@@ -150,4 +150,36 @@ describe('preload', () => {
             handler
         );
     });
+
+    it('strips the IPC event from pushed capture warnings and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const screenshot = (
+            exposed.api as {
+                screenshot: { onCaptureWarning: (cb: (warning: unknown) => void) => () => void };
+            }
+        ).screenshot;
+
+        const unsubscribe = screenshot.onCaptureWarning((warning) => received.push(warning));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, warning: unknown) => void
+        ];
+
+        expect(channel).toBe('screenshot:on-capture-warning');
+
+        handler({ sender: 'ipc-event' }, { reason: 'permission_denied' });
+
+        expect(received).toEqual([{ reason: 'permission_denied' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'screenshot:on-capture-warning',
+            handler
+        );
+    });
 });

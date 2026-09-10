@@ -1,6 +1,7 @@
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
+import type { ScreenshotWarning } from '../contracts/screenshots';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -26,12 +27,17 @@ export interface TrackingApi {
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
 
+export interface ScreenshotApi {
+    onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void) => () => void;
+}
+
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
     organizations: OrganizationsApi;
     tasks: TasksApi;
     tracking: TrackingApi;
+    screenshot: ScreenshotApi;
 }
 
 declare global {

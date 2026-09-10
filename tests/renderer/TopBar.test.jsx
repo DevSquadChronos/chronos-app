@@ -104,4 +104,37 @@ describe('TopBar', () => {
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/not saved to the server yet/i)).not.toBeInTheDocument();
     });
+
+    it('names the permission problem when screenshot capture warns about a denied permission', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                screenshotWarning={{ reason: 'permission_denied' }}
+            />
+        );
+
+        expect(screen.getByText(/screen-recording permission was denied/i)).toBeInTheDocument();
+    });
+
+    it('shows a generic message for a screenshot warning with an unrecognized reason', () => {
+        render(
+            <TopBar tracking={snapshot()} elapsedMs={0} screenshotWarning={{ reason: 'unknown' }} />
+        );
+
+        expect(screen.getByText(/screenshots have stopped working/i)).toBeInTheDocument();
+    });
+
+    it('prioritizes the tracking error over a screenshot warning', () => {
+        render(
+            <TopBar
+                tracking={snapshot({ syncState: 'rejected' })}
+                elapsedMs={0}
+                screenshotWarning={{ reason: 'permission_denied' }}
+            />
+        );
+
+        expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
+        expect(screen.queryByText(/screen-recording permission/i)).not.toBeInTheDocument();
+    });
 });

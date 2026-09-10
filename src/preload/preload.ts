@@ -3,6 +3,7 @@ import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
+import type { ScreenshotWarning } from '../contracts/screenshots';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -54,6 +55,15 @@ contextBridge.exposeInMainWorld('api', {
                 callback(snapshot);
             ipcRenderer.on('tracking:on-state-changed', handler);
             return () => ipcRenderer.removeListener('tracking:on-state-changed', handler);
+        }
+    },
+
+    screenshot: {
+        onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void): (() => void) => {
+            const handler = (_event: IpcRendererEvent, warning: ScreenshotWarning | null) =>
+                callback(warning);
+            ipcRenderer.on('screenshot:on-capture-warning', handler);
+            return () => ipcRenderer.removeListener('screenshot:on-capture-warning', handler);
         }
     }
 });

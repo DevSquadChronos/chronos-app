@@ -1,12 +1,19 @@
-import { app, type BrowserWindow } from 'electron';
+import { app, systemPreferences, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MonitoringSettings, QueuedScreenshot } from '../../../contracts/screenshots';
+import {
+    SCREENSHOT_WARNING_REASON,
+    type MonitoringSettings,
+    type QueuedScreenshot,
+    type ScreenshotWarning,
+    type ScreenshotWarningReason
+} from '../../../contracts/screenshots';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getSession } from '../tracking';
 import { readSession } from '../storage';
+import { emitScreenshotCaptureWarning } from '../../ipc/session-events';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -34,10 +41,11 @@ let queueLoaded = false;
 let timerRunning = false;
 let captureTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingBlur: PendingBlurCapture[] = [];
-let getBlurWindow: (() => BrowserWindow | null) | null = null;
+let getMainWindow: (() => BrowserWindow | null) | null = null;
+let currentWarning: ScreenshotWarning | null = null;
 
-export function setBlurWindowProvider(provider: () => BrowserWindow | null): void {
-    getBlurWindow = provider;
+export function setMainWindowProvider(provider: () => BrowserWindow | null): void {
+    getMainWindow = provider;
 }
 
 function queuePath(): string {
@@ -96,7 +104,7 @@ function blurScript(base64Png: string): string {
 }
 
 async function blurImage(png: Buffer): Promise<Buffer> {
-    const window = getBlurWindow?.();
+    const window = getMainWindow?.();
 
     if (!window || window.isDestroyed()) {
         throw new Error('no window available to perform blur');
@@ -107,6 +115,34 @@ async function blurImage(png: Buffer): Promise<Buffer> {
     );
 
     return Buffer.from(resultBase64, 'base64');
+}
+
+function detectWarningReason(): ScreenshotWarningReason {
+    try {
+        if (systemPreferences.getMediaAccessStatus('screen') === 'denied') {
+            return SCREENSHOT_WARNING_REASON.PERMISSION_DENIED;
+        }
+    } catch {
+        // fall through to the generic reason
+    }
+
+    return SCREENSHOT_WARNING_REASON.UNKNOWN;
+}
+
+function reportCaptureFailure(): void {
+    const reason = detectWarningReason();
+
+    if (currentWarning?.reason === reason) return;
+
+    currentWarning = { reason };
+    emitScreenshotCaptureWarning(getMainWindow?.() ?? null, currentWarning);
+}
+
+function reportCaptureSuccess(): void {
+    if (currentWarning === null) return;
+
+    currentWarning = null;
+    emitScreenshotCaptureWarning(getMainWindow?.() ?? null, null);
 }
 
 function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
@@ -252,8 +288,16 @@ async function captureForAllDisplays(session: TrackingSession): Promise<void> {
         captures = await captureAllDisplays();
     } catch (error) {
         console.error('[screenshot] failed to enumerate displays', error);
+        reportCaptureFailure();
         return;
     }
+
+    if (captures.length === 0) {
+        reportCaptureFailure();
+        return;
+    }
+
+    reportCaptureSuccess();
 
     const capturedAt = new Date().toISOString();
 
