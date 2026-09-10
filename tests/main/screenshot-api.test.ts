@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
+import {
+    fetchMonitoringSettings,
+    uploadQueuedScreenshot
+} from '../../src/main/services/screenshot/api';
+import type { QueuedScreenshot } from '../../src/contracts/screenshots';
+
+const fetchMock = vi.fn();
+
+function jsonResponse(body: unknown, status = 200): Response {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => body
+    } as Response;
+}
+
+function entry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreenshot {
+    return {
+        id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        memberId: 'member-1',
+        capturedAt: '2026-09-04T13:00:00.000Z',
+        displayIndex: 0,
+        filePath: '/tmp/dtt-app-test/screenshots/0d6d7f8e.png',
+        uploadAttempts: 0,
+        ...overrides
+    };
+}
+
+describe('screenshot api', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    describe('uploadQueuedScreenshot', () => {
+        it('posts multipart form data to the session-scoped path with the bearer token', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    screenshot: { id: 'shot-1' },
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false
+                    }
+                })
+            );
+
+            await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1, 2, 3]));
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock.mock.calls[0][0]).toContain(
+                '/api/organizations/atlas-labs/tracking/sessions/a1b2c3d4-1a2b-4c3d-9e0f-112233445566/screenshots'
+            );
+
+            const [, init] = fetchMock.mock.calls[0];
+            expect(init.method).toBe('POST');
+            expect(init.headers.Authorization).toBe('Bearer token-123');
+            expect(init.body).toBeInstanceOf(FormData);
+
+            const form = init.body as FormData;
+            expect(form.get('display_index')).toBe('0');
+            expect(form.get('captured_at')).toBe('2026-09-04T13:00:00+00:00');
+            expect(form.get('image')).toBeInstanceOf(Blob);
+        });
+
+        it('never sends a task id — the backend resolves the task from the session and captured_at', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]));
+
+            const form = fetchMock.mock.calls[0][1].body as FormData;
+            expect(form.get('task_id')).toBeNull();
+        });
+
+        it('encodes the slug and client session id into the path', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot(
+                'token-123',
+                entry({ organizationSlug: 'atlas labs', clientSessionId: 'session/with slash' }),
+                Buffer.from([1])
+            );
+
+            expect(fetchMock.mock.calls[0][0]).toContain(
+                '/api/organizations/atlas%20labs/tracking/sessions/session%2Fwith%20slash/screenshots'
+            );
+        });
+
+        it('reports success and carries the refreshed monitoring settings through', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: false,
+                        screenshotInterval: 5,
+                        blurScreenshots: true
+                    }
+                })
+            );
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({
+                ok: true,
+                settings: { screenshotCapture: false, screenshotIntervalMinutes: 5 }
+            });
+        });
+
+        it.each([401, 403, 404, 422, 500])('reports failure on a %i response', async (status) => {
+            fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: false });
+        });
+
+        it('resolves rather than throwing when the request fails', async () => {
+            fetchMock.mockRejectedValue(new Error('offline'));
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: false });
+        });
+    });
+
+    describe('fetchMonitoringSettings', () => {
+        it('gets the organization-scoped monitoring settings with the bearer token', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 15,
+                        blurScreenshots: false
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toEqual({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 15
+            });
+
+            expect(fetchMock.mock.calls[0][0]).toContain(
+                '/api/organizations/atlas-labs/monitoring-settings'
+            );
+            expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+        });
+
+        it('returns null on failure instead of throwing', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 403));
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toBeNull();
+        });
+
+        it('returns null when the request fails', async () => {
+            fetchMock.mockRejectedValue(new Error('offline'));
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toBeNull();
+        });
+    });
+});
