@@ -284,9 +284,9 @@ describe('TimerScreen project and task panels', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
         expect(startButton()).toBeEnabled();
 
-        expect(window.api.tasks.list).toHaveBeenCalledWith('counting-works');
+        expect(window.api.tasks.list).toHaveBeenCalledWith('orbit-works');
 
-        fireEvent.keyDown(screen.getByRole('button', { name: /CountingWorks/ }), {
+        fireEvent.keyDown(screen.getByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
