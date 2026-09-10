@@ -22,7 +22,8 @@ import {
     TRACKING_SYNC_STATE,
     type StartTrackingInput,
     type TrackingError,
-    type TrackingResult
+    type TrackingResult,
+    type TrackingSyncState
 } from '../../contracts/tracking';
 
 const displayTextSchema = z.string().min(1).max(255);
@@ -40,37 +41,73 @@ const startTrackingPayloadSchema = z.object({
 
 type Transition = () => Outcome<TrackingSession, TrackingError>;
 
-function syncInBackground(
+function applySyncState(
+    clientSessionId: string,
+    syncState: TrackingSyncState,
+    getWindow: () => BrowserWindow | null
+): void {
+    const updated = setSyncState(clientSessionId, syncState);
+    if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
+}
+
+async function syncSession(
     session: TrackingSession,
     token: string,
     getWindow: () => BrowserWindow | null,
     failureTarget: string = session.clientSessionId
+): Promise<TrackingSyncState | null> {
+    const result = await upsertTrackingSession(token, session);
+
+    if (result.ok) {
+        setTimeEntryId(session.clientSessionId, result.value);
+        applySyncState(session.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
+
+        return TRACKING_SYNC_STATE.SYNCED;
+    }
+
+    if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
+        clearSession();
+        abandonSession();
+        emitTrackingStateChanged(getWindow(), null);
+        emitSessionInvalidated(getWindow());
+
+        return null;
+    }
+
+    const syncState =
+        result.error.code === TRACKING_ERROR_CODE.SESSION_REJECTED
+            ? TRACKING_SYNC_STATE.REJECTED
+            : TRACKING_SYNC_STATE.FAILED;
+
+    applySyncState(failureTarget, syncState, getWindow);
+
+    return syncState;
+}
+
+function syncInBackground(
+    session: TrackingSession,
+    token: string,
+    getWindow: () => BrowserWindow | null
 ): void {
-    void upsertTrackingSession(token, session).then((result) => {
-        if (result.ok) {
-            setTimeEntryId(session.clientSessionId, result.value);
+    void syncSession(session, token, getWindow);
+}
 
-            const updated = setSyncState(session.clientSessionId, TRACKING_SYNC_STATE.SYNCED);
-            if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
-            return;
-        }
+async function syncSwitch(
+    closed: TrackingSession,
+    opened: TrackingSession,
+    token: string,
+    getWindow: () => BrowserWindow | null
+): Promise<void> {
+    const closedState = await syncSession(closed, token, getWindow, opened.clientSessionId);
 
-        if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
-            clearSession();
-            abandonSession();
-            emitTrackingStateChanged(getWindow(), null);
-            emitSessionInvalidated(getWindow());
-            return;
-        }
+    if (closedState === null) return;
+    if (getSession()?.clientSessionId !== opened.clientSessionId) return;
 
-        const syncState =
-            result.error.code === TRACKING_ERROR_CODE.SESSION_REJECTED
-                ? TRACKING_SYNC_STATE.REJECTED
-                : TRACKING_SYNC_STATE.FAILED;
+    const openedState = await syncSession(opened, token, getWindow);
 
-        const updated = setSyncState(failureTarget, syncState);
-        if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
-    });
+    if (openedState === TRACKING_SYNC_STATE.SYNCED && closedState !== TRACKING_SYNC_STATE.SYNCED) {
+        applySyncState(opened.clientSessionId, closedState, getWindow);
+    }
 }
 
 function runTransition(
@@ -142,10 +179,11 @@ export function registerTrackingHandlers(
         const snapshot = toSnapshot(opened);
 
         if (closed) {
-            syncInBackground(closed, stored.token, getWindow, opened.clientSessionId);
+            void syncSwitch(closed, opened, stored.token, getWindow);
+        } else {
+            syncInBackground(opened, stored.token, getWindow);
         }
 
-        syncInBackground(opened, stored.token, getWindow);
         emitTrackingStateChanged(getWindow(), snapshot);
 
         return { ok: true, tracking: snapshot };
