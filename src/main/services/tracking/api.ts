@@ -1,12 +1,12 @@
-import type { Outcome } from '../types/global';
-import type { TrackingSession } from '../types/models';
+import type { Outcome } from '../../types/global';
+import type { TrackingSession } from '../../types/models';
 import {
     TRACKING_ERROR_CODE,
     type TrackingError,
     type TrackingErrorCode
-} from '../../contracts/tracking';
-import { HTTP_STATUS } from '../constants/http-status';
-import { api } from './api';
+} from '../../../contracts/tracking';
+import { HTTP_STATUS } from '../../constants/http-status';
+import { api } from '../api';
 
 const REJECTING_STATUSES: readonly number[] = [
     HTTP_STATUS.FORBIDDEN,

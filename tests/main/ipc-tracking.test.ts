@@ -36,7 +36,7 @@ vi.mock('../../src/main/services/tracking', async () => {
     };
 });
 
-vi.mock('../../src/main/services/tracking-api', () => ({
+vi.mock('../../src/main/services/tracking/api', () => ({
     upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
 }));
 
@@ -124,7 +124,9 @@ describe('tracking IPC', () => {
 
     it.each([
         ['a missing payload', undefined],
+        ['a null payload', null],
         ['a non-object payload', 'atlas-labs'],
+        ['an array payload', [VALID_START]],
         ['a non-string slug', { ...VALID_START, organizationSlug: 42 }],
         ['an empty slug', { ...VALID_START, organizationSlug: '' }],
         [
@@ -139,6 +141,10 @@ describe('tracking IPC', () => {
         ['a negative task id', { ...VALID_START, taskId: -1 }],
         ['a fractional task id', { ...VALID_START, taskId: 1.5 }],
         ['a non-number task id', { ...VALID_START, taskId: '501' }],
+        [
+            'a task id beyond the safe integer range',
+            { ...VALID_START, taskId: Number.MAX_SAFE_INTEGER + 1 }
+        ],
         ['an empty task title', { ...VALID_START, taskTitle: '' }],
         ['an over-long task title', { ...VALID_START, taskTitle: 'a'.repeat(256) }],
         ['a non-string task title', { ...VALID_START, taskTitle: null }],

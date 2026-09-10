@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { upsertTrackingSession } from '../../src/main/services/tracking-api';
+import { upsertTrackingSession } from '../../src/main/services/tracking/api';
 import type { TrackingSession } from '../../src/main/types/models';
 
 const fetchMock = vi.fn();
