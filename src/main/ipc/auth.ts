@@ -1,4 +1,5 @@
 import type { BrowserWindow, IpcMain } from 'electron';
+import { z } from 'zod';
 import {
     exchangeGoogleCode,
     revokeSession,
@@ -19,7 +20,12 @@ import {
     type SignInResult
 } from '../../contracts/auth';
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const signInWithPasswordSchema = z.object({
+    email: z.email(),
+    password: z.string().min(1)
+});
+
+const googleAuthorizationCodeSchema = z.string().min(1);
 
 type SignOutResponse = { ok: true };
 
@@ -27,24 +33,17 @@ function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
-function isNonEmptyString(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0;
-}
-
 export function registerAuthHandlers(ipc: IpcMain): void {
     ipc.handle(
         'auth:sign-in-with-password',
         async (_event, payload: unknown): Promise<SignInResult> => {
-            const { email, password } = (payload ?? {}) as { email?: unknown; password?: unknown };
+            const parsed = signInWithPasswordSchema.safeParse(payload);
 
-            if (
-                !isNonEmptyString(email) ||
-                !EMAIL_SHAPE.test(email) ||
-                !isNonEmptyString(password)
-            ) {
+            if (!parsed.success) {
                 return { ok: false, error: unknownError() };
             }
 
+            const { email, password } = parsed.data;
             const result = await signInWithPassword(email, password);
             if (!result.ok) {
                 return { ok: false, error: result.error };
@@ -69,11 +68,13 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             return { ok: false, error: { code } };
         }
 
-        if (!isNonEmptyString(callback.code)) {
+        const authorizationCode = googleAuthorizationCodeSchema.safeParse(callback.code);
+
+        if (!authorizationCode.success) {
             return { ok: false, error: { code: AUTH_ERROR_CODE.GOOGLE_CANCELLED } };
         }
 
-        const result = await exchangeGoogleCode(callback.code);
+        const result = await exchangeGoogleCode(authorizationCode.data);
         if (!result.ok) {
             return { ok: false, error: result.error };
         }

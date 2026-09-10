@@ -1,9 +1,10 @@
 import { app } from 'electron';
+import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Outcome } from '../types/global';
-import type { RunningPeriod, TrackingSession } from '../types/models';
+import type { Outcome } from '../../types/global';
+import type { RunningPeriod, TrackingSession } from '../../types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -12,23 +13,30 @@ import {
     type TrackingError,
     type TrackingSnapshot,
     type TrackingSyncState
-} from '../../contracts/tracking';
+} from '../../../contracts/tracking';
 
 const CHECKPOINT_FILE_NAME = 'tracking.json';
 const CHECKPOINT_MAX_BYTES = 64 * 1024;
 const CHECKPOINT_INTERVAL_MS = 15_000;
 
-interface Checkpoint {
-    clientSessionId: string;
-    memberId: string;
-    organizationSlug: string;
-    taskId: number;
-    taskTitle: string;
-    projectName: string;
-    startedAt: string;
-    accumulatedMs: number;
-    periods: RunningPeriod[];
-}
+const periodSchema = z.object({
+    startedAt: z.string(),
+    endedAt: z.string().nullable()
+}) satisfies z.ZodType<RunningPeriod, unknown>;
+
+const checkpointSchema = z.object({
+    clientSessionId: z.string(),
+    memberId: z.string().min(1),
+    organizationSlug: z.string(),
+    taskId: z.number().int().positive(),
+    taskTitle: z.string(),
+    projectName: z.string(),
+    startedAt: z.string(),
+    accumulatedMs: z.number().min(0),
+    periods: z.array(periodSchema)
+});
+
+type Checkpoint = z.infer<typeof checkpointSchema>;
 
 let session: TrackingSession | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
@@ -66,40 +74,6 @@ function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
         accumulatedMs: target.accumulatedMs + elapsedOfOpenPeriod(target),
         periods
     };
-}
-
-function isValidPeriod(value: unknown): value is RunningPeriod {
-    if (!value || typeof value !== 'object') return false;
-
-    const period = value as Record<string, unknown>;
-
-    return (
-        typeof period.startedAt === 'string' &&
-        (period.endedAt === null || typeof period.endedAt === 'string')
-    );
-}
-
-function isValidCheckpoint(value: unknown): value is Checkpoint {
-    if (!value || typeof value !== 'object') return false;
-
-    const candidate = value as Record<string, unknown>;
-
-    return (
-        typeof candidate.clientSessionId === 'string' &&
-        typeof candidate.memberId === 'string' &&
-        candidate.memberId.length > 0 &&
-        typeof candidate.organizationSlug === 'string' &&
-        typeof candidate.taskId === 'number' &&
-        Number.isSafeInteger(candidate.taskId) &&
-        candidate.taskId > 0 &&
-        typeof candidate.taskTitle === 'string' &&
-        typeof candidate.projectName === 'string' &&
-        typeof candidate.startedAt === 'string' &&
-        typeof candidate.accumulatedMs === 'number' &&
-        candidate.accumulatedMs >= 0 &&
-        Array.isArray(candidate.periods) &&
-        candidate.periods.every(isValidPeriod)
-    );
 }
 
 function clearCheckpoint(): void {
@@ -159,22 +133,25 @@ export function restoreSession(memberId: string): TrackingSession | null {
         return null;
     }
 
-    if (!isValidCheckpoint(parsed)) {
+    const checkpoint = checkpointSchema.safeParse(parsed);
+
+    if (!checkpoint.success) {
         clearCheckpoint();
         return null;
     }
 
-    if (parsed.memberId !== memberId) {
+    if (checkpoint.data.memberId !== memberId) {
         return null;
     }
 
     session = {
-        ...parsed,
-        periods: parsed.periods.map((period) => ({ ...period })),
+        ...checkpoint.data,
+        periods: checkpoint.data.periods.map((period) => ({ ...period })),
         status: TRACKING_STATUS.PAUSED,
         runningSince: null,
         runningSinceMono: null,
-        syncState: TRACKING_SYNC_STATE.PENDING
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
     };
 
     return session;
@@ -210,6 +187,16 @@ export function setSyncState(
     if (!session || session.clientSessionId !== clientSessionId) return null;
 
     session.syncState = syncState;
+    return session;
+}
+
+export function setTimeEntryId(
+    clientSessionId: string,
+    timeEntryId: number | null
+): TrackingSession | null {
+    if (!session || session.clientSessionId !== clientSessionId) return null;
+
+    session.timeEntryId = timeEntryId;
     return session;
 }
 
@@ -251,7 +238,8 @@ export function startSession(
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
     };
 
     writeCheckpoint();
@@ -267,6 +255,7 @@ export function pauseSession(): Outcome<TrackingSession, TrackingError> {
     closeOpenPeriod(session, new Date().toISOString());
     session.status = TRACKING_STATUS.PAUSED;
     session.syncState = TRACKING_SYNC_STATE.PENDING;
+    session.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -285,6 +274,7 @@ export function resumeSession(): Outcome<TrackingSession, TrackingError> {
     session.runningSince = Date.now();
     session.runningSinceMono = performance.now();
     session.syncState = TRACKING_SYNC_STATE.PENDING;
+    session.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();
@@ -311,6 +301,7 @@ export function switchSession(
 
     session.status = TRACKING_STATUS.PAUSED;
     session.syncState = TRACKING_SYNC_STATE.PENDING;
+    session.timeEntryId = null;
 
     const closed = session;
 
@@ -327,7 +318,8 @@ export function switchSession(
         runningSince: at,
         runningSinceMono: performance.now(),
         periods: [{ startedAt: boundary, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
     };
 
     writeCheckpoint();

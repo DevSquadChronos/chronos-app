@@ -35,13 +35,13 @@ const TRACKED_TODAY = TASKS.map((task) =>
 
 const ORGANIZATIONS = [
     { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member', isCurrent: false },
-    { id: 13, slug: 'counting-works', name: 'CountingWorks', role: 'admin', isCurrent: true }
+    { id: 13, slug: 'orbit-works', name: 'OrbitWorks', role: 'admin', isCurrent: true }
 ];
 
 function trackingSnapshot(overrides = {}) {
     return {
         sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-        organizationSlug: 'counting-works',
+        organizationSlug: 'orbit-works',
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
@@ -97,7 +97,7 @@ describe('TimerScreen organizations', () => {
     it('opens on the organization flagged as current', async () => {
         render(<TimerScreen email="member@example.com" />);
 
-        expect(await screen.findByRole('button', { name: /CountingWorks/ })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /OrbitWorks/ })).toBeInTheDocument();
     });
 
     it('falls back to the first organization when none is flagged current', async () => {
@@ -343,9 +343,9 @@ describe('TimerScreen project and task panels', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
         expect(startButton()).toBeEnabled();
 
-        expect(window.api.tasks.list).toHaveBeenCalledWith('counting-works');
+        expect(window.api.tasks.list).toHaveBeenCalledWith('orbit-works');
 
-        fireEvent.keyDown(screen.getByRole('button', { name: /CountingWorks/ }), {
+        fireEvent.keyDown(screen.getByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
@@ -373,7 +373,7 @@ describe('TimerScreen tracking', () => {
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         expect(window.api.tracking.start).toHaveBeenCalledWith({
-            organizationSlug: 'counting-works',
+            organizationSlug: 'orbit-works',
             taskId: 501,
             taskTitle: 'Offline sync',
             projectName: 'Mobile App'
@@ -404,7 +404,7 @@ describe('TimerScreen tracking', () => {
 
         render(<TimerScreen email="member@example.com" />);
 
-        fireEvent.keyDown(await screen.findByRole('button', { name: /CountingWorks/ }), {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
@@ -442,7 +442,7 @@ describe('TimerScreen task switching', () => {
         await pickTask('Mobile App', 'Retry queue');
 
         expect(window.api.tracking.switchTask).toHaveBeenCalledWith({
-            organizationSlug: 'counting-works',
+            organizationSlug: 'orbit-works',
             taskId: 502,
             taskTitle: 'Retry queue',
             projectName: 'Mobile App'
@@ -600,7 +600,7 @@ describe("TimerScreen the day's time per task", () => {
         await screen.findByRole('button', { name: /pause timer/i });
         expect(elapsed()).toBe('02:14:00');
 
-        fireEvent.keyDown(screen.getByRole('button', { name: /CountingWorks/ }), {
+        fireEvent.keyDown(screen.getByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));

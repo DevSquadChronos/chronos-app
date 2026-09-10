@@ -364,6 +364,21 @@ describe('tracking service', () => {
             expect(opened.accumulatedMs).toBe(0);
         });
 
+        it('opens the new session without a time entry and drops the closed one', async () => {
+            const tracking = await loadService();
+
+            const before = expectOk<Session>(tracking.startSession(START, 'member-1'));
+            tracking.setTimeEntryId(before.clientSessionId, 4210);
+
+            const { closed, opened } = expectOk<Switched>(
+                tracking.switchSession(SWITCH_TO, 'member-1')
+            );
+
+            expect(closed?.timeEntryId).toBeNull();
+            expect(opened.timeEntryId).toBeNull();
+            expect(tracking.getSession()?.timeEntryId).toBeNull();
+        });
+
         it('checkpoints the opened session and forgets the closed one', async () => {
             const tracking = await loadService();
 
@@ -433,6 +448,85 @@ describe('tracking service', () => {
             expect(
                 tracking.setSyncState('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 'synced')
             ).toBeNull();
+        });
+    });
+
+    describe('time entry', () => {
+        it('opens a session with no time entry, since only the server knows it', async () => {
+            const tracking = await loadService();
+
+            const session = expectOk<{ timeEntryId: number | null }>(
+                tracking.startSession(START, 'member-1')
+            );
+
+            expect(session.timeEntryId).toBeNull();
+        });
+
+        it('binds the entry the server opened for the running period', async () => {
+            const tracking = await loadService();
+
+            const session = expectOk<{ clientSessionId: string }>(
+                tracking.startSession(START, 'member-1')
+            );
+            const updated = tracking.setTimeEntryId(session.clientSessionId, 4110);
+
+            expect(updated?.timeEntryId).toBe(4110);
+            expect(tracking.getSession()?.timeEntryId).toBe(4110);
+        });
+
+        it('drops the entry when the period closes on pause', async () => {
+            const tracking = await loadService();
+
+            const session = expectOk<{ clientSessionId: string }>(
+                tracking.startSession(START, 'member-1')
+            );
+            tracking.setTimeEntryId(session.clientSessionId, 4110);
+            vi.advanceTimersByTime(60_000);
+
+            expect(
+                expectOk<{ timeEntryId: number | null }>(tracking.pauseSession()).timeEntryId
+            ).toBeNull();
+        });
+
+        it('waits for the server before binding an entry to a resumed period', async () => {
+            const tracking = await loadService();
+
+            const session = expectOk<{ clientSessionId: string }>(
+                tracking.startSession(START, 'member-1')
+            );
+            tracking.setTimeEntryId(session.clientSessionId, 4110);
+            tracking.pauseSession();
+
+            expect(
+                expectOk<{ timeEntryId: number | null }>(tracking.resumeSession()).timeEntryId
+            ).toBeNull();
+        });
+
+        it('ignores an entry addressed to another session', async () => {
+            const tracking = await loadService();
+
+            tracking.startSession(START, 'member-1');
+
+            expect(
+                tracking.setTimeEntryId('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 4110)
+            ).toBeNull();
+            expect(tracking.getSession()?.timeEntryId).toBeNull();
+        });
+
+        it('never persists the entry, which belongs to the period that just closed', async () => {
+            const first = await loadService();
+
+            const session = expectOk<{ clientSessionId: string }>(
+                first.startSession(START, 'member-1')
+            );
+            first.setTimeEntryId(session.clientSessionId, 4110);
+            first.checkpointNow();
+
+            expect(JSON.parse(readFileSync(CHECKPOINT_PATH, 'utf8')).timeEntryId).toBeUndefined();
+
+            const second = await loadService();
+
+            expect(second.restoreSession('member-1')?.timeEntryId).toBeNull();
         });
     });
 

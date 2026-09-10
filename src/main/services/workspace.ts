@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
     TASKS_ERROR_CODE,
     type OrganizationSummary,
@@ -9,17 +10,21 @@ import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
 import { api } from './api';
 
-function isNonEmptyString(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0;
-}
+const idSchema = z.number().int().positive();
+const nameSchema = z.string().min(1);
 
-function isPositiveInteger(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
-
-function toNonNegativeInteger(value: unknown): number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
-}
+const organizationSummarySchema = z
+    .object({
+        id: idSchema,
+        slug: nameSchema,
+        name: nameSchema,
+        role: nameSchema.catch(''),
+        is_current: z.boolean().catch(false)
+    })
+    .transform(({ is_current: isCurrent, ...organization }): OrganizationSummary => ({
+        ...organization,
+        isCurrent
+    }));
 
 function localDayWindow(): { from: string; to: string } {
     const from = new Date();
@@ -31,60 +36,28 @@ function localDayWindow(): { from: string; to: string } {
     return { from: from.toISOString(), to: to.toISOString() };
 }
 
-function toOrganizationSummary(value: unknown): OrganizationSummary | null {
-    if (!value || typeof value !== 'object') return null;
+const workspaceTaskSchema = z
+    .object({
+        id: idSchema,
+        title: nameSchema,
+        project: z.object({ id: idSchema, name: nameSchema }),
+        tracked_seconds_today: z.number().int().min(0).catch(0)
+    })
+    .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
+        ...task,
+        trackedSecondsToday
+    }));
 
-    const candidate = value as Record<string, unknown>;
-
-    if (
-        !isPositiveInteger(candidate.id) ||
-        !isNonEmptyString(candidate.slug) ||
-        !isNonEmptyString(candidate.name)
-    ) {
-        return null;
-    }
-
-    return {
-        id: candidate.id,
-        slug: candidate.slug,
-        name: candidate.name,
-        role: isNonEmptyString(candidate.role) ? candidate.role : '',
-        isCurrent: candidate.is_current === true
-    };
-}
-
-function toWorkspaceTask(value: unknown): WorkspaceTask | null {
-    if (!value || typeof value !== 'object') return null;
-
-    const candidate = value as Record<string, unknown>;
-    const project = (candidate.project ?? null) as Record<string, unknown> | null;
-
-    if (
-        !isPositiveInteger(candidate.id) ||
-        !isNonEmptyString(candidate.title) ||
-        !project ||
-        typeof project !== 'object' ||
-        !isPositiveInteger(project.id) ||
-        !isNonEmptyString(project.name)
-    ) {
-        return null;
-    }
-
-    return {
-        id: candidate.id,
-        title: candidate.title,
-        project: { id: project.id, name: project.name },
-        trackedSecondsToday: toNonNegativeInteger(candidate.tracked_seconds_today)
-    };
-}
-
-function toValidList<T>(value: unknown, map: (item: unknown) => T | null): T[] {
+function parseValidEntries<Schema extends z.ZodType>(
+    value: unknown,
+    schema: Schema
+): z.output<Schema>[] {
     if (!Array.isArray(value)) return [];
 
-    return value.reduce<T[]>((items, item) => {
-        const mapped = map(item);
-        if (mapped) items.push(mapped);
-        return items;
+    return value.reduce<z.output<Schema>[]>((entries, entry) => {
+        const parsed = schema.safeParse(entry);
+        if (parsed.success) entries.push(parsed.data);
+        return entries;
     }, []);
 }
 
@@ -105,7 +78,7 @@ export async function listOrganizations(
         case 'success':
             return {
                 ok: true,
-                value: toValidList(result.data.organizations, toOrganizationSummary)
+                value: parseValidEntries(result.data.organizations, organizationSummarySchema)
             };
         case 'network-error':
             return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
@@ -125,7 +98,7 @@ export async function listOrganizationTasks(
 
     switch (result.kind) {
         case 'success':
-            return { ok: true, value: toValidList(result.data.tasks, toWorkspaceTask) };
+            return { ok: true, value: parseValidEntries(result.data.tasks, workspaceTaskSchema) };
         case 'network-error':
             return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
