@@ -33,7 +33,7 @@ describe('workspace service', () => {
                             role: 'member',
                             is_current: true
                         },
-                        { id: 13, slug: 'counting-works', name: 'CountingWorks', role: 'admin' }
+                        { id: 13, slug: 'orbit-works', name: 'OrbitWorks', role: 'admin' }
                     ]
                 })
             );
@@ -52,8 +52,8 @@ describe('workspace service', () => {
                     },
                     {
                         id: 13,
-                        slug: 'counting-works',
-                        name: 'CountingWorks',
+                        slug: 'orbit-works',
+                        name: 'OrbitWorks',
                         role: 'admin',
                         isCurrent: false
                     }
