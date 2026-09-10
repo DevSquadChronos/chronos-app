@@ -1,15 +1,9 @@
-import type { QueuedScreenshot } from '../../../contracts/screenshots';
+import type {
+    MonitoringSettings,
+    QueuedScreenshot,
+    UploadScreenshotResult
+} from '../../../contracts/screenshots';
 import { api, apiBaseUrl } from '../api';
-
-export interface MonitoringSettings {
-    screenshotCapture: boolean;
-    screenshotIntervalMinutes: number;
-}
-
-export interface UploadScreenshotResult {
-    ok: boolean;
-    settings?: MonitoringSettings;
-}
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;

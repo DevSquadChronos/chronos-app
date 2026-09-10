@@ -11,3 +11,13 @@ export interface QueuedScreenshot {
 }
 
 export type ScreenshotQueueIndex = QueuedScreenshot[];
+
+export interface MonitoringSettings {
+    screenshotCapture: boolean;
+    screenshotIntervalMinutes: number;
+}
+
+export interface UploadScreenshotResult {
+    ok: boolean;
+    settings?: MonitoringSettings;
+}

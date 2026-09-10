@@ -2,13 +2,13 @@ import { app } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { QueuedScreenshot } from '../../../contracts/screenshots';
+import type { MonitoringSettings, QueuedScreenshot } from '../../../contracts/screenshots';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getSession } from '../tracking';
 import { readSession } from '../storage';
 import { captureAllDisplays } from './capture';
-import { fetchMonitoringSettings, uploadQueuedScreenshot, type MonitoringSettings } from './api';
+import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
 const QUEUE_FILE_NAME = 'screenshots-queue.json';
 const SCREENSHOTS_DIR_NAME = 'screenshots';
