@@ -1,4 +1,5 @@
 import type { BrowserWindow, IpcMain } from 'electron';
+import { z } from 'zod';
 import {
     exchangeGoogleCode,
     revokeSession,
@@ -18,7 +19,10 @@ import {
     type SignInResult
 } from '../../contracts/auth';
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const signInWithPasswordSchema = z.object({
+    email: z.email(),
+    password: z.string().min(1)
+});
 
 type SignOutResponse = { ok: true };
 
@@ -34,16 +38,13 @@ export function registerAuthHandlers(ipc: IpcMain): void {
     ipc.handle(
         'auth:sign-in-with-password',
         async (_event, payload: unknown): Promise<SignInResult> => {
-            const { email, password } = (payload ?? {}) as { email?: unknown; password?: unknown };
+            const parsed = signInWithPasswordSchema.safeParse(payload);
 
-            if (
-                !isNonEmptyString(email) ||
-                !EMAIL_SHAPE.test(email) ||
-                !isNonEmptyString(password)
-            ) {
+            if (!parsed.success) {
                 return { ok: false, error: unknownError() };
             }
 
+            const { email, password } = parsed.data;
             const result = await signInWithPassword(email, password);
             if (!result.ok) {
                 return { ok: false, error: result.error };
