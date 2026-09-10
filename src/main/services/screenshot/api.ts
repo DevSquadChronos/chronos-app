@@ -14,7 +14,8 @@ interface MonitoringSettingsResponse {
 function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettings {
     return {
         screenshotCapture: raw.screenshotCapture,
-        screenshotIntervalMinutes: raw.screenshotInterval
+        screenshotIntervalMinutes: raw.screenshotInterval,
+        blurScreenshots: raw.blurScreenshots
     };
 }
 

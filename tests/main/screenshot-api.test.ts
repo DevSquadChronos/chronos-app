@@ -110,7 +110,11 @@ describe('screenshot api', () => {
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
             ).resolves.toEqual({
                 ok: true,
-                settings: { screenshotCapture: false, screenshotIntervalMinutes: 5 }
+                settings: {
+                    screenshotCapture: false,
+                    screenshotIntervalMinutes: 5,
+                    blurScreenshots: true
+                }
             });
         });
 
@@ -145,7 +149,8 @@ describe('screenshot api', () => {
 
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toEqual({
                 screenshotCapture: true,
-                screenshotIntervalMinutes: 15
+                screenshotIntervalMinutes: 15,
+                blurScreenshots: false
             });
 
             expect(fetchMock.mock.calls[0][0]).toContain(
