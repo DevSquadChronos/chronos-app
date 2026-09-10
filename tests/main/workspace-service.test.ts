@@ -82,6 +82,23 @@ describe('workspace service', () => {
             expect(result.ok && result.value[0].slug).toBe('atlas-labs');
         });
 
+        it('falls back to a blank role and a false isCurrent when the backend sends neither', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 42, is_current: 1 }
+                    ]
+                })
+            );
+
+            await expect(listOrganizations('token-123')).resolves.toEqual({
+                ok: true,
+                value: [
+                    { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: '', isCurrent: false }
+                ]
+            });
+        });
+
         it('returns session_expired on 401', async () => {
             fetchMock.mockResolvedValue(jsonResponse({}, 401));
 

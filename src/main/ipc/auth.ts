@@ -24,14 +24,12 @@ const signInWithPasswordSchema = z.object({
     password: z.string().min(1)
 });
 
+const googleAuthorizationCodeSchema = z.string().min(1);
+
 type SignOutResponse = { ok: true };
 
 function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
-}
-
-function isNonEmptyString(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0;
 }
 
 export function registerAuthHandlers(ipc: IpcMain): void {
@@ -69,11 +67,13 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             return { ok: false, error: { code } };
         }
 
-        if (!isNonEmptyString(callback.code)) {
+        const authorizationCode = googleAuthorizationCodeSchema.safeParse(callback.code);
+
+        if (!authorizationCode.success) {
             return { ok: false, error: { code: AUTH_ERROR_CODE.GOOGLE_CANCELLED } };
         }
 
-        const result = await exchangeGoogleCode(callback.code);
+        const result = await exchangeGoogleCode(authorizationCode.data);
         if (!result.ok) {
             return { ok: false, error: result.error };
         }
