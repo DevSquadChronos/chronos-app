@@ -1,19 +1,20 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import {
-    abandonSession,
-    getSession,
+    abandonTracking,
     getSnapshot,
-    pauseSession,
-    resumeSession,
+    getTracking,
+    pauseTracking,
+    resumeTracking,
     setSyncState,
     setTimeEntryId,
-    startSession,
+    startTracking,
     toSnapshot
 } from '../services/tracking';
 import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
-import { emitSessionInvalidated, emitTrackingStateChanged } from './session-events';
+import { emitSessionInvalidated } from './auth-events';
+import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '../types/global';
 import type { TrackingSession } from '../types/models';
 import {
@@ -40,22 +41,22 @@ const startTrackingPayloadSchema = z.object({
 type Transition = () => Outcome<TrackingSession, TrackingError>;
 
 function syncInBackground(
-    session: TrackingSession,
+    tracking: TrackingSession,
     token: string,
     getWindow: () => BrowserWindow | null
 ): void {
-    void upsertTrackingSession(token, session).then((result) => {
+    void upsertTrackingSession(token, tracking).then((result) => {
         if (result.ok) {
-            setTimeEntryId(session.clientSessionId, result.value);
+            setTimeEntryId(tracking.clientSessionId, result.value);
 
-            const updated = setSyncState(session.clientSessionId, TRACKING_SYNC_STATE.SYNCED);
+            const updated = setSyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED);
             if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
             return;
         }
 
         if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
             clearSession();
-            abandonSession();
+            abandonTracking();
             emitTrackingStateChanged(getWindow(), null);
             emitSessionInvalidated(getWindow());
             return;
@@ -66,7 +67,7 @@ function syncInBackground(
                 ? TRACKING_SYNC_STATE.REJECTED
                 : TRACKING_SYNC_STATE.FAILED;
 
-        const updated = setSyncState(session.clientSessionId, syncState);
+        const updated = setSyncState(tracking.clientSessionId, syncState);
         if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
     });
 }
@@ -114,23 +115,23 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        return runTransition(() => startSession(parsed.data, stored.memberId), getWindow);
+        return runTransition(() => startTracking(parsed.data, stored.memberId), getWindow);
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {
-        return runTransition(pauseSession, getWindow);
+        return runTransition(pauseTracking, getWindow);
     });
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
-        return runTransition(resumeSession, getWindow);
+        return runTransition(resumeTracking, getWindow);
     });
 }
 
 export function syncOnQuit(): void {
-    const session = getSession();
+    const tracking = getTracking();
     const stored = readSession();
 
-    if (!session || !stored) return;
+    if (!tracking || !stored) return;
 
-    void upsertTrackingSession(stored.token, session);
+    void upsertTrackingSession(stored.token, tracking);
 }
