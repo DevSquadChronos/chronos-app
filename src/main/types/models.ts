@@ -4,6 +4,8 @@ export interface Session {
     token: string;
     memberId: string;
     email: string;
+    name: string | null;
+    avatar: string | null;
     signInMethod: SignInMethod;
     createdAt: string;
 }
@@ -11,6 +13,8 @@ export interface Session {
 export interface BackendMember {
     id: string | number;
     email: string;
+    name?: string | null;
+    avatar?: string | null;
 }
 
 export interface BackendTokenResponse {

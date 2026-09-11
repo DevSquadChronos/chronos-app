@@ -28,20 +28,20 @@ describe('App', () => {
         document.documentElement.classList.remove('dark');
     });
 
-    it('shows the app version once signed in and window.api resolves', async () => {
+    it('shows the signed-in member email once the session resolves', async () => {
         render(<App />);
 
-        expect(await screen.findByText('v0.1.0 — darwin')).toBeInTheDocument();
+        expect(await screen.findByText('member@example.com')).toBeInTheDocument();
     });
 
     it('toggles dark mode when the button is clicked', async () => {
         render(<App />);
 
-        const toggle = await screen.findByRole('button', { name: /dark mode/i });
+        const toggle = await screen.findByRole('button', { name: /switch to dark mode/i });
         fireEvent.click(toggle);
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('button', { name: /light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
     });
 
     it('shows the sign-in screen when no session is stored', async () => {

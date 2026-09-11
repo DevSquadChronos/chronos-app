@@ -111,7 +111,15 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         }
 
         const summary = toSessionSummary(stored);
-        return { email: summary.email, signInMethod: summary.signInMethod, signedIn: true };
+        const member = validation.ok ? validation.value : null;
+
+        return {
+            signedIn: true,
+            email: member?.email ?? summary.email,
+            name: member?.name ?? summary.name,
+            avatar: member?.avatar ?? summary.avatar,
+            signInMethod: summary.signInMethod
+        };
     });
 }
 

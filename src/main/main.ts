@@ -28,11 +28,13 @@ function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
         width: 690,
         height: 700,
+        minWidth: 640,
+        minHeight: 480,
         show: false,
         resizable: true,
         fullscreenable: false,
         titleBarStyle: isMac ? 'hiddenInset' : 'default',
-        trafficLightPosition: { x: 16, y: 16 },
+        trafficLightPosition: { x: 12, y: 12 },
         webPreferences: {
             preload: resolve(__dirname, 'preload.cjs'),
             contextIsolation: true,
