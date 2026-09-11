@@ -35,6 +35,30 @@ function ControlButton({ label, onClick, disabled = false, children }) {
     );
 }
 
+function TrackingControls({ tracking, selectedTask, onStart, onPause, onResume }) {
+    if (tracking?.status === TRACKING_STATUS.RUNNING) {
+        return (
+            <ControlButton label="Pause timer" onClick={onPause}>
+                <Pause className="size-5 fill-current" />
+            </ControlButton>
+        );
+    }
+
+    if (tracking?.status === TRACKING_STATUS.PAUSED) {
+        return (
+            <ControlButton label="Resume timer" onClick={onResume}>
+                <Play className="size-5 fill-current" />
+            </ControlButton>
+        );
+    }
+
+    return (
+        <ControlButton label="Start timer" disabled={!selectedTask} onClick={onStart}>
+            <Play className="size-5 fill-current" />
+        </ControlButton>
+    );
+}
+
 export default function TopBar({
     selectedTask = null,
     tracking = null,
@@ -71,27 +95,13 @@ export default function TopBar({
                 </span>
 
                 <div className="flex shrink-0 items-center gap-2">
-                    {!tracking && (
-                        <ControlButton
-                            label="Start timer"
-                            disabled={!selectedTask}
-                            onClick={onStart}
-                        >
-                            <Play className="size-5 fill-current" />
-                        </ControlButton>
-                    )}
-
-                    {tracking?.status === TRACKING_STATUS.RUNNING && (
-                        <ControlButton label="Pause timer" onClick={onPause}>
-                            <Pause className="size-5 fill-current" />
-                        </ControlButton>
-                    )}
-
-                    {tracking?.status === TRACKING_STATUS.PAUSED && (
-                        <ControlButton label="Resume timer" onClick={onResume}>
-                            <Play className="size-5 fill-current" />
-                        </ControlButton>
-                    )}
+                    <TrackingControls
+                        tracking={tracking}
+                        selectedTask={selectedTask}
+                        onStart={onStart}
+                        onPause={onPause}
+                        onResume={onResume}
+                    />
                 </div>
             </div>
         </header>
