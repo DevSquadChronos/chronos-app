@@ -3,7 +3,7 @@ import type {
     QueuedScreenshot,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
-import { api, apiBaseUrl } from '../api';
+import { api } from '../api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
@@ -56,42 +56,18 @@ export async function uploadQueuedScreenshot(
     form.append('captured_at', toBackendTimestamp(entry.capturedAt));
     form.append('display_index', String(entry.displayIndex));
 
-    let response: Response;
+    const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
+        path,
+        { token, body: form }
+    );
 
-    try {
-        response = await fetch(`${apiBaseUrl()}${path}`, {
-            method: 'POST',
-            headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-            body: form
-        });
-    } catch (error) {
-        console.error('[screenshot] upload network error', entry.id, error);
+    if (result.kind !== 'success') {
         return { ok: false };
     }
 
-    if (!response.ok) {
-        let responseBody: unknown;
-
-        try {
-            responseBody = await response.json();
-        } catch {
-            responseBody = await response.text().catch(() => '<unreadable body>');
-        }
-
-        console.error(
-            '[screenshot] upload rejected',
-            entry.id,
-            response.status,
-            JSON.stringify(responseBody)
-        );
-
-        return { ok: false };
-    }
-
-    try {
-        const body = (await response.json()) as { monitoringSettings: MonitoringSettingsResponse };
-        return { ok: true, settings: toMonitoringSettings(body.monitoringSettings) };
-    } catch {
+    if (result.data === undefined) {
         return { ok: true };
     }
+
+    return { ok: true, settings: toMonitoringSettings(result.data.monitoringSettings) };
 }

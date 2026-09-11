@@ -72,6 +72,28 @@ describe('screenshot api', () => {
             expect(form.get('image')).toBeInstanceOf(Blob);
         });
 
+        it('lets FormData set its own content type so the multipart boundary survives', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]));
+
+            expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
+        });
+
+        it('treats a 204 as a discarded capture: successful, with no settings to apply', async () => {
+            fetchMock.mockResolvedValue({
+                ok: true,
+                status: 204,
+                json: async () => {
+                    throw new Error('no body');
+                }
+            } as unknown as Response);
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: true });
+        });
+
         it('never sends a task id — the backend resolves the task from the session and captured_at', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
 
