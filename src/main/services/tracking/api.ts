@@ -4,7 +4,8 @@ import type { TrackingSession } from '../../types/models';
 import {
     TRACKING_ERROR_CODE,
     type TrackingError,
-    type TrackingErrorCode
+    type TrackingErrorCode,
+    type TrackingStatus
 } from '../../../contracts/tracking';
 import { HTTP_STATUS } from '../../constants/http-status';
 import { api } from '../api';
@@ -34,25 +35,34 @@ function errorCode(status: number): TrackingErrorCode {
     return TRACKING_ERROR_CODE.UNKNOWN_ERROR;
 }
 
+interface UpsertPayload {
+    client_session_id: string;
+    task_id: number;
+    started_at: string;
+    status: TrackingStatus;
+    periods: { started_at: string; ended_at: string | null }[];
+}
+
+function toUpsertPayload(tracking: TrackingSession): UpsertPayload {
+    return {
+        client_session_id: tracking.clientSessionId,
+        task_id: tracking.taskId,
+        started_at: tracking.startedAt,
+        status: tracking.status,
+        periods: tracking.periods.map((period) => ({
+            started_at: period.startedAt,
+            ended_at: period.endedAt
+        }))
+    };
+}
+
 export async function upsertTrackingSession(
     token: string,
-    session: TrackingSession
+    tracking: TrackingSession
 ): Promise<Outcome<number | null, TrackingError>> {
-    const path = `/api/organizations/${encodeURIComponent(session.organizationSlug)}/tracking/sessions`;
+    const path = `/api/organizations/${encodeURIComponent(tracking.organizationSlug)}/tracking/sessions`;
 
-    const result = await api.post<unknown>(path, {
-        token,
-        body: {
-            client_session_id: session.clientSessionId,
-            task_id: session.taskId,
-            started_at: session.startedAt,
-            status: session.status,
-            periods: session.periods.map((period) => ({
-                started_at: period.startedAt,
-                ended_at: period.endedAt
-            }))
-        }
-    });
+    const result = await api.post<unknown>(path, { token, body: toUpsertPayload(tracking) });
 
     switch (result.kind) {
         case 'success':
