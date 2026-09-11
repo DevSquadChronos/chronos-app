@@ -53,7 +53,9 @@ describe('tasks IPC', () => {
 
     it.each([
         ['a missing payload', undefined],
+        ['a null payload', null],
         ['a non-object payload', 'atlas-labs'],
+        ['an array payload', ['atlas-labs']],
         ['a non-string slug', { organizationSlug: 42 }],
         ['an empty slug', { organizationSlug: '' }],
         ['a slug with a path traversal segment', { organizationSlug: '../../api/auth/me' }],
