@@ -7,7 +7,7 @@ import {
     type TrackingErrorCode
 } from '../../../contracts/tracking';
 import { HTTP_STATUS } from '../../constants/http-status';
-import { api } from '../api';
+import { api, organizationPath, toOutcome } from '../api';
 
 const REJECTING_STATUSES: readonly number[] = [
     HTTP_STATUS.FORBIDDEN,
@@ -38,7 +38,7 @@ export async function upsertTrackingSession(
     token: string,
     session: TrackingSession
 ): Promise<Outcome<number | null, TrackingError>> {
-    const path = `/api/organizations/${encodeURIComponent(session.organizationSlug)}/tracking/sessions`;
+    const path = organizationPath(session.organizationSlug, '/tracking/sessions');
 
     const result = await api.post<unknown>(path, {
         token,
@@ -54,12 +54,9 @@ export async function upsertTrackingSession(
         }
     });
 
-    switch (result.kind) {
-        case 'success':
-            return { ok: true, value: timeEntryIdOf(result.data) };
-        case 'network-error':
-            return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
-        case 'http-error':
-            return { ok: false, error: { code: errorCode(result.status) } };
-    }
+    return toOutcome(result, {
+        value: timeEntryIdOf,
+        networkError: TRACKING_ERROR_CODE.UNKNOWN_ERROR,
+        httpError: errorCode
+    });
 }
