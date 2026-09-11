@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
     },
     ipcRenderer: {
         invoke: vi.fn().mockResolvedValue({
-            name: 'DevSquad Time Tracker',
+            name: 'Chronos',
             version: '0.1.0',
             platform: 'darwin'
         })
@@ -27,7 +27,7 @@ describe('preload', () => {
 
         expect(ipcRenderer.invoke).toHaveBeenCalledWith('app:info');
         expect(info).toEqual({
-            name: 'DevSquad Time Tracker',
+            name: 'Chronos',
             version: '0.1.0',
             platform: 'darwin'
         });

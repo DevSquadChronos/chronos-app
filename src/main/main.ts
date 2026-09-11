@@ -1,9 +1,28 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
+import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
+import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
 const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
+
+let mainWindow: BrowserWindow | null = null;
+
+const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+    app.quit();
+} else {
+    app.on('second-instance', (_event, argv) => {
+        handleSecondInstanceArgv(argv);
+
+        if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+        }
+    });
+}
 
 function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
@@ -22,7 +41,13 @@ function createWindow(): BrowserWindow {
         }
     });
 
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
     win.once('ready-to-show', () => win.show());
+
+    win.on('focus', () => {
+        void revalidateSessionOnResume(win);
+    });
 
     if (isDev) {
         win.loadURL(`http://localhost:${devServerPort}`);
@@ -41,11 +66,14 @@ app.whenReady().then(() => {
         platform: process.platform
     }));
 
-    createWindow();
+    registerAuthHandlers(ipcMain);
+    registerGoogleCallbackProtocol();
+
+    mainWindow = createWindow();
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
-            createWindow();
+            mainWindow = createWindow();
         }
     });
 });

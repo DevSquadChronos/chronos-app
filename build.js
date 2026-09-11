@@ -10,6 +10,7 @@ try {
 }
 
 const devServerPort = process.env.DEV_SERVER_PORT || '5174';
+const dttAdminApiUrl = process.env.DTT_ADMIN_API_URL || 'http://localhost:8000';
 
 const options = {
     platform: 'node',
@@ -19,7 +20,8 @@ const options = {
     define: {
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,
-        'process.env.DEV_SERVER_PORT': `"${devServerPort}"`
+        'process.env.DEV_SERVER_PORT': `"${devServerPort}"`,
+        'process.env.DTT_ADMIN_API_URL': `"${dttAdminApiUrl}"`
     }
 };
 
