@@ -12,6 +12,7 @@ import type { TrackingSession } from '../../types/models';
 import { getSession } from '../tracking';
 import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/session-events';
+import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -27,6 +28,7 @@ interface PendingBlurCapture {
     memberId: string;
     capturedAt: string;
     displayIndex: number;
+    activityPercent: number | null;
     png: Buffer;
     attempts: number;
 }
@@ -154,8 +156,15 @@ function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
         candidate.filePath.length > 0 &&
         typeof candidate.uploadAttempts === 'number' &&
         Number.isSafeInteger(candidate.uploadAttempts) &&
-        candidate.uploadAttempts >= 0
+        candidate.uploadAttempts >= 0 &&
+        isValidActivityPercent(candidate.activityPercent)
     );
+}
+
+function isValidActivityPercent(value: unknown): boolean {
+    if (value === undefined || value === null) return true;
+
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 100;
 }
 
 function writeQueueIndex(): void {
@@ -179,7 +188,11 @@ export function loadQueueIndex(): void {
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
 
-        queue = Array.isArray(parsed) ? parsed.filter(isValidQueuedScreenshot) : [];
+        queue = Array.isArray(parsed)
+            ? parsed
+                  .filter(isValidQueuedScreenshot)
+                  .map((entry) => ({ ...entry, activityPercent: entry.activityPercent ?? null }))
+            : [];
     } catch {
         queue = [];
     }
@@ -218,6 +231,7 @@ function persistCapture(
         | 'memberId'
         | 'capturedAt'
         | 'displayIndex'
+        | 'activityPercent'
     >,
     png: Buffer
 ): void {
@@ -263,7 +277,10 @@ async function retryPendingBlur(): Promise<void> {
     writeQueueIndex();
 }
 
-async function captureForAllDisplays(session: TrackingSession): Promise<void> {
+async function captureForAllDisplays(
+    session: TrackingSession,
+    activityPercent: number | null
+): Promise<void> {
     ensureQueueLoaded();
 
     let captures: Array<{ displayIndex: number; png: Buffer }>;
@@ -294,7 +311,8 @@ async function captureForAllDisplays(session: TrackingSession): Promise<void> {
             taskId: session.taskId,
             memberId: session.memberId,
             capturedAt,
-            displayIndex
+            displayIndex,
+            activityPercent
         };
 
         if (!blurEnabled) {
@@ -354,9 +372,10 @@ async function captureTick(): Promise<void> {
     await retryPendingBlur();
 
     const session = getSession();
+    const activityPercent = takeIntervalActivity();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
-        await captureForAllDisplays(session);
+        await captureForAllDisplays(session, activityPercent);
     }
 
     await retryQueuedUploads();
@@ -384,6 +403,7 @@ async function bootstrapMonitoringSettings(): Promise<void> {
 export function startCaptureTimer(): void {
     stopCaptureTimer();
     timerRunning = true;
+    startActivitySampling();
 
     void bootstrapMonitoringSettings().finally(() => {
         if (timerRunning) scheduleNextTick();
@@ -392,6 +412,7 @@ export function startCaptureTimer(): void {
 
 export function stopCaptureTimer(): void {
     timerRunning = false;
+    stopActivitySampling();
 
     if (captureTimer === null) return;
 

@@ -16,6 +16,9 @@ const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
 const webContentsExecuteJavaScript = vi.fn();
 const emitScreenshotCaptureWarning = vi.fn();
+const startActivitySampling = vi.fn();
+const stopActivitySampling = vi.fn();
+const takeIntervalActivity = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -34,6 +37,12 @@ vi.mock('../../src/main/services/tracking', () => ({
 
 vi.mock('../../src/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args)
+}));
+
+vi.mock('../../src/main/services/activity', () => ({
+    startActivitySampling: () => startActivitySampling(),
+    stopActivitySampling: () => stopActivitySampling(),
+    takeIntervalActivity: () => takeIntervalActivity()
 }));
 
 vi.mock('../../src/main/services/screenshot/capture', () => ({
@@ -90,6 +99,7 @@ function queuedEntry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreensho
         displayIndex: 0,
         filePath: join(SCREENSHOTS_DIR, 'shot-1.png'),
         uploadAttempts: 0,
+        activityPercent: null,
         ...overrides
     };
 }
@@ -122,6 +132,10 @@ describe('screenshot service', () => {
         uploadQueuedScreenshot.mockReset();
         webContentsExecuteJavaScript.mockReset();
         emitScreenshotCaptureWarning.mockReset();
+        startActivitySampling.mockReset();
+        stopActivitySampling.mockReset();
+        takeIntervalActivity.mockReset();
+        takeIntervalActivity.mockReturnValue(null);
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getSession.mockReturnValue(null);
@@ -564,6 +578,159 @@ describe('screenshot service', () => {
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {});
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(2, fakeWindow, null);
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {});
+        });
+    });
+    describe('activity percentage (DTT-100)', () => {
+        it('stamps the interval activity on every display it captured', async () => {
+            captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(73);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue).toHaveLength(2);
+            expect(queue[0].activityPercent).toBe(73);
+            expect(queue[1].activityPercent).toBe(73);
+        });
+
+        it('reads the interval activity once per tick, not once per display', async () => {
+            captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(50);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps an interval measured as idle apart from one never measured', async () => {
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValueOnce(0).mockReturnValueOnce(null);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue[0].activityPercent).toBe(0);
+            expect(queue[1].activityPercent).toBeNull();
+        });
+
+        it('consumes the interval activity even on a tick that captures nothing', async () => {
+            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).not.toHaveBeenCalled();
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
+        });
+
+        it('samples activity for as long as the capture timer runs', async () => {
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            expect(startActivitySampling).toHaveBeenCalledTimes(1);
+
+            screenshot.stopCaptureTimer();
+            expect(stopActivitySampling).toHaveBeenCalled();
+        });
+
+        it('gives a capture held for blur the activity of the interval it was captured in', async () => {
+            getSession.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            webContentsExecuteJavaScript.mockRejectedValueOnce(new Error('no window'));
+            takeIntervalActivity.mockReturnValueOnce(64).mockReturnValueOnce(12);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(screenshot.getQueue()).toHaveLength(0);
+
+            webContentsExecuteJavaScript.mockResolvedValue(Buffer.from([9]).toString('base64'));
+            captureAllDisplays.mockResolvedValue([]);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue).toHaveLength(1);
+            expect(queue[0].activityPercent).toBe(64);
+        });
+
+        it('reads a queue entry written before this feature as not measured', async () => {
+            const { activityPercent: _ignored, ...legacy } = queuedEntry();
+
+            writeFileSync(QUEUE_PATH, JSON.stringify([legacy]));
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            expect(screenshot.getQueue()).toEqual([queuedEntry()]);
+        });
+
+        it('drops an entry whose activity percentage is out of range or malformed', async () => {
+            writeFileSync(
+                QUEUE_PATH,
+                JSON.stringify([
+                    queuedEntry(),
+                    { ...queuedEntry(), id: 'shot-2', activityPercent: 101 },
+                    { ...queuedEntry(), id: 'shot-3', activityPercent: -1 },
+                    { ...queuedEntry(), id: 'shot-4', activityPercent: 40.5 },
+                    { ...queuedEntry(), id: 'shot-5', activityPercent: '40' }
+                ])
+            );
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            expect(screenshot.getQueue()).toEqual([queuedEntry()]);
+        });
+
+        it('persists nothing about the member beyond the fields the queue declares', async () => {
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(30);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(Object.keys(screenshot.getQueue()[0]).sort()).toEqual([
+                'activityPercent',
+                'capturedAt',
+                'clientSessionId',
+                'displayIndex',
+                'filePath',
+                'id',
+                'memberId',
+                'organizationSlug',
+                'taskId',
+                'uploadAttempts'
+            ]);
         });
     });
 });
