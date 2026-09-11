@@ -38,7 +38,7 @@ const checkpointSchema = z.object({
 
 type Checkpoint = z.infer<typeof checkpointSchema>;
 
-let session: TrackingSession | null = null;
+let tracking: TrackingSession | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -63,17 +63,11 @@ function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
         open.endedAt = at;
     }
 
-    return {
-        clientSessionId: target.clientSessionId,
-        memberId: target.memberId,
-        organizationSlug: target.organizationSlug,
-        taskId: target.taskId,
-        taskTitle: target.taskTitle,
-        projectName: target.projectName,
-        startedAt: target.startedAt,
+    return checkpointSchema.parse({
+        ...target,
         accumulatedMs: target.accumulatedMs + elapsedOfOpenPeriod(target),
         periods
-    };
+    });
 }
 
 function clearCheckpoint(): void {
@@ -85,12 +79,12 @@ function clearCheckpoint(): void {
 }
 
 function writeCheckpoint(): void {
-    if (!session) return;
+    if (!tracking) return;
 
     try {
         writeFileSync(
             checkpointPath(),
-            JSON.stringify(toCheckpoint(session, new Date().toISOString())),
+            JSON.stringify(toCheckpoint(tracking, new Date().toISOString())),
             { mode: 0o600 }
         );
     } catch {
@@ -114,7 +108,7 @@ export function checkpointNow(): void {
     writeCheckpoint();
 }
 
-export function restoreSession(memberId: string): TrackingSession | null {
+export function restoreTracking(memberId: string): TrackingSession | null {
     const filePath = checkpointPath();
 
     if (!existsSync(filePath)) return null;
@@ -144,7 +138,7 @@ export function restoreSession(memberId: string): TrackingSession | null {
         return null;
     }
 
-    session = {
+    tracking = {
         ...checkpoint.data,
         periods: checkpoint.data.periods.map((period) => ({ ...period })),
         status: TRACKING_STATUS.PAUSED,
@@ -154,11 +148,11 @@ export function restoreSession(memberId: string): TrackingSession | null {
         timeEntryId: null
     };
 
-    return session;
+    return tracking;
 }
 
-export function getSession(): TrackingSession | null {
-    return session;
+export function getTracking(): TrackingSession | null {
+    return tracking;
 }
 
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
@@ -177,27 +171,27 @@ export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | nu
 }
 
 export function getSnapshot(): TrackingSnapshot | null {
-    return toSnapshot(session);
+    return toSnapshot(tracking);
 }
 
 export function setSyncState(
     clientSessionId: string,
     syncState: TrackingSyncState
 ): TrackingSession | null {
-    if (!session || session.clientSessionId !== clientSessionId) return null;
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
 
-    session.syncState = syncState;
-    return session;
+    tracking.syncState = syncState;
+    return tracking;
 }
 
 export function setTimeEntryId(
     clientSessionId: string,
     timeEntryId: number | null
 ): TrackingSession | null {
-    if (!session || session.clientSessionId !== clientSessionId) return null;
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
 
-    session.timeEntryId = timeEntryId;
-    return session;
+    tracking.timeEntryId = timeEntryId;
+    return tracking;
 }
 
 function closeOpenPeriod(target: TrackingSession, endedAt: string): void {
@@ -217,15 +211,15 @@ function closeOpenPeriod(target: TrackingSession, endedAt: string): void {
     target.runningSinceMono = null;
 }
 
-export function startSession(
+export function startTracking(
     input: StartTrackingInput,
     memberId: string
 ): Outcome<TrackingSession, TrackingError> {
-    if (session) return failure(TRACKING_ERROR_CODE.ALREADY_TRACKING);
+    if (tracking) return failure(TRACKING_ERROR_CODE.ALREADY_TRACKING);
 
     const startedAt = new Date().toISOString();
 
-    session = {
+    tracking = {
         clientSessionId: randomUUID(),
         memberId,
         organizationSlug: input.organizationSlug,
@@ -245,67 +239,68 @@ export function startSession(
     writeCheckpoint();
     startCheckpointTimer();
 
-    return { ok: true, value: session };
+    return { ok: true, value: tracking };
 }
 
-export function pauseSession(): Outcome<TrackingSession, TrackingError> {
-    if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
-    if (session.status !== TRACKING_STATUS.RUNNING) return failure(TRACKING_ERROR_CODE.NOT_RUNNING);
+export function pauseTracking(): Outcome<TrackingSession, TrackingError> {
+    if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+    if (tracking.status !== TRACKING_STATUS.RUNNING)
+        return failure(TRACKING_ERROR_CODE.NOT_RUNNING);
 
-    closeOpenPeriod(session, new Date().toISOString());
-    session.status = TRACKING_STATUS.PAUSED;
-    session.syncState = TRACKING_SYNC_STATE.PENDING;
-    session.timeEntryId = null;
+    closeOpenPeriod(tracking, new Date().toISOString());
+    tracking.status = TRACKING_STATUS.PAUSED;
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
 
-    return { ok: true, value: session };
+    return { ok: true, value: tracking };
 }
 
-export function resumeSession(): Outcome<TrackingSession, TrackingError> {
-    if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
-    if (session.status !== TRACKING_STATUS.PAUSED) return failure(TRACKING_ERROR_CODE.NOT_PAUSED);
+export function resumeTracking(): Outcome<TrackingSession, TrackingError> {
+    if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+    if (tracking.status !== TRACKING_STATUS.PAUSED) return failure(TRACKING_ERROR_CODE.NOT_PAUSED);
 
     const startedAt = new Date().toISOString();
 
-    session.periods.push({ startedAt, endedAt: null });
-    session.status = TRACKING_STATUS.RUNNING;
-    session.runningSince = Date.now();
-    session.runningSinceMono = performance.now();
-    session.syncState = TRACKING_SYNC_STATE.PENDING;
-    session.timeEntryId = null;
+    tracking.periods.push({ startedAt, endedAt: null });
+    tracking.status = TRACKING_STATUS.RUNNING;
+    tracking.runningSince = Date.now();
+    tracking.runningSinceMono = performance.now();
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+    tracking.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();
 
-    return { ok: true, value: session };
+    return { ok: true, value: tracking };
 }
 
-export function switchSession(
+export function switchTracking(
     input: StartTrackingInput,
     memberId: string
 ): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
-    if (!session) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
+    if (!tracking) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
 
-    if (session.taskId === input.taskId && session.organizationSlug === input.organizationSlug) {
-        return { ok: true, value: { closed: null, opened: session } };
+    if (tracking.taskId === input.taskId && tracking.organizationSlug === input.organizationSlug) {
+        return { ok: true, value: { closed: null, opened: tracking } };
     }
 
     const at = Date.now();
     const boundary = new Date(at).toISOString();
 
-    if (session.status === TRACKING_STATUS.RUNNING) {
-        closeOpenPeriod(session, boundary);
+    if (tracking.status === TRACKING_STATUS.RUNNING) {
+        closeOpenPeriod(tracking, boundary);
     }
 
-    session.status = TRACKING_STATUS.PAUSED;
-    session.syncState = TRACKING_SYNC_STATE.PENDING;
-    session.timeEntryId = null;
+    tracking.status = TRACKING_STATUS.PAUSED;
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+    tracking.timeEntryId = null;
 
-    const closed = session;
+    const closed = tracking;
 
-    session = {
+    tracking = {
         clientSessionId: randomUUID(),
         memberId,
         organizationSlug: input.organizationSlug,
@@ -325,17 +320,17 @@ export function switchSession(
     writeCheckpoint();
     startCheckpointTimer();
 
-    return { ok: true, value: { closed, opened: session } };
+    return { ok: true, value: { closed, opened: tracking } };
 }
 
-export function abandonSession(): TrackingSession | null {
-    if (!session) return null;
+export function abandonTracking(): TrackingSession | null {
+    if (!tracking) return null;
 
     writeCheckpoint();
     stopCheckpointTimer();
 
-    const abandoned = session;
-    session = null;
+    const abandoned = tracking;
+    tracking = null;
 
     return abandoned;
 }

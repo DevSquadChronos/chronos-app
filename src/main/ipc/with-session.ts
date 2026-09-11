@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { clearSession, readSession } from '../services/storage';
-import { emitSessionInvalidated } from './session-events';
+import { emitSessionInvalidated } from './auth-events';
 import { TASKS_ERROR_CODE, type TasksError } from '../../contracts/organizations';
 import type { Outcome } from '../types/global';
 

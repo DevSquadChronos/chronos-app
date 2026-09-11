@@ -4,7 +4,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
-import { checkpointNow, restoreSession } from './services/tracking';
+import { checkpointNow, restoreTracking } from './services/tracking';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
@@ -82,7 +82,7 @@ app.whenReady().then(() => {
     const storedSession = readSession();
 
     if (storedSession) {
-        restoreSession(storedSession.memberId);
+        restoreTracking(storedSession.memberId);
     }
 
     mainWindow = createWindow();
