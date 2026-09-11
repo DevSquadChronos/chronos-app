@@ -33,7 +33,7 @@ describe('workspace service', () => {
                             role: 'member',
                             is_current: true
                         },
-                        { id: 13, slug: 'counting-works', name: 'CountingWorks', role: 'admin' }
+                        { id: 13, slug: 'orbit-works', name: 'OrbitWorks', role: 'admin' }
                     ]
                 })
             );
@@ -52,8 +52,8 @@ describe('workspace service', () => {
                     },
                     {
                         id: 13,
-                        slug: 'counting-works',
-                        name: 'CountingWorks',
+                        slug: 'orbit-works',
+                        name: 'OrbitWorks',
                         role: 'admin',
                         isCurrent: false
                     }
@@ -80,6 +80,23 @@ describe('workspace service', () => {
             expect(result.ok).toBe(true);
             expect(result.ok && result.value).toHaveLength(1);
             expect(result.ok && result.value[0].slug).toBe('atlas-labs');
+        });
+
+        it('falls back to a blank role and a false isCurrent when the backend sends neither', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 42, is_current: 1 }
+                    ]
+                })
+            );
+
+            await expect(listOrganizations('token-123')).resolves.toEqual({
+                ok: true,
+                value: [
+                    { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: '', isCurrent: false }
+                ]
+            });
         });
 
         it('returns session_expired on 401', async () => {
