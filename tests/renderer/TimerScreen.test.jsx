@@ -601,6 +601,45 @@ describe("TimerScreen the day's time per task", () => {
         await vi.waitFor(() => expect(elapsed()).toBe('02:13:00'));
     });
 
+    it('reads the day totals again once the session reaches the server', async () => {
+        mockApi({
+            tasks: TRACKED_TODAY,
+            tracking: trackingSnapshot({
+                status: 'paused',
+                accumulatedMs: 60_000,
+                runningSince: null,
+                syncState: 'pending'
+            })
+        });
+        window.api.tasks.list = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, tasks: TRACKED_TODAY })
+            .mockResolvedValue({
+                ok: true,
+                tasks: TRACKED_TODAY.map((task) =>
+                    task.id === 501 ? { ...task, trackedSecondsToday: 8_040 } : task
+                )
+            });
+        window.api.tracking.resume = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({
+                accumulatedMs: 60_000,
+                runningSince: null,
+                syncState: 'synced'
+            })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByRole('heading', { name: 'Offline sync' });
+        await vi.waitFor(() => expect(elapsed()).toBe('02:13:00'));
+
+        fireEvent.click(screen.getByRole('button', { name: /resume timer/i }));
+
+        await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(elapsed()).toBe('02:14:00'));
+    });
+
     it('does not double count the open session when the list is fetched again', async () => {
         mockApi({ tasks: TRACKED_TODAY });
         window.api.tasks.list = vi

@@ -12,6 +12,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card.tsx';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
+import { TRACKING_SYNC_STATE } from '../../contracts/tracking';
 
 export default function TimerScreen({ email }) {
     const [organizations, setOrganizations] = useState([]);
@@ -29,6 +30,7 @@ export default function TimerScreen({ email }) {
 
     const trackedTaskIdRef = useRef(null);
     const syncedSessionMsRef = useRef(0);
+    const readSessionRef = useRef(null);
     const openSessionRef = useRef(null);
 
     const {
@@ -140,6 +142,14 @@ export default function TimerScreen({ email }) {
         trackedTaskIdRef.current = tracking?.task.id ?? null;
         syncedSessionMsRef.current = tracking?.accumulatedMs ?? 0;
     }, [tracking, elapsedMs]);
+
+    useEffect(() => {
+        if (tracking?.syncState !== TRACKING_SYNC_STATE.SYNCED) return;
+        if (readSessionRef.current === tracking.sessionId) return;
+
+        readSessionRef.current = tracking.sessionId;
+        setReloadToken((token) => token + 1);
+    }, [tracking]);
 
     const searchTerm = search.trim();
     const allProjects = groupTasksByProject(tasks);
