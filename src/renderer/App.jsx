@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import SignInScreen from '@/components/auth/SignInScreen';
 import AppShell from '@/components/layout/AppShell';
 import IconRail from '@/components/layout/IconRail';
+import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
 import TimerScreen from '@/screens/TimerScreen';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
@@ -67,31 +68,42 @@ export default function App() {
 
     if (authStatus === 'loading') {
         return (
-            <main className="flex h-screen items-center justify-center bg-background text-foreground">
-                <p className="text-sm text-muted-foreground">Loading…</p>
-            </main>
+            <>
+                <ScreenRecordingPermissionGate />
+                <main className="flex h-screen items-center justify-center bg-background text-foreground">
+                    <p className="text-sm text-muted-foreground">Loading…</p>
+                </main>
+            </>
         );
     }
 
     if (authStatus === 'signed-out') {
-        return <SignInScreen initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
+        return (
+            <>
+                <ScreenRecordingPermissionGate />
+                <SignInScreen initialMessage={signInNotice} onSignedIn={handleSignedIn} />
+            </>
+        );
     }
 
     return (
-        <AppShell
-            withTitleBarSpacer={platform === 'darwin'}
-            rail={
-                <IconRail
-                    email={session?.email}
-                    name={session?.name}
-                    avatar={session?.avatar}
-                    dark={dark}
-                    onToggleDark={() => setDark((value) => !value)}
-                    onSignedOut={handleSignedOut}
-                />
-            }
-        >
-            <TimerScreen email={session?.email} />
-        </AppShell>
+        <>
+            <ScreenRecordingPermissionGate />
+            <AppShell
+                withTitleBarSpacer={platform === 'darwin'}
+                rail={
+                    <IconRail
+                        email={session?.email}
+                        name={session?.name}
+                        avatar={session?.avatar}
+                        dark={dark}
+                        onToggleDark={() => setDark((value) => !value)}
+                        onSignedOut={handleSignedOut}
+                    />
+                }
+            >
+                <TimerScreen email={session?.email} />
+            </AppShell>
+        </>
     );
 }

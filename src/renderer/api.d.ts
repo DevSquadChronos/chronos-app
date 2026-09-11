@@ -2,6 +2,7 @@ import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 import type { ScreenshotWarning } from '../contracts/screenshots';
+import type { ScreenRecordingStatus } from '../contracts/permissions';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -31,6 +32,11 @@ export interface ScreenshotApi {
     onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void) => () => void;
 }
 
+export interface PermissionsApi {
+    getScreenRecordingStatus: () => Promise<ScreenRecordingStatus>;
+    openScreenRecordingSettings: () => Promise<void>;
+}
+
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
@@ -38,6 +44,7 @@ export interface WindowApi {
     tasks: TasksApi;
     tracking: TrackingApi;
     screenshot: ScreenshotApi;
+    permissions: PermissionsApi;
 }
 
 declare global {

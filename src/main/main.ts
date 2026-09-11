@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
+import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
 import { checkpointNow, restoreSession } from './services/tracking';
@@ -76,6 +77,7 @@ app.whenReady().then(() => {
 
     registerAuthHandlers(ipcMain);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
+    registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();

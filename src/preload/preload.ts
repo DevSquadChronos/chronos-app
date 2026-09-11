@@ -4,6 +4,7 @@ import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 import type { ScreenshotWarning } from '../contracts/screenshots';
+import type { ScreenRecordingStatus } from '../contracts/permissions';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -65,5 +66,13 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.on('screenshot:on-capture-warning', handler);
             return () => ipcRenderer.removeListener('screenshot:on-capture-warning', handler);
         }
+    },
+
+    permissions: {
+        getScreenRecordingStatus: (): Promise<ScreenRecordingStatus> =>
+            ipcRenderer.invoke('permissions:get-screen-recording-status'),
+
+        openScreenRecordingSettings: (): Promise<void> =>
+            ipcRenderer.invoke('permissions:open-screen-recording-settings')
     }
 });
