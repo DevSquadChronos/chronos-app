@@ -353,6 +353,24 @@ describe('tracking service', () => {
             });
         });
 
+        it('writes the checkpoint fields and nothing else', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+
+            expect(Object.keys(readCheckpoint()).sort()).toEqual([
+                'accumulatedMs',
+                'clientSessionId',
+                'memberId',
+                'organizationSlug',
+                'periods',
+                'projectName',
+                'startedAt',
+                'taskId',
+                'taskTitle'
+            ]);
+        });
+
         it('never persists a running status the next launch would have to unwind', async () => {
             const service = await loadService();
 

@@ -63,17 +63,11 @@ function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
         open.endedAt = at;
     }
 
-    return {
-        clientSessionId: target.clientSessionId,
-        memberId: target.memberId,
-        organizationSlug: target.organizationSlug,
-        taskId: target.taskId,
-        taskTitle: target.taskTitle,
-        projectName: target.projectName,
-        startedAt: target.startedAt,
+    return checkpointSchema.parse({
+        ...target,
         accumulatedMs: target.accumulatedMs + elapsedOfOpenPeriod(target),
         periods
-    };
+    });
 }
 
 function clearCheckpoint(): void {
