@@ -8,6 +8,7 @@ const resumeSession = vi.fn();
 const abandonSession = vi.fn();
 const getSession = vi.fn();
 const setSyncState = vi.fn();
+const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
 
 vi.mock('electron', () => ({
@@ -32,11 +33,12 @@ vi.mock('../../src/main/services/tracking', async () => {
         resumeSession: (...args: unknown[]) => resumeSession(...args),
         abandonSession: (...args: unknown[]) => abandonSession(...args),
         getSession: (...args: unknown[]) => getSession(...args),
-        setSyncState: (...args: unknown[]) => setSyncState(...args)
+        setSyncState: (...args: unknown[]) => setSyncState(...args),
+        setTimeEntryId: (...args: unknown[]) => setTimeEntryId(...args)
     };
 });
 
-vi.mock('../../src/main/services/tracking-api', () => ({
+vi.mock('../../src/main/services/tracking/api', () => ({
     upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
 }));
 
@@ -63,6 +65,7 @@ function trackingSession(overrides: Record<string, unknown> = {}) {
         runningSinceMono: 1000,
         periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }],
         syncState: 'pending',
+        timeEntryId: null,
         ...overrides
     };
 }
@@ -97,12 +100,14 @@ describe('tracking IPC', () => {
         abandonSession.mockReset();
         getSession.mockReset();
         setSyncState.mockReset();
+        setTimeEntryId.mockReset();
         upsertTrackingSession.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         getSession.mockReturnValue(null);
         setSyncState.mockReturnValue(null);
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: undefined });
+        setTimeEntryId.mockReturnValue(null);
+        upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
     });
 
     it('registers every tracking channel', async () => {
@@ -124,7 +129,9 @@ describe('tracking IPC', () => {
 
     it.each([
         ['a missing payload', undefined],
+        ['a null payload', null],
         ['a non-object payload', 'atlas-labs'],
+        ['an array payload', [VALID_START]],
         ['a non-string slug', { ...VALID_START, organizationSlug: 42 }],
         ['an empty slug', { ...VALID_START, organizationSlug: '' }],
         [
@@ -139,6 +146,10 @@ describe('tracking IPC', () => {
         ['a negative task id', { ...VALID_START, taskId: -1 }],
         ['a fractional task id', { ...VALID_START, taskId: 1.5 }],
         ['a non-number task id', { ...VALID_START, taskId: '501' }],
+        [
+            'a task id beyond the safe integer range',
+            { ...VALID_START, taskId: Number.MAX_SAFE_INTEGER + 1 }
+        ],
         ['an empty task title', { ...VALID_START, taskTitle: '' }],
         ['an over-long task title', { ...VALID_START, taskTitle: 'a'.repeat(256) }],
         ['a non-string task title', { ...VALID_START, taskTitle: null }],
@@ -237,7 +248,55 @@ describe('tracking IPC', () => {
         expect(result.ok).toBe(true);
         expect(result.tracking.syncState).toBe('pending');
 
-        settle({ ok: true, value: undefined });
+        settle({ ok: true, value: 4110 });
+    });
+
+    it('binds the time entry the backend opened before announcing the synced session', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        setSyncState.mockReturnValue(trackingSession({ syncState: 'synced', timeEntryId: 4110 }));
+        upsertTrackingSession.mockResolvedValue({ ok: true, value: 4110 });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        await vi.waitFor(() => expect(setTimeEntryId).toHaveBeenCalledTimes(1));
+
+        expect(setTimeEntryId).toHaveBeenCalledWith('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 4110);
+        expect(setTimeEntryId.mock.invocationCallOrder[0]).toBeLessThan(
+            setSyncState.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('leaves the session without a time entry when the backend reports no open period', async () => {
+        pauseSession.mockReturnValue({
+            ok: true,
+            value: trackingSession({ status: 'paused', runningSince: null })
+        });
+        setSyncState.mockReturnValue(trackingSession({ status: 'paused', syncState: 'synced' }));
+        upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:pause']({});
+
+        await vi.waitFor(() => expect(setTimeEntryId).toHaveBeenCalledTimes(1));
+
+        expect(setTimeEntryId).toHaveBeenCalledWith(expect.any(String), null);
+    });
+
+    it('does not bind a time entry when the sync fails', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        setSyncState.mockReturnValue(trackingSession({ syncState: 'failed' }));
+        upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        await vi.waitFor(() => expect(setSyncState).toHaveBeenCalledTimes(1));
+
+        expect(setTimeEntryId).not.toHaveBeenCalled();
     });
 
     it('clears the session and notifies the window when the backend rejects the token', async () => {

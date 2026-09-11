@@ -1,4 +1,5 @@
 import type { BrowserWindow, IpcMain } from 'electron';
+import { z } from 'zod';
 import {
     abandonSession,
     getSession,
@@ -6,10 +7,11 @@ import {
     pauseSession,
     resumeSession,
     setSyncState,
+    setTimeEntryId,
     startSession,
     toSnapshot
 } from '../services/tracking';
-import { upsertTrackingSession } from '../services/tracking-api';
+import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
 import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
 import { emitSessionInvalidated, emitTrackingStateChanged } from './session-events';
@@ -23,50 +25,20 @@ import {
     type TrackingResult
 } from '../../contracts/tracking';
 
-const SLUG_SHAPE = /^[a-z0-9][a-z0-9-]*$/;
-const SLUG_MAX_LENGTH = 64;
-const DISPLAY_MAX_LENGTH = 255;
+const displayTextSchema = z.string().min(1).max(255);
+
+const startTrackingPayloadSchema = z.object({
+    organizationSlug: z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[a-z0-9][a-z0-9-]*$/),
+    taskId: z.number().int().positive(),
+    taskTitle: displayTextSchema,
+    projectName: displayTextSchema
+}) satisfies z.ZodType<StartTrackingInput, unknown>;
 
 type Transition = () => Outcome<TrackingSession, TrackingError>;
-
-function isValidSlug(value: unknown): value is string {
-    return (
-        typeof value === 'string' &&
-        value.length > 0 &&
-        value.length <= SLUG_MAX_LENGTH &&
-        SLUG_SHAPE.test(value)
-    );
-}
-
-function isValidTaskId(value: unknown): value is number {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function isValidDisplayText(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0 && value.length <= DISPLAY_MAX_LENGTH;
-}
-
-function toStartInput(payload: unknown): StartTrackingInput | null {
-    if (!payload || typeof payload !== 'object') return null;
-
-    const raw = payload as Record<string, unknown>;
-
-    if (
-        !isValidSlug(raw.organizationSlug) ||
-        !isValidTaskId(raw.taskId) ||
-        !isValidDisplayText(raw.taskTitle) ||
-        !isValidDisplayText(raw.projectName)
-    ) {
-        return null;
-    }
-
-    return {
-        organizationSlug: raw.organizationSlug,
-        taskId: raw.taskId,
-        taskTitle: raw.taskTitle,
-        projectName: raw.projectName
-    };
-}
 
 function syncInBackground(
     session: TrackingSession,
@@ -75,6 +47,8 @@ function syncInBackground(
 ): void {
     void upsertTrackingSession(token, session).then((result) => {
         if (result.ok) {
+            setTimeEntryId(session.clientSessionId, result.value);
+
             const updated = setSyncState(session.clientSessionId, TRACKING_SYNC_STATE.SYNCED);
             if (updated) emitTrackingStateChanged(getWindow(), toSnapshot(updated));
             return;
@@ -129,9 +103,9 @@ export function registerTrackingHandlers(
     });
 
     ipc.handle('tracking:start', async (_event, payload: unknown): Promise<TrackingResult> => {
-        const input = toStartInput(payload);
+        const parsed = startTrackingPayloadSchema.safeParse(payload);
 
-        if (!input) {
+        if (!parsed.success) {
             return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
@@ -141,7 +115,7 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        const result = runTransition(() => startSession(input, stored.memberId), getWindow);
+        const result = runTransition(() => startSession(parsed.data, stored.memberId), getWindow);
         if (result.ok) startCaptureTimer();
         return result;
     });
