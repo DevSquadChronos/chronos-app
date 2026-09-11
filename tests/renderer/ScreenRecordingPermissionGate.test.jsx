@@ -63,6 +63,35 @@ describe('ScreenRecordingPermissionGate', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('stops checking for good once the permission is granted, trusting it stays that way', async () => {
+        vi.useFakeTimers();
+        mockApi('denied');
+
+        render(<ScreenRecordingPermissionGate />);
+
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        window.api.permissions.getScreenRecordingStatus.mockResolvedValue('granted');
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(3000);
+        });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+        const callsAfterGranted = window.api.permissions.getScreenRecordingStatus.mock.calls.length;
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(30_000);
+        });
+
+        expect(window.api.permissions.getScreenRecordingStatus.mock.calls.length).toBe(
+            callsAfterGranted
+        );
+    });
+
     it('stops polling after unmount', async () => {
         vi.useFakeTimers();
         mockApi('denied');

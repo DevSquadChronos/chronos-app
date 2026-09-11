@@ -22,7 +22,13 @@ export default function ScreenRecordingPermissionGate() {
             window.api?.permissions?.getScreenRecordingStatus().then((status) => {
                 if (cancelled) return;
 
-                setDenied(status === 'denied');
+                const isDenied = status === 'denied';
+                setDenied(isDenied);
+
+                if (!isDenied && interval !== null) {
+                    clearInterval(interval);
+                    interval = null;
+                }
             });
         }
 
@@ -31,7 +37,7 @@ export default function ScreenRecordingPermissionGate() {
 
         return () => {
             cancelled = true;
-            clearInterval(interval);
+            if (interval !== null) clearInterval(interval);
         };
     }, []);
 

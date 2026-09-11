@@ -68,22 +68,14 @@ export default function App() {
 
     if (authStatus === 'loading') {
         return (
-            <>
-                <ScreenRecordingPermissionGate />
-                <main className="flex h-screen items-center justify-center bg-background text-foreground">
-                    <p className="text-sm text-muted-foreground">Loading…</p>
-                </main>
-            </>
+            <main className="flex h-screen items-center justify-center bg-background text-foreground">
+                <p className="text-sm text-muted-foreground">Loading…</p>
+            </main>
         );
     }
 
     if (authStatus === 'signed-out') {
-        return (
-            <>
-                <ScreenRecordingPermissionGate />
-                <SignInScreen initialMessage={signInNotice} onSignedIn={handleSignedIn} />
-            </>
-        );
+        return <SignInScreen initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
     }
 
     return (
