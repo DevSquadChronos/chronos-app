@@ -48,6 +48,12 @@ const workspaceTaskSchema = z
         trackedSecondsToday
     }));
 
+const organizationsEnvelopeSchema = z
+    .object({ organizations: z.unknown() })
+    .catch({ organizations: [] });
+
+const tasksEnvelopeSchema = z.object({ tasks: z.unknown() }).catch({ tasks: [] });
+
 function parseValidEntries<Schema extends z.ZodType>(
     value: unknown,
     schema: Schema
@@ -72,13 +78,16 @@ function httpErrorCode(status: number): TasksErrorCode {
 export async function listOrganizations(
     token: string
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
-    const result = await api.get<{ organizations: unknown }>('/api/organizations', { token });
+    const result = await api.get<unknown>('/api/organizations', { token });
 
     switch (result.kind) {
         case 'success':
             return {
                 ok: true,
-                value: parseValidEntries(result.data.organizations, organizationSummarySchema)
+                value: parseValidEntries(
+                    organizationsEnvelopeSchema.parse(result.data).organizations,
+                    organizationSummarySchema
+                )
             };
         case 'network-error':
             return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
@@ -94,11 +103,17 @@ export async function listOrganizationTasks(
     const day = localDayWindow();
     const query = new URLSearchParams({ from: day.from, to: day.to });
     const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks?${query}`;
-    const result = await api.get<{ tasks: unknown }>(path, { token });
+    const result = await api.get<unknown>(path, { token });
 
     switch (result.kind) {
         case 'success':
-            return { ok: true, value: parseValidEntries(result.data.tasks, workspaceTaskSchema) };
+            return {
+                ok: true,
+                value: parseValidEntries(
+                    tasksEnvelopeSchema.parse(result.data).tasks,
+                    workspaceTaskSchema
+                )
+            };
         case 'network-error':
             return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':

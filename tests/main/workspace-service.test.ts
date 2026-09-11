@@ -278,4 +278,37 @@ describe('workspace service', () => {
             });
         });
     });
+
+    describe('a body that is not the envelope the backend promises', () => {
+        it.each([
+            ['null', null],
+            ['a bare list', [{ id: 501, title: 'Offline sync' }]],
+            ['a string', 'atlas-labs'],
+            ['an object without the key', { data: [] }],
+            ['the key holding something else', { tasks: 'none' }]
+        ])('answers an empty task list for %s instead of throwing', async (_label, body) => {
+            fetchMock.mockResolvedValue(jsonResponse(body));
+
+            await expect(listOrganizationTasks('token-123', 'atlas-labs')).resolves.toEqual({
+                ok: true,
+                value: []
+            });
+        });
+
+        it.each([
+            ['null', null],
+            ['a bare list', [{ id: 12, slug: 'atlas-labs', name: 'Atlas Labs' }]],
+            ['an object without the key', { data: [] }]
+        ])(
+            'answers an empty organization list for %s instead of throwing',
+            async (_label, body) => {
+                fetchMock.mockResolvedValue(jsonResponse(body));
+
+                await expect(listOrganizations('token-123')).resolves.toEqual({
+                    ok: true,
+                    value: []
+                });
+            }
+        );
+    });
 });
