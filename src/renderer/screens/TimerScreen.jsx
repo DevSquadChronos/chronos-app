@@ -28,6 +28,7 @@ export default function TimerScreen({ email }) {
     const [dailyMs, setDailyMs] = useState({});
 
     const trackedTaskIdRef = useRef(null);
+    const syncedSessionMsRef = useRef(0);
     const openSessionRef = useRef(null);
 
     const {
@@ -106,9 +107,12 @@ export default function TimerScreen({ email }) {
                 const next = { ...current };
 
                 for (const task of result.tasks) {
-                    if (task.id === trackedTaskIdRef.current) continue;
+                    const trackedMs = task.trackedSecondsToday * 1000;
 
-                    next[task.id] = task.trackedSecondsToday * 1000;
+                    next[task.id] =
+                        task.id === trackedTaskIdRef.current
+                            ? Math.max(0, trackedMs - syncedSessionMsRef.current)
+                            : trackedMs;
                 }
 
                 return next;
@@ -134,6 +138,7 @@ export default function TimerScreen({ email }) {
             ? { sessionId: tracking.sessionId, taskId: tracking.task.id, elapsedMs }
             : null;
         trackedTaskIdRef.current = tracking?.task.id ?? null;
+        syncedSessionMsRef.current = tracking?.accumulatedMs ?? 0;
     }, [tracking, elapsedMs]);
 
     const searchTerm = search.trim();

@@ -577,7 +577,24 @@ describe("TimerScreen the day's time per task", () => {
         expect(elapsed()).toBe('02:14:00');
     });
 
-    it('leaves the tracked task total alone when the list is fetched again', async () => {
+    it('keeps the time the task already carried when a session was open at mount', async () => {
+        mockApi({
+            tasks: TRACKED_TODAY,
+            tracking: trackingSnapshot({
+                status: 'paused',
+                accumulatedMs: 60_000,
+                runningSince: null,
+                syncState: 'synced'
+            })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByRole('heading', { name: 'Offline sync' });
+        await vi.waitFor(() => expect(elapsed()).toBe('02:13:00'));
+    });
+
+    it('does not double count the open session when the list is fetched again', async () => {
         mockApi({ tasks: TRACKED_TODAY });
         window.api.tasks.list = vi
             .fn()
@@ -606,7 +623,7 @@ describe("TimerScreen the day's time per task", () => {
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
 
         await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledTimes(2));
-        expect(elapsed()).toBe('02:14:00');
+        await vi.waitFor(() => expect(elapsed()).toBe('02:15:00'));
     });
 });
 
