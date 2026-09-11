@@ -5,7 +5,6 @@ import {
     TRACKING_STATUS,
     TRACKING_SYNC_STATE
 } from '../../../contracts/tracking';
-import { SCREENSHOT_WARNING_REASON } from '../../../contracts/screenshots';
 
 const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
@@ -15,12 +14,7 @@ const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
 };
 
-const SCREENSHOT_WARNING_MESSAGES = {
-    [SCREENSHOT_WARNING_REASON.PERMISSION_DENIED]:
-        'Screenshots stopped: screen-recording permission was denied. Check your system settings.',
-    [SCREENSHOT_WARNING_REASON.UNKNOWN]:
-        'Screenshots have stopped working. Tracking continues normally.'
-};
+const SCREENSHOT_WARNING_MESSAGE = 'Screenshots have stopped working. Tracking continues normally.';
 
 const CONTROL_CLASSES =
     'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -65,8 +59,7 @@ export default function TopBar({
           : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
             ? 'Not saved to the server yet.'
             : screenshotWarning
-              ? (SCREENSHOT_WARNING_MESSAGES[screenshotWarning.reason] ??
-                SCREENSHOT_WARNING_MESSAGES[SCREENSHOT_WARNING_REASON.UNKNOWN])
+              ? SCREENSHOT_WARNING_MESSAGE
               : null;
 
     return (

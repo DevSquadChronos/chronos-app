@@ -171,9 +171,9 @@ describe('preload', () => {
 
         expect(channel).toBe('screenshot:on-capture-warning');
 
-        handler({ sender: 'ipc-event' }, { reason: 'permission_denied' });
+        handler({ sender: 'ipc-event' }, {});
 
-        expect(received).toEqual([{ reason: 'permission_denied' }]);
+        expect(received).toEqual([{}]);
 
         unsubscribe();
 

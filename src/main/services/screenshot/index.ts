@@ -1,13 +1,11 @@
-import { app, systemPreferences, type BrowserWindow } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-    SCREENSHOT_WARNING_REASON,
-    type MonitoringSettings,
-    type QueuedScreenshot,
-    type ScreenshotWarning,
-    type ScreenshotWarningReason
+import type {
+    MonitoringSettings,
+    QueuedScreenshot,
+    ScreenshotWarning
 } from '../../../contracts/screenshots';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
@@ -117,24 +115,10 @@ async function blurImage(png: Buffer): Promise<Buffer> {
     return Buffer.from(resultBase64, 'base64');
 }
 
-function detectWarningReason(): ScreenshotWarningReason {
-    try {
-        if (systemPreferences.getMediaAccessStatus('screen') === 'denied') {
-            return SCREENSHOT_WARNING_REASON.PERMISSION_DENIED;
-        }
-    } catch {
-        // fall through to the generic reason
-    }
-
-    return SCREENSHOT_WARNING_REASON.UNKNOWN;
-}
-
 function reportCaptureFailure(): void {
-    const reason = detectWarningReason();
+    if (currentWarning !== null) return;
 
-    if (currentWarning?.reason === reason) return;
-
-    currentWarning = { reason };
+    currentWarning = {};
     emitScreenshotCaptureWarning(getMainWindow?.() ?? null, currentWarning);
 }
 

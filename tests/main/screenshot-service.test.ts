@@ -15,14 +15,10 @@ const readSession = vi.fn();
 const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
 const webContentsExecuteJavaScript = vi.fn();
-const getMediaAccessStatus = vi.fn();
 const emitScreenshotCaptureWarning = vi.fn();
 
 vi.mock('electron', () => ({
-    app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) },
-    systemPreferences: {
-        getMediaAccessStatus: (...args: unknown[]) => getMediaAccessStatus(...args)
-    }
+    app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
 }));
 
 const fakeWindow = {
@@ -125,10 +121,8 @@ describe('screenshot service', () => {
         fetchMonitoringSettings.mockReset();
         uploadQueuedScreenshot.mockReset();
         webContentsExecuteJavaScript.mockReset();
-        getMediaAccessStatus.mockReset();
         emitScreenshotCaptureWarning.mockReset();
 
-        getMediaAccessStatus.mockReturnValue('granted');
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getSession.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
@@ -501,8 +495,7 @@ describe('screenshot service', () => {
             expect(captureAllDisplays).toHaveBeenCalledTimes(2);
         });
 
-        it('emits a permission-denied warning when capture fails and the OS denied the permission (US1/US3)', async () => {
-            getMediaAccessStatus.mockReturnValue('denied');
+        it('emits a generic warning when capture fails (US1)', async () => {
             captureAllDisplays.mockRejectedValue(new Error('boom'));
 
             const screenshot = await loadService();
@@ -510,27 +503,10 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {
-                reason: 'permission_denied'
-            });
-        });
-
-        it('emits a generic warning when capture fails for a reason other than a denied permission (US3)', async () => {
-            getMediaAccessStatus.mockReturnValue('granted');
-            captureAllDisplays.mockRejectedValue(new Error('boom'));
-
-            const screenshot = await loadService();
-
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-
-            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {
-                reason: 'unknown'
-            });
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
         });
 
         it('treats an empty capture result as a failure too', async () => {
-            getMediaAccessStatus.mockReturnValue('granted');
             captureAllDisplays.mockResolvedValue([]);
 
             const screenshot = await loadService();
@@ -538,23 +514,18 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {
-                reason: 'unknown'
-            });
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
             expect(screenshot.getQueue()).toHaveLength(0);
         });
 
         it('clears the warning once capture succeeds again (US1)', async () => {
-            getMediaAccessStatus.mockReturnValue('granted');
             captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
 
             const screenshot = await loadService();
 
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {
-                reason: 'unknown'
-            });
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
 
             captureAllDisplays.mockResolvedValueOnce([fakeCapture(0, 1)]);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
@@ -562,8 +533,7 @@ describe('screenshot service', () => {
             expect(emitScreenshotCaptureWarning).toHaveBeenLastCalledWith(fakeWindow, null);
         });
 
-        it('does not re-emit while the same failure reason persists across ticks (US2)', async () => {
-            getMediaAccessStatus.mockReturnValue('denied');
+        it('does not re-emit while the failure persists across ticks (US2)', async () => {
             captureAllDisplays.mockRejectedValue(new Error('boom'));
 
             const screenshot = await loadService();
@@ -576,8 +546,7 @@ describe('screenshot service', () => {
             expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(1);
         });
 
-        it('treats a failure after a success as a new occurrence, even with the same reason (US2/FR-008)', async () => {
-            getMediaAccessStatus.mockReturnValue('denied');
+        it('treats a failure after a success as a new occurrence (US2/FR-008)', async () => {
             captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
 
             const screenshot = await loadService();
@@ -592,13 +561,9 @@ describe('screenshot service', () => {
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
             expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(3);
-            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {
-                reason: 'permission_denied'
-            });
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {});
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(2, fakeWindow, null);
-            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {
-                reason: 'permission_denied'
-            });
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {});
         });
     });
 });
