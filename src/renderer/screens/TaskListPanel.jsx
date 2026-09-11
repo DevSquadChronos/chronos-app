@@ -1,7 +1,15 @@
+import { memo } from 'react';
 import { cn, formatDurationShort, formatElapsed } from '@/lib/utils';
 import { LOAD_STATUS } from '@/lib/status';
 
-function TaskItem({ task, selected, tracked, dailyMs, projectLabel, onSelect }) {
+const TaskItem = memo(function TaskItem({
+    task,
+    selected,
+    tracked,
+    dailyMs,
+    projectLabel,
+    onSelect
+}) {
     const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
 
     return (
@@ -40,7 +48,7 @@ function TaskItem({ task, selected, tracked, dailyMs, projectLabel, onSelect }) 
             </span>
         </button>
     );
-}
+});
 
 export default function TaskListPanel({
     status,

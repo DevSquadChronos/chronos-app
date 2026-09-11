@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import TimerScreen from '@/screens/TimerScreen';
+import { formatDurationShort } from '@/lib/utils';
+
+vi.mock('@/lib/utils', async (importOriginal) => {
+    const actual = await importOriginal();
+
+    return { ...actual, formatDurationShort: vi.fn(actual.formatDurationShort) };
+});
 
 const TASKS = [
     {
@@ -662,6 +669,28 @@ describe('TimerScreen elapsed display', () => {
         });
 
         expect(elapsed()).toBe('00:00:03');
+    });
+
+    it('leaves the untracked rows alone while the tracked one ticks', async () => {
+        window.api.tracking.start = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ runningSince: Date.now() })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+        await screen.findByRole('button', { name: /pause timer/i });
+
+        const rendersBefore = formatDurationShort.mock.calls.length;
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(3000);
+        });
+
+        expect(elapsed()).toBe('00:00:03');
+        expect(formatDurationShort.mock.calls.length).toBe(rendersBefore);
     });
 
     it('freezes while the session is paused', async () => {

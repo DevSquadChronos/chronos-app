@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import ProjectListPanel from '@/screens/ProjectListPanel';
@@ -153,7 +153,7 @@ export default function TimerScreen({ email }) {
         : (activeProject?.tasks ?? []);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
-    const trackedTotalMs = trackedTaskId === null ? 0 : (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
+    const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
 
@@ -162,24 +162,27 @@ export default function TimerScreen({ email }) {
         setSearch('');
     }
 
-    function selectTask(taskId) {
-        const picked = tasks.find((task) => task.id === taskId);
+    const selectTask = useCallback(
+        (taskId) => {
+            const picked = tasks.find((task) => task.id === taskId);
 
-        setSelectedTaskId(taskId);
+            setSelectedTaskId(taskId);
 
-        if (!picked) return;
+            if (!picked) return;
 
-        setSelectedProjectId(picked.project.id);
+            setSelectedProjectId(picked.project.id);
 
-        if (!tracking || !activeOrganizationSlug || tracking.task.id === picked.id) return;
+            if (!tracking || !activeOrganizationSlug || tracking.task.id === picked.id) return;
 
-        void switchTask({
-            organizationSlug: activeOrganizationSlug,
-            taskId: picked.id,
-            taskTitle: picked.title,
-            projectName: picked.project.name
-        });
-    }
+            void switchTask({
+                organizationSlug: activeOrganizationSlug,
+                taskId: picked.id,
+                taskTitle: picked.title,
+                projectName: picked.project.name
+            });
+        },
+        [tasks, tracking, activeOrganizationSlug, switchTask]
+    );
 
     async function handleStart() {
         if (!selectedTask || !activeOrganizationSlug) return;
