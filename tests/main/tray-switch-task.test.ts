@@ -10,7 +10,9 @@ const listOrganizationTasks = vi.fn();
 const readSession = vi.fn();
 
 interface MenuItem {
-    label: string;
+    label?: string;
+    type?: string;
+    checked?: boolean;
     enabled?: boolean;
     click?: () => void;
     submenu?: MenuItem[];
@@ -114,19 +116,11 @@ async function openTrayMenu(): Promise<void> {
     await tray.listeners.click?.();
 }
 
-function switchTaskSubmenu(): MenuItem[] {
-    const item = lastTemplate.find((entry) => entry.label === 'Switch task');
-    if (!item?.submenu) throw new Error('Switch task submenu not built');
-    return item.submenu;
+function taskListItems(): MenuItem[] {
+    return lastTemplate.slice(2);
 }
 
-function projectSubmenu(projectLabel: string): MenuItem[] {
-    const item = switchTaskSubmenu().find((entry) => entry.label === projectLabel);
-    if (!item?.submenu) throw new Error(`project "${projectLabel}" submenu not built`);
-    return item.submenu;
-}
-
-describe('tray switch-task submenu', () => {
+describe('tray task list', () => {
     beforeEach(() => {
         vi.resetModules();
         lastTemplate = [];
@@ -143,7 +137,23 @@ describe('tray switch-task submenu', () => {
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
     });
 
-    it('builds the submenu only from the tracked session workspace', async () => {
+    it('is a single flat dropdown — no "Switch task" submenu level', async () => {
+        getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({ id: 501, title: 'Offline sync' }),
+                workspaceTask({ id: 777, title: 'Different task' })
+            ]
+        });
+
+        await openTrayMenu();
+
+        expect(lastTemplate.some((item) => item.label === 'Switch task')).toBe(false);
+        expect(taskListItems().every((item) => !('submenu' in item))).toBe(true);
+    });
+
+    it('lists tasks only from the tracked session workspace', async () => {
         getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
         listOrganizationTasks.mockResolvedValue({
             ok: true,
@@ -157,13 +167,14 @@ describe('tray switch-task submenu', () => {
 
         expect(listOrganizationTasks).toHaveBeenCalledWith('token-123', 'atlas-labs');
         expect(listOrganizationTasks).not.toHaveBeenCalledWith('token-123', 'other-workspace');
-        expect(projectSubmenu('Mobile App').map((item) => item.label)).toEqual([
+        expect(taskListItems().map((item) => item.label)).toEqual([
+            'Mobile App',
             'Offline sync',
             'Different task'
         ]);
     });
 
-    it('groups tasks under their own project, in first-seen order, instead of one flat list', async () => {
+    it('groups tasks under a project header, separated between projects, in first-seen order', async () => {
         getSnapshot.mockReturnValue(snapshot());
         listOrganizationTasks.mockResolvedValue({
             ok: true,
@@ -188,15 +199,20 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        expect(switchTaskSubmenu().map((item) => item.label)).toEqual(['Mobile App', 'Billing']);
-        expect(projectSubmenu('Mobile App').map((item) => item.label)).toEqual(['Offline sync']);
-        expect(projectSubmenu('Billing').map((item) => item.label)).toEqual([
+        const items = taskListItems();
+
+        expect(items.map((item) => item.label ?? `[${item.type}]`)).toEqual([
+            'Mobile App',
+            'Offline sync',
+            '[separator]',
+            'Billing',
             'Draft invoice',
             'Reconcile payouts'
         ]);
+        expect(items[0].enabled).toBe(false);
     });
 
-    it('truncates a task title that is too long for the submenu', async () => {
+    it('truncates a task title that is too long for the menu', async () => {
         getSnapshot.mockReturnValue(snapshot());
         listOrganizationTasks.mockResolvedValue({
             ok: true,
@@ -210,12 +226,12 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        const label = projectSubmenu('Mobile App')[0].label;
-        expect(label.length).toBeLessThanOrEqual(60);
+        const label = taskListItems()[1].label as string;
+        expect(label.length).toBeLessThanOrEqual(36);
         expect(label.endsWith('…')).toBe(true);
     });
 
-    it('disables the entry for the task already being tracked', async () => {
+    it('marks the task already being tracked with a checkmark instead of a click handler', async () => {
         getSnapshot.mockReturnValue(snapshot({ task: { id: 501, title: 'Offline sync' } }));
         listOrganizationTasks.mockResolvedValue({
             ok: true,
@@ -227,12 +243,15 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        const submenu = projectSubmenu('Mobile App');
-        expect(submenu.find((item) => item.label === 'Offline sync')?.enabled).toBe(false);
-        expect(submenu.find((item) => item.label === 'Different task')?.enabled).toBe(true);
+        const tracked = taskListItems().find((item) => item.label === 'Offline sync');
+        const other = taskListItems().find((item) => item.label === 'Different task');
+
+        expect(tracked).toMatchObject({ type: 'checkbox', checked: true, enabled: false });
+        expect(tracked?.click).toBeUndefined();
+        expect(other?.click).toBeTypeOf('function');
     });
 
-    it('switches to the selected task through applyTrackingSwitch, scoped to the current org', async () => {
+    it('switches to the selected task in a single click, scoped to the current org', async () => {
         getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
         getTracking.mockReturnValue({ memberId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
@@ -242,7 +261,9 @@ describe('tray switch-task submenu', () => {
         applyTrackingSwitch.mockReturnValue({ ok: true, tracking: null });
 
         await openTrayMenu();
-        projectSubmenu('Mobile App')[0].click?.();
+
+        const item = taskListItems().find((entry) => entry.label === 'Different task');
+        item?.click?.();
 
         expect(applyTrackingSwitch).toHaveBeenCalledWith(
             {
@@ -256,6 +277,99 @@ describe('tray switch-task submenu', () => {
         );
     });
 
+    it('shows only the first 3 tasks of a project, plus a "More" entry for the rest', async () => {
+        getSnapshot.mockReturnValue(snapshot({ task: { id: 999, title: 'Elsewhere' } }));
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({ id: 1, title: 'Task 1' }),
+                workspaceTask({ id: 2, title: 'Task 2' }),
+                workspaceTask({ id: 3, title: 'Task 3' }),
+                workspaceTask({ id: 4, title: 'Task 4' }),
+                workspaceTask({ id: 5, title: 'Task 5' })
+            ]
+        });
+
+        await openTrayMenu();
+
+        const items = taskListItems();
+        const visibleLabels = items.slice(1, 4).map((item) => item.label);
+        const more = items[4];
+
+        expect(visibleLabels).toEqual(['Task 1', 'Task 2', 'Task 3']);
+        expect(more.label).toBe('More… (2)');
+        expect(more.submenu?.map((item) => item.label)).toEqual(['Task 4', 'Task 5']);
+    });
+
+    it('clicking a task inside "More" still switches to it', async () => {
+        getSnapshot.mockReturnValue(
+            snapshot({ task: { id: 999, title: 'Elsewhere' }, organizationSlug: 'atlas-labs' })
+        );
+        getTracking.mockReturnValue({ memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({ id: 1, title: 'Task 1' }),
+                workspaceTask({ id: 2, title: 'Task 2' }),
+                workspaceTask({ id: 3, title: 'Task 3' }),
+                workspaceTask({ id: 4, title: 'Task 4' })
+            ]
+        });
+        applyTrackingSwitch.mockReturnValue({ ok: true, tracking: null });
+
+        await openTrayMenu();
+
+        const more = taskListItems()[4];
+        more.submenu?.find((item) => item.label === 'Task 4')?.click?.();
+
+        expect(applyTrackingSwitch).toHaveBeenCalledWith(
+            expect.objectContaining({ taskId: 4 }),
+            'member-1',
+            expect.any(Function)
+        );
+    });
+
+    it('does not hide the tracked task inside "More" — swaps it into the visible preview', async () => {
+        getSnapshot.mockReturnValue(snapshot({ task: { id: 5, title: 'Task 5' } }));
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({ id: 1, title: 'Task 1' }),
+                workspaceTask({ id: 2, title: 'Task 2' }),
+                workspaceTask({ id: 3, title: 'Task 3' }),
+                workspaceTask({ id: 4, title: 'Task 4' }),
+                workspaceTask({ id: 5, title: 'Task 5' })
+            ]
+        });
+
+        await openTrayMenu();
+
+        const items = taskListItems();
+        const visible = items.slice(1, 4);
+        const trackedItem = visible.find((item) => item.label === 'Task 5');
+
+        expect(trackedItem).toMatchObject({ type: 'checkbox', checked: true });
+
+        const more = items[4];
+        expect(more.submenu?.some((item) => item.label === 'Task 5')).toBe(false);
+    });
+
+    it('does not add a "More" entry for a project with 3 or fewer tasks', async () => {
+        getSnapshot.mockReturnValue(snapshot());
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({ id: 1, title: 'Task 1' }),
+                workspaceTask({ id: 2, title: 'Task 2' }),
+                workspaceTask({ id: 3, title: 'Task 3' })
+            ]
+        });
+
+        await openTrayMenu();
+
+        expect(taskListItems().some((item) => item.label?.startsWith('More'))).toBe(false);
+    });
+
     it('shows a disabled placeholder and logs the error code when the task list fails to load', async () => {
         getSnapshot.mockReturnValue(snapshot());
         listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
@@ -263,7 +377,7 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        expect(switchTaskSubmenu()).toEqual([{ label: 'Unable to load tasks', enabled: false }]);
+        expect(taskListItems()).toEqual([{ label: 'Unable to load tasks', enabled: false }]);
         expect(errorSpy).toHaveBeenCalledWith('[tray] task list failed', 'network_error');
         errorSpy.mockRestore();
     });

@@ -101,7 +101,7 @@ function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
 }
 
 const MAX_TITLE_BAR_TASK_TITLE_LENGTH = 30;
-const MAX_MENU_ITEM_TASK_TITLE_LENGTH = 60;
+const MAX_MENU_ITEM_TASK_TITLE_LENGTH = 36;
 
 function truncateTaskTitle(title: string, maxLength: number): string {
     return title.length > maxLength ? `${title.slice(0, maxLength - 1)}…` : title;
@@ -212,14 +212,53 @@ function buildTaskItem(
     task: WorkspaceTask,
     snapshot: TrackingSnapshot
 ): MenuItemConstructorOptions {
-    return {
-        label: truncateTaskTitle(task.title, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
-        enabled: task.id !== snapshot.task.id,
-        click: () => handleSwitchTask(task, snapshot)
-    };
+    const tracked = task.id === snapshot.task.id;
+    const label = truncateTaskTitle(task.title, MAX_MENU_ITEM_TASK_TITLE_LENGTH);
+
+    return tracked
+        ? { label, type: 'checkbox', checked: true, enabled: false }
+        : { label, click: () => handleSwitchTask(task, snapshot) };
 }
 
-async function buildSwitchTaskItems(
+const TASKS_PER_PROJECT_PREVIEW = 3;
+
+function previewTasks(group: ProjectGroup, snapshot: TrackingSnapshot): WorkspaceTask[] {
+    const trackedIndex = group.tasks.findIndex((task) => task.id === snapshot.task.id);
+
+    if (trackedIndex < TASKS_PER_PROJECT_PREVIEW) {
+        return group.tasks.slice(0, TASKS_PER_PROJECT_PREVIEW);
+    }
+
+    return [...group.tasks.slice(0, TASKS_PER_PROJECT_PREVIEW - 1), group.tasks[trackedIndex]];
+}
+
+function buildProjectGroupItems(
+    group: ProjectGroup,
+    snapshot: TrackingSnapshot
+): MenuItemConstructorOptions[] {
+    const visible = previewTasks(group, snapshot);
+    const visibleIds = new Set(visible.map((task) => task.id));
+    const overflow = group.tasks.filter((task) => !visibleIds.has(task.id));
+
+    const items: MenuItemConstructorOptions[] = [
+        {
+            label: truncateTaskTitle(group.name, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
+            enabled: false
+        },
+        ...visible.map((task) => buildTaskItem(task, snapshot))
+    ];
+
+    if (overflow.length > 0) {
+        items.push({
+            label: `More… (${overflow.length})`,
+            submenu: overflow.map((task) => buildTaskItem(task, snapshot))
+        });
+    }
+
+    return items;
+}
+
+async function buildTaskListItems(
     snapshot: TrackingSnapshot
 ): Promise<MenuItemConstructorOptions[]> {
     const result = await withSession(getWindow, (token) =>
@@ -233,10 +272,12 @@ async function buildSwitchTaskItems(
 
     seedDailyMs(result.value, snapshot);
 
-    return groupTasksByProject(result.value).map((project): MenuItemConstructorOptions => ({
-        label: truncateTaskTitle(project.name, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
-        submenu: project.tasks.map((task) => buildTaskItem(task, snapshot))
-    }));
+    return groupTasksByProject(result.value).flatMap(
+        (group, index): MenuItemConstructorOptions[] => [
+            ...(index > 0 ? [{ type: 'separator' } as const] : []),
+            ...buildProjectGroupItems(group, snapshot)
+        ]
+    );
 }
 
 async function buildMenu(snapshot: TrackingSnapshot | null): Promise<Menu> {
@@ -245,11 +286,12 @@ async function buildMenu(snapshot: TrackingSnapshot | null): Promise<Menu> {
     }
 
     const pauseResumeLabel = snapshot.status === 'running' ? 'Pause' : 'Resume';
-    const switchTaskItems = await buildSwitchTaskItems(snapshot);
+    const taskItems = await buildTaskListItems(snapshot);
 
     return Menu.buildFromTemplate([
         { label: pauseResumeLabel, click: () => handlePauseResume(snapshot) },
-        { label: 'Switch task', submenu: switchTaskItems }
+        { type: 'separator' },
+        ...taskItems
     ]);
 }
 
