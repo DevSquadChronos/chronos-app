@@ -7,6 +7,7 @@ import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { destroyTray, initTray } from './tray';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -86,6 +87,7 @@ app.whenReady().then(() => {
     }
 
     mainWindow = createWindow();
+    initTray(() => mainWindow);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
@@ -95,6 +97,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    destroyTray();
     pauseTracking();
     checkpointNow();
     syncOnQuit();
