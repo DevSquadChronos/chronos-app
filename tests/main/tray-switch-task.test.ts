@@ -120,6 +120,12 @@ function switchTaskSubmenu(): MenuItem[] {
     return item.submenu;
 }
 
+function projectSubmenu(projectLabel: string): MenuItem[] {
+    const item = switchTaskSubmenu().find((entry) => entry.label === projectLabel);
+    if (!item?.submenu) throw new Error(`project "${projectLabel}" submenu not built`);
+    return item.submenu;
+}
+
 describe('tray switch-task submenu', () => {
     beforeEach(() => {
         vi.resetModules();
@@ -151,9 +157,42 @@ describe('tray switch-task submenu', () => {
 
         expect(listOrganizationTasks).toHaveBeenCalledWith('token-123', 'atlas-labs');
         expect(listOrganizationTasks).not.toHaveBeenCalledWith('token-123', 'other-workspace');
-        expect(switchTaskSubmenu().map((item) => item.label)).toEqual([
+        expect(projectSubmenu('Mobile App').map((item) => item.label)).toEqual([
             'Offline sync',
             'Different task'
+        ]);
+    });
+
+    it('groups tasks under their own project, in first-seen order, instead of one flat list', async () => {
+        getSnapshot.mockReturnValue(snapshot());
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                workspaceTask({
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 1, name: 'Mobile App' }
+                }),
+                workspaceTask({
+                    id: 902,
+                    title: 'Draft invoice',
+                    project: { id: 2, name: 'Billing' }
+                }),
+                workspaceTask({
+                    id: 903,
+                    title: 'Reconcile payouts',
+                    project: { id: 2, name: 'Billing' }
+                })
+            ]
+        });
+
+        await openTrayMenu();
+
+        expect(switchTaskSubmenu().map((item) => item.label)).toEqual(['Mobile App', 'Billing']);
+        expect(projectSubmenu('Mobile App').map((item) => item.label)).toEqual(['Offline sync']);
+        expect(projectSubmenu('Billing').map((item) => item.label)).toEqual([
+            'Draft invoice',
+            'Reconcile payouts'
         ]);
     });
 
@@ -171,7 +210,7 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        const label = switchTaskSubmenu()[0].label;
+        const label = projectSubmenu('Mobile App')[0].label;
         expect(label.length).toBeLessThanOrEqual(60);
         expect(label.endsWith('…')).toBe(true);
     });
@@ -188,7 +227,7 @@ describe('tray switch-task submenu', () => {
 
         await openTrayMenu();
 
-        const submenu = switchTaskSubmenu();
+        const submenu = projectSubmenu('Mobile App');
         expect(submenu.find((item) => item.label === 'Offline sync')?.enabled).toBe(false);
         expect(submenu.find((item) => item.label === 'Different task')?.enabled).toBe(true);
     });
@@ -203,7 +242,7 @@ describe('tray switch-task submenu', () => {
         applyTrackingSwitch.mockReturnValue({ ok: true, tracking: null });
 
         await openTrayMenu();
-        switchTaskSubmenu()[0].click?.();
+        projectSubmenu('Mobile App')[0].click?.();
 
         expect(applyTrackingSwitch).toHaveBeenCalledWith(
             {

@@ -183,6 +183,42 @@ function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void
     refreshDisplay();
 }
 
+interface ProjectGroup {
+    id: number;
+    name: string;
+    tasks: WorkspaceTask[];
+}
+
+function groupTasksByProject(tasks: WorkspaceTask[]): ProjectGroup[] {
+    const groups: ProjectGroup[] = [];
+    const byProjectId = new Map<number, ProjectGroup>();
+
+    for (const task of tasks) {
+        let group = byProjectId.get(task.project.id);
+
+        if (!group) {
+            group = { id: task.project.id, name: task.project.name, tasks: [] };
+            byProjectId.set(group.id, group);
+            groups.push(group);
+        }
+
+        group.tasks.push(task);
+    }
+
+    return groups;
+}
+
+function buildTaskItem(
+    task: WorkspaceTask,
+    snapshot: TrackingSnapshot
+): MenuItemConstructorOptions {
+    return {
+        label: truncateTaskTitle(task.title, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
+        enabled: task.id !== snapshot.task.id,
+        click: () => handleSwitchTask(task, snapshot)
+    };
+}
+
 async function buildSwitchTaskItems(
     snapshot: TrackingSnapshot
 ): Promise<MenuItemConstructorOptions[]> {
@@ -197,10 +233,9 @@ async function buildSwitchTaskItems(
 
     seedDailyMs(result.value, snapshot);
 
-    return result.value.map((task: WorkspaceTask): MenuItemConstructorOptions => ({
-        label: truncateTaskTitle(task.title, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
-        enabled: task.id !== snapshot.task.id,
-        click: () => handleSwitchTask(task, snapshot)
+    return groupTasksByProject(result.value).map((project): MenuItemConstructorOptions => ({
+        label: truncateTaskTitle(project.name, MAX_MENU_ITEM_TASK_TITLE_LENGTH),
+        submenu: project.tasks.map((task) => buildTaskItem(task, snapshot))
     }));
 }
 
