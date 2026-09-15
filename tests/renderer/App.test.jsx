@@ -21,6 +21,9 @@ describe('App', () => {
             },
             organizations: {
                 list: vi.fn().mockResolvedValue({ ok: true, organizations: [] })
+            },
+            tasks: {
+                list: vi.fn().mockResolvedValue({ ok: true, tasks: [] })
             }
         };
     });

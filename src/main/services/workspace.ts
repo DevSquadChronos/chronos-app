@@ -1,50 +1,47 @@
+import { z } from 'zod';
 import {
     TASKS_ERROR_CODE,
     type OrganizationSummary,
     type TasksError,
-    type TasksErrorCode
+    type TasksErrorCode,
+    type WorkspaceTask
 } from '../../contracts/organizations';
 import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
-import { backendFetch } from './auth';
+import { api } from './api';
 
-function isNonEmptyString(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0;
-}
+const idSchema = z.number().int().positive();
+const nameSchema = z.string().min(1);
 
-function isPositiveInteger(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
+const organizationSummarySchema = z
+    .object({
+        id: idSchema,
+        slug: nameSchema,
+        name: nameSchema,
+        role: nameSchema.catch(''),
+        is_current: z.boolean().catch(false)
+    })
+    .transform(({ is_current: isCurrent, ...organization }): OrganizationSummary => ({
+        ...organization,
+        isCurrent
+    }));
 
-function toOrganizationSummary(value: unknown): OrganizationSummary | null {
-    if (!value || typeof value !== 'object') return null;
+const workspaceTaskSchema = z.object({
+    id: idSchema,
+    title: nameSchema,
+    project: z.object({ id: idSchema, name: nameSchema })
+}) satisfies z.ZodType<WorkspaceTask, unknown>;
 
-    const candidate = value as Record<string, unknown>;
-
-    if (
-        !isPositiveInteger(candidate.id) ||
-        !isNonEmptyString(candidate.slug) ||
-        !isNonEmptyString(candidate.name)
-    ) {
-        return null;
-    }
-
-    return {
-        id: candidate.id,
-        slug: candidate.slug,
-        name: candidate.name,
-        role: isNonEmptyString(candidate.role) ? candidate.role : '',
-        isCurrent: candidate.is_current === true
-    };
-}
-
-function toValidList<T>(value: unknown, map: (item: unknown) => T | null): T[] {
+function parseValidEntries<Schema extends z.ZodType>(
+    value: unknown,
+    schema: Schema
+): z.output<Schema>[] {
     if (!Array.isArray(value)) return [];
 
-    return value.reduce<T[]>((items, item) => {
-        const mapped = map(item);
-        if (mapped) items.push(mapped);
-        return items;
+    return value.reduce<z.output<Schema>[]>((entries, entry) => {
+        const parsed = schema.safeParse(entry);
+        if (parsed.success) entries.push(parsed.data);
+        return entries;
     }, []);
 }
 
@@ -59,17 +56,31 @@ function httpErrorCode(status: number): TasksErrorCode {
 export async function listOrganizations(
     token: string
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
-    const result = await backendFetch<{ organizations: unknown }>('/api/organizations', {
-        method: 'GET',
-        token
-    });
+    const result = await api.get<{ organizations: unknown }>('/api/organizations', { token });
 
     switch (result.kind) {
         case 'success':
             return {
                 ok: true,
-                value: toValidList(result.data.organizations, toOrganizationSummary)
+                value: parseValidEntries(result.data.organizations, organizationSummarySchema)
             };
+        case 'network-error':
+            return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
+        case 'http-error':
+            return { ok: false, error: { code: httpErrorCode(result.status) } };
+    }
+}
+
+export async function listOrganizationTasks(
+    token: string,
+    organizationSlug: string
+): Promise<Outcome<WorkspaceTask[], TasksError>> {
+    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks`;
+    const result = await api.get<{ tasks: unknown }>(path, { token });
+
+    switch (result.kind) {
+        case 'success':
+            return { ok: true, value: parseValidEntries(result.data.tasks, workspaceTaskSchema) };
         case 'network-error':
             return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':

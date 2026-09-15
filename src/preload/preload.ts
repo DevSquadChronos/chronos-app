@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
-import type { ListOrganizationsResult } from '../contracts/organizations';
+import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -31,5 +31,10 @@ contextBridge.exposeInMainWorld('api', {
 
     organizations: {
         list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+    },
+
+    tasks: {
+        list: (organizationSlug: string): Promise<ListTasksResult> =>
+            ipcRenderer.invoke('tasks:list', { organizationSlug })
     }
 });

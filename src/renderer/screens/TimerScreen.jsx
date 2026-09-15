@@ -1,15 +1,29 @@
 import { useEffect, useState } from 'react';
 import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
+import ProjectListPanel from '@/screens/ProjectListPanel';
 import TaskListPanel from '@/screens/TaskListPanel';
-import TaskDetailPanel from '@/screens/TaskDetailPanel';
-import { MOCK_PROJECTS, MOCK_SELECTED_TASK } from '@/screens/timer-mock-data';
+import {
+    filterProjectsByName,
+    filterTasksByTitle,
+    groupTasksByProject
+} from '@/screens/task-grouping';
 import { Card, CardContent } from '@/components/ui/card.tsx';
+import { LOAD_STATUS } from '@/lib/status';
+import { TASKS_ERROR_CODE } from '../../contracts/organizations';
 
 export default function TimerScreen({ email }) {
     const [organizations, setOrganizations] = useState([]);
-    const [organizationsStatus, setOrganizationsStatus] = useState('loading');
+    const [organizationsStatus, setOrganizationsStatus] = useState(LOAD_STATUS.LOADING);
     const [activeOrganizationId, setActiveOrganizationId] = useState(null);
+
+    const [tasks, setTasks] = useState([]);
+    const [tasksStatus, setTasksStatus] = useState(LOAD_STATUS.LOADING);
+    const [tasksError, setTasksError] = useState(null);
+    const [selectedProjectId, setSelectedProjectId] = useState(null);
+    const [selectedTaskId, setSelectedTaskId] = useState(null);
+    const [search, setSearch] = useState('');
+    const [reloadToken, setReloadToken] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -19,7 +33,7 @@ export default function TimerScreen({ email }) {
 
             if (!result?.ok) {
                 setOrganizations([]);
-                setOrganizationsStatus('error');
+                setOrganizationsStatus(LOAD_STATUS.ERROR);
                 return;
             }
 
@@ -27,7 +41,7 @@ export default function TimerScreen({ email }) {
             const initial = list.find((organization) => organization.isCurrent) ?? list[0];
 
             setOrganizations(list);
-            setOrganizationsStatus('ready');
+            setOrganizationsStatus(LOAD_STATUS.READY);
             setActiveOrganizationId(initial?.id ?? null);
         });
 
@@ -36,16 +50,85 @@ export default function TimerScreen({ email }) {
         };
     }, []);
 
+    const activeOrganization =
+        organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
+    const activeOrganizationSlug = activeOrganization?.slug ?? null;
+
+    useEffect(() => {
+        setSelectedProjectId(null);
+        setSelectedTaskId(null);
+        setSearch('');
+    }, [activeOrganizationSlug]);
+
+    useEffect(() => {
+        if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
+
+        if (!activeOrganizationSlug) {
+            setTasks([]);
+            setTasksStatus(
+                organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
+            );
+            return undefined;
+        }
+
+        let cancelled = false;
+
+        setTasksStatus(LOAD_STATUS.LOADING);
+
+        window.api?.tasks.list(activeOrganizationSlug).then((result) => {
+            if (cancelled) return;
+
+            if (!result?.ok) {
+                setTasks([]);
+                setTasksError(result?.error?.code ?? TASKS_ERROR_CODE.UNKNOWN_ERROR);
+                setTasksStatus(LOAD_STATUS.ERROR);
+                return;
+            }
+
+            setTasks(result.tasks);
+            setTasksStatus(result.tasks.length === 0 ? LOAD_STATUS.EMPTY : LOAD_STATUS.READY);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeOrganizationSlug, organizationsStatus, reloadToken]);
+
+    const searchTerm = search.trim();
+    const allProjects = groupTasksByProject(tasks);
+    const projects = filterProjectsByName(allProjects, searchTerm);
+    const listedProjectIds = new Set(projects.map((project) => project.id));
+    const activeProject = searchTerm
+        ? null
+        : (allProjects.find((project) => project.id === selectedProjectId) ?? null);
+    const visibleTasks = searchTerm
+        ? filterTasksByTitle(tasks, searchTerm)
+        : (activeProject?.tasks ?? []);
+    const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
+
+    function selectProject(projectId) {
+        setSelectedProjectId(projectId);
+        setSearch('');
+    }
+
+    function selectTask(taskId) {
+        const picked = tasks.find((task) => task.id === taskId);
+
+        setSelectedTaskId(taskId);
+
+        if (picked) setSelectedProjectId(picked.project.id);
+    }
+
     return (
         <>
             <div className="bg-card">
-                <TopBar />
+                <TopBar selectedTask={selectedTask} />
                 <WorkspaceBar
                     organizations={organizations}
                     activeOrganizationId={activeOrganizationId}
                     onSelectOrganization={setActiveOrganizationId}
                     emptyLabel={
-                        organizationsStatus === 'error'
+                        organizationsStatus === LOAD_STATUS.ERROR
                             ? 'Organizations unavailable'
                             : 'No organizations yet'
                     }
@@ -56,8 +139,25 @@ export default function TimerScreen({ email }) {
             <div className="min-h-0 flex-1 p-4">
                 <Card className="h-full py-1">
                     <CardContent className="flex min-h-0 flex-1 p-1">
-                        <TaskListPanel projects={MOCK_PROJECTS} />
-                        <TaskDetailPanel task={MOCK_SELECTED_TASK} />
+                        <ProjectListPanel
+                            status={tasksStatus}
+                            errorCode={tasksError}
+                            projects={projects}
+                            search={search}
+                            onSearchChange={setSearch}
+                            selectedProjectId={selectedProjectId}
+                            onSelectProject={selectProject}
+                            onRetry={() => setReloadToken((token) => token + 1)}
+                        />
+                        <TaskListPanel
+                            status={tasksStatus}
+                            project={activeProject}
+                            tasks={visibleTasks}
+                            searchTerm={searchTerm}
+                            listedProjectIds={listedProjectIds}
+                            selectedTaskId={selectedTaskId}
+                            onSelectTask={selectTask}
+                        />
                     </CardContent>
                 </Card>
             </div>

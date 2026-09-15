@@ -19,3 +19,17 @@ export interface TasksError extends BaseError<TasksErrorCode> {}
 
 export type ListOrganizationsResult =
     { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
+
+export interface WorkspaceTaskProject {
+    id: number;
+    name: string;
+}
+
+export interface WorkspaceTask {
+    id: number;
+    title: string;
+    project: WorkspaceTaskProject;
+}
+
+export type ListTasksResult =
+    { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
