@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const SAMPLE_INTERVAL_MS = 60_000;
+const SAMPLE_INTERVAL_MS = 10_000;
 
 const getSystemIdleTime = vi.fn();
 
@@ -15,9 +15,9 @@ async function loadService() {
     return import('../../src/main/services/activity');
 }
 
-function tick(idleSeconds: number, elapsedMinutes = 1) {
+function tick(idleSeconds: number, elapsedSamples = 1) {
     getSystemIdleTime.mockReturnValue(idleSeconds);
-    clock += elapsedMinutes * SAMPLE_INTERVAL_MS;
+    clock += elapsedSamples * SAMPLE_INTERVAL_MS;
     vi.advanceTimersByTime(SAMPLE_INTERVAL_MS);
 }
 
@@ -43,12 +43,12 @@ afterEach(() => {
 });
 
 describe('activity service', () => {
-    it('reports every minute as active when input never stops', async () => {
+    it('reports every sample as active when input never stops', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 10; minute += 1) tick(5);
+        for (let sample = 0; sample < 10; sample += 1) tick(5);
 
         expect(service.takeIntervalActivity()).toBe(100);
     });
@@ -58,34 +58,45 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 10; minute += 1) tick(600);
+        for (let sample = 0; sample < 10; sample += 1) tick(600);
 
         expect(service.takeIntervalActivity()).toBe(0);
     });
 
-    it('reports the share of the minutes that saw input', async () => {
+    it('reports the share of the samples that saw input', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 4; minute += 1) tick(10);
-        for (let minute = 0; minute < 6; minute += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) tick(5);
+        for (let sample = 0; sample < 6; sample += 1) tick(600);
 
         expect(service.takeIntervalActivity()).toBe(40);
     });
 
-    it('counts a minute as active only when the last input fell inside it', async () => {
+    it('resolves an interval finer than the whole minutes it spans', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        tick(59);
-        tick(60);
+        for (let sample = 0; sample < 37; sample += 1) tick(5);
+        for (let sample = 0; sample < 23; sample += 1) tick(600);
+
+        expect(service.takeIntervalActivity()).toBe(62);
+    });
+
+    it('counts a sample as active only when the last input fell inside it', async () => {
+        const service = await loadService();
+
+        service.startActivitySampling();
+
+        tick(9);
+        tick(10);
 
         expect(service.takeIntervalActivity()).toBe(50);
     });
 
-    it('reports nothing when no full minute was sampled', async () => {
+    it('reports nothing when no sample was taken', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
@@ -93,37 +104,37 @@ describe('activity service', () => {
         expect(service.takeIntervalActivity()).toBeNull();
     });
 
-    it('consumes the minutes it reports so the next interval starts from nothing', async () => {
+    it('consumes the samples it reports so the next interval starts from nothing', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 5; minute += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) tick(5);
 
         expect(service.takeIntervalActivity()).toBe(100);
         expect(service.takeIntervalActivity()).toBeNull();
     });
 
-    it('measures the interval after a read without the minutes that came before it', async () => {
+    it('measures the interval after a read without the samples that came before it', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 4; minute += 1) tick(5);
+        for (let sample = 0; sample < 4; sample += 1) tick(5);
 
         expect(service.takeIntervalActivity()).toBe(100);
 
-        for (let minute = 0; minute < 4; minute += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) tick(600);
 
         expect(service.takeIntervalActivity()).toBe(0);
     });
 
-    it('drops the accumulated minutes when sampling stops', async () => {
+    it('drops the accumulated samples when sampling stops', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 5; minute += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) tick(5);
 
         service.stopActivitySampling();
 
@@ -135,12 +146,12 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 5; minute += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) tick(5);
 
         service.stopActivitySampling();
         service.startActivitySampling();
 
-        for (let minute = 0; minute < 5; minute += 1) tick(600);
+        for (let sample = 0; sample < 5; sample += 1) tick(600);
 
         expect(service.takeIntervalActivity()).toBe(0);
     });
@@ -156,7 +167,7 @@ describe('activity service', () => {
         expect(service.takeIntervalActivity()).toBeNull();
     });
 
-    it('counts the minutes a sleeping machine skipped as inactive', async () => {
+    it('counts the samples a sleeping machine skipped as inactive', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
@@ -167,7 +178,7 @@ describe('activity service', () => {
         expect(service.takeIntervalActivity()).toBe(33);
     });
 
-    it('counts a minute as inactive when the idle time cannot be read', async () => {
+    it('counts a sample as inactive when the idle time cannot be read', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
@@ -180,7 +191,7 @@ describe('activity service', () => {
         expect(service.takeIntervalActivity()).toBe(50);
     });
 
-    it('reports a failing idle read once instead of every minute', async () => {
+    it('reports a failing idle read once instead of on every sample', async () => {
         const service = await loadService();
 
         service.startActivitySampling();
