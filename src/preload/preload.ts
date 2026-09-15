@@ -5,6 +5,7 @@ import type { ListOrganizationsResult, ListTasksResult } from '../contracts/orga
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -56,6 +57,23 @@ contextBridge.exposeInMainWorld('api', {
                 callback(snapshot);
             ipcRenderer.on('tracking:on-state-changed', handler);
             return () => ipcRenderer.removeListener('tracking:on-state-changed', handler);
+        }
+    },
+
+    idle: {
+        getPrompt: (): Promise<GetIdlePromptResult> => ipcRenderer.invoke('idle:get-prompt'),
+
+        keep: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:keep', { episodeId }),
+
+        discard: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:discard', { episodeId }),
+
+        onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) => {
+            const handler = (_event: IpcRendererEvent, prompt: IdlePrompt | null) =>
+                callback(prompt);
+            ipcRenderer.on('idle:on-prompt-changed', handler);
+            return () => ipcRenderer.removeListener('idle:on-prompt-changed', handler);
         }
     },
 

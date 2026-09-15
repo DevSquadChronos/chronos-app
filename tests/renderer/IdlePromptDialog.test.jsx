@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import IdlePromptDialog from '@/components/IdlePromptDialog';
+
+const EPISODE_ID = '0d6d7f8e-1a2b-4c3d-9e0f-112233445566';
+
+const PROMPT = {
+    episodeId: EPISODE_ID,
+    idleStartedAt: '2026-09-04T13:00:00.000Z',
+    idleMs: 300_000,
+    expiresAt: Date.parse('2026-09-04T13:10:00.000Z'),
+    task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
+};
+
+function mockApi(prompt) {
+    const listeners = [];
+
+    window.api = {
+        idle: {
+            getPrompt: vi.fn().mockResolvedValue({ ok: true, prompt }),
+            keep: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            discard: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            onPromptChanged: vi.fn((callback) => {
+                listeners.push(callback);
+                return () => listeners.splice(listeners.indexOf(callback), 1);
+            })
+        }
+    };
+
+    return {
+        push: async (value) => {
+            await act(async () => {
+                listeners.forEach((listener) => listener(value));
+            });
+        },
+        listeners
+    };
+}
+
+async function renderDialog() {
+    render(<IdlePromptDialog />);
+
+    await act(async () => {
+        await Promise.resolve();
+    });
+}
+
+describe('IdlePromptDialog', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-04T13:05:00.000Z'));
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('stays out of the way while the member is working', async () => {
+        mockApi(null);
+
+        await renderDialog();
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('shows a prompt that was already waiting when the window opened', async () => {
+        mockApi(PROMPT);
+
+        await renderDialog();
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(window.api.idle.getPrompt).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the task and reports how long the member was away', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        expect(screen.getByRole('dialog')).toHaveTextContent('Offline sync');
+        expect(screen.getByRole('dialog')).toHaveTextContent('Mobile App');
+        expect(screen.getByText('00:05:00')).toBeInTheDocument();
+    });
+
+    it('counts the idle stretch up and the response window down while it waits', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        expect(screen.getByText('00:05:00')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('Discarded automatically in 00:05:00');
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000);
+        });
+
+        expect(screen.getByText('00:06:00')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('Discarded automatically in 00:04:00');
+    });
+
+    it('cannot be dismissed without answering', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
+
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['keep', /keep/i],
+        ['discard', /discard/i]
+    ])('answers with %s for the episode it was raised for', async (method, label) => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: label }));
+        });
+
+        expect(window.api.idle[method]).toHaveBeenCalledWith(EPISODE_ID);
+    });
+
+    it('refuses to answer the same episode twice', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        let resolveKeep;
+        window.api.idle.keep.mockReturnValue(
+            new Promise((resolve) => {
+                resolveKeep = resolve;
+            })
+        );
+
+        const keepButton = screen.getByRole('button', { name: /keep/i });
+
+        await act(async () => {
+            fireEvent.click(keepButton);
+        });
+
+        expect(keepButton).toBeDisabled();
+        expect(screen.getByRole('button', { name: /discard/i })).toBeDisabled();
+
+        await act(async () => {
+            resolveKeep({ ok: true, tracking: null });
+        });
+    });
+
+    it('disappears when the response window closes without an answer', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        await bridge.push(null);
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('unsubscribes from the bridge when it unmounts', async () => {
+        const bridge = mockApi(null);
+
+        render(<IdlePromptDialog />);
+
+        await act(async () => {
+            await Promise.resolve();
+        });
+
+        expect(bridge.listeners).toHaveLength(1);
+
+        cleanup();
+
+        expect(bridge.listeners).toHaveLength(0);
+    });
+});

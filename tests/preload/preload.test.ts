@@ -182,4 +182,74 @@ describe('preload', () => {
             handler
         );
     });
+    it('exposes the idle answers as named methods only', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
+
+        expect(Object.keys(idle).sort()).toEqual([
+            'discard',
+            'getPrompt',
+            'keep',
+            'onPromptChanged'
+        ]);
+        expect(idle.invoke).toBeUndefined();
+        expect(idle.send).toBeUndefined();
+        expect(idle.on).toBeUndefined();
+    });
+
+    it('wires idle.getPrompt to the idle:get-prompt channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: { getPrompt: () => Promise<unknown> } }).idle;
+        await idle.getPrompt();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('idle:get-prompt');
+    });
+
+    it.each([
+        ['keep', 'idle:keep'],
+        ['discard', 'idle:discard']
+    ])('sends the episode id with idle.%s', async (method, channel) => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: Record<string, (id: string) => Promise<unknown>> })
+            .idle;
+        await idle[method]('0d6d7f8e-1a2b-4c3d-9e0f-112233445566');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, {
+            episodeId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566'
+        });
+    });
+
+    it('strips the IPC event from pushed idle prompts and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const idle = (
+            exposed.api as {
+                idle: { onPromptChanged: (cb: (prompt: unknown) => void) => () => void };
+            }
+        ).idle;
+
+        const unsubscribe = idle.onPromptChanged((prompt) => received.push(prompt));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, prompt: unknown) => void
+        ];
+
+        expect(channel).toBe('idle:on-prompt-changed');
+
+        handler({ sender: 'ipc-event' }, { episodeId: 'abc', idleMs: 300_000 });
+
+        expect(received).toEqual([{ episodeId: 'abc', idleMs: 300_000 }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('idle:on-prompt-changed', handler);
+    });
 });
