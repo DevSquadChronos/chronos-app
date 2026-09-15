@@ -1,25 +1,39 @@
-import { app } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MonitoringSettings, QueuedScreenshot } from '../../../contracts/screenshots';
+import type {
+    MonitoringSettings,
+    QueuedScreenshot,
+    ScreenshotWarning
+} from '../../../contracts/screenshots';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getSession } from '../tracking';
 import { readSession } from '../storage';
+import { emitScreenshotCaptureWarning } from '../../ipc/session-events';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
 const QUEUE_FILE_NAME = 'screenshots-queue.json';
 const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
+const BLUR_RADIUS = 20;
+const MAX_CAPTURE_ATTEMPTS = 3;
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
+let blurEnabled = false;
 let queue: QueuedScreenshot[] = [];
 let queueLoaded = false;
 let timerRunning = false;
 let captureTimer: ReturnType<typeof setTimeout> | null = null;
+let getMainWindow: (() => BrowserWindow | null) | null = null;
+let currentWarning: ScreenshotWarning | null = null;
+
+export function setMainWindowProvider(provider: () => BrowserWindow | null): void {
+    getMainWindow = provider;
+}
 
 function queuePath(): string {
     return join(app.getPath('userData'), QUEUE_FILE_NAME);
@@ -41,8 +55,13 @@ export function isScreenshotCaptureEnabled(): boolean {
     return captureEnabled;
 }
 
+export function isBlurEnabled(): boolean {
+    return blurEnabled;
+}
+
 function applyMonitoringSettings(settings: MonitoringSettings): void {
     captureEnabled = settings.screenshotCapture;
+    blurEnabled = settings.blurScreenshots;
 
     if (
         Number.isFinite(settings.screenshotIntervalMinutes) &&
@@ -50,6 +69,53 @@ function applyMonitoringSettings(settings: MonitoringSettings): void {
     ) {
         intervalMs = settings.screenshotIntervalMinutes * 60_000;
     }
+}
+
+function blurScript(base64Png: string): string {
+    return `(async () => {
+        const response = await fetch('data:image/png;base64,${base64Png}');
+        const blob = await response.blob();
+        const bitmap = await createImageBitmap(blob);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d');
+        ctx.filter = 'blur(${BLUR_RADIUS}px)';
+        ctx.drawImage(bitmap, 0, 0);
+        const outBlob = await canvas.convertToBlob({ type: 'image/png' });
+        const reader = new FileReader();
+        return await new Promise((resolve, reject) => {
+            reader.onloadend = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = () => reject(new Error('failed to read blurred image'));
+            reader.readAsDataURL(outBlob);
+        });
+    })()`;
+}
+
+async function blurImage(png: Buffer): Promise<Buffer> {
+    const window = getMainWindow?.();
+
+    if (!window || window.isDestroyed()) {
+        throw new Error('no window available to perform blur');
+    }
+
+    const resultBase64: string = await window.webContents.executeJavaScript(
+        blurScript(png.toString('base64'))
+    );
+
+    return Buffer.from(resultBase64, 'base64');
+}
+
+function reportCaptureFailure(): void {
+    if (currentWarning !== null) return;
+
+    currentWarning = {};
+    emitScreenshotCaptureWarning(getMainWindow?.() ?? null, currentWarning);
+}
+
+function reportCaptureSuccess(): void {
+    if (currentWarning === null) return;
+
+    currentWarning = null;
+    emitScreenshotCaptureWarning(getMainWindow?.() ?? null, null);
 }
 
 function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
@@ -132,7 +198,35 @@ function removeQueueEntry(id: string): void {
     }
 }
 
-async function captureForAllDisplays(session: TrackingSession): Promise<void> {
+function persistCapture(
+    meta: Pick<
+        QueuedScreenshot,
+        | 'clientSessionId'
+        | 'organizationSlug'
+        | 'taskId'
+        | 'memberId'
+        | 'capturedAt'
+        | 'displayIndex'
+    >,
+    png: Buffer
+): void {
+    try {
+        const id = randomUUID();
+        const filePath = screenshotPath(id);
+
+        writeFileSync(filePath, png, { mode: 0o600 });
+
+        queue.push({ ...meta, id, filePath, uploadAttempts: 0 });
+    } catch (error) {
+        console.error(
+            '[screenshot] failed to persist capture for display',
+            meta.displayIndex,
+            error
+        );
+    }
+}
+
+async function captureForAllDisplays(session: TrackingSession, attempt = 1): Promise<void> {
     ensureQueueLoaded();
 
     let captures: Array<{ displayIndex: number; png: Buffer }>;
@@ -141,39 +235,66 @@ async function captureForAllDisplays(session: TrackingSession): Promise<void> {
         captures = await captureAllDisplays();
     } catch (error) {
         console.error('[screenshot] failed to enumerate displays', error);
+        reportCaptureFailure();
         return;
     }
+
+    if (captures.length === 0) {
+        reportCaptureFailure();
+        return;
+    }
+
+    reportCaptureSuccess();
 
     const capturedAt = new Date().toISOString();
 
     mkdirSync(screenshotsDir(), { recursive: true });
 
-    captures.forEach(({ displayIndex, png }) => {
-        try {
-            const id = randomUUID();
-            const filePath = screenshotPath(id);
+    const blurredCaptures: Array<{
+        meta: Pick<
+            QueuedScreenshot,
+            | 'clientSessionId'
+            | 'organizationSlug'
+            | 'taskId'
+            | 'memberId'
+            | 'capturedAt'
+            | 'displayIndex'
+        >;
+        png: Buffer;
+    }> = [];
 
-            writeFileSync(filePath, png, { mode: 0o600 });
+    for (const { displayIndex, png } of captures) {
+        const meta = {
+            clientSessionId: session.clientSessionId,
+            organizationSlug: session.organizationSlug,
+            taskId: session.taskId,
+            memberId: session.memberId,
+            capturedAt,
+            displayIndex
+        };
 
-            queue.push({
-                id,
-                clientSessionId: session.clientSessionId,
-                organizationSlug: session.organizationSlug,
-                taskId: session.taskId,
-                memberId: session.memberId,
-                capturedAt,
-                displayIndex,
-                filePath,
-                uploadAttempts: 0
-            });
-        } catch (error) {
-            console.error(
-                '[screenshot] failed to persist capture for display',
-                displayIndex,
-                error
-            );
+        if (!blurEnabled) {
+            blurredCaptures.push({ meta, png });
+            continue;
         }
-    });
+
+        try {
+            blurredCaptures.push({ meta, png: await blurImage(png) });
+        } catch (error) {
+            console.error('[screenshot] blur failed, discarding capture', displayIndex, error);
+
+            if (attempt < MAX_CAPTURE_ATTEMPTS) {
+                return captureForAllDisplays(session, attempt + 1);
+            }
+
+            console.error('[screenshot] blur failed after max attempts, dropping this cycle');
+            return;
+        }
+    }
+
+    for (const { meta, png } of blurredCaptures) {
+        persistCapture(meta, png);
+    }
 
     writeQueueIndex();
 }

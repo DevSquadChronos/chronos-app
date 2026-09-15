@@ -14,10 +14,19 @@ const getSession = vi.fn();
 const readSession = vi.fn();
 const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
+const webContentsExecuteJavaScript = vi.fn();
+const emitScreenshotCaptureWarning = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
 }));
+
+const fakeWindow = {
+    isDestroyed: () => false,
+    webContents: {
+        executeJavaScript: (...args: unknown[]) => webContentsExecuteJavaScript(...args)
+    }
+};
 
 vi.mock('../../src/main/services/tracking', () => ({
     getSession: (...args: unknown[]) => getSession(...args)
@@ -36,9 +45,15 @@ vi.mock('../../src/main/services/screenshot/api', () => ({
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
 }));
 
+vi.mock('../../src/main/ipc/session-events', () => ({
+    emitScreenshotCaptureWarning: (...args: unknown[]) => emitScreenshotCaptureWarning(...args)
+}));
+
 async function loadService() {
     vi.resetModules();
-    return import('../../src/main/services/screenshot');
+    const service = await import('../../src/main/services/screenshot');
+    service.setMainWindowProvider(() => fakeWindow as never);
+    return service;
 }
 
 function fakeCapture(displayIndex: number, byte: number) {
@@ -105,15 +120,19 @@ describe('screenshot service', () => {
         readSession.mockReset();
         fetchMonitoringSettings.mockReset();
         uploadQueuedScreenshot.mockReset();
+        webContentsExecuteJavaScript.mockReset();
+        emitScreenshotCaptureWarning.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getSession.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         fetchMonitoringSettings.mockResolvedValue({
             screenshotCapture: true,
-            screenshotIntervalMinutes: 1
+            screenshotIntervalMinutes: 1,
+            blurScreenshots: false
         });
         uploadQueuedScreenshot.mockResolvedValue({ ok: true });
+        webContentsExecuteJavaScript.mockResolvedValue(Buffer.from('blurred').toString('base64'));
 
         mkdirSync(SCREENSHOTS_DIR, { recursive: true });
         rmSync(QUEUE_PATH, { force: true });
@@ -340,6 +359,205 @@ describe('screenshot service', () => {
 
             expect(screenshot.getScreenshotIntervalMs()).toBe(7 * 60_000);
             expect(screenshot.isScreenshotCaptureEnabled()).toBe(false);
+        });
+    });
+
+    describe('blur', () => {
+        beforeEach(() => {
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+        });
+
+        it('blurs each capture before persisting when blurScreenshots is enabled (US1)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(webContentsExecuteJavaScript).toHaveBeenCalledWith(
+                expect.stringContaining(Buffer.from([1]).toString('base64'))
+            );
+
+            const queue = screenshot.getQueue();
+            expect(queue).toHaveLength(1);
+            expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from('blurred'));
+        });
+
+        it('leaves the capture unmodified when blurScreenshots is disabled (US2)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: false
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(webContentsExecuteJavaScript).not.toHaveBeenCalled();
+
+            const queue = screenshot.getQueue();
+            expect(queue).toHaveLength(1);
+            expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from([1]));
+        });
+
+        it('discards the capture and redoes the whole capture within the same tick when blur fails (US3)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            webContentsExecuteJavaScript.mockRejectedValueOnce(new Error('blur broke'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
+
+            const queue = screenshot.getQueue();
+            expect(queue).toHaveLength(1);
+            expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from('blurred'));
+        });
+
+        it('gives up after repeated blur failures and leaves nothing queued for that tick (US3)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            webContentsExecuteJavaScript.mockRejectedValue(new Error('blur broke'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(3);
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(readdirSync(SCREENSHOTS_DIR)).toHaveLength(0);
+        });
+
+        it('flips blur on for the next capture once a mid-session setting change arrives (US3)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: false
+            });
+            uploadQueuedScreenshot.mockResolvedValue({
+                ok: true,
+                settings: {
+                    screenshotCapture: true,
+                    screenshotIntervalMinutes: 1,
+                    blurScreenshots: true
+                }
+            });
+
+            const screenshot = await loadService();
+
+            expect(screenshot.isBlurEnabled()).toBe(false);
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(screenshot.isBlurEnabled()).toBe(true);
+        });
+    });
+
+    describe('capture warning', () => {
+        beforeEach(() => {
+            getSession.mockReturnValue(trackingSession());
+        });
+
+        it('never lets a capture failure stop the recurring timer (US1 regression)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
+        });
+
+        it('emits a generic warning when capture fails (US1)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+        });
+
+        it('treats an empty capture result as a failure too', async () => {
+            captureAllDisplays.mockResolvedValue([]);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+            expect(screenshot.getQueue()).toHaveLength(0);
+        });
+
+        it('clears the warning once capture succeeds again (US1)', async () => {
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+
+            captureAllDisplays.mockResolvedValueOnce([fakeCapture(0, 1)]);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenLastCalledWith(fakeWindow, null);
+        });
+
+        it('does not re-emit while the failure persists across ticks (US2)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(1);
+        });
+
+        it('treats a failure after a success as a new occurrence (US2/FR-008)', async () => {
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            captureAllDisplays.mockResolvedValueOnce([fakeCapture(0, 1)]);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom again'));
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(3);
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {});
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(2, fakeWindow, null);
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {});
         });
     });
 });

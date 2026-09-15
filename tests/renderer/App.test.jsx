@@ -31,6 +31,10 @@ describe('App', () => {
                 pause: vi.fn(),
                 resume: vi.fn(),
                 onStateChanged: vi.fn().mockReturnValue(() => {})
+            },
+            permissions: {
+                getScreenRecordingStatus: vi.fn().mockResolvedValue('granted'),
+                openScreenRecordingSettings: vi.fn().mockResolvedValue(undefined)
             }
         };
     });
