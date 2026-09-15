@@ -22,3 +22,5 @@ export interface UploadScreenshotResult {
     ok: boolean;
     settings?: MonitoringSettings;
 }
+
+export type ScreenshotWarning = Record<string, never>;

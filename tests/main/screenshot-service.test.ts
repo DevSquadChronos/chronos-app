@@ -15,6 +15,7 @@ const readSession = vi.fn();
 const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
 const webContentsExecuteJavaScript = vi.fn();
+const emitScreenshotCaptureWarning = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -44,10 +45,14 @@ vi.mock('../../src/main/services/screenshot/api', () => ({
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
 }));
 
+vi.mock('../../src/main/ipc/session-events', () => ({
+    emitScreenshotCaptureWarning: (...args: unknown[]) => emitScreenshotCaptureWarning(...args)
+}));
+
 async function loadService() {
     vi.resetModules();
     const service = await import('../../src/main/services/screenshot');
-    service.setBlurWindowProvider(() => fakeWindow as never);
+    service.setMainWindowProvider(() => fakeWindow as never);
     return service;
 }
 
@@ -116,6 +121,7 @@ describe('screenshot service', () => {
         fetchMonitoringSettings.mockReset();
         uploadQueuedScreenshot.mockReset();
         webContentsExecuteJavaScript.mockReset();
+        emitScreenshotCaptureWarning.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getSession.mockReturnValue(null);
@@ -463,6 +469,95 @@ describe('screenshot service', () => {
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
             expect(screenshot.isBlurEnabled()).toBe(true);
+        });
+    });
+
+    describe('capture warning', () => {
+        beforeEach(() => {
+            getSession.mockReturnValue(trackingSession());
+        });
+
+        it('never lets a capture failure stop the recurring timer (US1 regression)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
+        });
+
+        it('emits a generic warning when capture fails (US1)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+        });
+
+        it('treats an empty capture result as a failure too', async () => {
+            captureAllDisplays.mockResolvedValue([]);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+            expect(screenshot.getQueue()).toHaveLength(0);
+        });
+
+        it('clears the warning once capture succeeds again (US1)', async () => {
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledWith(fakeWindow, {});
+
+            captureAllDisplays.mockResolvedValueOnce([fakeCapture(0, 1)]);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenLastCalledWith(fakeWindow, null);
+        });
+
+        it('does not re-emit while the failure persists across ticks (US2)', async () => {
+            captureAllDisplays.mockRejectedValue(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(1);
+        });
+
+        it('treats a failure after a success as a new occurrence (US2/FR-008)', async () => {
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            captureAllDisplays.mockResolvedValueOnce([fakeCapture(0, 1)]);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            captureAllDisplays.mockRejectedValueOnce(new Error('boom again'));
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(emitScreenshotCaptureWarning).toHaveBeenCalledTimes(3);
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {});
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(2, fakeWindow, null);
+            expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {});
         });
     });
 });

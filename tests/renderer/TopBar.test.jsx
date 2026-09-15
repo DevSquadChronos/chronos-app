@@ -104,4 +104,23 @@ describe('TopBar', () => {
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/not saved to the server yet/i)).not.toBeInTheDocument();
     });
+
+    it('shows a warning when screenshot capture fails', () => {
+        render(<TopBar tracking={snapshot()} elapsedMs={0} screenshotWarning={{}} />);
+
+        expect(screen.getByText(/screenshots have stopped working/i)).toBeInTheDocument();
+    });
+
+    it('prioritizes the tracking error over a screenshot warning', () => {
+        render(
+            <TopBar
+                tracking={snapshot({ syncState: 'rejected' })}
+                elapsedMs={0}
+                screenshotWarning={{}}
+            />
+        );
+
+        expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
+        expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
+    });
 });
