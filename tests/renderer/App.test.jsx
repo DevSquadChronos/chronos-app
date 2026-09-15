@@ -18,6 +18,9 @@ describe('App', () => {
                 }),
                 onSessionInvalidated: vi.fn().mockReturnValue(() => {}),
                 signOut: vi.fn().mockResolvedValue({ ok: true })
+            },
+            organizations: {
+                list: vi.fn().mockResolvedValue({ ok: true, organizations: [] })
             }
         };
     });

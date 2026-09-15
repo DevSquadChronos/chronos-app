@@ -1,4 +1,5 @@
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
+import type { ListOrganizationsResult } from '../contracts/organizations';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -6,6 +7,10 @@ export interface AuthApi {
     signOut: (opts?: { force?: boolean }) => Promise<{ ok: true }>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
+}
+
+export interface OrganizationsApi {
+    list: () => Promise<ListOrganizationsResult>;
 }
 
 export interface TrackingApi {
@@ -16,6 +21,7 @@ export interface TrackingApi {
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
+    organizations: OrganizationsApi;
     tracking?: TrackingApi;
 }
 

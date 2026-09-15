@@ -1,6 +1,11 @@
-import type { BackendMember, BackendTokenResponse, Session, SignInMethod } from '../types/models';
+import type { BackendMember, BackendTokenResponse, Session } from '../types/models';
 import type { BackendResult, Outcome } from '../types/global';
-import { AUTH_ERROR_CODE, type AuthError, type SessionSummary } from '../../contracts/auth';
+import {
+    AUTH_ERROR_CODE,
+    type AuthError,
+    type SessionSummary,
+    type SignInMethod
+} from '../../contracts/auth';
 import { HTTP_STATUS } from '../constants/http-status';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
@@ -9,7 +14,7 @@ export function apiBaseUrl(): string {
     return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
 }
 
-async function backendFetch<T>(
+export async function backendFetch<T>(
     path: string,
     init: { method: 'GET' | 'POST'; body?: unknown; token?: string }
 ): Promise<BackendResult<T>> {

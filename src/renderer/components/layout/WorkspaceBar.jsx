@@ -5,16 +5,21 @@ export default function WorkspaceBar({
     organizations,
     activeOrganizationId,
     onSelectOrganization,
+    emptyLabel,
     email
 }) {
     return (
         <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
             <div className="flex min-w-0 items-center gap-4">
-                <OrganizationSwitcher
-                    organizations={organizations}
-                    activeOrganizationId={activeOrganizationId}
-                    onSelect={onSelectOrganization}
-                />
+                {organizations.length > 0 ? (
+                    <OrganizationSwitcher
+                        organizations={organizations}
+                        activeOrganizationId={activeOrganizationId}
+                        onSelect={onSelectOrganization}
+                    />
+                ) : (
+                    <span className="text-sm text-muted-foreground">{emptyLabel}</span>
+                )}
 
                 {email && (
                     <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">

@@ -10,6 +10,7 @@ import {
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
+import { emitSessionInvalidated } from './session-events';
 import {
     AUTH_ERROR_CODE,
     type AuthError,
@@ -120,13 +121,6 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             avatar: member?.avatar ?? summary.avatar,
             signInMethod: summary.signInMethod
         };
-    });
-}
-
-function emitSessionInvalidated(win: BrowserWindow | null): void {
-    if (!win || win.isDestroyed()) return;
-    win.webContents.send('auth:on-session-invalidated', {
-        reason: AUTH_ERROR_CODE.SESSION_EXPIRED
     });
 }
 

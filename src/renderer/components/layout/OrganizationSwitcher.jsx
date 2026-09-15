@@ -1,10 +1,9 @@
-import { Building2, Check, ChevronsUpDown, Plus } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuShortcut,
     DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
@@ -40,10 +39,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                         <DropdownMenuItem
                             key={organization.id}
                             className={cn('gap-2', isActive && 'bg-accent text-accent-foreground')}
-                            onSelect={(event) => {
-                                event.preventDefault();
-                                onSelect?.(organization.id);
-                            }}
+                            onSelect={() => onSelect?.(organization.id)}
                         >
                             <span className="flex-1 truncate">{organization.name}</span>
                             <DropdownMenuShortcut className="max-w-24 truncate text-[11px] capitalize">
@@ -53,15 +49,6 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                         </DropdownMenuItem>
                     );
                 })}
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem className="gap-2" onSelect={(event) => event.preventDefault()}>
-                    <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
-                        <Plus className="size-4" />
-                    </div>
-                    <span className="font-medium text-muted-foreground">Add organization</span>
-                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );
