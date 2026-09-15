@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Outcome } from '../../types/global';
-import type { RunningPeriod, TrackingSession } from '../../types/models';
+import type { Instant, RunningPeriod, TrackingSession } from '../../types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -49,10 +49,18 @@ function checkpointPath(): string {
     return join(app.getPath('userData'), CHECKPOINT_FILE_NAME);
 }
 
-function elapsedOfOpenPeriod(target: TrackingSession): number {
+export function instantNow(): Instant {
+    return { iso: new Date().toISOString(), mono: performance.now() };
+}
+
+function elapsedUntil(target: TrackingSession, mono: number): number {
     if (target.runningSinceMono === null) return 0;
 
-    return Math.round(Math.max(0, performance.now() - target.runningSinceMono));
+    return Math.round(Math.max(0, mono - target.runningSinceMono));
+}
+
+function elapsedOfOpenPeriod(target: TrackingSession): number {
+    return elapsedUntil(target, performance.now());
 }
 
 function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
@@ -200,18 +208,14 @@ export function setTimeEntryId(
     return session;
 }
 
-function closeOpenPeriod(target: TrackingSession, endedAt: string): void {
+function closeOpenPeriod(target: TrackingSession, at: Instant): void {
     const open = target.periods.at(-1);
 
     if (open && open.endedAt === null) {
-        open.endedAt = endedAt;
+        open.endedAt = at.iso < open.startedAt ? open.startedAt : at.iso;
     }
 
-    if (target.runningSinceMono !== null) {
-        target.accumulatedMs += Math.round(
-            Math.max(0, performance.now() - target.runningSinceMono)
-        );
-    }
+    target.accumulatedMs += elapsedUntil(target, at.mono);
 
     target.runningSince = null;
     target.runningSinceMono = null;
@@ -248,11 +252,11 @@ export function startSession(
     return { ok: true, value: session };
 }
 
-export function pauseSession(): Outcome<TrackingSession, TrackingError> {
+export function pauseSession(at: Instant = instantNow()): Outcome<TrackingSession, TrackingError> {
     if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
     if (session.status !== TRACKING_STATUS.RUNNING) return failure(TRACKING_ERROR_CODE.NOT_RUNNING);
 
-    closeOpenPeriod(session, new Date().toISOString());
+    closeOpenPeriod(session, at);
     session.status = TRACKING_STATUS.PAUSED;
     session.syncState = TRACKING_SYNC_STATE.PENDING;
     session.timeEntryId = null;
@@ -263,16 +267,18 @@ export function pauseSession(): Outcome<TrackingSession, TrackingError> {
     return { ok: true, value: session };
 }
 
-export function resumeSession(): Outcome<TrackingSession, TrackingError> {
+export function resumeSession(at: Instant = instantNow()): Outcome<TrackingSession, TrackingError> {
     if (!session) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
     if (session.status !== TRACKING_STATUS.PAUSED) return failure(TRACKING_ERROR_CODE.NOT_PAUSED);
 
-    const startedAt = new Date().toISOString();
+    const earliest = session.periods.at(-1)?.endedAt ?? session.startedAt;
+    const startedAtMs = Math.max(Date.parse(at.iso), Date.parse(earliest));
+    const startedAt = new Date(startedAtMs).toISOString();
 
     session.periods.push({ startedAt, endedAt: null });
     session.status = TRACKING_STATUS.RUNNING;
-    session.runningSince = Date.now();
-    session.runningSinceMono = performance.now();
+    session.runningSince = startedAtMs;
+    session.runningSinceMono = at.mono + (startedAtMs - Date.parse(at.iso));
     session.syncState = TRACKING_SYNC_STATE.PENDING;
     session.timeEntryId = null;
 
