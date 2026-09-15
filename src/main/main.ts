@@ -4,9 +4,16 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
-import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
+import { registerIdleHandlers } from './ipc/idle';
+import {
+    pauseTrackingAt,
+    registerTrackingHandlers,
+    resumeTrackingAt,
+    syncOnQuit
+} from './ipc/tracking';
 import { checkpointNow, restoreSession } from './services/tracking';
 import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
+import { setIdleTransitions, setIdleWindowProvider } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
@@ -80,9 +87,12 @@ app.whenReady().then(() => {
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
+    registerIdleHandlers(ipcMain);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
+    setIdleWindowProvider(() => mainWindow);
+    setIdleTransitions({ pauseAt: pauseTrackingAt, resumeAt: resumeTrackingAt });
 
     const storedSession = readSession();
 

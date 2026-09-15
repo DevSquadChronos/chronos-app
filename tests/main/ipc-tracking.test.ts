@@ -10,6 +10,8 @@ const getSession = vi.fn();
 const setSyncState = vi.fn();
 const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
+const startIdleWatch = vi.fn();
+const stopIdleWatch = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -40,6 +42,11 @@ vi.mock('../../src/main/services/tracking', async () => {
 
 vi.mock('../../src/main/services/tracking/api', () => ({
     upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
+}));
+
+vi.mock('../../src/main/services/idle', () => ({
+    startIdleWatch: (...args: unknown[]) => startIdleWatch(...args),
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -102,6 +109,8 @@ describe('tracking IPC', () => {
         setSyncState.mockReset();
         setTimeEntryId.mockReset();
         upsertTrackingSession.mockReset();
+        startIdleWatch.mockReset();
+        stopIdleWatch.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         getSession.mockReturnValue(null);
@@ -118,6 +127,49 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
     });
+
+    it('watches for idleness from the moment tracking starts', async () => {
+        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+
+        expect(startIdleWatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('watches again when the member resumes', async () => {
+        resumeSession.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:resume']({});
+
+        expect(startIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopIdleWatch).not.toHaveBeenCalled();
+    });
+
+    it('stops watching, and drops any waiting prompt, when the member pauses by hand', async () => {
+        pauseSession.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:pause']({});
+
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(startIdleWatch).not.toHaveBeenCalled();
+    });
+
+    it.each(['tracking:pause', 'tracking:resume'])(
+        'leaves the watch alone when %s is refused',
+        async (channel) => {
+            pauseSession.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+            resumeSession.mockReturnValue({ ok: false, error: { code: 'not_paused' } });
+
+            const handlers = await register(createWindow());
+            await handlers[channel]({});
+
+            expect(startIdleWatch).not.toHaveBeenCalled();
+            expect(stopIdleWatch).not.toHaveBeenCalled();
+        }
+    );
 
     it('reports no open session at rest without touching the network', async () => {
         const handlers = await register(createWindow());
