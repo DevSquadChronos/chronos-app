@@ -3,6 +3,9 @@ import { resolve } from 'path';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
+import { checkpointNow, restoreTracking } from './services/tracking';
+import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -73,7 +76,14 @@ app.whenReady().then(() => {
     registerAuthHandlers(ipcMain);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerTrackingHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
+
+    const storedSession = readSession();
+
+    if (storedSession) {
+        restoreTracking(storedSession.memberId);
+    }
 
     mainWindow = createWindow();
 
@@ -82,6 +92,11 @@ app.whenReady().then(() => {
             mainWindow = createWindow();
         }
     });
+});
+
+app.on('before-quit', () => {
+    checkpointNow();
+    syncOnQuit();
 });
 
 app.on('window-all-closed', () => {

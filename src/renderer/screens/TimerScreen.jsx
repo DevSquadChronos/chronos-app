@@ -3,6 +3,7 @@ import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import ProjectListPanel from '@/screens/ProjectListPanel';
 import TaskListPanel from '@/screens/TaskListPanel';
+import useTracking from '@/hooks/use-tracking';
 import {
     filterProjectsByName,
     filterTasksByTitle,
@@ -24,6 +25,8 @@ export default function TimerScreen({ email }) {
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+
+    const { tracking, elapsedMs, error: trackingError, start, pause, resume } = useTracking();
 
     useEffect(() => {
         let cancelled = false;
@@ -119,10 +122,29 @@ export default function TimerScreen({ email }) {
         if (picked) setSelectedProjectId(picked.project.id);
     }
 
+    async function handleStart() {
+        if (!selectedTask || !activeOrganizationSlug) return;
+
+        await start({
+            organizationSlug: activeOrganizationSlug,
+            taskId: selectedTask.id,
+            taskTitle: selectedTask.title,
+            projectName: selectedTask.project.name
+        });
+    }
+
     return (
         <>
             <div className="bg-card">
-                <TopBar selectedTask={selectedTask} />
+                <TopBar
+                    selectedTask={selectedTask}
+                    tracking={tracking}
+                    elapsedMs={elapsedMs}
+                    error={trackingError}
+                    onStart={handleStart}
+                    onPause={pause}
+                    onResume={resume}
+                />
                 <WorkspaceBar
                     organizations={organizations}
                     activeOrganizationId={activeOrganizationId}

@@ -51,7 +51,7 @@ export default function TaskListPanel({
 
     return (
         <section className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-            <header className="flex items-center justify-between gap-2 px-6 py-3">
+            <div className="flex items-center justify-between gap-2 px-6 py-3">
                 <h2 className="truncate text-sm font-semibold text-card-foreground">
                     {searchTerm ? 'Matching tasks' : project.name}
                 </h2>
@@ -61,7 +61,7 @@ export default function TaskListPanel({
                         {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
                     </span>
                 )}
-            </header>
+            </div>
 
             {tasks.length === 0 ? (
                 <p className="px-6 pb-4 text-sm text-muted-foreground">

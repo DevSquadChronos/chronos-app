@@ -1,5 +1,6 @@
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -18,8 +19,11 @@ export interface TasksApi {
 }
 
 export interface TrackingApi {
-    getActiveEntry: () => Promise<{ id: string } | null>;
-    stopActiveEntry: () => Promise<void>;
+    getState: () => Promise<TrackingResult>;
+    start: (input: StartTrackingInput) => Promise<TrackingResult>;
+    pause: () => Promise<TrackingResult>;
+    resume: () => Promise<TrackingResult>;
+    onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
 
 export interface WindowApi {
@@ -27,7 +31,7 @@ export interface WindowApi {
     auth: AuthApi;
     organizations: OrganizationsApi;
     tasks: TasksApi;
-    tracking?: TrackingApi;
+    tracking: TrackingApi;
 }
 
 declare global {

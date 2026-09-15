@@ -1,32 +1,108 @@
-import { Play } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
+import { cn, formatElapsed } from '@/lib/utils';
+import {
+    TRACKING_ERROR_CODE,
+    TRACKING_STATUS,
+    TRACKING_SYNC_STATE
+} from '../../../contracts/tracking';
 
-export default function TopBar({ selectedTask = null }) {
+const ERROR_MESSAGES = {
+    [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
+    [TRACKING_ERROR_CODE.NOT_TRACKING]: 'There is no session to change.',
+    [TRACKING_ERROR_CODE.NOT_RUNNING]: 'The timer is already paused.',
+    [TRACKING_ERROR_CODE.NOT_PAUSED]: 'The timer is already running.',
+    [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
+};
+
+const CONTROL_CLASSES =
+    'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+
+function ControlButton({ label, onClick, disabled = false, children }) {
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            disabled={disabled}
+            aria-disabled={disabled}
+            onClick={onClick}
+            className={cn(
+                CONTROL_CLASSES,
+                'bg-primary text-primary-foreground hover:bg-primary/90 disabled:hover:bg-primary'
+            )}
+        >
+            {children}
+        </button>
+    );
+}
+
+function TrackingControls({ tracking, selectedTask, onStart, onPause, onResume }) {
+    if (tracking?.status === TRACKING_STATUS.RUNNING) {
+        return (
+            <ControlButton label="Pause timer" onClick={onPause}>
+                <Pause className="size-5 fill-current" />
+            </ControlButton>
+        );
+    }
+
+    if (tracking?.status === TRACKING_STATUS.PAUSED) {
+        return (
+            <ControlButton label="Resume timer" onClick={onResume}>
+                <Play className="size-5 fill-current" />
+            </ControlButton>
+        );
+    }
+
+    return (
+        <ControlButton label="Start timer" disabled={!selectedTask} onClick={onStart}>
+            <Play className="size-5 fill-current" />
+        </ControlButton>
+    );
+}
+
+export default function TopBar({
+    selectedTask = null,
+    tracking = null,
+    elapsedMs = 0,
+    error = null,
+    onStart,
+    onPause,
+    onResume
+}) {
+    const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'Not tracking');
+    const subtitle = tracking
+        ? tracking.task.projectName
+        : (selectedTask?.project.name ?? 'Pick a task below to start the timer');
+
+    const message = error
+        ? (ERROR_MESSAGES[error] ?? 'We could not update the timer.')
+        : tracking?.syncState === TRACKING_SYNC_STATE.REJECTED
+          ? 'The server refused this session. It will not be saved.'
+          : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
+            ? 'Not saved to the server yet.'
+            : null;
+
     return (
         <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
             <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold tracking-tight">
-                    {selectedTask ? selectedTask.title : 'Not tracking'}
-                </h1>
-                <p className="truncate text-sm text-muted-foreground">
-                    {selectedTask
-                        ? selectedTask.project.name
-                        : 'Pick a task below to start the timer'}
-                </p>
+                <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+                <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
+                {message && <p className="truncate text-sm text-destructive">{message}</p>}
             </div>
 
             <div className="flex shrink-0 items-center gap-4">
                 <span className="font-mono text-2xl font-semibold tabular-nums sm:text-3xl">
-                    00:00:00
+                    {formatElapsed(elapsedMs)}
                 </span>
-                <button
-                    type="button"
-                    aria-label="Start timer"
-                    disabled={!selectedTask}
-                    aria-disabled={!selectedTask}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary"
-                >
-                    <Play className="size-5 fill-current" />
-                </button>
+
+                <div className="flex shrink-0 items-center gap-2">
+                    <TrackingControls
+                        tracking={tracking}
+                        selectedTask={selectedTask}
+                        onStart={onStart}
+                        onPause={onPause}
+                        onResume={onResume}
+                    />
+                </div>
             </div>
         </header>
     );

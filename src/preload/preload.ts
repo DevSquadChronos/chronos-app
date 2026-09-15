@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -36,5 +37,23 @@ contextBridge.exposeInMainWorld('api', {
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
             ipcRenderer.invoke('tasks:list', { organizationSlug })
+    },
+
+    tracking: {
+        getState: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:get-state'),
+
+        start: (input: StartTrackingInput): Promise<TrackingResult> =>
+            ipcRenderer.invoke('tracking:start', input),
+
+        pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
+
+        resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
+
+        onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) => {
+            const handler = (_event: IpcRendererEvent, snapshot: TrackingSnapshot | null) =>
+                callback(snapshot);
+            ipcRenderer.on('tracking:on-state-changed', handler);
+            return () => ipcRenderer.removeListener('tracking:on-state-changed', handler);
+        }
     }
 });
