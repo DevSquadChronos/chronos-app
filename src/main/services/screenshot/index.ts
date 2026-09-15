@@ -20,18 +20,7 @@ const QUEUE_FILE_NAME = 'screenshots-queue.json';
 const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
-
-interface PendingBlurCapture {
-    clientSessionId: string;
-    organizationSlug: string;
-    taskId: number;
-    memberId: string;
-    capturedAt: string;
-    displayIndex: number;
-    activityPercent: number | null;
-    png: Buffer;
-    attempts: number;
-}
+const MAX_CAPTURE_ATTEMPTS = 3;
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
@@ -40,7 +29,6 @@ let queue: QueuedScreenshot[] = [];
 let queueLoaded = false;
 let timerRunning = false;
 let captureTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingBlur: PendingBlurCapture[] = [];
 let getMainWindow: (() => BrowserWindow | null) | null = null;
 let currentWarning: ScreenshotWarning | null = null;
 
@@ -251,35 +239,10 @@ function persistCapture(
     }
 }
 
-async function retryPendingBlur(): Promise<void> {
-    if (pendingBlur.length === 0) return;
-
-    const stillPending: PendingBlurCapture[] = [];
-
-    for (const pending of pendingBlur) {
-        try {
-            const blurred = await blurImage(pending.png);
-
-            persistCapture(pending, blurred);
-        } catch (error) {
-            pending.attempts += 1;
-            stillPending.push(pending);
-            console.error(
-                '[screenshot] blur retry failed',
-                pending.displayIndex,
-                pending.attempts,
-                error
-            );
-        }
-    }
-
-    pendingBlur = stillPending;
-    writeQueueIndex();
-}
-
 async function captureForAllDisplays(
     session: TrackingSession,
-    activityPercent: number | null
+    activityPercent: number | null,
+    attempt = 1
 ): Promise<void> {
     ensureQueueLoaded();
 
@@ -304,6 +267,20 @@ async function captureForAllDisplays(
 
     mkdirSync(screenshotsDir(), { recursive: true });
 
+    const blurredCaptures: Array<{
+        meta: Pick<
+            QueuedScreenshot,
+            | 'clientSessionId'
+            | 'organizationSlug'
+            | 'taskId'
+            | 'memberId'
+            | 'capturedAt'
+            | 'displayIndex'
+            | 'activityPercent'
+        >;
+        png: Buffer;
+    }> = [];
+
     for (const { displayIndex, png } of captures) {
         const meta = {
             clientSessionId: session.clientSessionId,
@@ -316,22 +293,26 @@ async function captureForAllDisplays(
         };
 
         if (!blurEnabled) {
-            persistCapture(meta, png);
+            blurredCaptures.push({ meta, png });
             continue;
         }
 
         try {
-            const blurred = await blurImage(png);
-
-            persistCapture(meta, blurred);
+            blurredCaptures.push({ meta, png: await blurImage(png) });
         } catch (error) {
-            pendingBlur.push({ ...meta, png, attempts: 1 });
-            console.error(
-                '[screenshot] blur failed, holding capture for retry',
-                displayIndex,
-                error
-            );
+            console.error('[screenshot] blur failed, discarding capture', displayIndex, error);
+
+            if (attempt < MAX_CAPTURE_ATTEMPTS) {
+                return captureForAllDisplays(session, activityPercent, attempt + 1);
+            }
+
+            console.error('[screenshot] blur failed after max attempts, dropping this cycle');
+            return;
         }
+    }
+
+    for (const { meta, png } of blurredCaptures) {
+        persistCapture(meta, png);
     }
 
     writeQueueIndex();
@@ -369,8 +350,6 @@ async function retryQueuedUploads(): Promise<void> {
 }
 
 async function captureTick(): Promise<void> {
-    await retryPendingBlur();
-
     const session = getSession();
     const activityPercent = takeIntervalActivity();
 

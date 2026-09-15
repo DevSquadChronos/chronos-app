@@ -422,7 +422,7 @@ describe('screenshot service', () => {
             expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from([1]));
         });
 
-        it('holds a capture in memory (never written or queued) when blur fails, and retries it on the next tick (US3)', async () => {
+        it('discards the capture and redoes the whole capture within the same tick when blur fails (US3)', async () => {
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 1,
@@ -435,35 +435,29 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(screenshot.getQueue()).toHaveLength(0);
-            expect(readdirSync(SCREENSHOTS_DIR)).toHaveLength(0);
-            expect(captureAllDisplays).toHaveBeenCalledTimes(1);
-
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-
-            expect(screenshot.getQueue().length).toBeGreaterThanOrEqual(1);
-        });
-
-        it('preserves the original capturedAt when a held capture is later blurred successfully on retry (US3)', async () => {
-            fetchMonitoringSettings.mockResolvedValue({
-                screenshotCapture: true,
-                screenshotIntervalMinutes: 1,
-                blurScreenshots: true
-            });
-            webContentsExecuteJavaScript.mockRejectedValueOnce(new Error('blur broke'));
-
-            const screenshot = await loadService();
-
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-            expect(screenshot.getQueue()).toHaveLength(0);
-
-            captureAllDisplays.mockResolvedValue([]);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
 
             const queue = screenshot.getQueue();
             expect(queue).toHaveLength(1);
-            expect(queue[0].capturedAt).toBe('2026-09-04T13:01:00.000Z');
+            expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from('blurred'));
+        });
+
+        it('gives up after repeated blur failures and leaves nothing queued for that tick (US3)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            webContentsExecuteJavaScript.mockRejectedValue(new Error('blur broke'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(3);
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(readdirSync(SCREENSHOTS_DIR)).toHaveLength(0);
         });
 
         it('flips blur on for the next capture once a mid-session setting change arrives (US3)', async () => {
@@ -652,7 +646,7 @@ describe('screenshot service', () => {
             expect(stopActivitySampling).toHaveBeenCalled();
         });
 
-        it('gives a capture held for blur the activity of the interval it was captured in', async () => {
+        it('keeps the interval activity when a blur failure redoes the capture', async () => {
             getSession.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: true,
@@ -668,16 +662,11 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(screenshot.getQueue()).toHaveLength(0);
-
-            webContentsExecuteJavaScript.mockResolvedValue(Buffer.from([9]).toString('base64'));
-            captureAllDisplays.mockResolvedValue([]);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-
             const queue = screenshot.getQueue();
 
             expect(queue).toHaveLength(1);
             expect(queue[0].activityPercent).toBe(64);
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
         });
 
         it('reads a queue entry written before this feature as not measured', async () => {
