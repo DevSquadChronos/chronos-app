@@ -102,7 +102,8 @@ describe('screenshot api', () => {
                     monitoringSettings: {
                         screenshotCapture: false,
                         screenshotInterval: 5,
-                        blurScreenshots: true
+                        blurScreenshots: true,
+                        idleReminder: 15
                     }
                 })
             );
@@ -114,7 +115,8 @@ describe('screenshot api', () => {
                 settings: {
                     screenshotCapture: false,
                     screenshotIntervalMinutes: 5,
-                    blurScreenshots: true
+                    blurScreenshots: true,
+                    idleReminderMinutes: 15
                 }
             });
         });
@@ -143,7 +145,8 @@ describe('screenshot api', () => {
                     monitoringSettings: {
                         screenshotCapture: true,
                         screenshotInterval: 15,
-                        blurScreenshots: false
+                        blurScreenshots: false,
+                        idleReminder: 3
                     }
                 })
             );
@@ -151,13 +154,37 @@ describe('screenshot api', () => {
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toEqual({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 15,
-                blurScreenshots: false
+                blurScreenshots: false,
+                idleReminderMinutes: 3
             });
 
             expect(fetchMock.mock.calls[0][0]).toContain(
                 '/api/organizations/atlas-labs/monitoring-settings'
             );
             expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+        });
+
+        it.each([
+            ['the server has not shipped the field yet', undefined],
+            ['it arrives as zero', 0],
+            ['it arrives negative', -5],
+            ['it arrives as a string', '5'],
+            ['it arrives as null', null]
+        ])('falls back to the five-minute default when %s', async (_label, idleReminder) => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false,
+                        idleReminder
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
+                { idleReminderMinutes: 5 }
+            );
         });
 
         it('returns null on failure instead of throwing', async () => {

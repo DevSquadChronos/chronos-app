@@ -19,6 +19,7 @@ const emitScreenshotCaptureWarning = vi.fn();
 const startActivitySampling = vi.fn();
 const stopActivitySampling = vi.fn();
 const takeIntervalActivity = vi.fn();
+const setIdleThresholdMinutes = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -43,6 +44,10 @@ vi.mock('../../src/main/services/activity', () => ({
     startActivitySampling: () => startActivitySampling(),
     stopActivitySampling: () => stopActivitySampling(),
     takeIntervalActivity: () => takeIntervalActivity()
+}));
+
+vi.mock('../../src/main/services/idle', () => ({
+    setIdleThresholdMinutes: (...args: unknown[]) => setIdleThresholdMinutes(...args)
 }));
 
 vi.mock('../../src/main/services/screenshot/capture', () => ({
@@ -136,6 +141,7 @@ describe('screenshot service', () => {
         stopActivitySampling.mockReset();
         takeIntervalActivity.mockReset();
         takeIntervalActivity.mockReturnValue(null);
+        setIdleThresholdMinutes.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getSession.mockReturnValue(null);
@@ -143,7 +149,8 @@ describe('screenshot service', () => {
         fetchMonitoringSettings.mockResolvedValue({
             screenshotCapture: true,
             screenshotIntervalMinutes: 1,
-            blurScreenshots: false
+            blurScreenshots: false,
+            idleReminderMinutes: 5
         });
         uploadQueuedScreenshot.mockResolvedValue({ ok: true });
         webContentsExecuteJavaScript.mockResolvedValue(Buffer.from('blurred').toString('base64'));
@@ -157,6 +164,55 @@ describe('screenshot service', () => {
         vi.useRealTimers();
         rmSync(QUEUE_PATH, { force: true });
         clearDir(SCREENSHOTS_DIR);
+    });
+
+    describe('idle threshold (DTT-101)', () => {
+        it('hands the organization idle reminder to the watcher when a session starts', async () => {
+            getSession.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 10,
+                blurScreenshots: false,
+                idleReminderMinutes: 3
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+
+            expect(setIdleThresholdMinutes).toHaveBeenCalledWith(3);
+        });
+
+        it('refreshes the threshold from an upload response', async () => {
+            getSession.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({
+                ok: true,
+                settings: {
+                    screenshotCapture: true,
+                    screenshotIntervalMinutes: 1,
+                    blurScreenshots: false,
+                    idleReminderMinutes: 15
+                }
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(setIdleThresholdMinutes).toHaveBeenCalledWith(15);
+        });
+
+        it('leaves the threshold in force when the settings cannot be read', async () => {
+            getSession.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue(null);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+
+            expect(setIdleThresholdMinutes).not.toHaveBeenCalled();
+        });
     });
 
     describe('capture (US1)', () => {

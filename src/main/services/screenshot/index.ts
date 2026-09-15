@@ -13,6 +13,7 @@ import { getSession } from '../tracking';
 import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/session-events';
 import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
+import { setIdleThresholdMinutes } from '../idle';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -82,6 +83,8 @@ function applyMonitoringSettings(settings: MonitoringSettings): void {
     ) {
         intervalMs = settings.screenshotIntervalMinutes * 60_000;
     }
+
+    setIdleThresholdMinutes(settings.idleReminderMinutes);
 }
 
 function blurScript(base64Png: string): string {

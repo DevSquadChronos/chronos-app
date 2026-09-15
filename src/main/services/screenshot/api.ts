@@ -5,17 +5,29 @@ import type {
 } from '../../../contracts/screenshots';
 import { api, apiBaseUrl } from '../api';
 
+const DEFAULT_IDLE_REMINDER_MINUTES = 5;
+
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
     screenshotInterval: number;
     blurScreenshots: boolean;
+    idleReminder?: unknown;
+}
+
+function toIdleReminderMinutes(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+        return DEFAULT_IDLE_REMINDER_MINUTES;
+    }
+
+    return raw;
 }
 
 function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettings {
     return {
         screenshotCapture: raw.screenshotCapture,
         screenshotIntervalMinutes: raw.screenshotInterval,
-        blurScreenshots: raw.blurScreenshots
+        blurScreenshots: raw.blurScreenshots,
+        idleReminderMinutes: toIdleReminderMinutes(raw.idleReminder)
     };
 }
 

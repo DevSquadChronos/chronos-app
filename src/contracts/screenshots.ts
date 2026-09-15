@@ -17,6 +17,7 @@ export interface MonitoringSettings {
     screenshotCapture: boolean;
     screenshotIntervalMinutes: number;
     blurScreenshots: boolean;
+    idleReminderMinutes: number;
 }
 
 export interface UploadScreenshotResult {
