@@ -4,7 +4,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
-import { checkpointNow, restoreTracking } from './services/tracking';
+import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 
@@ -95,6 +95,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    pauseTracking();
     checkpointNow();
     syncOnQuit();
 });

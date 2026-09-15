@@ -232,6 +232,201 @@ describe('tracking service', () => {
         );
     });
 
+    describe('switch', () => {
+        const SWITCH_TO = {
+            organizationSlug: 'atlas-labs',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        };
+
+        type Period = { startedAt: string; endedAt: string | null };
+        type Session = {
+            clientSessionId: string;
+            taskId: number;
+            taskTitle: string;
+            projectName: string;
+            organizationSlug: string;
+            status: string;
+            startedAt: string;
+            accumulatedMs: number;
+            runningSince: number | null;
+            periods: Period[];
+            syncState: string;
+        };
+        type Switched = { closed: Session | null; opened: Session };
+
+        it('closes the running session and opens the new one on one shared instant', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(30_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            const boundary = '2026-09-04T13:00:30.000Z';
+
+            expect(closed?.periods.at(-1)?.endedAt).toBe(boundary);
+            expect(opened.startedAt).toBe(boundary);
+            expect(opened.periods).toEqual([{ startedAt: boundary, endedAt: null }]);
+        });
+
+        it('keeps the closed session time and starts the opened one from zero', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(45_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            expect(closed?.accumulatedMs).toBe(45_000);
+            expect(closed?.status).toBe('paused');
+            expect(closed?.runningSince).toBeNull();
+            expect(opened.accumulatedMs).toBe(0);
+            expect(opened.status).toBe('running');
+            expect(opened.taskId).toBe(502);
+            expect(opened.clientSessionId).not.toBe(closed?.clientSessionId);
+            expect(service.getTracking()?.clientSessionId).toBe(opened.clientSessionId);
+        });
+
+        it('leaves the session untouched when the tracked task is picked again', async () => {
+            const service = await loadService();
+
+            const before = expectOk<Session>(service.startTracking(START, 'member-1'));
+            vi.advanceTimersByTime(10_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(START, 'member-1')
+            );
+
+            expect(closed).toBeNull();
+            expect(opened.clientSessionId).toBe(before.clientSessionId);
+            expect(opened.status).toBe('running');
+            expect(opened.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }
+            ]);
+        });
+
+        it('treats the same task id in another organization as a different task', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking({ ...START, organizationSlug: 'counting-works' }, 'member-1')
+            );
+
+            expect(closed).not.toBeNull();
+            expect(opened.organizationSlug).toBe('counting-works');
+        });
+
+        it('opens the new session running when the switch comes from paused', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(20_000);
+            service.pauseTracking();
+            vi.advanceTimersByTime(60_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            const boundary = '2026-09-04T13:01:20.000Z';
+
+            expect(opened.status).toBe('running');
+            expect(opened.startedAt).toBe(boundary);
+            expect(opened.periods).toEqual([{ startedAt: boundary, endedAt: null }]);
+            expect(closed?.status).toBe('paused');
+            expect(closed?.periods.at(-1)?.endedAt).toBe('2026-09-04T13:00:20.000Z');
+        });
+
+        it('leaves the paused stretch out of both sessions', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(20_000);
+            service.pauseTracking();
+            vi.advanceTimersByTime(60_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            expect(closed?.accumulatedMs).toBe(20_000);
+            expect(closed?.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:20.000Z' }
+            ]);
+            expect(opened.accumulatedMs).toBe(0);
+        });
+
+        it('opens the new session without a time entry and drops the closed one', async () => {
+            const service = await loadService();
+
+            const before = expectOk<Session>(service.startTracking(START, 'member-1'));
+            service.setTimeEntryId(before.clientSessionId, 4210);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            expect(closed?.timeEntryId).toBeNull();
+            expect(opened.timeEntryId).toBeNull();
+            expect(service.getTracking()?.timeEntryId).toBeNull();
+        });
+
+        it('checkpoints the opened session and forgets the closed one', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(20_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1')
+            );
+
+            const checkpoint = JSON.parse(readFileSync(CHECKPOINT_PATH, 'utf8'));
+
+            expect(checkpoint.clientSessionId).toBe(opened.clientSessionId);
+            expect(checkpoint.clientSessionId).not.toBe(closed?.clientSessionId);
+            expect(checkpoint.taskId).toBe(502);
+            expect(checkpoint.accumulatedMs).toBe(0);
+        });
+
+        it('restores only the opened session on the next launch', async () => {
+            const first = await loadService();
+
+            first.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(20_000);
+
+            const { opened } = expectOk<Switched>(first.switchTracking(SWITCH_TO, 'member-1'));
+
+            vi.advanceTimersByTime(5_000);
+            first.checkpointNow();
+
+            const second = await loadService();
+            const restored = second.restoreTracking('member-1');
+
+            expect(restored?.clientSessionId).toBe(opened.clientSessionId);
+            expect(restored?.taskId).toBe(502);
+            expect(restored?.status).toBe('paused');
+            expect(restored?.accumulatedMs).toBe(5_000);
+        });
+
+        it('refuses to switch when nothing is tracking', async () => {
+            const service = await loadService();
+
+            const result = service.switchTracking(SWITCH_TO, 'member-1');
+
+            expect(result).toEqual({ ok: false, error: { code: 'not_tracking' } });
+            expect(service.getTracking()).toBeNull();
+        });
+    });
+
     describe('sync state', () => {
         it('marks the open session as synced', async () => {
             const service = await loadService();

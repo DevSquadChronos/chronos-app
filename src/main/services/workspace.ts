@@ -8,7 +8,7 @@ import {
 } from '../../contracts/organizations';
 import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
-import { api } from './api';
+import { api, organizationPath, toOutcome } from './api';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -26,11 +26,33 @@ const organizationSummarySchema = z
         isCurrent
     }));
 
-const workspaceTaskSchema = z.object({
-    id: idSchema,
-    title: nameSchema,
-    project: z.object({ id: idSchema, name: nameSchema })
-}) satisfies z.ZodType<WorkspaceTask, unknown>;
+function localDayWindow(): { from: string; to: string } {
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+
+    const to = new Date(from);
+    to.setDate(to.getDate() + 1);
+
+    return { from: from.toISOString(), to: to.toISOString() };
+}
+
+const workspaceTaskSchema = z
+    .object({
+        id: idSchema,
+        title: nameSchema,
+        project: z.object({ id: idSchema, name: nameSchema }),
+        tracked_seconds_today: z.number().int().min(0).catch(0)
+    })
+    .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
+        ...task,
+        trackedSecondsToday
+    }));
+
+const organizationsEnvelopeSchema = z
+    .object({ organizations: z.unknown() })
+    .catch({ organizations: [] });
+
+const tasksEnvelopeSchema = z.object({ tasks: z.unknown() }).catch({ tasks: [] });
 
 function parseValidEntries<Schema extends z.ZodType>(
     value: unknown,
@@ -56,34 +78,33 @@ function httpErrorCode(status: number): TasksErrorCode {
 export async function listOrganizations(
     token: string
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
-    const result = await api.get<{ organizations: unknown }>('/api/organizations', { token });
+    const result = await api.get<unknown>('/api/organizations', { token });
 
-    switch (result.kind) {
-        case 'success':
-            return {
-                ok: true,
-                value: parseValidEntries(result.data.organizations, organizationSummarySchema)
-            };
-        case 'network-error':
-            return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
-        case 'http-error':
-            return { ok: false, error: { code: httpErrorCode(result.status) } };
-    }
+    return toOutcome(result, {
+        value: (data) =>
+            parseValidEntries(
+                organizationsEnvelopeSchema.parse(data).organizations,
+                organizationSummarySchema
+            ),
+        networkError: TASKS_ERROR_CODE.NETWORK_ERROR,
+        httpError: httpErrorCode
+    });
 }
 
 export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const path = `/api/organizations/${encodeURIComponent(organizationSlug)}/tasks`;
-    const result = await api.get<{ tasks: unknown }>(path, { token });
+    const query = new URLSearchParams(localDayWindow());
+    const result = await api.get<unknown>(
+        `${organizationPath(organizationSlug, '/tasks')}?${query}`,
+        { token }
+    );
 
-    switch (result.kind) {
-        case 'success':
-            return { ok: true, value: parseValidEntries(result.data.tasks, workspaceTaskSchema) };
-        case 'network-error':
-            return { ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } };
-        case 'http-error':
-            return { ok: false, error: { code: httpErrorCode(result.status) } };
-    }
+    return toOutcome(result, {
+        value: (data) =>
+            parseValidEntries(tasksEnvelopeSchema.parse(data).tasks, workspaceTaskSchema),
+        networkError: TASKS_ERROR_CODE.NETWORK_ERROR,
+        httpError: httpErrorCode
+    });
 }

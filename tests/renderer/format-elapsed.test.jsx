@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatElapsed } from '@/lib/utils';
+import { formatDurationShort, formatElapsed } from '@/lib/utils';
 
 describe('formatElapsed', () => {
     it.each([
@@ -27,4 +27,30 @@ describe('formatElapsed', () => {
         expect(formatElapsed(Number.NaN)).toBe('00:00:00');
         expect(formatElapsed(undefined)).toBe('00:00:00');
     });
+});
+
+describe('formatDurationShort', () => {
+    it.each([
+        [0, ''],
+        [999, ''],
+        [1000, '1s'],
+        [46_000, '46s'],
+        [59_999, '59s'],
+        [60_000, '1m'],
+        [795_000, '13m'],
+        [3_599_000, '59m'],
+        [3_600_000, '1h 0m'],
+        [8_013_000, '2h 13m'],
+        [10_500_000, '2h 55m'],
+        [176_400_000, '49h 0m']
+    ])('renders %ims as "%s"', (ms, expected) => {
+        expect(formatDurationShort(ms)).toBe(expected);
+    });
+
+    it.each([[-1000], [Number.NaN], [Number.POSITIVE_INFINITY], [undefined]])(
+        'renders nothing for %s',
+        (ms) => {
+            expect(formatDurationShort(ms)).toBe('');
+        }
+    );
 });

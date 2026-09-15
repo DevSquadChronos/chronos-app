@@ -1,4 +1,5 @@
-import type { BackendResult } from '../types/global';
+import type { BaseError } from '../../contracts/errors';
+import type { BackendResult, Outcome } from '../types/global';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
@@ -11,6 +12,28 @@ export interface ApiRequestOptions {
 
 export function apiBaseUrl(): string {
     return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
+}
+
+export function organizationPath(slug: string, suffix: string): string {
+    return `/api/organizations/${encodeURIComponent(slug)}${suffix}`;
+}
+
+export function toOutcome<Data, Value, Code extends string>(
+    result: BackendResult<Data>,
+    map: {
+        value: (data: Data) => Value;
+        networkError: Code;
+        httpError: (status: number) => Code;
+    }
+): Outcome<Value, BaseError<Code>> {
+    switch (result.kind) {
+        case 'success':
+            return { ok: true, value: map.value(result.data) };
+        case 'network-error':
+            return { ok: false, error: { code: map.networkError } };
+        case 'http-error':
+            return { ok: false, error: { code: map.httpError(result.status) } };
+    }
 }
 
 async function request<T>(

@@ -277,6 +277,52 @@ export function resumeTracking(): Outcome<TrackingSession, TrackingError> {
     return { ok: true, value: tracking };
 }
 
+export function switchTracking(
+    input: StartTrackingInput,
+    memberId: string
+): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
+    if (!tracking) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
+
+    if (tracking.taskId === input.taskId && tracking.organizationSlug === input.organizationSlug) {
+        return { ok: true, value: { closed: null, opened: tracking } };
+    }
+
+    const at = Date.now();
+    const boundary = new Date(at).toISOString();
+
+    if (tracking.status === TRACKING_STATUS.RUNNING) {
+        closeOpenPeriod(tracking, boundary);
+    }
+
+    tracking.status = TRACKING_STATUS.PAUSED;
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+    tracking.timeEntryId = null;
+
+    const closed = tracking;
+
+    tracking = {
+        clientSessionId: randomUUID(),
+        memberId,
+        organizationSlug: input.organizationSlug,
+        taskId: input.taskId,
+        taskTitle: input.taskTitle,
+        projectName: input.projectName,
+        status: TRACKING_STATUS.RUNNING,
+        startedAt: boundary,
+        accumulatedMs: 0,
+        runningSince: at,
+        runningSinceMono: performance.now(),
+        periods: [{ startedAt: boundary, endedAt: null }],
+        syncState: TRACKING_SYNC_STATE.PENDING,
+        timeEntryId: null
+    };
+
+    writeCheckpoint();
+    startCheckpointTimer();
+
+    return { ok: true, value: { closed, opened: tracking } };
+}
+
 export function abandonTracking(): TrackingSession | null {
     if (!tracking) return null;
 
