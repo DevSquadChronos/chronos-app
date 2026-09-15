@@ -1,0 +1,188 @@
+import { powerMonitor, type BrowserWindow } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { TRACKING_STATUS, type TrackingResult } from '../../contracts/tracking';
+import {
+    IDLE_ERROR_CODE,
+    type IdleError,
+    type IdlePrompt,
+    type IdleResult
+} from '../../contracts/idle';
+import type { Instant } from '../types/models';
+import { emitIdlePrompt } from '../ipc/session-events';
+import { getSession, instantNow } from './tracking';
+
+const IDLE_POLL_MS = 5_000;
+const DEFAULT_IDLE_THRESHOLD_MINUTES = 5;
+const IDLE_RESPONSE_WINDOW_MS = 5 * 60_000;
+
+interface IdleTransitions {
+    pauseAt: (at: Instant) => TrackingResult;
+    resumeAt: (at: Instant) => TrackingResult;
+}
+
+interface IdleEpisode {
+    idleStartedAt: Instant;
+    prompt: IdlePrompt;
+}
+
+let transitions: IdleTransitions | null = null;
+let getWindow: (() => BrowserWindow | null) | null = null;
+let thresholdMs = DEFAULT_IDLE_THRESHOLD_MINUTES * 60_000;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+let episode: IdleEpisode | null = null;
+let readFailureReported = false;
+
+export function setIdleTransitions(value: IdleTransitions): void {
+    transitions = value;
+}
+
+export function setIdleWindowProvider(provider: () => BrowserWindow | null): void {
+    getWindow = provider;
+}
+
+export function setIdleThresholdMinutes(minutes: number): void {
+    if (!Number.isFinite(minutes) || minutes <= 0) return;
+
+    thresholdMs = minutes * 60_000;
+}
+
+export function getPendingPrompt(): IdlePrompt | null {
+    return episode?.prompt ?? null;
+}
+
+function emit(prompt: IdlePrompt | null): void {
+    emitIdlePrompt(getWindow?.() ?? null, prompt);
+}
+
+function stopExpiryTimer(): void {
+    if (expiryTimer === null) return;
+
+    clearTimeout(expiryTimer);
+    expiryTimer = null;
+}
+
+export function clearIdleEpisode(): void {
+    if (!episode) return;
+
+    stopExpiryTimer();
+    episode = null;
+    emit(null);
+}
+
+function readIdleSeconds(): number | null {
+    try {
+        const seconds = powerMonitor.getSystemIdleTime();
+
+        readFailureReported = false;
+
+        return seconds;
+    } catch (error) {
+        if (!readFailureReported) {
+            readFailureReported = true;
+            console.error('[idle] failed to read system idle time', error);
+        }
+
+        return null;
+    }
+}
+
+function raiseEpisode(idleMs: number): void {
+    const session = getSession();
+
+    if (!session || !transitions) return;
+
+    const idleStartedAt: Instant = {
+        iso: new Date(Date.now() - idleMs).toISOString(),
+        mono: performance.now() - idleMs
+    };
+
+    if (!transitions.pauseAt(idleStartedAt).ok) return;
+
+    episode = {
+        idleStartedAt,
+        prompt: {
+            episodeId: randomUUID(),
+            idleStartedAt: idleStartedAt.iso,
+            idleMs,
+            expiresAt: Date.now() + IDLE_RESPONSE_WINDOW_MS,
+            task: {
+                id: session.taskId,
+                title: session.taskTitle,
+                projectName: session.projectName
+            }
+        }
+    };
+
+    expiryTimer = setTimeout(clearIdleEpisode, IDLE_RESPONSE_WINDOW_MS);
+
+    emit(episode.prompt);
+}
+
+function poll(): void {
+    if (episode) return;
+
+    const session = getSession();
+
+    if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
+
+    const idleSeconds = readIdleSeconds();
+
+    if (idleSeconds === null) return;
+
+    const idleMs = idleSeconds * 1000;
+
+    if (idleMs < thresholdMs) return;
+
+    raiseEpisode(idleMs);
+}
+
+export function startIdleWatch(): void {
+    stopIdleWatch();
+
+    pollTimer = setInterval(poll, IDLE_POLL_MS);
+}
+
+export function stopIdleWatch(): void {
+    if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
+
+    clearIdleEpisode();
+    readFailureReported = false;
+}
+
+function failure(code: IdleError['code']): IdleResult {
+    return { ok: false, error: { code } };
+}
+
+function resolveEpisode(episodeId: string, at: (current: IdleEpisode) => Instant): IdleResult {
+    if (!episode) return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
+    if (episode.prompt.episodeId !== episodeId) return failure(IDLE_ERROR_CODE.STALE_EPISODE);
+    if (!transitions) return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
+
+    const current = episode;
+
+    clearIdleEpisode();
+
+    const result = transitions.resumeAt(at(current));
+
+    if (!result.ok) {
+        return failure(
+            result.error.code === IDLE_ERROR_CODE.SESSION_EXPIRED
+                ? IDLE_ERROR_CODE.SESSION_EXPIRED
+                : IDLE_ERROR_CODE.UNKNOWN_ERROR
+        );
+    }
+
+    return { ok: true, tracking: result.tracking };
+}
+
+export function keepIdleTime(episodeId: string): IdleResult {
+    return resolveEpisode(episodeId, (current) => current.idleStartedAt);
+}
+
+export function discardIdleTime(episodeId: string): IdleResult {
+    return resolveEpisode(episodeId, instantNow);
+}
