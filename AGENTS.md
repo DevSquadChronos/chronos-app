@@ -1,6 +1,6 @@
 # DTT App — Agent Guidelines
 
-Governing principles: `.ds/memory/constitution.md` (v1.2.0).
+Governing principles: `.ds/memory/constitution.md` (v1.3.0).
 Path-scoped traps: `.ai/rules/` (read `index.md` before editing).
 
 ## Skills activation
@@ -73,6 +73,20 @@ reformatted) and `pnpm-lock.yaml`.
   relative to `__dirname`
 - Alias `@` → `src/renderer` must stay synced in `vite.config.js`, `tsconfig.json`,
   and `components.json`
+
+`src/main/` is organized by responsibility — never cram a feature into one file:
+
+- `ipc/` — `ipcMain.handle` registration + payload validation (glue to `services/`)
+- `services/` — stateful business logic; MUST NOT import Electron UI construction APIs
+  (`Tray`, `Menu`, `BrowserWindow`, `NativeImage`)
+- `native/<feature>/` — Electron-native OS UI surfaces (tray, dock, notifications, global
+  shortcuts). Split each feature by concern (state, view/menu construction, formatting,
+  types) instead of one growing file — see `native/tray/` for the pattern
+- `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
+  `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
+  cross to preload/renderer
+- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+  never add a type there that nothing outside `main/` consumes
 
 ## Electron security & IPC (NON-NEGOTIABLE)
 
