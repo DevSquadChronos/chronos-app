@@ -1,5 +1,5 @@
-import type { TrackingSnapshot } from '../../contracts/tracking';
-import { formatElapsedCompact } from '../../helpers/duration';
+import type { TrackingSnapshot } from '../../../contracts/tracking';
+import { formatElapsedCompact } from '../../../helpers/duration';
 import { totalElapsedMs } from './elapsed';
 
 export const MAX_TITLE_BAR_TASK_TITLE_LENGTH = 30;

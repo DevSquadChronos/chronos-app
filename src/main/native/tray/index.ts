@@ -1,10 +1,10 @@
 import { Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { getSnapshot, getTracking, pauseTracking, resumeTracking } from '../services/tracking';
-import { applyTrackingSwitch, applyTrackingTransition } from '../ipc/tracking';
-import { setTrayTrackingStateListener } from '../ipc/tracking-events';
-import type { TrackingSnapshot } from '../../contracts/tracking';
-import type { WorkspaceTask } from '../../contracts/organizations';
+import { getSnapshot, getTracking, pauseTracking, resumeTracking } from '../../services/tracking';
+import { applyTrackingSwitch, applyTrackingTransition } from '../../ipc/tracking';
+import { setTrayTrackingStateListener } from '../../ipc/tracking-events';
+import type { TrackingSnapshot } from '../../../contracts/tracking';
+import type { WorkspaceTask } from '../../../contracts/organizations';
 import { ICON_STATE, getIcons } from './icons';
 import type { IconState } from './icons';
 import { noteSessionChange, resetDailyElapsed } from './elapsed';

@@ -106,7 +106,7 @@ describe('tray display', () => {
     it('shows the idle icon and an empty title when nothing is tracked', async () => {
         getSnapshot.mockReturnValue(null);
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         const tray = FakeTray.instances[0];
@@ -120,7 +120,7 @@ describe('tray display', () => {
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
         getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         const tray = FakeTray.instances[0];
@@ -139,7 +139,7 @@ describe('tray display', () => {
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 65_000 })
         );
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         const tray = FakeTray.instances[0];
@@ -152,7 +152,7 @@ describe('tray display', () => {
         vi.useFakeTimers();
         getSnapshot.mockReturnValue(snapshot({ status: 'running', runningSince: Date.now() }));
 
-        const { initTray, destroyTray } = await import('../../src/main/tray');
+        const { initTray, destroyTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         expect(vi.getTimerCount()).toBeGreaterThan(0);
@@ -178,7 +178,7 @@ describe('tray display', () => {
             })
         );
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         const tray = FakeTray.instances[0];
@@ -200,7 +200,7 @@ describe('tray display', () => {
             })
         );
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         const tray = FakeTray.instances[0];
@@ -242,7 +242,7 @@ describe('tray display', () => {
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 30_000 })
         );
 
-        const { initTray } = await import('../../src/main/tray');
+        const { initTray } = await import('../../src/main/native/tray');
         initTray(() => null);
 
         expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30 (paused)');

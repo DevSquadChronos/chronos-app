@@ -1,5 +1,5 @@
-import type { TrackingSnapshot } from '../../contracts/tracking';
-import type { WorkspaceTask } from '../../contracts/organizations';
+import type { TrackingSnapshot } from '../../../contracts/tracking';
+import type { WorkspaceTask } from '../../../contracts/organizations';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;

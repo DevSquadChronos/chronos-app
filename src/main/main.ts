@@ -7,7 +7,7 @@ import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
-import { destroyTray, initTray } from './tray';
+import { destroyTray, initTray } from './native/tray';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';

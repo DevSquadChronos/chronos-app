@@ -1,9 +1,9 @@
 import { Menu } from 'electron';
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
-import { withSession } from '../ipc/with-session';
-import { listOrganizationTasks } from '../services/workspace';
-import type { TrackingSnapshot } from '../../contracts/tracking';
-import type { WorkspaceTask } from '../../contracts/organizations';
+import { withSession } from '../../ipc/with-session';
+import { listOrganizationTasks } from '../../services/workspace';
+import type { TrackingSnapshot } from '../../../contracts/tracking';
+import type { WorkspaceTask } from '../../../contracts/organizations';
 import { seedDailyMs } from './elapsed';
 import { truncateTaskTitle, MAX_MENU_ITEM_TASK_TITLE_LENGTH } from './title';
 import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from './types';

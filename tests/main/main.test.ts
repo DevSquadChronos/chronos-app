@@ -9,7 +9,7 @@ const syncOnQuit = vi.fn();
 const initTray = vi.fn();
 const destroyTray = vi.fn();
 
-vi.mock('../../src/main/tray', () => ({
+vi.mock('../../src/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args)
 }));

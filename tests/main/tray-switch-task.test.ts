@@ -109,7 +109,7 @@ function workspaceTask(overrides: Record<string, unknown> = {}) {
 }
 
 async function openTrayMenu(): Promise<void> {
-    const { initTray } = await import('../../src/main/tray');
+    const { initTray } = await import('../../src/main/native/tray');
     initTray(() => null);
 
     const tray = FakeTray.instances[0];
