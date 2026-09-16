@@ -11,7 +11,7 @@ import {
     resumeTrackingAt,
     syncOnQuit
 } from './ipc/tracking';
-import { checkpointNow, restoreSession } from './services/tracking';
+import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
 import { setIdleTransitions, setIdleWindowProvider } from './services/idle';
 import { readSession } from './services/storage';
@@ -97,7 +97,7 @@ app.whenReady().then(() => {
     const storedSession = readSession();
 
     if (storedSession) {
-        restoreSession(storedSession.memberId);
+        restoreTracking(storedSession.memberId);
     }
 
     mainWindow = createWindow();
@@ -110,6 +110,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    pauseTracking();
     checkpointNow();
     syncOnQuit();
 });

@@ -26,6 +26,7 @@ export interface TrackingApi {
     start: (input: StartTrackingInput) => Promise<TrackingResult>;
     pause: () => Promise<TrackingResult>;
     resume: () => Promise<TrackingResult>;
+    switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
 

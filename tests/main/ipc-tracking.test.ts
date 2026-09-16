@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
-const startSession = vi.fn();
-const pauseSession = vi.fn();
-const resumeSession = vi.fn();
-const abandonSession = vi.fn();
-const getSession = vi.fn();
+const startTracking = vi.fn();
+const pauseTracking = vi.fn();
+const resumeTracking = vi.fn();
+const switchTracking = vi.fn();
+const abandonTracking = vi.fn();
+const getTracking = vi.fn();
 const setSyncState = vi.fn();
 const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
@@ -30,11 +31,12 @@ vi.mock('../../src/main/services/tracking', async () => {
 
     return {
         ...actual,
-        startSession: (...args: unknown[]) => startSession(...args),
-        pauseSession: (...args: unknown[]) => pauseSession(...args),
-        resumeSession: (...args: unknown[]) => resumeSession(...args),
-        abandonSession: (...args: unknown[]) => abandonSession(...args),
-        getSession: (...args: unknown[]) => getSession(...args),
+        startTracking: (...args: unknown[]) => startTracking(...args),
+        pauseTracking: (...args: unknown[]) => pauseTracking(...args),
+        resumeTracking: (...args: unknown[]) => resumeTracking(...args),
+        switchTracking: (...args: unknown[]) => switchTracking(...args),
+        abandonTracking: (...args: unknown[]) => abandonTracking(...args),
+        getTracking: (...args: unknown[]) => getTracking(...args),
         setSyncState: (...args: unknown[]) => setSyncState(...args),
         setTimeEntryId: (...args: unknown[]) => setTimeEntryId(...args)
     };
@@ -101,11 +103,12 @@ describe('tracking IPC', () => {
         vi.resetModules();
         readSession.mockReset();
         clearSession.mockReset();
-        startSession.mockReset();
-        pauseSession.mockReset();
-        resumeSession.mockReset();
-        abandonSession.mockReset();
-        getSession.mockReset();
+        startTracking.mockReset();
+        pauseTracking.mockReset();
+        resumeTracking.mockReset();
+        switchTracking.mockReset();
+        abandonTracking.mockReset();
+        getTracking.mockReset();
         setSyncState.mockReset();
         setTimeEntryId.mockReset();
         upsertTrackingSession.mockReset();
@@ -113,7 +116,7 @@ describe('tracking IPC', () => {
         stopIdleWatch.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
-        getSession.mockReturnValue(null);
+        getTracking.mockReturnValue(null);
         setSyncState.mockReturnValue(null);
         setTimeEntryId.mockReturnValue(null);
         upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
@@ -126,10 +129,11 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:start']).toBeTypeOf('function');
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
+        expect(handlers['tracking:switch']).toBeTypeOf('function');
     });
 
     it('watches for idleness from the moment tracking starts', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
         const handlers = await register(createWindow());
         await handlers['tracking:start']({}, VALID_START);
@@ -138,7 +142,7 @@ describe('tracking IPC', () => {
     });
 
     it('watches again when the member resumes', async () => {
-        resumeSession.mockReturnValue({ ok: true, value: trackingSession() });
+        resumeTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
         const handlers = await register(createWindow());
         await handlers['tracking:resume']({});
@@ -148,7 +152,7 @@ describe('tracking IPC', () => {
     });
 
     it('stops watching, and drops any waiting prompt, when the member pauses by hand', async () => {
-        pauseSession.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
 
         const handlers = await register(createWindow());
         await handlers['tracking:pause']({});
@@ -160,8 +164,8 @@ describe('tracking IPC', () => {
     it.each(['tracking:pause', 'tracking:resume'])(
         'leaves the watch alone when %s is refused',
         async (channel) => {
-            pauseSession.mockReturnValue({ ok: false, error: { code: 'not_running' } });
-            resumeSession.mockReturnValue({ ok: false, error: { code: 'not_paused' } });
+            pauseTracking.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+            resumeTracking.mockReturnValue({ ok: false, error: { code: 'not_paused' } });
 
             const handlers = await register(createWindow());
             await handlers[channel]({});
@@ -212,7 +216,7 @@ describe('tracking IPC', () => {
         const result = await handlers['tracking:start']({}, payload);
 
         expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
-        expect(startSession).not.toHaveBeenCalled();
+        expect(startTracking).not.toHaveBeenCalled();
         expect(upsertTrackingSession).not.toHaveBeenCalled();
     });
 
@@ -223,16 +227,16 @@ describe('tracking IPC', () => {
         const result = await handlers['tracking:start']({}, VALID_START);
 
         expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
-        expect(startSession).not.toHaveBeenCalled();
+        expect(startTracking).not.toHaveBeenCalled();
     });
 
     it('passes a valid payload through and answers with the snapshot', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
         const handlers = await register(createWindow());
         const result = await handlers['tracking:start']({}, VALID_START);
 
-        expect(startSession).toHaveBeenCalledWith(VALID_START, 'member-1');
+        expect(startTracking).toHaveBeenCalledWith(VALID_START, 'member-1');
         expect(result).toEqual({
             ok: true,
             tracking: {
@@ -249,7 +253,7 @@ describe('tracking IPC', () => {
     });
 
     it('never leaks the monotonic origin or the raw periods over the bridge', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
         const handlers = await register(createWindow());
         const result = (await handlers['tracking:start']({}, VALID_START)) as {
@@ -264,8 +268,8 @@ describe('tracking IPC', () => {
         ['tracking:pause', 'not_tracking'],
         ['tracking:resume', 'not_tracking']
     ])('passes the %s rejection through untouched', async (channel, code) => {
-        pauseSession.mockReturnValue({ ok: false, error: { code } });
-        resumeSession.mockReturnValue({ ok: false, error: { code } });
+        pauseTracking.mockReturnValue({ ok: false, error: { code } });
+        resumeTracking.mockReturnValue({ ok: false, error: { code } });
 
         const win = createWindow();
         const handlers = await register(win);
@@ -289,7 +293,7 @@ describe('tracking IPC', () => {
                 settle = resolve;
             })
         );
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
         const handlers = await register(createWindow());
         const result = (await handlers['tracking:start']({}, VALID_START)) as {
@@ -304,7 +308,7 @@ describe('tracking IPC', () => {
     });
 
     it('binds the time entry the backend opened before announcing the synced session', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'synced', timeEntryId: 4110 }));
         upsertTrackingSession.mockResolvedValue({ ok: true, value: 4110 });
 
@@ -321,7 +325,7 @@ describe('tracking IPC', () => {
     });
 
     it('leaves the session without a time entry when the backend reports no open period', async () => {
-        pauseSession.mockReturnValue({
+        pauseTracking.mockReturnValue({
             ok: true,
             value: trackingSession({ status: 'paused', runningSince: null })
         });
@@ -338,7 +342,7 @@ describe('tracking IPC', () => {
     });
 
     it('does not bind a time entry when the sync fails', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'failed' }));
         upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
 
@@ -352,8 +356,8 @@ describe('tracking IPC', () => {
     });
 
     it('clears the session and notifies the window when the backend rejects the token', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
-        getSession.mockReturnValue(trackingSession());
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        getTracking.mockReturnValue(trackingSession());
         upsertTrackingSession.mockResolvedValue({
             ok: false,
             error: { code: 'session_expired' }
@@ -367,11 +371,287 @@ describe('tracking IPC', () => {
         expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
             reason: 'session_expired'
         });
-        expect(abandonSession).toHaveBeenCalledTimes(1);
+        expect(abandonTracking).toHaveBeenCalledTimes(1);
+    });
+
+    describe('tracking:switch', () => {
+        const CLOSED = trackingSession({
+            clientSessionId: 'closed-0000-4000-8000-000000000000',
+            status: 'paused',
+            accumulatedMs: 30_000,
+            runningSince: null,
+            runningSinceMono: null,
+            periods: [
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:30.000Z' }
+            ]
+        });
+        const OPENED = trackingSession({
+            clientSessionId: 'opened-0000-4000-8000-000000000000',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            startedAt: '2026-09-04T13:00:30.000Z',
+            periods: [{ startedAt: '2026-09-04T13:00:30.000Z', endedAt: null }]
+        });
+        const VALID_SWITCH = { ...VALID_START, taskId: 502, taskTitle: 'Retry queue' };
+
+        beforeEach(() => {
+            getTracking.mockReturnValue(OPENED);
+        });
+
+        it.each([
+            ['a missing payload', undefined],
+            ['a non-object payload', 'atlas-labs'],
+            ['a non-string slug', { ...VALID_SWITCH, organizationSlug: 42 }],
+            [
+                'a slug with a path traversal segment',
+                { ...VALID_SWITCH, organizationSlug: '../me' }
+            ],
+            ['a zero task id', { ...VALID_SWITCH, taskId: 0 }],
+            ['a fractional task id', { ...VALID_SWITCH, taskId: 1.5 }],
+            ['an empty task title', { ...VALID_SWITCH, taskTitle: '' }],
+            ['an empty project name', { ...VALID_SWITCH, projectName: '' }]
+        ])('rejects %s without closing the open session', async (_label, payload) => {
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, payload);
+
+            expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+            expect(switchTracking).not.toHaveBeenCalled();
+            expect(upsertTrackingSession).not.toHaveBeenCalled();
+        });
+
+        it('returns session_expired without switching when nobody is signed in', async () => {
+            readSession.mockReturnValue(null);
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+            expect(switchTracking).not.toHaveBeenCalled();
+        });
+
+        it('passes the rejection through untouched when nothing is tracking', async () => {
+            switchTracking.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(result).toEqual({ ok: false, error: { code: 'not_tracking' } });
+            expect(upsertTrackingSession).not.toHaveBeenCalled();
+        });
+
+        it('answers with the opened snapshot and pushes it to the renderer', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(switchTracking).toHaveBeenCalledWith(VALID_SWITCH, 'member-1');
+            expect(result).toEqual({
+                ok: true,
+                tracking: expect.objectContaining({
+                    sessionId: 'opened-0000-4000-8000-000000000000',
+                    task: { id: 502, title: 'Retry queue', projectName: 'Mobile App' }
+                })
+            });
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ sessionId: 'opened-0000-4000-8000-000000000000' })
+            );
+        });
+
+        it('does not wait for the backend before answering', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockReturnValue(new Promise(() => {}));
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect((result as { ok: boolean }).ok).toBe(true);
+        });
+
+        it('sends both sessions to the backend, each under its own identity', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
+
+            const sent = upsertTrackingSession.mock.calls.map((call) => call[1]);
+
+            expect(sent).toEqual([
+                expect.objectContaining({
+                    clientSessionId: 'closed-0000-4000-8000-000000000000',
+                    status: 'paused',
+                    periods: [
+                        {
+                            startedAt: '2026-09-04T13:00:00.000Z',
+                            endedAt: '2026-09-04T13:00:30.000Z'
+                        }
+                    ]
+                }),
+                expect.objectContaining({
+                    clientSessionId: 'opened-0000-4000-8000-000000000000',
+                    status: 'running'
+                })
+            ]);
+        });
+
+        it('closes the previous session on the server before opening the new one', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
+
+            const [firstCall, secondCall] = upsertTrackingSession.mock.calls;
+
+            expect((firstCall[1] as { clientSessionId: string }).clientSessionId).toBe(
+                'closed-0000-4000-8000-000000000000'
+            );
+            expect((secondCall[1] as { clientSessionId: string }).clientSessionId).toBe(
+                'opened-0000-4000-8000-000000000000'
+            );
+        });
+
+        it('holds the new session back while the close is still in flight', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockReturnValueOnce(new Promise(() => {}));
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await new Promise((resolve) => setTimeout(resolve, 10));
+
+            expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+            expect(
+                (upsertTrackingSession.mock.calls[0][1] as { clientSessionId: string })
+                    .clientSessionId
+            ).toBe('closed-0000-4000-8000-000000000000');
+        });
+
+        it('binds the time entry the server opened for the new session', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockImplementation((_token: unknown, session: unknown) =>
+                Promise.resolve(
+                    (session as { status: string }).status === 'paused'
+                        ? { ok: true, value: null }
+                        : { ok: true, value: 4211 }
+                )
+            );
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(setTimeEntryId).toHaveBeenCalledTimes(2));
+
+            expect(setTimeEntryId).toHaveBeenNthCalledWith(
+                1,
+                'closed-0000-4000-8000-000000000000',
+                null
+            );
+            expect(setTimeEntryId).toHaveBeenNthCalledWith(
+                2,
+                'opened-0000-4000-8000-000000000000',
+                4211
+            );
+        });
+
+        it('leaves the new session alone when it is no longer the one being tracked', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            getTracking.mockReturnValue(trackingSession({ clientSessionId: 'another-session' }));
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(1));
+            await new Promise((resolve) => setTimeout(resolve, 10));
+
+            expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the warning after the new session syncs when the close never landed', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            setSyncState.mockImplementation((_id: unknown, syncState: unknown) => ({
+                ...OPENED,
+                syncState
+            }));
+            upsertTrackingSession.mockImplementation((_token: unknown, session: unknown) =>
+                Promise.resolve(
+                    (session as { status: string }).status === 'paused'
+                        ? { ok: false, error: { code: 'unknown_error' } }
+                        : { ok: true, value: 4211 }
+                )
+            );
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(setSyncState).toHaveBeenCalledTimes(3));
+
+            expect(setSyncState.mock.calls.map((call) => call[1])).toEqual([
+                'failed',
+                'synced',
+                'failed'
+            ]);
+
+            const pushed = win.webContents.send.mock.calls.filter(
+                (call: unknown[]) => call[0] === 'tracking:on-state-changed'
+            );
+
+            expect(pushed.at(-1)?.[1]).toEqual(expect.objectContaining({ syncState: 'failed' }));
+        });
+
+        it('warns on the open session when the closed one fails to reach the server', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            setSyncState.mockReturnValue({ ...OPENED, syncState: 'failed' });
+            upsertTrackingSession.mockImplementation((_token: unknown, session: unknown) =>
+                Promise.resolve(
+                    (session as { status: string }).status === 'paused'
+                        ? { ok: false, error: { code: 'unknown_error' } }
+                        : { ok: true, value: undefined }
+                )
+            );
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() =>
+                expect(setSyncState).toHaveBeenCalledWith(
+                    'opened-0000-4000-8000-000000000000',
+                    'failed'
+                )
+            );
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ syncState: 'failed' })
+            );
+        });
+
+        it('clears the session and notifies the window when the backend rejects the token', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+            upsertTrackingSession.mockResolvedValue({
+                ok: false,
+                error: { code: 'session_expired' }
+            });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            await vi.waitFor(() => expect(clearSession).toHaveBeenCalled());
+            expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+                reason: 'session_expired'
+            });
+        });
     });
 
     it('marks the session as rejected when the backend refuses it for good', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'rejected' }));
         upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'session_rejected' } });
 
@@ -388,11 +668,11 @@ describe('tracking IPC', () => {
 
         expect(setSyncState).toHaveBeenCalledWith(expect.any(String), 'rejected');
         expect(clearSession).not.toHaveBeenCalled();
-        expect(abandonSession).not.toHaveBeenCalled();
+        expect(abandonTracking).not.toHaveBeenCalled();
     });
 
     it('pushes a failed sync state to the renderer without disturbing the session', async () => {
-        startSession.mockReturnValue({ ok: true, value: trackingSession() });
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'failed' }));
         upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
 
@@ -408,6 +688,6 @@ describe('tracking IPC', () => {
         );
 
         expect(clearSession).not.toHaveBeenCalled();
-        expect(abandonSession).not.toHaveBeenCalled();
+        expect(abandonTracking).not.toHaveBeenCalled();
     });
 });

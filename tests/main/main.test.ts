@@ -1,6 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers: Record<string, (...args: unknown[]) => unknown> = {};
+const appEvents: Record<string, (...args: unknown[]) => unknown> = {};
+
+const pauseTracking = vi.fn();
+const checkpointNow = vi.fn();
+const syncOnQuit = vi.fn();
+
+vi.mock('../../src/main/services/tracking', async () => {
+    const actual = await vi.importActual<typeof import('../../src/main/services/tracking')>(
+        '../../src/main/services/tracking'
+    );
+
+    return {
+        ...actual,
+        pauseTracking: (...args: unknown[]) => pauseTracking(...args),
+        checkpointNow: (...args: unknown[]) => checkpointNow(...args)
+    };
+});
+
+vi.mock('../../src/main/ipc/tracking', async () => {
+    const actual = await vi.importActual<typeof import('../../src/main/ipc/tracking')>(
+        '../../src/main/ipc/tracking'
+    );
+
+    return { ...actual, syncOnQuit: (...args: unknown[]) => syncOnQuit(...args) };
+});
 
 vi.mock('electron', () => ({
     app: {
@@ -8,7 +33,9 @@ vi.mock('electron', () => ({
         getName: vi.fn().mockReturnValue('Chronos'),
         getVersion: vi.fn().mockReturnValue('0.1.0'),
         getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test'),
-        on: vi.fn(),
+        on: vi.fn((event: string, cb: (...args: unknown[]) => unknown) => {
+            appEvents[event] = cb;
+        }),
         quit: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
@@ -51,6 +78,10 @@ describe('main', () => {
     beforeEach(() => {
         vi.resetModules();
         for (const key of Object.keys(handlers)) delete handlers[key];
+        for (const key of Object.keys(appEvents)) delete appEvents[key];
+        pauseTracking.mockReset();
+        checkpointNow.mockReset();
+        syncOnQuit.mockReset();
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {
@@ -64,5 +95,24 @@ describe('main', () => {
             version: '0.1.0',
             platform: process.platform
         });
+    });
+
+    it('closes the open period before the last sync leaves for the server', async () => {
+        await import('../../src/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(pauseTracking).toHaveBeenCalledTimes(1);
+        expect(checkpointNow).toHaveBeenCalledTimes(1);
+        expect(syncOnQuit).toHaveBeenCalledTimes(1);
+
+        expect(pauseTracking.mock.invocationCallOrder[0]).toBeLessThan(
+            checkpointNow.mock.invocationCallOrder[0]
+        );
+        expect(checkpointNow.mock.invocationCallOrder[0]).toBeLessThan(
+            syncOnQuit.mock.invocationCallOrder[0]
+        );
     });
 });

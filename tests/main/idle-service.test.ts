@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSystemIdleTime = vi.fn();
-const getSession = vi.fn();
+const getTracking = vi.fn();
 const pauseAt = vi.fn();
 const resumeAt = vi.fn();
 
@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('../../src/main/services/tracking', () => ({
-    getSession: (...args: unknown[]) => getSession(...args),
+    getTracking: (...args: unknown[]) => getTracking(...args),
     instantNow: () => ({ iso: new Date().toISOString(), mono: performance.now() })
 }));
 
@@ -61,10 +61,10 @@ describe('idle service', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
         getSystemIdleTime.mockReset();
-        getSession.mockReset();
+        getTracking.mockReset();
         pauseAt.mockReset();
         resumeAt.mockReset();
-        getSession.mockReturnValue(trackingSession());
+        getTracking.mockReturnValue(trackingSession());
         pauseAt.mockReturnValue({ ok: true, tracking: null });
         resumeAt.mockReturnValue({ ok: true, tracking: null });
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -138,7 +138,7 @@ describe('idle service', () => {
         const win = createWindow();
         const service = await loadService(win);
 
-        getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+        getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
 
         service.startIdleWatch();
         idleFor(600);
@@ -150,7 +150,7 @@ describe('idle service', () => {
         const win = createWindow();
         const service = await loadService(win);
 
-        getSession.mockReturnValue(null);
+        getTracking.mockReturnValue(null);
 
         service.startIdleWatch();
         idleFor(600);

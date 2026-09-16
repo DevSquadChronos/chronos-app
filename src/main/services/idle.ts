@@ -8,8 +8,8 @@ import {
     type IdleResult
 } from '../../contracts/idle';
 import type { Instant } from '../types/models';
-import { emitIdlePrompt } from '../ipc/session-events';
-import { getSession, instantNow } from './tracking';
+import { emitIdlePrompt } from '../ipc/tracking-events';
+import { getTracking, instantNow } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
 const DEFAULT_IDLE_THRESHOLD_MINUTES = 5;
@@ -88,7 +88,7 @@ function readIdleSeconds(): number | null {
 }
 
 function raiseEpisode(idleMs: number): void {
-    const session = getSession();
+    const session = getTracking();
 
     if (!session || !transitions) return;
 
@@ -122,7 +122,7 @@ function raiseEpisode(idleMs: number): void {
 function poll(): void {
     if (episode) return;
 
-    const session = getSession();
+    const session = getTracking();
 
     if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
 

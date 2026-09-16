@@ -10,7 +10,7 @@ const DEFAULT_INTERVAL_MS = 60_000;
 const FALLBACK_INTERVAL_MS = 10 * 60_000;
 
 const captureAllDisplays = vi.fn();
-const getSession = vi.fn();
+const getTracking = vi.fn();
 const readSession = vi.fn();
 const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
@@ -33,7 +33,7 @@ const fakeWindow = {
 };
 
 vi.mock('../../src/main/services/tracking', () => ({
-    getSession: (...args: unknown[]) => getSession(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 vi.mock('../../src/main/services/storage', () => ({
@@ -59,7 +59,7 @@ vi.mock('../../src/main/services/screenshot/api', () => ({
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
 }));
 
-vi.mock('../../src/main/ipc/session-events', () => ({
+vi.mock('../../src/main/ipc/tracking-events', () => ({
     emitScreenshotCaptureWarning: (...args: unknown[]) => emitScreenshotCaptureWarning(...args)
 }));
 
@@ -131,7 +131,7 @@ describe('screenshot service', () => {
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
 
         captureAllDisplays.mockReset();
-        getSession.mockReset();
+        getTracking.mockReset();
         readSession.mockReset();
         fetchMonitoringSettings.mockReset();
         uploadQueuedScreenshot.mockReset();
@@ -144,7 +144,7 @@ describe('screenshot service', () => {
         setIdleThresholdMinutes.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
-        getSession.mockReturnValue(null);
+        getTracking.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         fetchMonitoringSettings.mockResolvedValue({
             screenshotCapture: true,
@@ -168,7 +168,7 @@ describe('screenshot service', () => {
 
     describe('idle threshold (DTT-101)', () => {
         it('hands the organization idle reminder to the watcher when a session starts', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 10,
@@ -184,7 +184,7 @@ describe('screenshot service', () => {
         });
 
         it('refreshes the threshold from an upload response', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({
                 ok: true,
                 settings: {
@@ -204,7 +204,7 @@ describe('screenshot service', () => {
         });
 
         it('leaves the threshold in force when the settings cannot be read', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue(null);
 
             const screenshot = await loadService();
@@ -227,7 +227,7 @@ describe('screenshot service', () => {
         });
 
         it('captures nothing while the session is paused', async () => {
-            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
 
             const screenshot = await loadService();
 
@@ -239,7 +239,7 @@ describe('screenshot service', () => {
         });
 
         it('captures nothing when the org has disabled screenshot capture', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: false,
                 screenshotIntervalMinutes: 1
@@ -256,7 +256,7 @@ describe('screenshot service', () => {
 
         it('captures one screenshot per connected display, tagged with task/member/timestamp/display index', async () => {
             captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
 
             const screenshot = await loadService();
@@ -281,7 +281,7 @@ describe('screenshot service', () => {
         });
 
         it('stops capturing immediately once the timer is stopped (pause)', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
 
             const screenshot = await loadService();
@@ -348,7 +348,7 @@ describe('screenshot service', () => {
 
     describe('upload with retry (US3)', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
         });
 
         function seedQueuedFile(): void {
@@ -434,7 +434,7 @@ describe('screenshot service', () => {
 
     describe('blur', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
         });
 
@@ -478,7 +478,7 @@ describe('screenshot service', () => {
             expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from([1]));
         });
 
-        it('holds a capture in memory (never written or queued) when blur fails, and retries it on the next tick (US3)', async () => {
+        it('discards the capture and redoes the whole capture within the same tick when blur fails (US3)', async () => {
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 1,
@@ -491,35 +491,29 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(screenshot.getQueue()).toHaveLength(0);
-            expect(readdirSync(SCREENSHOTS_DIR)).toHaveLength(0);
-            expect(captureAllDisplays).toHaveBeenCalledTimes(1);
-
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-
-            expect(screenshot.getQueue().length).toBeGreaterThanOrEqual(1);
-        });
-
-        it('preserves the original capturedAt when a held capture is later blurred successfully on retry (US3)', async () => {
-            fetchMonitoringSettings.mockResolvedValue({
-                screenshotCapture: true,
-                screenshotIntervalMinutes: 1,
-                blurScreenshots: true
-            });
-            webContentsExecuteJavaScript.mockRejectedValueOnce(new Error('blur broke'));
-
-            const screenshot = await loadService();
-
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-            expect(screenshot.getQueue()).toHaveLength(0);
-
-            captureAllDisplays.mockResolvedValue([]);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
 
             const queue = screenshot.getQueue();
             expect(queue).toHaveLength(1);
-            expect(queue[0].capturedAt).toBe('2026-09-04T13:01:00.000Z');
+            expect(readFileSync(queue[0].filePath)).toEqual(Buffer.from('blurred'));
+        });
+
+        it('gives up after repeated blur failures and leaves nothing queued for that tick (US3)', async () => {
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            webContentsExecuteJavaScript.mockRejectedValue(new Error('blur broke'));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).toHaveBeenCalledTimes(3);
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(readdirSync(SCREENSHOTS_DIR)).toHaveLength(0);
         });
 
         it('flips blur on for the next capture once a mid-session setting change arrives (US3)', async () => {
@@ -550,7 +544,7 @@ describe('screenshot service', () => {
 
     describe('capture warning', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
         });
 
         it('never lets a capture failure stop the recurring timer (US1 regression)', async () => {
@@ -639,7 +633,7 @@ describe('screenshot service', () => {
     describe('activity percentage (DTT-100)', () => {
         it('stamps the interval activity on every display it captured', async () => {
             captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
             takeIntervalActivity.mockReturnValue(73);
 
@@ -657,7 +651,7 @@ describe('screenshot service', () => {
 
         it('reads the interval activity once per tick, not once per display', async () => {
             captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
             takeIntervalActivity.mockReturnValue(50);
 
@@ -670,7 +664,7 @@ describe('screenshot service', () => {
         });
 
         it('keeps an interval measured as idle apart from one never measured', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
             takeIntervalActivity.mockReturnValueOnce(0).mockReturnValueOnce(null);
 
@@ -687,7 +681,7 @@ describe('screenshot service', () => {
         });
 
         it('consumes the interval activity even on a tick that captures nothing', async () => {
-            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
 
             const screenshot = await loadService();
 
@@ -708,8 +702,8 @@ describe('screenshot service', () => {
             expect(stopActivitySampling).toHaveBeenCalled();
         });
 
-        it('gives a capture held for blur the activity of the interval it was captured in', async () => {
-            getSession.mockReturnValue(trackingSession());
+        it('keeps the interval activity when a blur failure redoes the capture', async () => {
+            getTracking.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 1,
@@ -724,16 +718,11 @@ describe('screenshot service', () => {
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
 
-            expect(screenshot.getQueue()).toHaveLength(0);
-
-            webContentsExecuteJavaScript.mockResolvedValue(Buffer.from([9]).toString('base64'));
-            captureAllDisplays.mockResolvedValue([]);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
-
             const queue = screenshot.getQueue();
 
             expect(queue).toHaveLength(1);
             expect(queue[0].activityPercent).toBe(64);
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
         });
 
         it('reads a queue entry written before this feature as not measured', async () => {
@@ -766,7 +755,7 @@ describe('screenshot service', () => {
         });
 
         it('persists nothing about the member beyond the fields the queue declares', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
             takeIntervalActivity.mockReturnValue(30);
 

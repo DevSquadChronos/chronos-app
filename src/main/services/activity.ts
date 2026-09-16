@@ -1,21 +1,21 @@
 import { powerMonitor } from 'electron';
 
-const SAMPLE_INTERVAL_MS = 60_000;
-const ACTIVE_THRESHOLD_SECONDS = 60;
+const SAMPLE_INTERVAL_MS = 10_000;
+const ACTIVE_THRESHOLD_SECONDS = SAMPLE_INTERVAL_MS / 1000;
 
-let activeMinutes = 0;
-let sampledMinutes = 0;
+let activeSamples = 0;
+let sampledSamples = 0;
 let lastSampleMono: number | null = null;
 let sampleTimer: ReturnType<typeof setInterval> | null = null;
 let readFailureReported = false;
 
 function clearCounters(): void {
-    activeMinutes = 0;
-    sampledMinutes = 0;
+    activeSamples = 0;
+    sampledSamples = 0;
     lastSampleMono = null;
 }
 
-function elapsedMinutes(now: number): number {
+function elapsedSamples(now: number): number {
     if (lastSampleMono === null) return 1;
 
     return Math.max(1, Math.round((now - lastSampleMono) / SAMPLE_INTERVAL_MS));
@@ -24,7 +24,7 @@ function elapsedMinutes(now: number): number {
 function sample(): void {
     const now = performance.now();
 
-    sampledMinutes += elapsedMinutes(now);
+    sampledSamples += elapsedSamples(now);
     lastSampleMono = now;
 
     let idleSeconds: number;
@@ -42,7 +42,7 @@ function sample(): void {
 
     readFailureReported = false;
 
-    if (idleSeconds < ACTIVE_THRESHOLD_SECONDS) activeMinutes += 1;
+    if (idleSeconds < ACTIVE_THRESHOLD_SECONDS) activeSamples += 1;
 }
 
 export function startActivitySampling(): void {
@@ -63,12 +63,12 @@ export function stopActivitySampling(): void {
 }
 
 export function takeIntervalActivity(): number | null {
-    if (sampledMinutes === 0) return null;
+    if (sampledSamples === 0) return null;
 
-    const percent = Math.round((activeMinutes / sampledMinutes) * 100);
+    const percent = Math.round((activeSamples / sampledSamples) * 100);
 
-    activeMinutes = 0;
-    sampledMinutes = 0;
+    activeSamples = 0;
+    sampledSamples = 0;
     lastSampleMono = performance.now();
 
     return percent;
