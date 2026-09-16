@@ -6,6 +6,7 @@ import { applyTrackingSwitch, applyTrackingTransition } from './ipc/tracking';
 import { setTrayTrackingStateListener } from './ipc/tracking-events';
 import { withSession } from './ipc/with-session';
 import { listOrganizationTasks } from './services/workspace';
+import { formatElapsedCompact } from '../helpers/duration';
 import type { TrackingSnapshot } from '../contracts/tracking';
 import type { WorkspaceTask } from '../contracts/organizations';
 
@@ -39,18 +40,6 @@ let boundGetWindow: (() => BrowserWindow | null) | null = null;
 
 function getWindow(): BrowserWindow | null {
     return boundGetWindow ? boundGetWindow() : null;
-}
-
-function formatElapsed(ms: number): string {
-    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    const pad = (value: number): string => value.toString().padStart(2, '0');
-
-    return hours > 0
-        ? `${hours}:${pad(minutes)}:${pad(seconds)}`
-        : `${pad(minutes)}:${pad(seconds)}`;
 }
 
 function sessionElapsedMs(snapshot: TrackingSnapshot): number {
@@ -111,7 +100,7 @@ function buildTitle(snapshot: TrackingSnapshot | null): string {
     if (!snapshot) return '';
 
     const taskTitle = truncateTaskTitle(snapshot.task.title, MAX_TITLE_BAR_TASK_TITLE_LENGTH);
-    const elapsed = formatElapsed(totalElapsedMs(snapshot));
+    const elapsed = formatElapsedCompact(totalElapsedMs(snapshot));
 
     return snapshot.status === 'paused'
         ? `${taskTitle} · ${elapsed} (paused)`
