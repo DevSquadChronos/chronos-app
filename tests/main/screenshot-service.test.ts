@@ -10,7 +10,7 @@ const DEFAULT_INTERVAL_MS = 60_000;
 const FALLBACK_INTERVAL_MS = 10 * 60_000;
 
 const captureAllDisplays = vi.fn();
-const getSession = vi.fn();
+const getTracking = vi.fn();
 const readSession = vi.fn();
 const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
@@ -29,7 +29,7 @@ const fakeWindow = {
 };
 
 vi.mock('../../src/main/services/tracking', () => ({
-    getSession: (...args: unknown[]) => getSession(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 vi.mock('../../src/main/services/storage', () => ({
@@ -45,7 +45,7 @@ vi.mock('../../src/main/services/screenshot/api', () => ({
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
 }));
 
-vi.mock('../../src/main/ipc/session-events', () => ({
+vi.mock('../../src/main/ipc/tracking-events', () => ({
     emitScreenshotCaptureWarning: (...args: unknown[]) => emitScreenshotCaptureWarning(...args)
 }));
 
@@ -116,7 +116,7 @@ describe('screenshot service', () => {
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
 
         captureAllDisplays.mockReset();
-        getSession.mockReset();
+        getTracking.mockReset();
         readSession.mockReset();
         fetchMonitoringSettings.mockReset();
         uploadQueuedScreenshot.mockReset();
@@ -124,7 +124,7 @@ describe('screenshot service', () => {
         emitScreenshotCaptureWarning.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
-        getSession.mockReturnValue(null);
+        getTracking.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         fetchMonitoringSettings.mockResolvedValue({
             screenshotCapture: true,
@@ -157,7 +157,7 @@ describe('screenshot service', () => {
         });
 
         it('captures nothing while the session is paused', async () => {
-            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
 
             const screenshot = await loadService();
 
@@ -169,7 +169,7 @@ describe('screenshot service', () => {
         });
 
         it('captures nothing when the org has disabled screenshot capture', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             fetchMonitoringSettings.mockResolvedValue({
                 screenshotCapture: false,
                 screenshotIntervalMinutes: 1
@@ -186,7 +186,7 @@ describe('screenshot service', () => {
 
         it('captures one screenshot per connected display, tagged with task/member/timestamp/display index', async () => {
             captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
 
             const screenshot = await loadService();
@@ -211,7 +211,7 @@ describe('screenshot service', () => {
         });
 
         it('stops capturing immediately once the timer is stopped (pause)', async () => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
 
             const screenshot = await loadService();
@@ -278,7 +278,7 @@ describe('screenshot service', () => {
 
     describe('upload with retry (US3)', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession({ status: 'paused' }));
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
         });
 
         function seedQueuedFile(): void {
@@ -364,7 +364,7 @@ describe('screenshot service', () => {
 
     describe('blur', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
         });
 
@@ -474,7 +474,7 @@ describe('screenshot service', () => {
 
     describe('capture warning', () => {
         beforeEach(() => {
-            getSession.mockReturnValue(trackingSession());
+            getTracking.mockReturnValue(trackingSession());
         });
 
         it('never lets a capture failure stop the recurring timer (US1 regression)', async () => {

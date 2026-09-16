@@ -1,27 +1,54 @@
-import { cn } from '@/lib/utils';
+import { memo } from 'react';
+import { cn, formatDurationShort, formatElapsed } from '@/lib/utils';
 import { LOAD_STATUS } from '@/lib/status';
 
-function TaskItem({ task, selected, projectLabel, onSelect }) {
+const TaskItem = memo(function TaskItem({
+    task,
+    selected,
+    tracked,
+    dailyMs,
+    projectLabel,
+    onSelect
+}) {
+    const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
+
     return (
         <button
             type="button"
             aria-pressed={selected}
+            data-tracked={tracked ? 'true' : undefined}
             onClick={() => onSelect(task.id)}
             className={cn(
                 'flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent',
-                selected && 'bg-accent'
+                selected && 'bg-accent',
+                tracked && 'text-primary'
             )}
         >
             <span className="truncate">{task.title}</span>
 
-            {projectLabel && (
-                <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                    {projectLabel}
-                </span>
-            )}
+            <span className="flex shrink-0 items-center gap-2">
+                {projectLabel && (
+                    <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                        {projectLabel}
+                    </span>
+                )}
+
+                {daily && (
+                    <span
+                        className={cn(
+                            'text-xs font-normal tabular-nums',
+                            tracked
+                                ? 'rounded-md bg-primary px-2 py-0.5 font-medium text-primary-foreground'
+                                : 'text-muted-foreground'
+                        )}
+                    >
+                        {daily}
+                    </span>
+                )}
+            </span>
         </button>
     );
-}
+});
 
 export default function TaskListPanel({
     status,
@@ -29,6 +56,8 @@ export default function TaskListPanel({
     tasks = [],
     searchTerm = '',
     listedProjectIds = null,
+    dailyMs = {},
+    trackedTaskId = null,
     selectedTaskId = null,
     onSelectTask
 }) {
@@ -74,6 +103,8 @@ export default function TaskListPanel({
                             key={task.id}
                             task={task}
                             selected={task.id === selectedTaskId}
+                            tracked={task.id === trackedTaskId}
+                            dailyMs={dailyMs[task.id] ?? 0}
                             projectLabel={projectLabelFor(task)}
                             onSelect={onSelectTask}
                         />
