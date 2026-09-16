@@ -6,6 +6,13 @@ const appEvents: Record<string, (...args: unknown[]) => unknown> = {};
 const pauseTracking = vi.fn();
 const checkpointNow = vi.fn();
 const syncOnQuit = vi.fn();
+const initTray = vi.fn();
+const destroyTray = vi.fn();
+
+vi.mock('../../src/main/native/tray', () => ({
+    initTray: (...args: unknown[]) => initTray(...args),
+    destroyTray: (...args: unknown[]) => destroyTray(...args)
+}));
 
 vi.mock('../../src/main/services/tracking', async () => {
     const actual = await vi.importActual<typeof import('../../src/main/services/tracking')>(
@@ -82,6 +89,30 @@ describe('main', () => {
         pauseTracking.mockReset();
         checkpointNow.mockReset();
         syncOnQuit.mockReset();
+        initTray.mockReset();
+        destroyTray.mockReset();
+    });
+
+    it('initializes the menu bar Tray once the app is ready', async () => {
+        await import('../../src/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(initTray).toHaveBeenCalledTimes(1);
+        expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+    });
+
+    it('destroys the Tray before pausing and syncing the session on quit', async () => {
+        await import('../../src/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(destroyTray).toHaveBeenCalledTimes(1);
+        expect(destroyTray.mock.invocationCallOrder[0]).toBeLessThan(
+            pauseTracking.mock.invocationCallOrder[0]
+        );
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {

@@ -6,6 +6,7 @@ const revokeSession = vi.fn();
 const abandonTracking = vi.fn();
 const stopIdleWatch = vi.fn();
 const stopCaptureTimer = vi.fn();
+const trayListener = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -48,13 +49,24 @@ vi.mock('../../src/main/services/api', () => ({
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
-async function register() {
+function createWindow() {
+    return {
+        isDestroyed: () => false,
+        webContents: { send: vi.fn() }
+    };
+}
+
+async function register(win: ReturnType<typeof createWindow>) {
+    const { setTrayTrackingStateListener } = await import('../../src/main/ipc/tracking-events');
+    setTrayTrackingStateListener(trayListener);
+
     const { registerAuthHandlers } = await import('../../src/main/ipc/auth');
     const handlers: Record<string, Handler> = {};
 
-    registerAuthHandlers({
-        handle: (channel: string, handler: Handler) => (handlers[channel] = handler)
-    } as never);
+    registerAuthHandlers(
+        { handle: (channel: string, handler: Handler) => (handlers[channel] = handler) } as never,
+        () => win as never
+    );
 
     return handlers;
 }
@@ -68,13 +80,14 @@ describe('auth IPC', () => {
         abandonTracking.mockReset();
         stopIdleWatch.mockReset();
         stopCaptureTimer.mockReset();
+        trayListener.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
     });
 
     describe('auth:sign-out', () => {
         it('takes the idle watch and the capture timer down with the session', async () => {
-            const handlers = await register();
+            const handlers = await register(createWindow());
 
             await handlers['auth:sign-out']({}, {});
 
@@ -84,13 +97,24 @@ describe('auth IPC', () => {
             expect(clearSession).toHaveBeenCalledTimes(1);
         });
 
+        it('tells the menu bar that tracking ended', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(trayListener).toHaveBeenCalledWith(null);
+            expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        });
+
         it('stops watching even when nobody was signed in', async () => {
             readSession.mockReturnValue(null);
 
-            const handlers = await register();
+            const handlers = await register(createWindow());
 
             await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
             expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(trayListener).toHaveBeenCalledWith(null);
             expect(revokeSession).not.toHaveBeenCalled();
         });
     });

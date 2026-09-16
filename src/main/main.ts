@@ -16,6 +16,7 @@ import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
 import { setIdleTransitions, setIdleWindowProvider } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { destroyTray, initTray } from './native/tray';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -75,6 +76,18 @@ function createWindow(): BrowserWindow {
     return win;
 }
 
+function showMainWindow(): void {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        mainWindow = createWindow();
+        return;
+    }
+
+    if (mainWindow.isMinimized()) mainWindow.restore();
+
+    mainWindow.show();
+    mainWindow.focus();
+}
+
 app.whenReady().then(() => {
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
@@ -82,7 +95,7 @@ app.whenReady().then(() => {
         platform: process.platform
     }));
 
-    registerAuthHandlers(ipcMain);
+    registerAuthHandlers(ipcMain, () => mainWindow);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
@@ -101,6 +114,7 @@ app.whenReady().then(() => {
     }
 
     mainWindow = createWindow();
+    initTray(() => mainWindow, showMainWindow);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
@@ -110,6 +124,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    destroyTray();
     pauseTracking();
     checkpointNow();
     syncOnQuit();

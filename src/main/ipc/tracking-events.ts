@@ -3,12 +3,23 @@ import type { TrackingSnapshot } from '../../contracts/tracking';
 import type { ScreenshotWarning } from '../../contracts/screenshots';
 import type { IdlePrompt } from '../../contracts/idle';
 
+type TrackingStateListener = (snapshot: TrackingSnapshot | null) => void;
+
+let trayListener: TrackingStateListener | null = null;
+
+export function setTrayTrackingStateListener(listener: TrackingStateListener | null): void {
+    trayListener = listener;
+}
+
 export function emitTrackingStateChanged(
     win: BrowserWindow | null,
     snapshot: TrackingSnapshot | null
 ): void {
-    if (!win || win.isDestroyed()) return;
-    win.webContents.send('tracking:on-state-changed', snapshot);
+    if (win && !win.isDestroyed()) {
+        win.webContents.send('tracking:on-state-changed', snapshot);
+    }
+
+    trayListener?.(snapshot);
 }
 
 export function emitScreenshotCaptureWarning(

@@ -13,6 +13,7 @@ import { stopCaptureTimer } from '../services/screenshot';
 import { stopIdleWatch } from '../services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
 import { emitSessionInvalidated } from './auth-events';
+import { emitTrackingStateChanged } from './tracking-events';
 import { apiBaseUrl } from '../services/api';
 import {
     AUTH_ERROR_CODE,
@@ -35,7 +36,7 @@ function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
-export function registerAuthHandlers(ipc: IpcMain): void {
+export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
         'auth:sign-in-with-password',
         async (_event, payload: unknown): Promise<SignInResult> => {
@@ -98,6 +99,7 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         stopCaptureTimer();
         stopIdleWatch();
         clearSession();
+        emitTrackingStateChanged(getWindow(), null);
 
         if (existing) {
             void revokeSession(existing.token);
