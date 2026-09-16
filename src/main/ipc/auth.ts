@@ -8,9 +8,12 @@ import {
     validateSession
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
-import { abandonTracking } from '../services/tracking';
+import { abandonTracking, restoreTracking } from '../services/tracking';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
+import { resumeAccountSync as resumeControlQueue } from '../services/sync/control-queue';
+import { resumeAccountSync as resumeMediaQueue } from '../services/sync/media-queue';
 import { emitSessionInvalidated } from './auth-events';
+import { syncRestoredTracking } from './tracking';
 import { apiBaseUrl } from '../services/api';
 import {
     AUTH_ERROR_CODE,
@@ -33,7 +36,14 @@ function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
-export function registerAuthHandlers(ipc: IpcMain): void {
+function resumeSyncAfterSignIn(memberId: string, getWindow: () => BrowserWindow | null): void {
+    resumeControlQueue();
+    resumeMediaQueue();
+    restoreTracking(memberId);
+    syncRestoredTracking(getWindow);
+}
+
+export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
         'auth:sign-in-with-password',
         async (_event, payload: unknown): Promise<SignInResult> => {
@@ -52,6 +62,8 @@ export function registerAuthHandlers(ipc: IpcMain): void {
             if (!writeSession(result.value)) {
                 return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
             }
+
+            resumeSyncAfterSignIn(result.value.memberId, getWindow);
 
             return { ok: true, session: toSessionSummary(result.value) };
         }
@@ -82,6 +94,8 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         if (!writeSession(result.value)) {
             return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
         }
+
+        resumeSyncAfterSignIn(result.value.memberId, getWindow);
 
         return { ok: true, session: toSessionSummary(result.value) };
     });
