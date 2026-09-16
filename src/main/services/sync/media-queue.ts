@@ -1,8 +1,12 @@
+import { SYNC_QUEUE_STATE, type SyncQueueState } from '../../../contracts/sync';
 import { notifySyncStateChanged } from './events';
 
-export type MediaQueueState = 'idle' | 'pending' | 'paused';
-
 let paused = false;
+let hasPending: () => boolean = () => false;
+
+export function setMediaQueuePendingProvider(provider: () => boolean): void {
+    hasPending = provider;
+}
 
 export function isMediaQueuePaused(): boolean {
     return paused;
@@ -18,8 +22,8 @@ export function resumeAccountSync(): void {
     notifySyncStateChanged();
 }
 
-export function getMediaQueueState(hasPending: boolean): MediaQueueState {
-    if (paused) return 'paused';
+export function getMediaQueueState(): SyncQueueState {
+    if (paused) return SYNC_QUEUE_STATE.PAUSED;
 
-    return hasPending ? 'pending' : 'idle';
+    return hasPending() ? SYNC_QUEUE_STATE.PENDING : SYNC_QUEUE_STATE.IDLE;
 }

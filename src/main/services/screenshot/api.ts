@@ -1,10 +1,10 @@
 import type {
     MonitoringSettings,
     QueuedScreenshot,
-    UploadScreenshotErrorKind,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
-import { HTTP_STATUS } from '../../constants/http-status';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
+import { classifyHttpFailure } from '../../constants/http-status';
 import { api } from '../api';
 
 const DEFAULT_IDLE_REMINDER_MINUTES = 5;
@@ -35,14 +35,6 @@ function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettin
 
 function toBackendTimestamp(capturedAtIso: string): string {
     return capturedAtIso.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
-}
-
-function classifyUploadError(status: number): UploadScreenshotErrorKind {
-    if (status === HTTP_STATUS.UNAUTHORIZED || status === HTTP_STATUS.FORBIDDEN) return 'account';
-    if (status === HTTP_STATUS.NOT_FOUND || status === HTTP_STATUS.UNPROCESSABLE_ENTITY)
-        return 'rejected';
-
-    return 'retryable';
 }
 
 export async function fetchMonitoringSettings(
@@ -90,11 +82,11 @@ export async function uploadQueuedScreenshot(
     );
 
     if (result.kind === 'network-error') {
-        return { ok: false, errorKind: 'retryable' };
+        return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };
     }
 
     if (result.kind === 'http-error') {
-        return { ok: false, errorKind: classifyUploadError(result.status) };
+        return { ok: false, errorKind: classifyHttpFailure(result.status) };
     }
 
     if (result.data === undefined) {

@@ -7,7 +7,7 @@ vi.mock('../../src/main/services/sync/control-queue', () => ({
     getControlQueueState: (...args: unknown[]) => getControlQueueState(...args)
 }));
 
-vi.mock('../../src/main/services/screenshot', () => ({
+vi.mock('../../src/main/services/sync/media-queue', () => ({
     getMediaQueueState: (...args: unknown[]) => getMediaQueueState(...args)
 }));
 

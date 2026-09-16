@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron';
+import { SYNC_QUEUE_STATE, type SyncQueueState } from '../../../contracts/sync';
 import { TRACKING_SYNC_STATE, type TrackingSyncState } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { notifySyncStateChanged } from './events';
@@ -37,10 +38,10 @@ export function clearPending(clientSessionId: string): void {
     notifySyncStateChanged();
 }
 
-export function getControlQueueState(): 'idle' | 'pending' | 'paused' {
-    if (paused) return 'paused';
+export function getControlQueueState(): SyncQueueState {
+    if (paused) return SYNC_QUEUE_STATE.PAUSED;
 
-    return pending.size === 0 ? 'idle' : 'pending';
+    return pending.size === 0 ? SYNC_QUEUE_STATE.IDLE : SYNC_QUEUE_STATE.PENDING;
 }
 
 export function pauseAccountSync(): void {

@@ -1,6 +1,6 @@
 import { SYNC_QUEUE_STATE, type SyncQueueState, type SyncStatus } from '../../../contracts/sync';
 import { getControlQueueState } from './control-queue';
-import { getMediaQueueState } from '../screenshot';
+import { getMediaQueueState } from './media-queue';
 
 function isOffline(state: SyncQueueState): boolean {
     return state === SYNC_QUEUE_STATE.PENDING;

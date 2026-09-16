@@ -1,30 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import useBridgeState from '@/hooks/use-bridge-state';
 
 export default function useIdlePrompt() {
-    const [prompt, setPrompt] = useState(null);
     const [deciding, setDeciding] = useState(false);
 
-    useEffect(() => {
-        let cancelled = false;
-
-        window.api?.idle.getPrompt().then((result) => {
-            if (cancelled || !result?.ok) return;
-            setPrompt(result.prompt);
-        });
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = window.api?.idle.onPromptChanged((value) => {
-            setPrompt(value);
-            setDeciding(false);
-        });
-
-        return () => unsubscribe?.();
-    }, []);
+    const prompt = useBridgeState({
+        read: () => window.api?.idle?.getPrompt().then((result) => result?.prompt ?? undefined),
+        subscribe: (callback) => window.api?.idle?.onPromptChanged(callback),
+        onPush: () => setDeciding(false)
+    });
 
     const answer = useCallback(async (command, episodeId) => {
         setDeciding(true);
@@ -40,11 +24,11 @@ export default function useIdlePrompt() {
         prompt,
         deciding,
         keep: useCallback(
-            (episodeId) => answer((id) => window.api?.idle.keep(id), episodeId),
+            (episodeId) => answer((id) => window.api?.idle?.keep(id), episodeId),
             [answer]
         ),
         discard: useCallback(
-            (episodeId) => answer((id) => window.api?.idle.discard(id), episodeId),
+            (episodeId) => answer((id) => window.api?.idle?.discard(id), episodeId),
             [answer]
         )
     };

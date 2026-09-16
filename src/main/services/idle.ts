@@ -8,7 +8,7 @@ import {
     type IdleResult
 } from '../../contracts/idle';
 import type { Instant } from '../types/models';
-import { emitIdlePrompt } from '../ipc/tracking-events';
+import { emitIdlePrompt } from '../ipc/idle-events';
 import { getTracking, instantNow } from './tracking';
 
 const IDLE_POLL_MS = 5_000;

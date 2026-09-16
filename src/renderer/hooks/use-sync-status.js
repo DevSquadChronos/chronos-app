@@ -1,26 +1,8 @@
-import { useEffect, useState } from 'react';
+import useBridgeState from '@/hooks/use-bridge-state';
 
 export default function useSyncStatus() {
-    const [status, setStatus] = useState(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        window.api?.sync?.getStatus()?.then((value) => {
-            if (cancelled) return;
-            setStatus(value);
-        });
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = window.api?.sync?.onStateChanged((value) => setStatus(value));
-
-        return () => unsubscribe?.();
-    }, []);
-
-    return status;
+    return useBridgeState({
+        read: () => window.api?.sync?.getStatus(),
+        subscribe: (callback) => window.api?.sync?.onStateChanged(callback)
+    });
 }

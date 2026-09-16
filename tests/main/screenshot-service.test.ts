@@ -70,6 +70,10 @@ async function loadService() {
     return service;
 }
 
+async function loadMediaQueue() {
+    return import('../../src/main/services/sync/media-queue');
+}
+
 function fakeCapture(displayIndex: number, byte: number) {
     return { displayIndex, png: Buffer.from([byte]) };
 }
@@ -436,7 +440,7 @@ describe('screenshot service', () => {
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 0 })
             ]);
-            expect(screenshot.getMediaQueueState()).toBe('paused');
+            expect((await loadMediaQueue()).getMediaQueueState()).toBe('paused');
         });
 
         it('retries independently of the capture timer, even while tracking is paused (DTT-103 regression)', async () => {

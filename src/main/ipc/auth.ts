@@ -10,8 +10,7 @@ import {
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { abandonTracking, restoreTracking } from '../services/tracking';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
-import { resumeAccountSync as resumeControlQueue } from '../services/sync/control-queue';
-import { resumeAccountSync as resumeMediaQueue } from '../services/sync/media-queue';
+import { resumeAllSync } from '../services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { syncRestoredTracking } from './tracking';
 import { apiBaseUrl } from '../services/api';
@@ -37,8 +36,7 @@ function unknownError(): AuthError {
 }
 
 function resumeSyncAfterSignIn(memberId: string, getWindow: () => BrowserWindow | null): void {
-    resumeControlQueue();
-    resumeMediaQueue();
+    resumeAllSync();
     restoreTracking(memberId);
     syncRestoredTracking(getWindow);
 }

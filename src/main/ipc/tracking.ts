@@ -16,12 +16,8 @@ import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
 import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
 import { startIdleWatch, stopIdleWatch } from '../services/idle';
-import {
-    clearPending,
-    markPending,
-    pauseAccountSync as pauseControlQueue
-} from '../services/sync/control-queue';
-import { pauseAccountSync as pauseMediaQueue } from '../services/sync/media-queue';
+import { clearPending, markPending } from '../services/sync/control-queue';
+import { pauseAllSync } from '../services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '../types/global';
@@ -83,8 +79,7 @@ async function syncTracking(
 
     if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
         clearPending(tracking.clientSessionId);
-        pauseControlQueue();
-        pauseMediaQueue();
+        pauseAllSync();
         clearSession();
         abandonTracking();
         emitTrackingStateChanged(getWindow(), null);

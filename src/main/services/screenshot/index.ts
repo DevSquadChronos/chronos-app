@@ -7,6 +7,7 @@ import type {
     QueuedScreenshot,
     ScreenshotWarning
 } from '../../../contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getTracking } from '../tracking';
@@ -14,12 +15,8 @@ import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
 import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { setIdleThresholdMinutes } from '../idle';
-import { pauseAccountSync as pauseControlQueue } from '../sync/control-queue';
-import {
-    getMediaQueueState as computeMediaQueueState,
-    isMediaQueuePaused,
-    pauseAccountSync as pauseMediaQueue
-} from '../sync/media-queue';
+import { pauseAllSync } from '../sync/account';
+import { isMediaQueuePaused, setMediaQueuePendingProvider } from '../sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -205,6 +202,8 @@ export function getQueue(): readonly QueuedScreenshot[] {
     return queue;
 }
 
+setMediaQueuePendingProvider(() => getQueue().length > 0);
+
 function removeQueueEntry(id: string): void {
     const entry = queue.find((item) => item.id === id);
 
@@ -354,14 +353,13 @@ export async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
-        if (result.errorKind === 'account') {
+        if (result.errorKind === SYNC_FAILURE_KIND.ACCOUNT) {
             console.error('[screenshot] account-level error, pausing sync', entry.id);
-            pauseMediaQueue();
-            pauseControlQueue();
+            pauseAllSync();
             break;
         }
 
-        if (result.errorKind === 'rejected') {
+        if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[screenshot] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
             continue;
@@ -377,11 +375,6 @@ export async function retryQueuedUploads(): Promise<void> {
 
         writeQueueIndex();
     }
-}
-
-export function getMediaQueueState() {
-    ensureQueueLoaded();
-    return computeMediaQueueState(queue.length > 0);
 }
 
 async function captureTick(): Promise<void> {

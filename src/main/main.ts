@@ -6,7 +6,7 @@ import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
-import { emitSyncStatusChanged } from './ipc/tracking-events';
+import { emitSyncStatusChanged } from './ipc/sync-events';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';

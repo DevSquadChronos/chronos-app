@@ -7,15 +7,9 @@ import {
     type TrackingErrorCode,
     type TrackingStatus
 } from '../../../contracts/tracking';
-import { HTTP_STATUS } from '../../constants/http-status';
+import { SYNC_FAILURE_KIND, type SyncFailureKind } from '../../../contracts/sync';
+import { classifyHttpFailure } from '../../constants/http-status';
 import { api, organizationPath, toOutcome } from '../api';
-
-const ACCOUNT_LEVEL_STATUSES: readonly number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN];
-
-const REJECTING_STATUSES: readonly number[] = [
-    HTTP_STATUS.NOT_FOUND,
-    HTTP_STATUS.UNPROCESSABLE_ENTITY
-];
 
 const sessionResponseSchema = z.object({
     session: z.object({
@@ -29,11 +23,14 @@ function timeEntryIdOf(data: unknown): number | null {
     return parsed.success ? parsed.data.session.time_entry_id : null;
 }
 
-function errorCode(status: number): TrackingErrorCode {
-    if (ACCOUNT_LEVEL_STATUSES.includes(status)) return TRACKING_ERROR_CODE.SESSION_EXPIRED;
-    if (REJECTING_STATUSES.includes(status)) return TRACKING_ERROR_CODE.SESSION_REJECTED;
+const ERROR_CODE_BY_FAILURE: Record<SyncFailureKind, TrackingErrorCode> = {
+    [SYNC_FAILURE_KIND.ACCOUNT]: TRACKING_ERROR_CODE.SESSION_EXPIRED,
+    [SYNC_FAILURE_KIND.REJECTED]: TRACKING_ERROR_CODE.SESSION_REJECTED,
+    [SYNC_FAILURE_KIND.RETRYABLE]: TRACKING_ERROR_CODE.UNKNOWN_ERROR
+};
 
-    return TRACKING_ERROR_CODE.UNKNOWN_ERROR;
+function errorCode(status: number): TrackingErrorCode {
+    return ERROR_CODE_BY_FAILURE[classifyHttpFailure(status)];
 }
 
 interface UpsertPayload {

@@ -90,18 +90,13 @@ export default function TopBar({
     return (
         <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
             <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                    <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-                </div>
+                <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
                 <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
                 {message && <p className="truncate text-sm text-destructive">{message}</p>}
                 {syncStatus?.offline && (
-                    <div
-                        className="mt-2 flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
-                        role="status"
-                    >
-                        <span>Offline — buffering</span>
-                    </div>
+                    <p className="mt-2 text-xs font-medium text-muted-foreground" role="status">
+                        Offline — buffering
+                    </p>
                 )}
             </div>
 

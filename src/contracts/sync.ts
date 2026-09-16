@@ -11,3 +11,11 @@ export interface SyncStatus {
     mediaQueue: SyncQueueState;
     offline: boolean;
 }
+
+export const SYNC_FAILURE_KIND = {
+    ACCOUNT: 'account',
+    REJECTED: 'rejected',
+    RETRYABLE: 'retryable'
+} as const;
+
+export type SyncFailureKind = (typeof SYNC_FAILURE_KIND)[keyof typeof SYNC_FAILURE_KIND];

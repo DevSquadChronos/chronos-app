@@ -8,6 +8,14 @@ import type { ScreenRecordingStatus } from '../contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
 import type { SyncStatus } from '../contracts/sync';
 
+function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
+    const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
+
+    ipcRenderer.on(channel, handler);
+
+    return () => ipcRenderer.removeListener(channel, handler);
+}
+
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
         ipcRenderer.invoke('app:info'),
@@ -26,12 +34,7 @@ contextBridge.exposeInMainWorld('api', {
 
         onSessionInvalidated: (
             callback: (payload: SessionInvalidatedPayload) => void
-        ): (() => void) => {
-            const handler = (_event: IpcRendererEvent, payload: SessionInvalidatedPayload) =>
-                callback(payload);
-            ipcRenderer.on('auth:on-session-invalidated', handler);
-            return () => ipcRenderer.removeListener('auth:on-session-invalidated', handler);
-        }
+        ): (() => void) => subscribe('auth:on-session-invalidated', callback)
     },
 
     organizations: {
@@ -56,12 +59,8 @@ contextBridge.exposeInMainWorld('api', {
         switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
             ipcRenderer.invoke('tracking:switch', input),
 
-        onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) => {
-            const handler = (_event: IpcRendererEvent, snapshot: TrackingSnapshot | null) =>
-                callback(snapshot);
-            ipcRenderer.on('tracking:on-state-changed', handler);
-            return () => ipcRenderer.removeListener('tracking:on-state-changed', handler);
-        }
+        onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) =>
+            subscribe('tracking:on-state-changed', callback)
     },
 
     idle: {
@@ -73,21 +72,13 @@ contextBridge.exposeInMainWorld('api', {
         discard: (episodeId: string): Promise<IdleResult> =>
             ipcRenderer.invoke('idle:discard', { episodeId }),
 
-        onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) => {
-            const handler = (_event: IpcRendererEvent, prompt: IdlePrompt | null) =>
-                callback(prompt);
-            ipcRenderer.on('idle:on-prompt-changed', handler);
-            return () => ipcRenderer.removeListener('idle:on-prompt-changed', handler);
-        }
+        onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
+            subscribe('idle:on-prompt-changed', callback)
     },
 
     screenshot: {
-        onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void): (() => void) => {
-            const handler = (_event: IpcRendererEvent, warning: ScreenshotWarning | null) =>
-                callback(warning);
-            ipcRenderer.on('screenshot:on-capture-warning', handler);
-            return () => ipcRenderer.removeListener('screenshot:on-capture-warning', handler);
-        }
+        onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void): (() => void) =>
+            subscribe('screenshot:on-capture-warning', callback)
     },
 
     permissions: {
@@ -101,10 +92,7 @@ contextBridge.exposeInMainWorld('api', {
     sync: {
         getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
 
-        onStateChanged: (callback: (status: SyncStatus) => void): (() => void) => {
-            const handler = (_event: IpcRendererEvent, status: SyncStatus) => callback(status);
-            ipcRenderer.on('sync:on-state-changed', handler);
-            return () => ipcRenderer.removeListener('sync:on-state-changed', handler);
-        }
+        onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
+            subscribe('sync:on-state-changed', callback)
     }
 });
