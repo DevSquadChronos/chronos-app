@@ -272,4 +272,57 @@ describe('preload', () => {
 
         expect(ipcRenderer.removeListener).toHaveBeenCalledWith('idle:on-prompt-changed', handler);
     });
+
+    it('exposes the sync answers as named methods only (DTT-103)', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const sync = (exposed.api as { sync: Record<string, unknown> }).sync;
+
+        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged']);
+        expect(sync.invoke).toBeUndefined();
+        expect(sync.send).toBeUndefined();
+        expect(sync.on).toBeUndefined();
+    });
+
+    it('wires sync.getStatus to the sync:get-status channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const sync = (exposed.api as { sync: { getStatus: () => Promise<unknown> } }).sync;
+        await sync.getStatus();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('sync:get-status');
+    });
+
+    it('strips the IPC event from pushed sync status and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const sync = (
+            exposed.api as {
+                sync: { onStateChanged: (cb: (status: unknown) => void) => () => void };
+            }
+        ).sync;
+
+        const unsubscribe = sync.onStateChanged((status) => received.push(status));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, status: unknown) => void
+        ];
+
+        expect(channel).toBe('sync:on-state-changed');
+
+        handler(
+            { sender: 'ipc-event' },
+            { controlQueue: 'idle', mediaQueue: 'idle', offline: false }
+        );
+
+        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('sync:on-state-changed', handler);
+    });
 });

@@ -123,4 +123,40 @@ describe('TopBar', () => {
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
     });
+
+    it('shows the offline indicator when either sync queue is buffering (DTT-103)', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{ controlQueue: 'pending', mediaQueue: 'idle', offline: true }}
+            />
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(/offline/i);
+    });
+
+    it('hides the offline indicator once both queues are caught up', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }}
+            />
+        );
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('does not show the offline indicator while merely paused for reauth', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{ controlQueue: 'paused', mediaQueue: 'paused', offline: false }}
+            />
+        );
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
 });

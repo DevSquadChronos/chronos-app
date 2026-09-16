@@ -6,6 +6,7 @@ import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../co
 import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
+import type { SyncStatus } from '../contracts/sync';
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
@@ -95,5 +96,15 @@ contextBridge.exposeInMainWorld('api', {
 
         openScreenRecordingSettings: (): Promise<void> =>
             ipcRenderer.invoke('permissions:open-screen-recording-settings')
+    },
+
+    sync: {
+        getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
+
+        onStateChanged: (callback: (status: SyncStatus) => void): (() => void) => {
+            const handler = (_event: IpcRendererEvent, status: SyncStatus) => callback(status);
+            ipcRenderer.on('sync:on-state-changed', handler);
+            return () => ipcRenderer.removeListener('sync:on-state-changed', handler);
+        }
     }
 });
