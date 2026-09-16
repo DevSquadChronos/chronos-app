@@ -5,14 +5,21 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerIdleHandlers } from './ipc/idle';
+import { registerSyncHandlers } from './ipc/sync';
+import { emitSyncStatusChanged } from './ipc/tracking-events';
+import { onSyncStateChanged } from './services/sync/events';
+import { getSyncStatus } from './services/sync/status';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { DEFAULT_HEARTBEAT_INTERVAL_MS, startHeartbeat } from './services/sync/heartbeat';
 import {
     pauseTrackingAt,
     registerTrackingHandlers,
     resumeTrackingAt,
-    syncOnQuit
+    syncOnQuit,
+    syncRestoredTracking
 } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
-import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
+import { loadQueueIndex, retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { setIdleTransitions, setIdleWindowProvider } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
@@ -20,6 +27,8 @@ import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './serv
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
 const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
+const syncHeartbeatIntervalMs: number =
+    Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || DEFAULT_HEARTBEAT_INTERVAL_MS;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -82,22 +91,29 @@ app.whenReady().then(() => {
         platform: process.platform
     }));
 
-    registerAuthHandlers(ipcMain);
+    registerAuthHandlers(ipcMain, () => mainWindow);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
+    registerSyncHandlers(ipcMain);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleTransitions({ pauseAt: pauseTrackingAt, resumeAt: resumeTrackingAt });
+    startHeartbeat(async () => {
+        await Promise.all([retryControlQueuePending(), retryQueuedUploads()]);
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+    }, syncHeartbeatIntervalMs);
+    onSyncStateChanged(() => emitSyncStatusChanged(mainWindow, getSyncStatus()));
 
     const storedSession = readSession();
 
     if (storedSession) {
         restoreTracking(storedSession.memberId);
+        syncRestoredTracking(() => mainWindow);
     }
 
     mainWindow = createWindow();
