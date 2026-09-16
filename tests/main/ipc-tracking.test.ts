@@ -690,4 +690,35 @@ describe('tracking IPC', () => {
         expect(clearSession).not.toHaveBeenCalled();
         expect(abandonTracking).not.toHaveBeenCalled();
     });
+
+    it('marks the session pending on failure, and a later retry (heartbeat) succeeds with no further action (DTT-103)', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        setSyncState.mockImplementation((_id: unknown, syncState: unknown) =>
+            trackingSession({ syncState })
+        );
+        upsertTrackingSession
+            .mockResolvedValueOnce({ ok: false, error: { code: 'unknown_error' } })
+            .mockResolvedValueOnce({ ok: true, value: 4110 });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        for (let i = 0; i < 5; i += 1) await Promise.resolve();
+        expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+
+        const { getControlQueueState, retryPending } =
+            await import('../../src/main/services/sync/control-queue');
+
+        expect(getControlQueueState()).toBe('pending');
+
+        await retryPending();
+
+        expect(upsertTrackingSession).toHaveBeenCalledTimes(2);
+        expect(getControlQueueState()).toBe('idle');
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            'tracking:on-state-changed',
+            expect.objectContaining({ syncState: 'synced' })
+        );
+    });
 });
