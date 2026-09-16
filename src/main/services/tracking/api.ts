@@ -10,8 +10,9 @@ import {
 import { HTTP_STATUS } from '../../constants/http-status';
 import { api, organizationPath, toOutcome } from '../api';
 
+const ACCOUNT_LEVEL_STATUSES: readonly number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN];
+
 const REJECTING_STATUSES: readonly number[] = [
-    HTTP_STATUS.FORBIDDEN,
     HTTP_STATUS.NOT_FOUND,
     HTTP_STATUS.UNPROCESSABLE_ENTITY
 ];
@@ -29,7 +30,7 @@ function timeEntryIdOf(data: unknown): number | null {
 }
 
 function errorCode(status: number): TrackingErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return TRACKING_ERROR_CODE.SESSION_EXPIRED;
+    if (ACCOUNT_LEVEL_STATUSES.includes(status)) return TRACKING_ERROR_CODE.SESSION_EXPIRED;
     if (REJECTING_STATUSES.includes(status)) return TRACKING_ERROR_CODE.SESSION_REJECTED;
 
     return TRACKING_ERROR_CODE.UNKNOWN_ERROR;
