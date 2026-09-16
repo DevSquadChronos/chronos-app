@@ -1,0 +1,54 @@
+import type { TrackingSnapshot } from '../../contracts/tracking';
+import type { WorkspaceTask } from '../../contracts/organizations';
+
+let dailyMs = new Map<number, number>();
+let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
+
+function sessionElapsedMs(snapshot: TrackingSnapshot): number {
+    if (snapshot.status === 'running' && snapshot.runningSince !== null) {
+        return snapshot.accumulatedMs + Math.max(0, Date.now() - snapshot.runningSince);
+    }
+
+    return snapshot.accumulatedMs;
+}
+
+export function noteSessionChange(snapshot: TrackingSnapshot | null): void {
+    const currentSessionId = snapshot?.sessionId ?? null;
+
+    if (lastSession && lastSession.sessionId !== currentSessionId) {
+        dailyMs.set(
+            lastSession.taskId,
+            (dailyMs.get(lastSession.taskId) ?? 0) + lastSession.elapsedMs
+        );
+    }
+
+    lastSession = snapshot
+        ? {
+              sessionId: snapshot.sessionId,
+              taskId: snapshot.task.id,
+              elapsedMs: sessionElapsedMs(snapshot)
+          }
+        : null;
+}
+
+export function totalElapsedMs(snapshot: TrackingSnapshot): number {
+    return (dailyMs.get(snapshot.task.id) ?? 0) + sessionElapsedMs(snapshot);
+}
+
+export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
+    for (const task of tasks) {
+        const trackedMs = task.trackedSecondsToday * 1000;
+
+        dailyMs.set(
+            task.id,
+            task.id === snapshot.task.id
+                ? Math.max(0, trackedMs - snapshot.accumulatedMs)
+                : trackedMs
+        );
+    }
+}
+
+export function resetDailyElapsed(): void {
+    dailyMs = new Map();
+    lastSession = null;
+}
