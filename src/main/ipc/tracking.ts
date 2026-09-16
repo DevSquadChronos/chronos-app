@@ -14,6 +14,7 @@ import {
 } from '../services/tracking';
 import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
+import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '../types/global';
@@ -154,7 +155,9 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        return runTransition(() => startTracking(parsed.data, stored.memberId), getWindow);
+        const result = runTransition(() => startTracking(parsed.data, stored.memberId), getWindow);
+        if (result.ok) startCaptureTimer();
+        return result;
     });
 
     ipc.handle('tracking:switch', async (_event, payload: unknown): Promise<TrackingResult> => {
@@ -191,15 +194,21 @@ export function registerTrackingHandlers(
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {
-        return runTransition(pauseTracking, getWindow);
+        const result = runTransition(pauseTracking, getWindow);
+        if (result.ok) stopCaptureTimer();
+        return result;
     });
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
-        return runTransition(resumeTracking, getWindow);
+        const result = runTransition(resumeTracking, getWindow);
+        if (result.ok) startCaptureTimer();
+        return result;
     });
 }
 
 export function syncOnQuit(): void {
+    stopCaptureTimer();
+
     const tracking = getTracking();
     const stored = readSession();
 

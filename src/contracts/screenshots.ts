@@ -1,0 +1,26 @@
+export interface QueuedScreenshot {
+    id: string;
+    clientSessionId: string;
+    organizationSlug: string;
+    taskId: number;
+    memberId: string;
+    capturedAt: string;
+    displayIndex: number;
+    filePath: string;
+    uploadAttempts: number;
+}
+
+export type ScreenshotQueueIndex = QueuedScreenshot[];
+
+export interface MonitoringSettings {
+    screenshotCapture: boolean;
+    screenshotIntervalMinutes: number;
+    blurScreenshots: boolean;
+}
+
+export interface UploadScreenshotResult {
+    ok: boolean;
+    settings?: MonitoringSettings;
+}
+
+export type ScreenshotWarning = Record<string, never>;

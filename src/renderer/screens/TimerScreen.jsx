@@ -4,6 +4,7 @@ import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import ProjectListPanel from '@/screens/ProjectListPanel';
 import TaskListPanel from '@/screens/TaskListPanel';
 import useTracking from '@/hooks/use-tracking';
+import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import {
     filterProjectsByName,
     filterTasksByTitle,
@@ -42,6 +43,7 @@ export default function TimerScreen({ email }) {
         resume,
         switchTask
     } = useTracking();
+    const screenshotWarning = useScreenshotWarning();
 
     useEffect(() => {
         let cancelled = false;
@@ -213,6 +215,7 @@ export default function TimerScreen({ email }) {
                     tracking={tracking}
                     elapsedMs={trackedTotalMs}
                     error={trackingError}
+                    screenshotWarning={screenshotWarning}
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}

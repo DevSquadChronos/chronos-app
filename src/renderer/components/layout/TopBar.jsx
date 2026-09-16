@@ -14,6 +14,8 @@ const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
 };
 
+const SCREENSHOT_WARNING_MESSAGE = 'Screenshots have stopped working. Tracking continues normally.';
+
 const CONTROL_CLASSES =
     'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -64,6 +66,7 @@ export default function TopBar({
     tracking = null,
     elapsedMs = 0,
     error = null,
+    screenshotWarning = null,
     onStart,
     onPause,
     onResume
@@ -79,7 +82,9 @@ export default function TopBar({
           ? 'The server refused this session. It will not be saved.'
           : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
             ? 'Not saved to the server yet.'
-            : null;
+            : screenshotWarning
+              ? SCREENSHOT_WARNING_MESSAGE
+              : null;
 
     return (
         <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
