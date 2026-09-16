@@ -107,7 +107,10 @@ describe('tray display', () => {
         getSnapshot.mockReturnValue(null);
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -121,7 +124,10 @@ describe('tray display', () => {
         getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -140,7 +146,10 @@ describe('tray display', () => {
         );
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -153,7 +162,10 @@ describe('tray display', () => {
         getSnapshot.mockReturnValue(snapshot({ status: 'running', runningSince: Date.now() }));
 
         const { initTray, destroyTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         expect(vi.getTimerCount()).toBeGreaterThan(0);
 
@@ -184,7 +196,10 @@ describe('tray display', () => {
         );
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -205,7 +220,10 @@ describe('tray display', () => {
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         await vi.advanceTimersByTimeAsync(5000);
 
@@ -229,7 +247,10 @@ describe('tray display', () => {
         );
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -251,7 +272,10 @@ describe('tray display', () => {
         );
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
 
@@ -293,7 +317,10 @@ describe('tray display', () => {
         );
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30 (paused)');
     });

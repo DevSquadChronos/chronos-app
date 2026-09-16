@@ -98,7 +98,10 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 
 async function openTrayMenu(): Promise<FakeTray> {
     const { initTray } = await import('../../src/main/native/tray');
-    initTray(() => null);
+    initTray(
+        () => null,
+        () => {}
+    );
 
     const tray = FakeTray.instances[0];
     await tray.listeners.click?.();
@@ -182,11 +185,28 @@ describe('tray quick controls', () => {
         errorSpy.mockRestore();
     });
 
-    it('shows no menu items when there is no active session', async () => {
+    it('brings the main window back from the tray', async () => {
+        const openWindow = vi.fn();
+        getSnapshot.mockReturnValue(null);
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(() => null, openWindow);
+
+        await FakeTray.instances[0].listeners.click?.();
+        findItem('Open Chronos').click?.();
+
+        expect(openWindow).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers only a way back to the window when there is no active session', async () => {
         getSnapshot.mockReturnValue(null);
 
         await openTrayMenu();
 
-        expect(lastTemplate).toEqual([{ label: 'No active session', enabled: false }]);
+        expect(lastTemplate).toEqual([
+            { label: 'No active session', enabled: false },
+            { type: 'separator' },
+            { label: 'Open Chronos', click: expect.any(Function) }
+        ]);
     });
 });

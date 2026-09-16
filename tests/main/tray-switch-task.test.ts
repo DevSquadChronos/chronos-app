@@ -110,14 +110,17 @@ function workspaceTask(overrides: Record<string, unknown> = {}) {
 
 async function openTrayMenu(): Promise<void> {
     const { initTray } = await import('../../src/main/native/tray');
-    initTray(() => null);
+    initTray(
+        () => null,
+        () => {}
+    );
 
     const tray = FakeTray.instances[0];
     await tray.listeners.click?.();
 }
 
 function taskListItems(): MenuItem[] {
-    return lastTemplate.slice(2);
+    return lastTemplate.slice(2, -2);
 }
 
 describe('tray task list', () => {
@@ -161,7 +164,10 @@ describe('tray task list', () => {
         });
 
         const { initTray } = await import('../../src/main/native/tray');
-        initTray(() => null);
+        initTray(
+            () => null,
+            () => {}
+        );
 
         const tray = FakeTray.instances[0];
         await tray.listeners.click?.();

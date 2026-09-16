@@ -6,6 +6,7 @@ export type SwitchTaskHandler = (task: WorkspaceTask, snapshot: TrackingSnapshot
 export interface TrayMenuHandlers {
     onPauseResume: (snapshot: TrackingSnapshot) => void;
     onSwitchTask: SwitchTaskHandler;
+    onOpenWindow: () => void;
 }
 
 export interface ProjectGroup {

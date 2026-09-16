@@ -17,6 +17,7 @@ const TICK_MS = 1000;
 let tray: Tray | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let boundGetWindow: (() => BrowserWindow | null) | null = null;
+let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
 let seedAttempted = new Set<number>();
 
@@ -117,14 +118,16 @@ async function showMenu(): Promise<void> {
 
     const menu = await buildTrayMenu(getSnapshot(), getWindow, {
         onPauseResume: handlePauseResume,
-        onSwitchTask: handleSwitchTask
+        onSwitchTask: handleSwitchTask,
+        onOpenWindow: () => boundOpenWindow?.()
     });
 
     tray.popUpContextMenu(menu);
 }
 
-export function initTray(windowAccessor: () => BrowserWindow | null): Tray {
+export function initTray(windowAccessor: () => BrowserWindow | null, openWindow: () => void): Tray {
     boundGetWindow = windowAccessor;
+    boundOpenWindow = openWindow;
     tray = new Tray(getIcons().idle);
     tray.setToolTip('Chronos');
     tray.on('click', showMenu);
@@ -145,6 +148,7 @@ export function destroyTray(): void {
     }
 
     boundGetWindow = null;
+    boundOpenWindow = null;
     seedRequest = null;
     seedAttempted = new Set();
     clearTaskCache();

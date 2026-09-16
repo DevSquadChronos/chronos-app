@@ -99,7 +99,7 @@ describe('main', () => {
         await Promise.resolve();
 
         expect(initTray).toHaveBeenCalledTimes(1);
-        expect(initTray).toHaveBeenCalledWith(expect.any(Function));
+        expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
     });
 
     it('destroys the Tray before pausing and syncing the session on quit', async () => {

@@ -69,6 +69,18 @@ function createWindow(): BrowserWindow {
     return win;
 }
 
+function showMainWindow(): void {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        mainWindow = createWindow();
+        return;
+    }
+
+    if (mainWindow.isMinimized()) mainWindow.restore();
+
+    mainWindow.show();
+    mainWindow.focus();
+}
+
 app.whenReady().then(() => {
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
@@ -92,7 +104,7 @@ app.whenReady().then(() => {
     }
 
     mainWindow = createWindow();
-    initTray(() => mainWindow);
+    initTray(() => mainWindow, showMainWindow);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
