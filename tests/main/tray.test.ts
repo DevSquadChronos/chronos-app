@@ -233,6 +233,69 @@ describe('tray display', () => {
         vi.useRealTimers();
     });
 
+    it('clears the menu bar and forgets the day totals when the session ends', async () => {
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 270
+                }
+            ]
+        });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+        );
+
+        const { emitTrackingStateChanged } = await import('../../src/main/ipc/tracking-events');
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+
+        // Signing out abandons the session: the menu bar must go back to idle.
+        getSnapshot.mockReturnValue(null);
+        emitTrackingStateChanged(null, null);
+
+        expect(tray.title).toBe('');
+        expect((tray.image as { path: string }).path).toContain('idleTemplate.png');
+
+        // The next member starts from their own totals, not the previous one's.
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 0
+                }
+            ]
+        });
+        getSnapshot.mockReturnValue(
+            snapshot({
+                sessionId: 'session-2',
+                status: 'paused',
+                runningSince: null,
+                accumulatedMs: 0
+            })
+        );
+        emitTrackingStateChanged(null, getSnapshot());
+
+        await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
+
+        expect(tray.title).toBe('Offline sync · 00:00 (paused)');
+    });
+
     it('truncates a task title that is too long for the menu bar', async () => {
         getSnapshot.mockReturnValue(
             snapshot({

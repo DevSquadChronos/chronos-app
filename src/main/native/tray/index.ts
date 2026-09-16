@@ -38,6 +38,12 @@ function startTicker(): void {
     ticker = setInterval(refreshDisplay, TICK_MS);
 }
 
+function forgetUserState(): void {
+    seedAttempted = new Set();
+    clearTaskCache();
+    resetDailyElapsed();
+}
+
 function ensureDailyBase(snapshot: TrackingSnapshot): void {
     const taskId = snapshot.task.id;
 
@@ -76,7 +82,12 @@ function refreshDisplay(): void {
         stopTicker();
     }
 
-    if (snapshot) ensureDailyBase(snapshot);
+    if (snapshot) {
+        ensureDailyBase(snapshot);
+        return;
+    }
+
+    forgetUserState();
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
@@ -150,7 +161,5 @@ export function destroyTray(): void {
     boundGetWindow = null;
     boundOpenWindow = null;
     seedRequest = null;
-    seedAttempted = new Set();
-    clearTaskCache();
-    resetDailyElapsed();
+    forgetUserState();
 }

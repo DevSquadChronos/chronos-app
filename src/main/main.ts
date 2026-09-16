@@ -88,7 +88,7 @@ app.whenReady().then(() => {
         platform: process.platform
     }));
 
-    registerAuthHandlers(ipcMain);
+    registerAuthHandlers(ipcMain, () => mainWindow);
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
