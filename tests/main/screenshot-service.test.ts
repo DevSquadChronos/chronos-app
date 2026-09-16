@@ -199,6 +199,7 @@ describe('screenshot service', () => {
 
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(setIdleThresholdMinutes).toHaveBeenCalledWith(15);
         });
@@ -363,8 +364,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).toHaveBeenCalledWith(
                 'token-123',
@@ -375,27 +375,84 @@ describe('screenshot service', () => {
             expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
         });
 
-        it('keeps a failed upload queued, increments its attempt count, and retries on the next tick', async () => {
+        it('keeps a failed upload queued, increments its attempt count, and retries on the next call (DTT-103: retryable)', async () => {
             seedQueuedFile();
-            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
 
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 1 })
             ]);
             expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(true);
 
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).toHaveBeenCalledTimes(2);
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 2 })
             ]);
+        });
+
+        it('discards an item once it exceeds the max upload attempts (DTT-103)', async () => {
+            writeFileSync(join(SCREENSHOTS_DIR, 'shot-1.png'), Buffer.from([9]));
+            writeFileSync(QUEUE_PATH, JSON.stringify([queuedEntry({ uploadAttempts: 9 })]));
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+        });
+
+        it('discards an item immediately when the server rejects it as invalid (DTT-103)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'rejected' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+        });
+
+        it('stops the whole tick and leaves the item queued on an account-level error (DTT-103)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'account' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toEqual([
+                expect.objectContaining({ id: 'shot-1', uploadAttempts: 0 })
+            ]);
+            expect(screenshot.getMediaQueueState()).toBe('paused');
+        });
+
+        it('retries independently of the capture timer, even while tracking is paused (DTT-103 regression)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await startTimer(screenshot);
+            screenshot.stopCaptureTimer();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(uploadQueuedScreenshot).toHaveBeenCalledTimes(1);
         });
 
         it('does not attempt uploads when nobody is signed in', async () => {
@@ -405,10 +462,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            // No stored session means bootstrap can't fetch settings either, so the
-            // timer falls back to the default interval instead of the mocked one.
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(FALLBACK_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
             expect(screenshot.getQueue()).toHaveLength(1);
@@ -424,8 +478,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.getScreenshotIntervalMs()).toBe(7 * 60_000);
             expect(screenshot.isScreenshotCaptureEnabled()).toBe(false);
@@ -537,6 +590,7 @@ describe('screenshot service', () => {
 
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.isBlurEnabled()).toBe(true);
         });

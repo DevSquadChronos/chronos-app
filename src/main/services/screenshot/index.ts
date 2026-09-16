@@ -14,6 +14,12 @@ import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
 import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { setIdleThresholdMinutes } from '../idle';
+import { pauseAccountSync as pauseControlQueue } from '../sync/control-queue';
+import {
+    getMediaQueueState as computeMediaQueueState,
+    isMediaQueuePaused,
+    pauseAccountSync as pauseMediaQueue
+} from '../sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -22,6 +28,7 @@ const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
+const MAX_UPLOAD_ATTEMPTS = 10;
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
@@ -321,12 +328,12 @@ async function captureForAllDisplays(
     writeQueueIndex();
 }
 
-async function retryQueuedUploads(): Promise<void> {
+export async function retryQueuedUploads(): Promise<void> {
     ensureQueueLoaded();
 
     const stored = readSession();
 
-    if (!stored || queue.length === 0) return;
+    if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of [...queue]) {
         let imageBytes: Buffer;
@@ -347,9 +354,34 @@ async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
+        if (result.errorKind === 'account') {
+            console.error('[screenshot] account-level error, pausing sync', entry.id);
+            pauseMediaQueue();
+            pauseControlQueue();
+            break;
+        }
+
+        if (result.errorKind === 'rejected') {
+            console.error('[screenshot] discarding rejected item', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         entry.uploadAttempts += 1;
+
+        if (entry.uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+            console.error('[screenshot] discarding after max upload attempts', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         writeQueueIndex();
     }
+}
+
+export function getMediaQueueState() {
+    ensureQueueLoaded();
+    return computeMediaQueueState(queue.length > 0);
 }
 
 async function captureTick(): Promise<void> {
@@ -359,8 +391,6 @@ async function captureTick(): Promise<void> {
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
         await captureForAllDisplays(session, activityPercent);
     }
-
-    await retryQueuedUploads();
 }
 
 function scheduleNextTick(): void {

@@ -1,8 +1,10 @@
 import type {
     MonitoringSettings,
     QueuedScreenshot,
+    UploadScreenshotErrorKind,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
+import { HTTP_STATUS } from '../../constants/http-status';
 import { api } from '../api';
 
 const DEFAULT_IDLE_REMINDER_MINUTES = 5;
@@ -33,6 +35,14 @@ function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettin
 
 function toBackendTimestamp(capturedAtIso: string): string {
     return capturedAtIso.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
+}
+
+function classifyUploadError(status: number): UploadScreenshotErrorKind {
+    if (status === HTTP_STATUS.UNAUTHORIZED || status === HTTP_STATUS.FORBIDDEN) return 'account';
+    if (status === HTTP_STATUS.NOT_FOUND || status === HTTP_STATUS.UNPROCESSABLE_ENTITY)
+        return 'rejected';
+
+    return 'retryable';
 }
 
 export async function fetchMonitoringSettings(
@@ -68,6 +78,7 @@ export async function uploadQueuedScreenshot(
     );
     form.append('captured_at', toBackendTimestamp(entry.capturedAt));
     form.append('display_index', String(entry.displayIndex));
+    form.append('client_id', entry.id);
 
     if (entry.activityPercent !== null) {
         form.append('activity_percent', String(entry.activityPercent));
@@ -78,8 +89,12 @@ export async function uploadQueuedScreenshot(
         { token, body: form }
     );
 
-    if (result.kind !== 'success') {
-        return { ok: false };
+    if (result.kind === 'network-error') {
+        return { ok: false, errorKind: 'retryable' };
+    }
+
+    if (result.kind === 'http-error') {
+        return { ok: false, errorKind: classifyUploadError(result.status) };
     }
 
     if (result.data === undefined) {

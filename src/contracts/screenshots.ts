@@ -20,9 +20,12 @@ export interface MonitoringSettings {
     idleReminderMinutes: number;
 }
 
+export type UploadScreenshotErrorKind = 'account' | 'rejected' | 'retryable';
+
 export interface UploadScreenshotResult {
     ok: boolean;
     settings?: MonitoringSettings;
+    errorKind?: UploadScreenshotErrorKind;
 }
 
 export type ScreenshotWarning = Record<string, never>;
