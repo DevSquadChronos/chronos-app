@@ -9,9 +9,9 @@ import type {
 } from '../../../contracts/screenshots';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
-import { getSession } from '../tracking';
+import { getTracking } from '../tracking';
 import { readSession } from '../storage';
-import { emitScreenshotCaptureWarning } from '../../ipc/session-events';
+import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
 import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
@@ -350,7 +350,7 @@ async function retryQueuedUploads(): Promise<void> {
 }
 
 async function captureTick(): Promise<void> {
-    const session = getSession();
+    const session = getTracking();
     const activityPercent = takeIntervalActivity();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
@@ -369,7 +369,7 @@ function scheduleNextTick(): void {
 }
 
 async function bootstrapMonitoringSettings(): Promise<void> {
-    const session = getSession();
+    const session = getTracking();
     const stored = readSession();
 
     if (!session || !stored) return;

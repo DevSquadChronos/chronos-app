@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import TopBar from '@/components/layout/TopBar';
 import WorkspaceBar from '@/components/layout/WorkspaceBar';
 import ProjectListPanel from '@/screens/ProjectListPanel';
@@ -13,6 +13,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card.tsx';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
+import { TRACKING_SYNC_STATE } from '../../contracts/tracking';
 
 export default function TimerScreen({ email }) {
     const [organizations, setOrganizations] = useState([]);
@@ -26,8 +27,22 @@ export default function TimerScreen({ email }) {
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+    const [dailyMs, setDailyMs] = useState({});
 
-    const { tracking, elapsedMs, error: trackingError, start, pause, resume } = useTracking();
+    const trackedTaskIdRef = useRef(null);
+    const syncedSessionMsRef = useRef(0);
+    const readSessionRef = useRef(null);
+    const openSessionRef = useRef(null);
+
+    const {
+        tracking,
+        elapsedMs,
+        error: trackingError,
+        start,
+        pause,
+        resume,
+        switchTask
+    } = useTracking();
     const screenshotWarning = useScreenshotWarning();
 
     useEffect(() => {
@@ -92,12 +107,51 @@ export default function TimerScreen({ email }) {
 
             setTasks(result.tasks);
             setTasksStatus(result.tasks.length === 0 ? LOAD_STATUS.EMPTY : LOAD_STATUS.READY);
+            setDailyMs((current) => {
+                const next = { ...current };
+
+                for (const task of result.tasks) {
+                    const trackedMs = task.trackedSecondsToday * 1000;
+
+                    next[task.id] =
+                        task.id === trackedTaskIdRef.current
+                            ? Math.max(0, trackedMs - syncedSessionMsRef.current)
+                            : trackedMs;
+                }
+
+                return next;
+            });
         });
 
         return () => {
             cancelled = true;
         };
     }, [activeOrganizationSlug, organizationsStatus, reloadToken]);
+
+    useEffect(() => {
+        const open = openSessionRef.current;
+
+        if (open && open.sessionId !== (tracking?.sessionId ?? null)) {
+            setDailyMs((current) => ({
+                ...current,
+                [open.taskId]: (current[open.taskId] ?? 0) + open.elapsedMs
+            }));
+        }
+
+        openSessionRef.current = tracking
+            ? { sessionId: tracking.sessionId, taskId: tracking.task.id, elapsedMs }
+            : null;
+        trackedTaskIdRef.current = tracking?.task.id ?? null;
+        syncedSessionMsRef.current = tracking?.accumulatedMs ?? 0;
+    }, [tracking, elapsedMs]);
+
+    useEffect(() => {
+        if (tracking?.syncState !== TRACKING_SYNC_STATE.SYNCED) return;
+        if (readSessionRef.current === tracking.sessionId) return;
+
+        readSessionRef.current = tracking.sessionId;
+        setReloadToken((token) => token + 1);
+    }, [tracking]);
 
     const searchTerm = search.trim();
     const allProjects = groupTasksByProject(tasks);
@@ -110,19 +164,37 @@ export default function TimerScreen({ email }) {
         ? filterTasksByTitle(tasks, searchTerm)
         : (activeProject?.tasks ?? []);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
+    const trackedTaskId = tracking?.task.id ?? null;
+    const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
+    const displayDailyMs =
+        trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
 
     function selectProject(projectId) {
         setSelectedProjectId(projectId);
         setSearch('');
     }
 
-    function selectTask(taskId) {
-        const picked = tasks.find((task) => task.id === taskId);
+    const selectTask = useCallback(
+        (taskId) => {
+            const picked = tasks.find((task) => task.id === taskId);
 
-        setSelectedTaskId(taskId);
+            setSelectedTaskId(taskId);
 
-        if (picked) setSelectedProjectId(picked.project.id);
-    }
+            if (!picked) return;
+
+            setSelectedProjectId(picked.project.id);
+
+            if (!tracking || !activeOrganizationSlug || tracking.task.id === picked.id) return;
+
+            void switchTask({
+                organizationSlug: activeOrganizationSlug,
+                taskId: picked.id,
+                taskTitle: picked.title,
+                projectName: picked.project.name
+            });
+        },
+        [tasks, tracking, activeOrganizationSlug, switchTask]
+    );
 
     async function handleStart() {
         if (!selectedTask || !activeOrganizationSlug) return;
@@ -141,7 +213,7 @@ export default function TimerScreen({ email }) {
                 <TopBar
                     selectedTask={selectedTask}
                     tracking={tracking}
-                    elapsedMs={elapsedMs}
+                    elapsedMs={trackedTotalMs}
                     error={trackingError}
                     screenshotWarning={screenshotWarning}
                     onStart={handleStart}
@@ -180,6 +252,8 @@ export default function TimerScreen({ email }) {
                             tasks={visibleTasks}
                             searchTerm={searchTerm}
                             listedProjectIds={listedProjectIds}
+                            dailyMs={displayDailyMs}
+                            trackedTaskId={trackedTaskId}
                             selectedTaskId={selectedTaskId}
                             onSelectTask={selectTask}
                         />

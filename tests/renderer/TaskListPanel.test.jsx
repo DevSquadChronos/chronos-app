@@ -18,6 +18,8 @@ function renderPanel(props = {}) {
             status="ready"
             project={PROJECT}
             tasks={PROJECT.tasks}
+            dailyMs={{}}
+            trackedTaskId={null}
             selectedTaskId={null}
             onSelectTask={() => {}}
             {...props}
@@ -66,6 +68,39 @@ describe('TaskListPanel', () => {
         expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
         expect(screen.getByText('1 task')).toBeInTheDocument();
+    });
+
+    describe("the day's time per task", () => {
+        it('renders the total beside the task, compact', () => {
+            renderPanel({ dailyMs: { 501: 8_013_000, 502: 46_000 } });
+
+            expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).toContain(
+                '2h 13m'
+            );
+            expect(
+                screen.getByRole('button', { name: /Push notifications/ }).textContent
+            ).toContain('46s');
+        });
+
+        it('renders nothing for a task with no time today', () => {
+            renderPanel({ dailyMs: { 501: 8_013_000 } });
+
+            expect(screen.getByRole('button', { name: 'Retry queue' }).textContent).toBe(
+                'Retry queue'
+            );
+        });
+
+        it('marks the tracked task and reads it as a clock', () => {
+            renderPanel({ dailyMs: { 501: 8_013_000, 502: 46_000 }, trackedTaskId: 501 });
+
+            const tracked = screen.getByRole('button', { name: /Offline sync/ });
+            const other = screen.getByRole('button', { name: /Push notifications/ });
+
+            expect(tracked).toHaveAttribute('data-tracked', 'true');
+            expect(tracked.textContent).toContain('02:13:33');
+            expect(other).not.toHaveAttribute('data-tracked');
+            expect(other.textContent).toContain('46s');
+        });
     });
 
     it('asks for a project while none is selected', () => {

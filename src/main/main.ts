@@ -5,7 +5,7 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerTrackingHandlers, syncOnQuit } from './ipc/tracking';
-import { checkpointNow, restoreSession } from './services/tracking';
+import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
@@ -87,7 +87,7 @@ app.whenReady().then(() => {
     const storedSession = readSession();
 
     if (storedSession) {
-        restoreSession(storedSession.memberId);
+        restoreTracking(storedSession.memberId);
     }
 
     mainWindow = createWindow();
@@ -100,6 +100,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    pauseTracking();
     checkpointNow();
     syncOnQuit();
 });
