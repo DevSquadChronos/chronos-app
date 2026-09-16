@@ -1,0 +1,390 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const getSnapshot = vi.fn();
+const getTracking = vi.fn();
+const pauseTracking = vi.fn();
+const resumeTracking = vi.fn();
+const applyTrackingTransition = vi.fn();
+const applyTrackingSwitch = vi.fn();
+const listOrganizationTasks = vi.fn();
+const readSession = vi.fn();
+
+class FakeTray {
+    static instances: FakeTray[] = [];
+    image: unknown;
+    title = '';
+    tooltip = '';
+    listeners: Record<string, () => void> = {};
+    destroyed = false;
+
+    constructor(image: unknown) {
+        this.image = image;
+        FakeTray.instances.push(this);
+    }
+
+    setImage(image: unknown): void {
+        this.image = image;
+    }
+
+    setTitle(title: string): void {
+        this.title = title;
+    }
+
+    setToolTip(tooltip: string): void {
+        this.tooltip = tooltip;
+    }
+
+    on(event: string, callback: () => void): void {
+        this.listeners[event] = callback;
+    }
+
+    popUpContextMenu(): void {}
+
+    destroy(): void {
+        this.destroyed = true;
+    }
+}
+
+vi.mock('electron', () => ({
+    Tray: FakeTray,
+    Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) },
+    nativeImage: {
+        createFromPath: vi.fn((path: string) => ({ path, setTemplateImage: vi.fn() }))
+    }
+}));
+
+vi.mock('../../src/main/services/tracking', () => ({
+    getSnapshot: (...args: unknown[]) => getSnapshot(...args),
+    getTracking: (...args: unknown[]) => getTracking(...args),
+    pauseTracking: (...args: unknown[]) => pauseTracking(...args),
+    resumeTracking: (...args: unknown[]) => resumeTracking(...args)
+}));
+
+vi.mock('../../src/main/ipc/tracking', () => ({
+    applyTrackingTransition: (...args: unknown[]) => applyTrackingTransition(...args),
+    applyTrackingSwitch: (...args: unknown[]) => applyTrackingSwitch(...args)
+}));
+
+vi.mock('../../src/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args),
+    clearSession: vi.fn()
+}));
+
+vi.mock('../../src/main/services/workspace', () => ({
+    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
+}));
+
+function snapshot(overrides: Record<string, unknown> = {}) {
+    return {
+        sessionId: 'session-1',
+        organizationSlug: 'atlas-labs',
+        task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+        status: 'running',
+        startedAt: '2026-09-04T13:00:00.000Z',
+        accumulatedMs: 0,
+        runningSince: Date.now(),
+        syncState: 'pending',
+        ...overrides
+    };
+}
+
+describe('tray display', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        vi.useRealTimers();
+        FakeTray.instances = [];
+        getSnapshot.mockReset();
+        getTracking.mockReset();
+        pauseTracking.mockReset();
+        resumeTracking.mockReset();
+        applyTrackingTransition.mockReset();
+        applyTrackingSwitch.mockReset();
+        readSession.mockReset();
+        listOrganizationTasks.mockReset();
+    });
+
+    it('shows the idle icon and an empty title when nothing is tracked', async () => {
+        getSnapshot.mockReturnValue(null);
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect((tray.image as { path: string }).path).toContain('idleTemplate.png');
+        expect(tray.title).toBe('');
+    });
+
+    it('shows the task name and a ticking elapsed time while running', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
+        getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('Offline sync · 00:00');
+
+        vi.advanceTimersByTime(3000);
+
+        expect(tray.title).toBe('Offline sync · 00:03');
+
+        vi.useRealTimers();
+    });
+
+    it('shows a distinct icon and a static title while paused', async () => {
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 65_000 })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect((tray.image as { path: string }).path).toContain('pausedTemplate.png');
+        expect(tray.title).toBe('Offline sync · 01:05 (paused)');
+    });
+
+    it('stops the elapsed-time ticker on destroy', async () => {
+        vi.useFakeTimers();
+        getSnapshot.mockReturnValue(snapshot({ status: 'running', runningSince: Date.now() }));
+
+        const { initTray, destroyTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+        destroyTray();
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(FakeTray.instances[0].destroyed).toBe(true);
+
+        vi.useRealTimers();
+    });
+
+    it('shows the task day total right after a restored session, without opening the menu', async () => {
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 270
+                }
+            ]
+        });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+    });
+
+    it('does not retry the day total on every tick when the backend refuses it', async () => {
+        vi.useFakeTimers();
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'running', runningSince: Date.now(), accumulatedMs: 0 })
+        );
+
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+
+        errorSpy.mockRestore();
+        vi.useRealTimers();
+    });
+
+    it('clears the menu bar and forgets the day totals when the session ends', async () => {
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 270
+                }
+            ]
+        });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+        );
+
+        const { emitTrackingStateChanged } = await import('../../src/main/ipc/tracking-events');
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+
+        // Signing out abandons the session: the menu bar must go back to idle.
+        getSnapshot.mockReturnValue(null);
+        emitTrackingStateChanged(null, null);
+
+        expect(tray.title).toBe('');
+        expect((tray.image as { path: string }).path).toContain('idleTemplate.png');
+
+        // The next member starts from their own totals, not the previous one's.
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 0
+                }
+            ]
+        });
+        getSnapshot.mockReturnValue(
+            snapshot({
+                sessionId: 'session-2',
+                status: 'paused',
+                runningSince: null,
+                accumulatedMs: 0
+            })
+        );
+        emitTrackingStateChanged(null, getSnapshot());
+
+        await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
+
+        expect(tray.title).toBe('Offline sync · 00:00 (paused)');
+    });
+
+    it('truncates a task title that is too long for the menu bar', async () => {
+        getSnapshot.mockReturnValue(
+            snapshot({
+                task: {
+                    id: 501,
+                    title: 'A task title so long it would never fit in the menu bar',
+                    projectName: 'Mobile App'
+                },
+                accumulatedMs: 0,
+                runningSince: Date.now()
+            })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('A task title so long it would… · 00:00');
+        expect(tray.title.length).toBeLessThan(45);
+    });
+
+    it('continues from where it left off after switching away and back to the same task', async () => {
+        const { emitTrackingStateChanged } = await import('../../src/main/ipc/tracking-events');
+
+        getSnapshot.mockReturnValue(
+            snapshot({
+                sessionId: 'session-a1',
+                task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                status: 'paused',
+                runningSince: null,
+                accumulatedMs: 5_000
+            })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('Offline sync · 00:05 (paused)');
+
+        // Switch away to a different task — its own session starts fresh at 0.
+        getSnapshot.mockReturnValue(
+            snapshot({
+                sessionId: 'session-b1',
+                task: { id: 777, title: 'Different task', projectName: 'Mobile App' },
+                status: 'running',
+                runningSince: Date.now(),
+                accumulatedMs: 0
+            })
+        );
+        emitTrackingStateChanged(null, getSnapshot());
+
+        expect(tray.title).toBe('Different task · 00:00');
+
+        // Switch back to the original task: its own session is fresh (accumulatedMs: 0)
+        // too, but the tray should still show the 5s tallied before the switch away.
+        getSnapshot.mockReturnValue(
+            snapshot({
+                sessionId: 'session-a2',
+                task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                status: 'running',
+                runningSince: Date.now(),
+                accumulatedMs: 0
+            })
+        );
+        emitTrackingStateChanged(null, getSnapshot());
+
+        expect(tray.title).toBe('Offline sync · 00:05');
+    });
+
+    it('reflects an already-restored session immediately at launch, before any tick', async () => {
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 30_000 })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30 (paused)');
+    });
+});

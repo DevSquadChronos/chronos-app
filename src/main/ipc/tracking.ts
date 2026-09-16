@@ -112,7 +112,7 @@ async function syncSwitch(
     }
 }
 
-function runTransition(
+export function applyTrackingTransition(
     transition: Transition,
     getWindow: () => BrowserWindow | null
 ): TrackingResult {
@@ -127,6 +127,37 @@ function runTransition(
 
     if (stored) {
         syncInBackground(result.value, stored.token, getWindow);
+    }
+
+    emitTrackingStateChanged(getWindow(), snapshot);
+
+    return { ok: true, tracking: snapshot };
+}
+
+export function applyTrackingSwitch(
+    input: StartTrackingInput,
+    memberId: string,
+    getWindow: () => BrowserWindow | null
+): TrackingResult {
+    const stored = readSession();
+
+    if (!stored) {
+        return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+    }
+
+    const result = switchTracking(input, memberId);
+
+    if (!result.ok) {
+        return { ok: false, error: result.error };
+    }
+
+    const { closed, opened } = result.value;
+    const snapshot = toSnapshot(opened);
+
+    if (closed) {
+        void syncSwitch(closed, opened, stored.token, getWindow);
+    } else {
+        syncInBackground(opened, stored.token, getWindow);
     }
 
     emitTrackingStateChanged(getWindow(), snapshot);
@@ -155,7 +186,10 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        const result = runTransition(() => startTracking(parsed.data, stored.memberId), getWindow);
+        const result = applyTrackingTransition(
+            () => startTracking(parsed.data, stored.memberId),
+            getWindow
+        );
         if (result.ok) startCaptureTimer();
         return result;
     });
@@ -173,34 +207,17 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        const result = switchTracking(parsed.data, stored.memberId);
-
-        if (!result.ok) {
-            return { ok: false, error: result.error };
-        }
-
-        const { closed, opened } = result.value;
-        const snapshot = toSnapshot(opened);
-
-        if (closed) {
-            void syncSwitch(closed, opened, stored.token, getWindow);
-        } else {
-            syncInBackground(opened, stored.token, getWindow);
-        }
-
-        emitTrackingStateChanged(getWindow(), snapshot);
-
-        return { ok: true, tracking: snapshot };
+        return applyTrackingSwitch(parsed.data, stored.memberId, getWindow);
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {
-        const result = runTransition(pauseTracking, getWindow);
+        const result = applyTrackingTransition(pauseTracking, getWindow);
         if (result.ok) stopCaptureTimer();
         return result;
     });
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
-        const result = runTransition(resumeTracking, getWindow);
+        const result = applyTrackingTransition(resumeTracking, getWindow);
         if (result.ok) startCaptureTimer();
         return result;
     });
