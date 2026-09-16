@@ -42,16 +42,21 @@ async function request<T>(
     options: ApiRequestOptions = {}
 ): Promise<BackendResult<T>> {
     let response: Response;
+    const sendsForm = options.body instanceof FormData;
 
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
             method,
             headers: {
-                'Content-Type': 'application/json',
+                ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
                 ...(options.token ? { Authorization: `Bearer ${options.token}` } : {})
             },
-            body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+            body: sendsForm
+                ? (options.body as FormData)
+                : options.body !== undefined
+                  ? JSON.stringify(options.body)
+                  : undefined
         });
     } catch {
         return { kind: 'network-error' };
@@ -59,6 +64,10 @@ async function request<T>(
 
     if (!response.ok) {
         return { kind: 'http-error', status: response.status };
+    }
+
+    if (response.status === 204) {
+        return { kind: 'success', data: undefined as T };
     }
 
     try {

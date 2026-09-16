@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import SignInScreen from '@/components/auth/SignInScreen';
 import AppShell from '@/components/layout/AppShell';
 import IconRail from '@/components/layout/IconRail';
+import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
 import TimerScreen from '@/screens/TimerScreen';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
@@ -78,20 +79,23 @@ export default function App() {
     }
 
     return (
-        <AppShell
-            withTitleBarSpacer={platform === 'darwin'}
-            rail={
-                <IconRail
-                    email={session?.email}
-                    name={session?.name}
-                    avatar={session?.avatar}
-                    dark={dark}
-                    onToggleDark={() => setDark((value) => !value)}
-                    onSignedOut={handleSignedOut}
-                />
-            }
-        >
-            <TimerScreen email={session?.email} />
-        </AppShell>
+        <>
+            <ScreenRecordingPermissionGate />
+            <AppShell
+                withTitleBarSpacer={platform === 'darwin'}
+                rail={
+                    <IconRail
+                        email={session?.email}
+                        name={session?.name}
+                        avatar={session?.avatar}
+                        dark={dark}
+                        onToggleDark={() => setDark((value) => !value)}
+                        onSignedOut={handleSignedOut}
+                    />
+                }
+            >
+                <TimerScreen email={session?.email} />
+            </AppShell>
+        </>
     );
 }
