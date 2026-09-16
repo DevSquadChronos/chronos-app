@@ -9,6 +9,8 @@ import {
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { abandonTracking } from '../services/tracking';
+import { stopCaptureTimer } from '../services/screenshot';
+import { stopIdleWatch } from '../services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
 import { emitSessionInvalidated } from './auth-events';
 import { apiBaseUrl } from '../services/api';
@@ -93,6 +95,8 @@ export function registerAuthHandlers(ipc: IpcMain): void {
         const existing = readSession();
 
         abandonTracking();
+        stopCaptureTimer();
+        stopIdleWatch();
         clearSession();
 
         if (existing) {

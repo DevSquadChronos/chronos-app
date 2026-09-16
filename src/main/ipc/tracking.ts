@@ -22,6 +22,7 @@ import type { Outcome } from '../types/global';
 import type { Instant, TrackingSession } from '../types/models';
 import {
     TRACKING_ERROR_CODE,
+    TRACKING_STATUS,
     TRACKING_SYNC_STATE,
     type StartTrackingInput,
     type TrackingError,
@@ -77,6 +78,8 @@ async function syncTracking(
     if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         abandonTracking();
+        stopCaptureTimer();
+        stopIdleWatch();
         emitTrackingStateChanged(getWindow(), null);
         emitSessionInvalidated(getWindow());
 
@@ -203,6 +206,7 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
+        const wasRunning = getTracking()?.status === TRACKING_STATUS.RUNNING;
         const result = switchTracking(parsed.data, stored.memberId);
 
         if (!result.ok) {
@@ -211,6 +215,8 @@ export function registerTrackingHandlers(
 
         const { closed, opened } = result.value;
         const snapshot = toSnapshot(opened);
+
+        if (!wasRunning) startTracked();
 
         if (closed) {
             void syncSwitch(closed, opened, stored.token, getWindow);

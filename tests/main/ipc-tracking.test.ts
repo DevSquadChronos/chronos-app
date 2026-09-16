@@ -13,6 +13,8 @@ const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
 const startIdleWatch = vi.fn();
 const stopIdleWatch = vi.fn();
+const startCaptureTimer = vi.fn();
+const stopCaptureTimer = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -49,6 +51,11 @@ vi.mock('../../src/main/services/tracking/api', () => ({
 vi.mock('../../src/main/services/idle', () => ({
     startIdleWatch: (...args: unknown[]) => startIdleWatch(...args),
     stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+}));
+
+vi.mock('../../src/main/services/screenshot', () => ({
+    startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
+    stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -114,6 +121,8 @@ describe('tracking IPC', () => {
         upsertTrackingSession.mockReset();
         startIdleWatch.mockReset();
         stopIdleWatch.mockReset();
+        startCaptureTimer.mockReset();
+        stopCaptureTimer.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         getTracking.mockReturnValue(null);
@@ -374,6 +383,22 @@ describe('tracking IPC', () => {
         expect(abandonTracking).toHaveBeenCalledTimes(1);
     });
 
+    it('stops watching for idle once the server has refused the session', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        getTracking.mockReturnValue(trackingSession());
+        upsertTrackingSession.mockResolvedValue({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+        await vi.waitFor(() => expect(abandonTracking).toHaveBeenCalledTimes(1));
+
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+    });
+
     describe('tracking:switch', () => {
         const CLOSED = trackingSession({
             clientSessionId: 'closed-0000-4000-8000-000000000000',
@@ -396,6 +421,27 @@ describe('tracking IPC', () => {
 
         beforeEach(() => {
             getTracking.mockReturnValue(OPENED);
+        });
+
+        it('picks the idle watch back up when the switch follows a manual pause', async () => {
+            getTracking.mockReturnValueOnce(trackingSession({ status: 'paused' }));
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(startIdleWatch).toHaveBeenCalledTimes(1);
+            expect(startCaptureTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the running watch and the capture interval where they are', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(startIdleWatch).not.toHaveBeenCalled();
+            expect(startCaptureTimer).not.toHaveBeenCalled();
         });
 
         it.each([
