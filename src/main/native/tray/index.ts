@@ -7,7 +7,8 @@ import type { TrackingSnapshot } from '../../../contracts/tracking';
 import type { WorkspaceTask } from '../../../contracts/organizations';
 import { ICON_STATE, getIcons } from './icons';
 import type { IconState } from './icons';
-import { noteSessionChange, resetDailyElapsed } from './elapsed';
+import { hasDailyBase, noteSessionChange, resetDailyElapsed, seedDailyMs } from './elapsed';
+import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
 import { buildTrayMenu } from './menu';
 
@@ -16,6 +17,8 @@ const TICK_MS = 1000;
 let tray: Tray | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let boundGetWindow: (() => BrowserWindow | null) | null = null;
+let seedRequest: Promise<void> | null = null;
+let seedAttempted = new Set<number>();
 
 function getWindow(): BrowserWindow | null {
     return boundGetWindow ? boundGetWindow() : null;
@@ -34,6 +37,27 @@ function startTicker(): void {
     ticker = setInterval(refreshDisplay, TICK_MS);
 }
 
+function ensureDailyBase(snapshot: TrackingSnapshot): void {
+    const taskId = snapshot.task.id;
+
+    if (seedRequest || hasDailyBase(taskId) || seedAttempted.has(taskId)) return;
+
+    seedAttempted.add(taskId);
+    seedRequest = loadTasks(getWindow, snapshot.organizationSlug)
+        .then((result) => {
+            if (!result.ok) {
+                console.error('[tray] daily totals failed', result.error.code);
+                return;
+            }
+
+            seedDailyMs(result.value, snapshot);
+            refreshDisplay();
+        })
+        .finally(() => {
+            seedRequest = null;
+        });
+}
+
 function refreshDisplay(): void {
     if (!tray) return;
 
@@ -50,6 +74,8 @@ function refreshDisplay(): void {
     } else {
         stopTicker();
     }
+
+    if (snapshot) ensureDailyBase(snapshot);
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
@@ -119,5 +145,8 @@ export function destroyTray(): void {
     }
 
     boundGetWindow = null;
+    seedRequest = null;
+    seedAttempted = new Set();
+    clearTaskCache();
     resetDailyElapsed();
 }

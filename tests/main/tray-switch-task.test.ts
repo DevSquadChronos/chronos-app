@@ -153,6 +153,23 @@ describe('tray task list', () => {
         expect(taskListItems().every((item) => !('submenu' in item))).toBe(true);
     });
 
+    it('fetches the workspace task list once and reuses it across menu openings', async () => {
+        getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [workspaceTask({ id: 501, title: 'Offline sync' })]
+        });
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(() => null);
+
+        const tray = FakeTray.instances[0];
+        await tray.listeners.click?.();
+        await tray.listeners.click?.();
+
+        expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+    });
+
     it('lists tasks only from the tracked session workspace', async () => {
         getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
         listOrganizationTasks.mockResolvedValue({

@@ -35,8 +35,14 @@ export function totalElapsedMs(snapshot: TrackingSnapshot): number {
     return (dailyMs.get(snapshot.task.id) ?? 0) + sessionElapsedMs(snapshot);
 }
 
+export function hasDailyBase(taskId: number): boolean {
+    return dailyMs.has(taskId);
+}
+
 export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
     for (const task of tasks) {
+        if (dailyMs.has(task.id)) continue;
+
         const trackedMs = task.trackedSecondsToday * 1000;
 
         dailyMs.set(

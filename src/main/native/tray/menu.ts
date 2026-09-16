@@ -1,10 +1,9 @@
 import { Menu } from 'electron';
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
-import { withSession } from '../../ipc/with-session';
-import { listOrganizationTasks } from '../../services/workspace';
 import type { TrackingSnapshot } from '../../../contracts/tracking';
 import type { WorkspaceTask } from '../../../contracts/organizations';
 import { seedDailyMs } from './elapsed';
+import { loadTasks } from './tasks';
 import { truncateTaskTitle, MAX_MENU_ITEM_TASK_TITLE_LENGTH } from './title';
 import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '../../types/tray';
 
@@ -84,9 +83,7 @@ async function buildTaskListItems(
     getWindow: () => BrowserWindow | null,
     onSwitchTask: SwitchTaskHandler
 ): Promise<MenuItemConstructorOptions[]> {
-    const result = await withSession(getWindow, (token) =>
-        listOrganizationTasks(token, snapshot.organizationSlug)
-    );
+    const result = await loadTasks(getWindow, snapshot.organizationSlug);
 
     if (!result.ok) {
         console.error('[tray] task list failed', result.error.code);

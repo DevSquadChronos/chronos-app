@@ -165,6 +165,56 @@ describe('tray display', () => {
         vi.useRealTimers();
     });
 
+    it('shows the task day total right after a restored session, without opening the menu', async () => {
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 2, name: 'Mobile App' },
+                    trackedSecondsToday: 270
+                }
+            ]
+        });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+        );
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(() => null);
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+    });
+
+    it('does not retry the day total on every tick when the backend refuses it', async () => {
+        vi.useFakeTimers();
+        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'running', runningSince: Date.now(), accumulatedMs: 0 })
+        );
+
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const { initTray } = await import('../../src/main/native/tray');
+        initTray(() => null);
+
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+
+        errorSpy.mockRestore();
+        vi.useRealTimers();
+    });
+
     it('truncates a task title that is too long for the menu bar', async () => {
         getSnapshot.mockReturnValue(
             snapshot({
