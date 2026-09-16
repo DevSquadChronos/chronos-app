@@ -12,6 +12,7 @@ import type { TrackingSession } from '../../types/models';
 import { getTracking } from '../tracking';
 import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
+import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -143,8 +144,15 @@ function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
         candidate.filePath.length > 0 &&
         typeof candidate.uploadAttempts === 'number' &&
         Number.isSafeInteger(candidate.uploadAttempts) &&
-        candidate.uploadAttempts >= 0
+        candidate.uploadAttempts >= 0 &&
+        isValidActivityPercent(candidate.activityPercent)
     );
+}
+
+function isValidActivityPercent(value: unknown): boolean {
+    if (value === undefined || value === null) return true;
+
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 100;
 }
 
 function writeQueueIndex(): void {
@@ -168,7 +176,11 @@ export function loadQueueIndex(): void {
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
 
-        queue = Array.isArray(parsed) ? parsed.filter(isValidQueuedScreenshot) : [];
+        queue = Array.isArray(parsed)
+            ? parsed
+                  .filter(isValidQueuedScreenshot)
+                  .map((entry) => ({ ...entry, activityPercent: entry.activityPercent ?? null }))
+            : [];
     } catch {
         queue = [];
     }
@@ -207,6 +219,7 @@ function persistCapture(
         | 'memberId'
         | 'capturedAt'
         | 'displayIndex'
+        | 'activityPercent'
     >,
     png: Buffer
 ): void {
@@ -226,7 +239,11 @@ function persistCapture(
     }
 }
 
-async function captureForAllDisplays(session: TrackingSession, attempt = 1): Promise<void> {
+async function captureForAllDisplays(
+    session: TrackingSession,
+    activityPercent: number | null,
+    attempt = 1
+): Promise<void> {
     ensureQueueLoaded();
 
     let captures: Array<{ displayIndex: number; png: Buffer }>;
@@ -259,6 +276,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             | 'memberId'
             | 'capturedAt'
             | 'displayIndex'
+            | 'activityPercent'
         >;
         png: Buffer;
     }> = [];
@@ -270,7 +288,8 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             taskId: session.taskId,
             memberId: session.memberId,
             capturedAt,
-            displayIndex
+            displayIndex,
+            activityPercent
         };
 
         if (!blurEnabled) {
@@ -284,7 +303,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             console.error('[screenshot] blur failed, discarding capture', displayIndex, error);
 
             if (attempt < MAX_CAPTURE_ATTEMPTS) {
-                return captureForAllDisplays(session, attempt + 1);
+                return captureForAllDisplays(session, activityPercent, attempt + 1);
             }
 
             console.error('[screenshot] blur failed after max attempts, dropping this cycle');
@@ -332,9 +351,10 @@ async function retryQueuedUploads(): Promise<void> {
 
 async function captureTick(): Promise<void> {
     const session = getTracking();
+    const activityPercent = takeIntervalActivity();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
-        await captureForAllDisplays(session);
+        await captureForAllDisplays(session, activityPercent);
     }
 
     await retryQueuedUploads();
@@ -362,6 +382,7 @@ async function bootstrapMonitoringSettings(): Promise<void> {
 export function startCaptureTimer(): void {
     stopCaptureTimer();
     timerRunning = true;
+    startActivitySampling();
 
     void bootstrapMonitoringSettings().finally(() => {
         if (timerRunning) scheduleNextTick();
@@ -370,6 +391,7 @@ export function startCaptureTimer(): void {
 
 export function stopCaptureTimer(): void {
     timerRunning = false;
+    stopActivitySampling();
 
     if (captureTimer === null) return;
 

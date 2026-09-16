@@ -8,6 +8,7 @@ export interface QueuedScreenshot {
     displayIndex: number;
     filePath: string;
     uploadAttempts: number;
+    activityPercent: number | null;
 }
 
 export type ScreenshotQueueIndex = QueuedScreenshot[];
