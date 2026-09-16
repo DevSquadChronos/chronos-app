@@ -6,7 +6,7 @@ import type { TrackingSnapshot } from '../../../contracts/tracking';
 import type { WorkspaceTask } from '../../../contracts/organizations';
 import { seedDailyMs } from './elapsed';
 import { truncateTaskTitle, MAX_MENU_ITEM_TASK_TITLE_LENGTH } from './title';
-import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from './types';
+import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '../../types/tray';
 
 function groupTasksByProject(tasks: WorkspaceTask[]): ProjectGroup[] {
     const groups: ProjectGroup[] = [];
