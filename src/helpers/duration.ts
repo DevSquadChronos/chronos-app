@@ -29,3 +29,10 @@ export function formatElapsedCompact(ms: number): string {
         ? `${hours}:${pad(minutes)}:${pad(seconds)}`
         : `${pad(minutes)}:${pad(seconds)}`;
 }
+
+export function formatCountdown(ms: number): string {
+    const safeMs = Number.isFinite(ms) && ms > 0 ? ms : 0;
+    const totalSeconds = Math.ceil(safeMs / 1000);
+
+    return totalSeconds <= 60 ? String(totalSeconds) : formatElapsedCompact(totalSeconds * 1000);
+}

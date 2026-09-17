@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-export { formatElapsed } from '../../helpers/duration';
+export { formatCountdown, formatElapsed } from '../../helpers/duration';
 
 export function cn(...inputs) {
     return twMerge(clsx(inputs));

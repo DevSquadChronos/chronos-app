@@ -66,11 +66,11 @@ contextBridge.exposeInMainWorld('api', {
     idle: {
         getPrompt: (): Promise<GetIdlePromptResult> => ipcRenderer.invoke('idle:get-prompt'),
 
-        keep: (episodeId: string): Promise<IdleResult> =>
-            ipcRenderer.invoke('idle:keep', { episodeId }),
+        working: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:working', { episodeId }),
 
-        discard: (episodeId: string): Promise<IdleResult> =>
-            ipcRenderer.invoke('idle:discard', { episodeId }),
+        notWorking: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:not-working', { episodeId }),
 
         onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
             subscribe('idle:on-prompt-changed', callback)

@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron';
 import { z } from 'zod';
-import { discardIdleTime, getPendingPrompt, keepIdleTime } from '../services/idle';
+import { getPendingPrompt, markNotWorking, markWorking } from '../services/idle';
 import { IDLE_ERROR_CODE, type GetIdlePromptResult, type IdleResult } from '../../contracts/idle';
 
 const episodePayloadSchema = z.object({ episodeId: z.uuid() });
@@ -20,11 +20,11 @@ export function registerIdleHandlers(ipc: IpcMain): void {
         return { ok: true, prompt: getPendingPrompt() };
     });
 
-    ipc.handle('idle:keep', async (_event, payload: unknown): Promise<IdleResult> => {
-        return answer(payload, keepIdleTime);
+    ipc.handle('idle:working', async (_event, payload: unknown): Promise<IdleResult> => {
+        return answer(payload, markWorking);
     });
 
-    ipc.handle('idle:discard', async (_event, payload: unknown): Promise<IdleResult> => {
-        return answer(payload, discardIdleTime);
+    ipc.handle('idle:not-working', async (_event, payload: unknown): Promise<IdleResult> => {
+        return answer(payload, markNotWorking);
     });
 }

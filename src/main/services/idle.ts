@@ -9,15 +9,16 @@ import {
 } from '../../contracts/idle';
 import type { Instant } from '../types/models';
 import { emitIdlePrompt } from '../ipc/idle-events';
-import { getTracking, instantNow } from './tracking';
+import { getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
 const DEFAULT_IDLE_THRESHOLD_MINUTES = 5;
-const IDLE_RESPONSE_WINDOW_MS = 5 * 60_000;
+const IDLE_RESPONSE_WINDOW_MS = 60_000;
 
 interface IdleTransitions {
     pauseAt: (at: Instant) => TrackingResult;
     resumeAt: (at: Instant) => TrackingResult;
+    stop: () => TrackingResult;
 }
 
 interface IdleEpisode {
@@ -27,6 +28,7 @@ interface IdleEpisode {
 
 let transitions: IdleTransitions | null = null;
 let getWindow: (() => BrowserWindow | null) | null = null;
+let requestAttention: (() => void) | null = null;
 let thresholdMs = DEFAULT_IDLE_THRESHOLD_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -39,6 +41,10 @@ export function setIdleTransitions(value: IdleTransitions): void {
 
 export function setIdleWindowProvider(provider: () => BrowserWindow | null): void {
     getWindow = provider;
+}
+
+export function setIdleAttentionHandler(handler: () => void): void {
+    requestAttention = handler;
 }
 
 export function setIdleThresholdMinutes(minutes: number): void {
@@ -68,6 +74,11 @@ export function clearIdleEpisode(): void {
     stopExpiryTimer();
     episode = null;
     emit(null);
+}
+
+function expireEpisode(): void {
+    clearIdleEpisode();
+    transitions?.stop();
 }
 
 function readIdleSeconds(): number | null {
@@ -106,6 +117,7 @@ function raiseEpisode(idleMs: number): void {
             idleStartedAt: idleStartedAt.iso,
             idleMs,
             expiresAt: Date.now() + IDLE_RESPONSE_WINDOW_MS,
+            responseWindowMs: IDLE_RESPONSE_WINDOW_MS,
             task: {
                 id: session.taskId,
                 title: session.taskTitle,
@@ -114,9 +126,10 @@ function raiseEpisode(idleMs: number): void {
         }
     };
 
-    expiryTimer = setTimeout(clearIdleEpisode, IDLE_RESPONSE_WINDOW_MS);
+    expiryTimer = setTimeout(expireEpisode, IDLE_RESPONSE_WINDOW_MS);
 
     emit(episode.prompt);
+    requestAttention?.();
 }
 
 function poll(): void {
@@ -157,16 +170,20 @@ function failure(code: IdleError['code']): IdleResult {
     return { ok: false, error: { code } };
 }
 
-function resolveEpisode(episodeId: string, at: (current: IdleEpisode) => Instant): IdleResult {
+function answer(
+    episodeId: string,
+    resolve: (current: IdleEpisode, apply: IdleTransitions) => TrackingResult
+): IdleResult {
     if (!episode) return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
     if (episode.prompt.episodeId !== episodeId) return failure(IDLE_ERROR_CODE.STALE_EPISODE);
     if (!transitions) return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
 
     const current = episode;
+    const apply = transitions;
 
     clearIdleEpisode();
 
-    const result = transitions.resumeAt(at(current));
+    const result = resolve(current, apply);
 
     if (!result.ok) {
         return failure(
@@ -179,10 +196,10 @@ function resolveEpisode(episodeId: string, at: (current: IdleEpisode) => Instant
     return { ok: true, tracking: result.tracking };
 }
 
-export function keepIdleTime(episodeId: string): IdleResult {
-    return resolveEpisode(episodeId, (current) => current.idleStartedAt);
+export function markWorking(episodeId: string): IdleResult {
+    return answer(episodeId, (current, apply) => apply.resumeAt(current.idleStartedAt));
 }
 
-export function discardIdleTime(episodeId: string): IdleResult {
-    return resolveEpisode(episodeId, instantNow);
+export function markNotWorking(episodeId: string): IdleResult {
+    return answer(episodeId, (_current, apply) => apply.stop());
 }
