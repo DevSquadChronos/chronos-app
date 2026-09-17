@@ -9,6 +9,7 @@ export type SyncQueueState = (typeof SYNC_QUEUE_STATE)[keyof typeof SYNC_QUEUE_S
 export interface SyncStatus {
     controlQueue: SyncQueueState;
     mediaQueue: SyncQueueState;
+    online: boolean;
     offline: boolean;
 }
 

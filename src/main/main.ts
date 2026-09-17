@@ -10,7 +10,7 @@ import { emitSyncStatusChanged } from './ipc/sync-events';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
-import { DEFAULT_HEARTBEAT_INTERVAL_MS, startHeartbeat } from './services/sync/heartbeat';
+import { startHeartbeat } from './services/sync/heartbeat';
 import {
     pauseTrackingAt,
     registerTrackingHandlers,
@@ -27,8 +27,7 @@ import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './serv
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
 const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
-const syncHeartbeatIntervalMs: number =
-    Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || DEFAULT_HEARTBEAT_INTERVAL_MS;
+const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || 60_000;
 
 let mainWindow: BrowserWindow | null = null;
 
