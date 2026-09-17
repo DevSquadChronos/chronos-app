@@ -218,6 +218,13 @@ export function resumeTrackingAt(at: Instant): TrackingResult {
     return result;
 }
 
+export function stopTrackingAfterIdle(): TrackingResult {
+    stopCaptureTimer();
+    stopIdleWatch();
+
+    return { ok: true, tracking: getSnapshot() };
+}
+
 export function registerTrackingHandlers(
     ipc: IpcMain,
     getWindow: () => BrowserWindow | null

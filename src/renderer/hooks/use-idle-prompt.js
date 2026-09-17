@@ -39,12 +39,12 @@ export default function useIdlePrompt() {
     return {
         prompt,
         deciding,
-        keep: useCallback(
-            (episodeId) => answer((id) => window.api?.idle.keep(id), episodeId),
+        working: useCallback(
+            (episodeId) => answer((id) => window.api?.idle.working(id), episodeId),
             [answer]
         ),
-        discard: useCallback(
-            (episodeId) => answer((id) => window.api?.idle.discard(id), episodeId),
+        notWorking: useCallback(
+            (episodeId) => answer((id) => window.api?.idle.notWorking(id), episodeId),
             [answer]
         )
     };

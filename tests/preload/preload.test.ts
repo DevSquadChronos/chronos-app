@@ -208,10 +208,10 @@ describe('preload', () => {
         const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
 
         expect(Object.keys(idle).sort()).toEqual([
-            'discard',
             'getPrompt',
-            'keep',
-            'onPromptChanged'
+            'notWorking',
+            'onPromptChanged',
+            'working'
         ]);
         expect(idle.invoke).toBeUndefined();
         expect(idle.send).toBeUndefined();
@@ -229,8 +229,8 @@ describe('preload', () => {
     });
 
     it.each([
-        ['keep', 'idle:keep'],
-        ['discard', 'idle:discard']
+        ['working', 'idle:working'],
+        ['notWorking', 'idle:not-working']
     ])('sends the episode id with idle.%s', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('../../src/preload/preload.ts');

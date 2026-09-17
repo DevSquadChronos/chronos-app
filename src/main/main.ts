@@ -9,6 +9,7 @@ import {
     pauseTrackingAt,
     registerTrackingHandlers,
     resumeTrackingAt,
+    stopTrackingAfterIdle,
     syncOnQuit
 } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
@@ -105,7 +106,11 @@ app.whenReady().then(() => {
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
-    setIdleTransitions({ pauseAt: pauseTrackingAt, resumeAt: resumeTrackingAt });
+    setIdleTransitions({
+        pauseAt: pauseTrackingAt,
+        resumeAt: resumeTrackingAt,
+        stop: stopTrackingAfterIdle
+    });
 
     const storedSession = readSession();
 

@@ -9,6 +9,7 @@ const PROMPT = {
     idleStartedAt: '2026-09-04T13:00:00.000Z',
     idleMs: 300_000,
     expiresAt: Date.parse('2026-09-04T13:10:00.000Z'),
+    responseWindowMs: 300_000,
     task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
 };
 
@@ -18,8 +19,8 @@ function mockApi(prompt) {
     window.api = {
         idle: {
             getPrompt: vi.fn().mockResolvedValue({ ok: true, prompt }),
-            keep: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
-            discard: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            working: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            notWorking: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onPromptChanged: vi.fn((callback) => {
                 listeners.push(callback);
                 return () => listeners.splice(listeners.indexOf(callback), 1);
@@ -83,7 +84,7 @@ describe('IdlePromptDialog', () => {
 
         expect(screen.getByRole('dialog')).toHaveTextContent('Offline sync');
         expect(screen.getByRole('dialog')).toHaveTextContent('Mobile App');
-        expect(screen.getByText('00:05:00')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:00');
     });
 
     it('counts the idle stretch up and the response window down while it waits', async () => {
@@ -92,15 +93,15 @@ describe('IdlePromptDialog', () => {
         await renderDialog();
         await bridge.push(PROMPT);
 
-        expect(screen.getByText('00:05:00')).toBeInTheDocument();
-        expect(screen.getByRole('dialog')).toHaveTextContent('Discarded automatically in 00:05:00');
+        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:00');
+        expect(screen.getByText('05:00')).toBeInTheDocument();
 
         await act(async () => {
             await vi.advanceTimersByTimeAsync(60_000);
         });
 
-        expect(screen.getByText('00:06:00')).toBeInTheDocument();
-        expect(screen.getByRole('dialog')).toHaveTextContent('Discarded automatically in 00:04:00');
+        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:06:00');
+        expect(screen.getByText('04:00')).toBeInTheDocument();
     });
 
     it('cannot be dismissed without answering', async () => {
@@ -117,8 +118,8 @@ describe('IdlePromptDialog', () => {
     });
 
     it.each([
-        ['keep', /keep/i],
-        ['discard', /discard/i]
+        ['working', /^working$/i],
+        ['notWorking', /not working/i]
     ])('answers with %s for the episode it was raised for', async (method, label) => {
         const bridge = mockApi(null);
 
@@ -138,24 +139,24 @@ describe('IdlePromptDialog', () => {
         await renderDialog();
         await bridge.push(PROMPT);
 
-        let resolveKeep;
-        window.api.idle.keep.mockReturnValue(
+        let resolveWorking;
+        window.api.idle.working.mockReturnValue(
             new Promise((resolve) => {
-                resolveKeep = resolve;
+                resolveWorking = resolve;
             })
         );
 
-        const keepButton = screen.getByRole('button', { name: /keep/i });
+        const workingButton = screen.getByRole('button', { name: /^working$/i });
 
         await act(async () => {
-            fireEvent.click(keepButton);
+            fireEvent.click(workingButton);
         });
 
-        expect(keepButton).toBeDisabled();
-        expect(screen.getByRole('button', { name: /discard/i })).toBeDisabled();
+        expect(workingButton).toBeDisabled();
+        expect(screen.getByRole('button', { name: /not working/i })).toBeDisabled();
 
         await act(async () => {
-            resolveKeep({ ok: true, tracking: null });
+            resolveWorking({ ok: true, tracking: null });
         });
     });
 
