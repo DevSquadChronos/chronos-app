@@ -49,7 +49,6 @@ async function checkConnectivity(): Promise<void> {
 
 export function startHeartbeat(onTick: () => Promise<void>, intervalMs: number): void {
     stopHeartbeat();
-    console.log(`Starting heartbeat with interval ${intervalMs}ms`);
     timer = setInterval(() => void checkConnectivity().then(onTick), intervalMs);
 }
 
