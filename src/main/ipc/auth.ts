@@ -9,9 +9,12 @@ import {
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
 import { abandonTracking, restoreTracking } from '../services/tracking';
+import { stopCaptureTimer } from '../services/screenshot';
+import { stopIdleWatch } from '../services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
 import { resumeAllSync } from '../services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
+import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
 import { apiBaseUrl } from '../services/api';
 import {
@@ -105,7 +108,10 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const existing = readSession();
 
         abandonTracking();
+        stopCaptureTimer();
+        stopIdleWatch();
         clearSession();
+        emitTrackingStateChanged(getWindow(), null);
 
         if (existing) {
             void revokeSession(existing.token);
