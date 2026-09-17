@@ -124,16 +124,38 @@ describe('TopBar', () => {
         expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
     });
 
-    it('shows the offline indicator when either sync queue is buffering (DTT-103)', () => {
+    it('reports no internet when offline and the connectivity check has failed (DTT-103)', () => {
         render(
             <TopBar
                 tracking={snapshot()}
                 elapsedMs={0}
-                syncStatus={{ controlQueue: 'pending', mediaQueue: 'idle', offline: true }}
+                syncStatus={{
+                    controlQueue: 'pending',
+                    mediaQueue: 'idle',
+                    online: false,
+                    offline: true
+                }}
             />
         );
 
-        expect(screen.getByRole('status')).toHaveTextContent(/offline/i);
+        expect(screen.getByRole('status')).toHaveTextContent(/no internet/i);
+    });
+
+    it('reports the server as unreachable when offline but the internet is fine (DTT-103)', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{
+                    controlQueue: 'pending',
+                    mediaQueue: 'idle',
+                    online: true,
+                    offline: true
+                }}
+            />
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(/can't reach the server/i);
     });
 
     it('hides the offline indicator once both queues are caught up', () => {
@@ -141,7 +163,12 @@ describe('TopBar', () => {
             <TopBar
                 tracking={snapshot()}
                 elapsedMs={0}
-                syncStatus={{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }}
+                syncStatus={{
+                    controlQueue: 'idle',
+                    mediaQueue: 'idle',
+                    online: true,
+                    offline: false
+                }}
             />
         );
 
@@ -153,7 +180,12 @@ describe('TopBar', () => {
             <TopBar
                 tracking={snapshot()}
                 elapsedMs={0}
-                syncStatus={{ controlQueue: 'paused', mediaQueue: 'paused', offline: false }}
+                syncStatus={{
+                    controlQueue: 'paused',
+                    mediaQueue: 'paused',
+                    online: true,
+                    offline: false
+                }}
             />
         );
 
