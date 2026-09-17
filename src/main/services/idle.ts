@@ -13,7 +13,7 @@ import { getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
 const DEFAULT_IDLE_THRESHOLD_MINUTES = 5;
-const IDLE_RESPONSE_WINDOW_MS = 5 * 60_000;
+const IDLE_RESPONSE_WINDOW_MS = 60_000;
 
 interface IdleTransitions {
     pauseAt: (at: Instant) => TrackingResult;

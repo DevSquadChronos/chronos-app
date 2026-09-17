@@ -34,5 +34,5 @@ export function formatCountdown(ms: number): string {
     const safeMs = Number.isFinite(ms) && ms > 0 ? ms : 0;
     const totalSeconds = Math.ceil(safeMs / 1000);
 
-    return totalSeconds < 60 ? String(totalSeconds) : formatElapsedCompact(totalSeconds * 1000);
+    return totalSeconds <= 60 ? String(totalSeconds) : formatElapsedCompact(totalSeconds * 1000);
 }

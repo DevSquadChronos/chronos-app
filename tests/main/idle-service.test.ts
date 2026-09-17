@@ -18,7 +18,7 @@ vi.mock('../../src/main/services/tracking', () => ({
 
 const POLL_MS = 5_000;
 const DEFAULT_THRESHOLD_MS = 5 * 60_000;
-const RESPONSE_WINDOW_MS = 5 * 60_000;
+const RESPONSE_WINDOW_MS = 60_000;
 
 function trackingSession(overrides: Record<string, unknown> = {}) {
     return {

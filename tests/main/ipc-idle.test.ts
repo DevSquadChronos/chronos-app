@@ -19,7 +19,7 @@ const PROMPT = {
     idleStartedAt: '2026-09-04T13:00:00.000Z',
     idleMs: 300_000,
     expiresAt: 1_757_000_300_000,
-    responseWindowMs: 300_000,
+    responseWindowMs: 60_000,
     task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
 };
 

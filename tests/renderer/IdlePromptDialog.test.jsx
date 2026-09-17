@@ -8,8 +8,8 @@ const PROMPT = {
     episodeId: EPISODE_ID,
     idleStartedAt: '2026-09-04T13:00:00.000Z',
     idleMs: 300_000,
-    expiresAt: Date.parse('2026-09-04T13:10:00.000Z'),
-    responseWindowMs: 300_000,
+    expiresAt: Date.parse('2026-09-04T13:05:45.000Z'),
+    responseWindowMs: 60_000,
     task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
 };
 
@@ -94,14 +94,14 @@ describe('IdlePromptDialog', () => {
         await bridge.push(PROMPT);
 
         expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:00');
-        expect(screen.getByText('05:00')).toBeInTheDocument();
+        expect(screen.getByText('45')).toBeInTheDocument();
 
         await act(async () => {
-            await vi.advanceTimersByTimeAsync(60_000);
+            await vi.advanceTimersByTimeAsync(30_000);
         });
 
-        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:06:00');
-        expect(screen.getByText('04:00')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:30');
+        expect(screen.getByText('15')).toBeInTheDocument();
     });
 
     it('cannot be dismissed without answering', async () => {
