@@ -5,6 +5,7 @@ const getTracking = vi.fn();
 const pauseAt = vi.fn();
 const resumeAt = vi.fn();
 const stop = vi.fn();
+const requestAttention = vi.fn();
 
 vi.mock('electron', () => ({
     powerMonitor: { getSystemIdleTime: () => getSystemIdleTime() }
@@ -48,6 +49,7 @@ async function loadService(win: ReturnType<typeof createWindow>) {
 
     service.setIdleTransitions({ pauseAt, resumeAt, stop });
     service.setIdleWindowProvider(() => win as never);
+    service.setIdleAttentionHandler(requestAttention);
 
     return service;
 }
@@ -66,6 +68,7 @@ describe('idle service', () => {
         pauseAt.mockReset();
         resumeAt.mockReset();
         stop.mockReset();
+        requestAttention.mockReset();
         getTracking.mockReturnValue(trackingSession());
         pauseAt.mockReturnValue({ ok: true, tracking: null });
         resumeAt.mockReturnValue({ ok: true, tracking: null });
@@ -199,6 +202,31 @@ describe('idle service', () => {
         expect(sentPrompts(win).at(-1)).toBeNull();
         expect(stop).toHaveBeenCalledTimes(1);
         expect(resumeAt).not.toHaveBeenCalled();
+    });
+
+    it('pulls the app to the front when it raises a prompt', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+
+        service.startIdleWatch();
+
+        expect(requestAttention).not.toHaveBeenCalled();
+
+        idleFor(300);
+
+        expect(requestAttention).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for no attention when the pause itself is refused', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+
+        pauseAt.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+
+        service.startIdleWatch();
+        idleFor(300);
+
+        expect(requestAttention).not.toHaveBeenCalled();
     });
 
     it('clears a pending prompt when the member acts on the session by hand', async () => {

@@ -28,6 +28,7 @@ interface IdleEpisode {
 
 let transitions: IdleTransitions | null = null;
 let getWindow: (() => BrowserWindow | null) | null = null;
+let requestAttention: (() => void) | null = null;
 let thresholdMs = DEFAULT_IDLE_THRESHOLD_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -40,6 +41,10 @@ export function setIdleTransitions(value: IdleTransitions): void {
 
 export function setIdleWindowProvider(provider: () => BrowserWindow | null): void {
     getWindow = provider;
+}
+
+export function setIdleAttentionHandler(handler: () => void): void {
+    requestAttention = handler;
 }
 
 export function setIdleThresholdMinutes(minutes: number): void {
@@ -124,6 +129,7 @@ function raiseEpisode(idleMs: number): void {
     expiryTimer = setTimeout(expireEpisode, IDLE_RESPONSE_WINDOW_MS);
 
     emit(episode.prompt);
+    requestAttention?.();
 }
 
 function poll(): void {

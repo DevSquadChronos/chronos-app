@@ -14,7 +14,11 @@ import {
 } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
-import { setIdleTransitions, setIdleWindowProvider } from './services/idle';
+import {
+    setIdleAttentionHandler,
+    setIdleTransitions,
+    setIdleWindowProvider
+} from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 import { destroyTray, initTray } from './native/tray';
@@ -89,6 +93,12 @@ function showMainWindow(): void {
     mainWindow.focus();
 }
 
+function pullAppToFront(): void {
+    showMainWindow();
+
+    if (isMac) app.focus({ steal: true });
+}
+
 app.whenReady().then(() => {
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
@@ -106,6 +116,7 @@ app.whenReady().then(() => {
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
+    setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({
         pauseAt: pauseTrackingAt,
         resumeAt: resumeTrackingAt,
