@@ -33,8 +33,8 @@ export interface TrackingApi {
 
 export interface IdleApi {
     getPrompt: () => Promise<GetIdlePromptResult>;
-    keep: (episodeId: string) => Promise<IdleResult>;
-    discard: (episodeId: string) => Promise<IdleResult>;
+    working: (episodeId: string) => Promise<IdleResult>;
+    notWorking: (episodeId: string) => Promise<IdleResult>;
     onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
 }
 

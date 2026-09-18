@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getPendingPrompt = vi.fn();
-const keepIdleTime = vi.fn();
-const discardIdleTime = vi.fn();
+const markWorking = vi.fn();
+const markNotWorking = vi.fn();
 
 vi.mock('../../src/main/services/idle', () => ({
     getPendingPrompt: (...args: unknown[]) => getPendingPrompt(...args),
-    keepIdleTime: (...args: unknown[]) => keepIdleTime(...args),
-    discardIdleTime: (...args: unknown[]) => discardIdleTime(...args)
+    markWorking: (...args: unknown[]) => markWorking(...args),
+    markNotWorking: (...args: unknown[]) => markNotWorking(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -19,6 +19,7 @@ const PROMPT = {
     idleStartedAt: '2026-09-04T13:00:00.000Z',
     idleMs: 300_000,
     expiresAt: 1_757_000_300_000,
+    responseWindowMs: 60_000,
     task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
 };
 
@@ -37,19 +38,19 @@ describe('idle IPC', () => {
     beforeEach(() => {
         vi.resetModules();
         getPendingPrompt.mockReset();
-        keepIdleTime.mockReset();
-        discardIdleTime.mockReset();
+        markWorking.mockReset();
+        markNotWorking.mockReset();
         getPendingPrompt.mockReturnValue(null);
-        keepIdleTime.mockReturnValue({ ok: true, tracking: null });
-        discardIdleTime.mockReturnValue({ ok: true, tracking: null });
+        markWorking.mockReturnValue({ ok: true, tracking: null });
+        markNotWorking.mockReturnValue({ ok: true, tracking: null });
     });
 
     it('registers every idle channel', async () => {
         const handlers = await register();
 
         expect(handlers['idle:get-prompt']).toBeTypeOf('function');
-        expect(handlers['idle:keep']).toBeTypeOf('function');
-        expect(handlers['idle:discard']).toBeTypeOf('function');
+        expect(handlers['idle:working']).toBeTypeOf('function');
+        expect(handlers['idle:not-working']).toBeTypeOf('function');
     });
 
     it('reports no prompt at rest', async () => {
@@ -72,24 +73,27 @@ describe('idle IPC', () => {
         });
     });
 
-    it.each(['idle:keep', 'idle:discard'])('%s answers for the episode named', async (channel) => {
-        const handlers = await register();
-        const resolver = channel === 'idle:keep' ? keepIdleTime : discardIdleTime;
+    it.each(['idle:working', 'idle:not-working'])(
+        '%s answers for the episode named',
+        async (channel) => {
+            const handlers = await register();
+            const resolver = channel === 'idle:working' ? markWorking : markNotWorking;
 
-        resolver.mockReturnValue({ ok: true, tracking: { sessionId: EPISODE_ID } });
+            resolver.mockReturnValue({ ok: true, tracking: { sessionId: EPISODE_ID } });
 
-        await expect(handlers[channel]({}, { episodeId: EPISODE_ID })).resolves.toEqual({
-            ok: true,
-            tracking: { sessionId: EPISODE_ID }
-        });
-        expect(resolver).toHaveBeenCalledWith(EPISODE_ID);
-    });
+            await expect(handlers[channel]({}, { episodeId: EPISODE_ID })).resolves.toEqual({
+                ok: true,
+                tracking: { sessionId: EPISODE_ID }
+            });
+            expect(resolver).toHaveBeenCalledWith(EPISODE_ID);
+        }
+    );
 
-    it.each(['idle:keep', 'idle:discard'])(
+    it.each(['idle:working', 'idle:not-working'])(
         '%s passes a refusal straight through',
         async (channel) => {
             const handlers = await register();
-            const resolver = channel === 'idle:keep' ? keepIdleTime : discardIdleTime;
+            const resolver = channel === 'idle:working' ? markWorking : markNotWorking;
 
             resolver.mockReturnValue({ ok: false, error: { code: 'stale_episode' } });
 
@@ -110,14 +114,14 @@ describe('idle IPC', () => {
     ])('refuses %s without reaching the service', async (_label, payload) => {
         const handlers = await register();
 
-        for (const channel of ['idle:keep', 'idle:discard']) {
+        for (const channel of ['idle:working', 'idle:not-working']) {
             await expect(handlers[channel]({}, payload)).resolves.toEqual({
                 ok: false,
                 error: { code: 'unknown_error' }
             });
         }
 
-        expect(keepIdleTime).not.toHaveBeenCalled();
-        expect(discardIdleTime).not.toHaveBeenCalled();
+        expect(markWorking).not.toHaveBeenCalled();
+        expect(markNotWorking).not.toHaveBeenCalled();
     });
 });

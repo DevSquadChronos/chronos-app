@@ -184,6 +184,15 @@ describe('tracking IPC', () => {
         }
     );
 
+    it('drops the watch and the capture timer when idleness stops the tracker', async () => {
+        const { stopTrackingAfterIdle } = await import('../../src/main/ipc/tracking');
+
+        expect(stopTrackingAfterIdle()).toEqual({ ok: true, tracking: null });
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(startIdleWatch).not.toHaveBeenCalled();
+    });
+
     it('reports no open session at rest without touching the network', async () => {
         const handlers = await register(createWindow());
         const result = await handlers['tracking:get-state']({});

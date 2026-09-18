@@ -34,8 +34,8 @@ describe('App', () => {
             },
             idle: {
                 getPrompt: vi.fn().mockResolvedValue({ ok: true, prompt: null }),
-                keep: vi.fn(),
-                discard: vi.fn(),
+                working: vi.fn(),
+                notWorking: vi.fn(),
                 onPromptChanged: vi.fn().mockReturnValue(() => {})
             },
             permissions: {
