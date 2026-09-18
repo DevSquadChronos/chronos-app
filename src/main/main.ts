@@ -5,13 +5,7 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerIdleHandlers } from './ipc/idle';
-import {
-    pauseTrackingAt,
-    registerTrackingHandlers,
-    resumeTrackingAt,
-    stopTrackingAfterIdle,
-    syncOnQuit
-} from './ipc/tracking';
+import { registerTrackingHandlers, stopTrackingAfterIdle, syncOnQuit } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
 import {
@@ -117,11 +111,7 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({
-        pauseAt: pauseTrackingAt,
-        resumeAt: resumeTrackingAt,
-        stop: stopTrackingAfterIdle
-    });
+    setIdleTransitions({ stop: stopTrackingAfterIdle });
 
     const storedSession = readSession();
 

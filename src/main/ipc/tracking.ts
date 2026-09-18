@@ -19,7 +19,7 @@ import { startIdleWatch, stopIdleWatch } from '../services/idle';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '../types/global';
-import type { Instant, TrackingSession } from '../types/models';
+import type { TrackingSession } from '../types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -202,27 +202,8 @@ export function resumeTrackedSession(getWindow: () => BrowserWindow | null): Tra
     return result;
 }
 
-export function pauseTrackingAt(at: Instant): TrackingResult {
-    const result = applyTrackingTransition(() => pauseTracking(at), currentWindow);
-
-    if (result.ok) stopCaptureTimer();
-
-    return result;
-}
-
-export function resumeTrackingAt(at: Instant): TrackingResult {
-    const result = applyTrackingTransition(() => resumeTracking(at), currentWindow);
-
-    if (result.ok) startCaptureTimer();
-
-    return result;
-}
-
 export function stopTrackingAfterIdle(): TrackingResult {
-    stopCaptureTimer();
-    stopIdleWatch();
-
-    return { ok: true, tracking: getSnapshot() };
+    return pauseTrackedSession(currentWindow);
 }
 
 export function registerTrackingHandlers(
