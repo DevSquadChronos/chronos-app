@@ -7,12 +7,12 @@ import {
     type IdlePrompt,
     type IdleResult
 } from '../../contracts/idle';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '../constants/idle';
 import type { Instant } from '../types/models';
 import { emitIdlePrompt } from '../ipc/idle-events';
 import { getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
-const DEFAULT_IDLE_THRESHOLD_MINUTES = 5;
 const IDLE_RESPONSE_WINDOW_MS = 60_000;
 
 interface IdleTransitions {
@@ -29,7 +29,7 @@ interface IdleEpisode {
 let transitions: IdleTransitions | null = null;
 let getWindow: (() => BrowserWindow | null) | null = null;
 let requestAttention: (() => void) | null = null;
-let thresholdMs = DEFAULT_IDLE_THRESHOLD_MINUTES * 60_000;
+let thresholdMs = DEFAULT_IDLE_REMINDER_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 let episode: IdleEpisode | null = null;
