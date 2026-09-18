@@ -184,10 +184,14 @@ describe('tracking IPC', () => {
         }
     );
 
-    it('drops the watch and the capture timer when idleness stops the tracker', async () => {
-        const { stopTrackingAfterIdle } = await import('../../src/main/ipc/tracking');
+    it('pauses at the answer and drops the watch when idleness stops the tracker', async () => {
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
 
-        expect(stopTrackingAfterIdle()).toEqual({ ok: true, tracking: null });
+        const { stopTrackingAfterIdle } = await import('../../src/main/ipc/tracking');
+        const result = stopTrackingAfterIdle();
+
+        expect(pauseTracking).toHaveBeenCalledTimes(1);
+        expect(result.ok).toBe(true);
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
         expect(startIdleWatch).not.toHaveBeenCalled();

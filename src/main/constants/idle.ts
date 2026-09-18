@@ -1,0 +1,1 @@
+export const DEFAULT_IDLE_REMINDER_MINUTES = 5;

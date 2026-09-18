@@ -12,9 +12,7 @@ import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { startHeartbeat } from './services/sync/heartbeat';
 import {
-    pauseTrackingAt,
     registerTrackingHandlers,
-    resumeTrackingAt,
     stopTrackingAfterIdle,
     syncOnQuit,
     syncRestoredTracking
@@ -126,11 +124,7 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({
-        pauseAt: pauseTrackingAt,
-        resumeAt: resumeTrackingAt,
-        stop: stopTrackingAfterIdle
-    });
+    setIdleTransitions({ stop: stopTrackingAfterIdle });
     startHeartbeat(async () => {
         await Promise.all([retryControlQueuePending(), retryQueuedUploads()]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
