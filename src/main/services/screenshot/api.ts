@@ -3,9 +3,8 @@ import type {
     QueuedScreenshot,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '../../constants/idle';
 import { api } from '../api';
-
-const DEFAULT_IDLE_REMINDER_MINUTES = 5;
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
