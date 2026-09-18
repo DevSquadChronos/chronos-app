@@ -49,8 +49,9 @@ export default function IdlePromptDialog() {
                         Hi. It seems kind of quiet. Are you still working?
                     </DialogTitle>
                     <DialogDescription className="text-base">
-                        Tracking is paused on {prompt.task.title} · {prompt.task.projectName}. You
-                        have been away for {formatElapsed(idleMs)}.
+                        Still tracking {prompt.task.title} · {prompt.task.projectName}. You have
+                        been away for {formatElapsed(idleMs)}, and the timer stops when this runs
+                        out.
                     </DialogDescription>
                 </DialogHeader>
 

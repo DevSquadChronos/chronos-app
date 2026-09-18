@@ -8,21 +8,17 @@ import {
     type IdleResult
 } from '../../contracts/idle';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '../constants/idle';
-import type { Instant } from '../types/models';
 import { emitIdlePrompt } from '../ipc/idle-events';
-import { getTracking } from './tracking';
+import { getSnapshot, getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
 const IDLE_RESPONSE_WINDOW_MS = 60_000;
 
 interface IdleTransitions {
-    pauseAt: (at: Instant) => TrackingResult;
-    resumeAt: (at: Instant) => TrackingResult;
     stop: () => TrackingResult;
 }
 
 interface IdleEpisode {
-    idleStartedAt: Instant;
     prompt: IdlePrompt;
 }
 
@@ -101,20 +97,12 @@ function readIdleSeconds(): number | null {
 function raiseEpisode(idleMs: number): void {
     const session = getTracking();
 
-    if (!session || !transitions) return;
-
-    const idleStartedAt: Instant = {
-        iso: new Date(Date.now() - idleMs).toISOString(),
-        mono: performance.now() - idleMs
-    };
-
-    if (!transitions.pauseAt(idleStartedAt).ok) return;
+    if (!session) return;
 
     episode = {
-        idleStartedAt,
         prompt: {
             episodeId: randomUUID(),
-            idleStartedAt: idleStartedAt.iso,
+            idleStartedAt: new Date(Date.now() - idleMs).toISOString(),
             idleMs,
             expiresAt: Date.now() + IDLE_RESPONSE_WINDOW_MS,
             responseWindowMs: IDLE_RESPONSE_WINDOW_MS,
@@ -172,18 +160,17 @@ function failure(code: IdleError['code']): IdleResult {
 
 function answer(
     episodeId: string,
-    resolve: (current: IdleEpisode, apply: IdleTransitions) => TrackingResult
+    resolve: (apply: IdleTransitions) => TrackingResult
 ): IdleResult {
     if (!episode) return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
     if (episode.prompt.episodeId !== episodeId) return failure(IDLE_ERROR_CODE.STALE_EPISODE);
     if (!transitions) return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
 
-    const current = episode;
     const apply = transitions;
 
     clearIdleEpisode();
 
-    const result = resolve(current, apply);
+    const result = resolve(apply);
 
     if (!result.ok) {
         return failure(
@@ -197,9 +184,9 @@ function answer(
 }
 
 export function markWorking(episodeId: string): IdleResult {
-    return answer(episodeId, (current, apply) => apply.resumeAt(current.idleStartedAt));
+    return answer(episodeId, () => ({ ok: true, tracking: getSnapshot() }));
 }
 
 export function markNotWorking(episodeId: string): IdleResult {
-    return answer(episodeId, (_current, apply) => apply.stop());
+    return answer(episodeId, (apply) => apply.stop());
 }
