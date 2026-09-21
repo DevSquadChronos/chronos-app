@@ -73,6 +73,19 @@ describe('screenshot api', () => {
             expect(form.get('image')).toBeInstanceOf(Blob);
         });
 
+        it('sends the queue entry id as client_id, for backend-side dedup (DTT-103)', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot(
+                'token-123',
+                entry({ id: 'queue-entry-42' }),
+                Buffer.from([1])
+            );
+
+            const form = fetchMock.mock.calls[0][1].body as FormData;
+            expect(form.get('client_id')).toBe('queue-entry-42');
+        });
+
         it('lets FormData set its own content type so the multipart boundary survives', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
 
@@ -124,7 +137,8 @@ describe('screenshot api', () => {
                     monitoringSettings: {
                         screenshotCapture: false,
                         screenshotInterval: 5,
-                        blurScreenshots: true
+                        blurScreenshots: true,
+                        idleReminder: 15
                     }
                 })
             );
@@ -136,25 +150,48 @@ describe('screenshot api', () => {
                 settings: {
                     screenshotCapture: false,
                     screenshotIntervalMinutes: 5,
-                    blurScreenshots: true
+                    blurScreenshots: true,
+                    idleReminderMinutes: 15
                 }
             });
         });
 
-        it.each([401, 403, 404, 422, 500])('reports failure on a %i response', async (status) => {
-            fetchMock.mockResolvedValue(jsonResponse({}, status));
+        it.each([401, 403])(
+            'classifies a %i as an account-level error (DTT-103)',
+            async (status) => {
+                fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+                await expect(
+                    uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+                ).resolves.toEqual({ ok: false, errorKind: 'account' });
+            }
+        );
+
+        it.each([404, 422])(
+            'classifies a %i as a rejected, item-level error (DTT-103)',
+            async (status) => {
+                fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+                await expect(
+                    uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+                ).resolves.toEqual({ ok: false, errorKind: 'rejected' });
+            }
+        );
+
+        it('classifies a server fault as retryable (DTT-103)', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 500));
 
             await expect(
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
-            ).resolves.toEqual({ ok: false });
+            ).resolves.toEqual({ ok: false, errorKind: 'retryable' });
         });
 
-        it('resolves rather than throwing when the request fails', async () => {
+        it('resolves rather than throwing when the request fails, and classifies it as retryable', async () => {
             fetchMock.mockRejectedValue(new Error('offline'));
 
             await expect(
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
-            ).resolves.toEqual({ ok: false });
+            ).resolves.toEqual({ ok: false, errorKind: 'retryable' });
         });
     });
 
@@ -165,7 +202,8 @@ describe('screenshot api', () => {
                     monitoringSettings: {
                         screenshotCapture: true,
                         screenshotInterval: 15,
-                        blurScreenshots: false
+                        blurScreenshots: false,
+                        idleReminder: 3
                     }
                 })
             );
@@ -173,13 +211,37 @@ describe('screenshot api', () => {
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toEqual({
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 15,
-                blurScreenshots: false
+                blurScreenshots: false,
+                idleReminderMinutes: 3
             });
 
             expect(fetchMock.mock.calls[0][0]).toContain(
                 '/api/organizations/atlas-labs/monitoring-settings'
             );
             expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+        });
+
+        it.each([
+            ['the server has not shipped the field yet', undefined],
+            ['it arrives as zero', 0],
+            ['it arrives negative', -5],
+            ['it arrives as a string', '5'],
+            ['it arrives as null', null]
+        ])('falls back to the five-minute default when %s', async (_label, idleReminder) => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false,
+                        idleReminder
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
+                { idleReminderMinutes: 5 }
+            );
         });
 
         it('returns null on failure instead of throwing', async () => {
@@ -252,6 +314,7 @@ describe('screenshot api', () => {
             expect([...formOf().keys()].sort()).toEqual([
                 'activity_percent',
                 'captured_at',
+                'client_id',
                 'display_index',
                 'image'
             ]);

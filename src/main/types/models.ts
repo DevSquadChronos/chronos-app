@@ -23,6 +23,11 @@ export interface BackendTokenResponse {
     member: BackendMember;
 }
 
+export interface Instant {
+    iso: string;
+    mono: number;
+}
+
 export interface RunningPeriod {
     startedAt: string;
     endedAt: string | null;

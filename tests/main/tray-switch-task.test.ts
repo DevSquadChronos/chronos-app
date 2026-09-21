@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSnapshot = vi.fn();
 const getTracking = vi.fn();
-const pauseTracking = vi.fn();
-const resumeTracking = vi.fn();
-const applyTrackingTransition = vi.fn();
+const pauseTrackedSession = vi.fn();
+const resumeTrackedSession = vi.fn();
 const applyTrackingSwitch = vi.fn();
 const listOrganizationTasks = vi.fn();
 const readSession = vi.fn();
@@ -65,13 +64,12 @@ vi.mock('electron', () => ({
 
 vi.mock('../../src/main/services/tracking', () => ({
     getSnapshot: (...args: unknown[]) => getSnapshot(...args),
-    getTracking: (...args: unknown[]) => getTracking(...args),
-    pauseTracking: (...args: unknown[]) => pauseTracking(...args),
-    resumeTracking: (...args: unknown[]) => resumeTracking(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 vi.mock('../../src/main/ipc/tracking', () => ({
-    applyTrackingTransition: (...args: unknown[]) => applyTrackingTransition(...args),
+    pauseTrackedSession: (...args: unknown[]) => pauseTrackedSession(...args),
+    resumeTrackedSession: (...args: unknown[]) => resumeTrackedSession(...args),
     applyTrackingSwitch: (...args: unknown[]) => applyTrackingSwitch(...args)
 }));
 
@@ -130,9 +128,8 @@ describe('tray task list', () => {
         FakeTray.instances = [];
         getSnapshot.mockReset();
         getTracking.mockReset();
-        pauseTracking.mockReset();
-        resumeTracking.mockReset();
-        applyTrackingTransition.mockReset();
+        pauseTrackedSession.mockReset();
+        resumeTrackedSession.mockReset();
         applyTrackingSwitch.mockReset();
         readSession.mockReset();
         listOrganizationTasks.mockReset();

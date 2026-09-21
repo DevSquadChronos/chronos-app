@@ -1,36 +1,77 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const signInWithPassword = vi.fn();
+const exchangeGoogleCode = vi.fn();
+const revokeSession = vi.fn();
+const validateSession = vi.fn();
+const writeSession = vi.fn();
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const abandonTracking = vi.fn();
-const revokeSession = vi.fn();
+const restoreTracking = vi.fn();
+const startGoogleSignInFlow = vi.fn();
+const resumeControlQueue = vi.fn();
+const resumeMediaQueue = vi.fn();
+const syncRestoredTracking = vi.fn();
+const stopIdleWatch = vi.fn();
+const stopCaptureTimer = vi.fn();
 const trayListener = vi.fn();
 
-vi.mock('../../src/main/services/storage', () => ({
-    readSession: (...args: unknown[]) => readSession(...args),
-    clearSession: (...args: unknown[]) => clearSession(...args),
-    writeSession: vi.fn()
-}));
-
-vi.mock('../../src/main/services/tracking', () => ({
-    abandonTracking: (...args: unknown[]) => abandonTracking(...args)
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
 }));
 
 vi.mock('../../src/main/services/auth', () => ({
-    exchangeGoogleCode: vi.fn(),
+    signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
+    exchangeGoogleCode: (...args: unknown[]) => exchangeGoogleCode(...args),
     revokeSession: (...args: unknown[]) => revokeSession(...args),
-    signInWithPassword: vi.fn(),
-    toSessionSummary: vi.fn(),
-    validateSession: vi.fn()
+    validateSession: (...args: unknown[]) => validateSession(...args),
+    toSessionSummary: (session: unknown) =>
+        session ? { signedIn: true, ...(session as object) } : { signedIn: false }
+}));
+
+vi.mock('../../src/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args),
+    writeSession: (...args: unknown[]) => writeSession(...args),
+    clearSession: (...args: unknown[]) => clearSession(...args)
+}));
+
+vi.mock('../../src/main/services/tracking', () => ({
+    abandonTracking: (...args: unknown[]) => abandonTracking(...args),
+    restoreTracking: (...args: unknown[]) => restoreTracking(...args)
+}));
+
+vi.mock('../../src/main/services/idle', () => ({
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+}));
+
+vi.mock('../../src/main/services/screenshot', () => ({
+    stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
 }));
 
 vi.mock('../../src/main/services/google-oauth', () => ({
-    GOOGLE_CALLBACK_ERROR: { NO_ACCOUNT: 'no_account' },
-    startGoogleSignInFlow: vi.fn()
+    GOOGLE_CALLBACK_ERROR: { NO_ACCOUNT: 'no_account', CANCELLED: 'cancelled' },
+    startGoogleSignInFlow: (...args: unknown[]) => startGoogleSignInFlow(...args)
+}));
+
+vi.mock('../../src/main/services/sync/control-queue', () => ({
+    resumeAccountSync: (...args: unknown[]) => resumeControlQueue(...args)
+}));
+
+vi.mock('../../src/main/services/sync/media-queue', () => ({
+    resumeAccountSync: (...args: unknown[]) => resumeMediaQueue(...args)
+}));
+
+vi.mock('../../src/main/ipc/auth-events', () => ({
+    emitSessionInvalidated: vi.fn()
+}));
+
+vi.mock('../../src/main/ipc/tracking', () => ({
+    syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
 }));
 
 vi.mock('../../src/main/services/api', () => ({
-    apiBaseUrl: () => 'https://example.test'
+    apiBaseUrl: () => 'http://localhost:8000'
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -42,7 +83,7 @@ function createWindow() {
     };
 }
 
-async function register(win: ReturnType<typeof createWindow>) {
+async function register(win: ReturnType<typeof createWindow> = createWindow()) {
     const { setTrayTrackingStateListener } = await import('../../src/main/ipc/tracking-events');
     setTrayTrackingStateListener(trayListener);
 
@@ -57,36 +98,159 @@ async function register(win: ReturnType<typeof createWindow>) {
     return handlers;
 }
 
-describe('auth IPC', () => {
+const SESSION = {
+    token: 'token-123',
+    memberId: 'member-1',
+    email: 'member@example.com',
+    name: 'Member',
+    avatar: null,
+    signInMethod: 'password',
+    createdAt: '2026-09-04T13:00:00.000Z'
+};
+
+describe('auth IPC (DTT-103)', () => {
     beforeEach(() => {
         vi.resetModules();
+        signInWithPassword.mockReset();
+        exchangeGoogleCode.mockReset();
+        writeSession.mockReset();
         readSession.mockReset();
-        clearSession.mockReset();
+        restoreTracking.mockReset();
+        resumeControlQueue.mockReset();
+        resumeMediaQueue.mockReset();
+        syncRestoredTracking.mockReset();
+        startGoogleSignInFlow.mockReset();
         abandonTracking.mockReset();
-        revokeSession.mockReset();
+        stopIdleWatch.mockReset();
+        stopCaptureTimer.mockReset();
         trayListener.mockReset();
+        revokeSession.mockReset();
+
+        writeSession.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
     });
 
-    it('tells the menu bar that tracking ended when the member signs out', async () => {
-        const win = createWindow();
-        const handlers = await register(win);
+    it('resumes both sync queues and restores buffered tracking after a password sign-in', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
 
-        await handlers['auth:sign-out'](null, {});
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
 
-        expect(abandonTracking).toHaveBeenCalledTimes(1);
-        expect(clearSession).toHaveBeenCalledTimes(1);
-        expect(trayListener).toHaveBeenCalledWith(null);
-        expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
+        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
     });
 
-    it('signs out even when there is no stored session to revoke', async () => {
-        readSession.mockReturnValue(null);
-        const handlers = await register(createWindow());
+    it('resumes both sync queues and restores buffered tracking after a Google sign-in', async () => {
+        startGoogleSignInFlow.mockResolvedValue({ code: 'auth-code', error: null });
+        exchangeGoogleCode.mockResolvedValue({ ok: true, value: SESSION });
 
-        await expect(handlers['auth:sign-out'](null, {})).resolves.toEqual({ ok: true });
+        const handlers = await register();
+        await handlers['auth:sign-in-with-google']({});
 
-        expect(revokeSession).not.toHaveBeenCalled();
-        expect(trayListener).toHaveBeenCalledWith(null);
+        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
+        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not resume anything when the password sign-in fails', async () => {
+        signInWithPassword.mockResolvedValue({
+            ok: false,
+            error: { code: 'invalid_credentials' }
+        });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'wrong'
+            }
+        );
+
+        expect(restoreTracking).not.toHaveBeenCalled();
+        expect(resumeControlQueue).not.toHaveBeenCalled();
+        expect(resumeMediaQueue).not.toHaveBeenCalled();
+    });
+
+    it('does not resume anything when the session fails to persist locally', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+        writeSession.mockReturnValue(false);
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(restoreTracking).not.toHaveBeenCalled();
+    });
+
+    it('resumes sync on a fresh login without an app restart (closes the restoreTracking gap)', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(restoreTracking).toHaveBeenCalledTimes(2);
+    });
+
+    describe('auth:sign-out', () => {
+        it('takes the idle watch and the capture timer down with the session', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(abandonTracking).toHaveBeenCalledTimes(1);
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+        });
+
+        it('tells the menu bar that tracking ended', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(trayListener).toHaveBeenCalledWith(null);
+            expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        });
+
+        it('stops watching even when nobody was signed in', async () => {
+            readSession.mockReturnValue(null);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(trayListener).toHaveBeenCalledWith(null);
+            expect(revokeSession).not.toHaveBeenCalled();
+        });
     });
 });

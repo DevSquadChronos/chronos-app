@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Outcome } from '../../types/global';
-import type { RunningPeriod, TrackingSession } from '../../types/models';
+import type { Instant, RunningPeriod, TrackingSession } from '../../types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -49,10 +49,18 @@ function checkpointPath(): string {
     return join(app.getPath('userData'), CHECKPOINT_FILE_NAME);
 }
 
-function elapsedOfOpenPeriod(target: TrackingSession): number {
+export function instantNow(): Instant {
+    return { iso: new Date().toISOString(), mono: performance.now() };
+}
+
+function elapsedUntil(target: TrackingSession, mono: number): number {
     if (target.runningSinceMono === null) return 0;
 
-    return Math.round(Math.max(0, performance.now() - target.runningSinceMono));
+    return Math.round(Math.max(0, mono - target.runningSinceMono));
+}
+
+function elapsedOfOpenPeriod(target: TrackingSession): number {
+    return elapsedUntil(target, performance.now());
 }
 
 function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
@@ -194,18 +202,14 @@ export function setTimeEntryId(
     return tracking;
 }
 
-function closeOpenPeriod(target: TrackingSession, endedAt: string): void {
+function closeOpenPeriod(target: TrackingSession, at: Instant): void {
     const open = target.periods.at(-1);
 
     if (open && open.endedAt === null) {
-        open.endedAt = endedAt;
+        open.endedAt = at.iso < open.startedAt ? open.startedAt : at.iso;
     }
 
-    if (target.runningSinceMono !== null) {
-        target.accumulatedMs += Math.round(
-            Math.max(0, performance.now() - target.runningSinceMono)
-        );
-    }
+    target.accumulatedMs += elapsedUntil(target, at.mono);
 
     target.runningSince = null;
     target.runningSinceMono = null;
@@ -242,12 +246,12 @@ export function startTracking(
     return { ok: true, value: tracking };
 }
 
-export function pauseTracking(): Outcome<TrackingSession, TrackingError> {
+export function pauseTracking(at: Instant = instantNow()): Outcome<TrackingSession, TrackingError> {
     if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
     if (tracking.status !== TRACKING_STATUS.RUNNING)
         return failure(TRACKING_ERROR_CODE.NOT_RUNNING);
 
-    closeOpenPeriod(tracking, new Date().toISOString());
+    closeOpenPeriod(tracking, at);
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
     tracking.timeEntryId = null;
@@ -258,16 +262,20 @@ export function pauseTracking(): Outcome<TrackingSession, TrackingError> {
     return { ok: true, value: tracking };
 }
 
-export function resumeTracking(): Outcome<TrackingSession, TrackingError> {
+export function resumeTracking(
+    at: Instant = instantNow()
+): Outcome<TrackingSession, TrackingError> {
     if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
     if (tracking.status !== TRACKING_STATUS.PAUSED) return failure(TRACKING_ERROR_CODE.NOT_PAUSED);
 
-    const startedAt = new Date().toISOString();
+    const earliest = tracking.periods.at(-1)?.endedAt ?? tracking.startedAt;
+    const startedAtMs = Math.max(Date.parse(at.iso), Date.parse(earliest));
+    const startedAt = new Date(startedAtMs).toISOString();
 
     tracking.periods.push({ startedAt, endedAt: null });
     tracking.status = TRACKING_STATUS.RUNNING;
-    tracking.runningSince = Date.now();
-    tracking.runningSinceMono = performance.now();
+    tracking.runningSince = startedAtMs;
+    tracking.runningSinceMono = at.mono + (startedAtMs - Date.parse(at.iso));
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
     tracking.timeEntryId = null;
 
@@ -287,11 +295,12 @@ export function switchTracking(
         return { ok: true, value: { closed: null, opened: tracking } };
     }
 
-    const at = Date.now();
-    const boundary = new Date(at).toISOString();
+    const instant = instantNow();
+    const at = Date.parse(instant.iso);
+    const boundary = instant.iso;
 
     if (tracking.status === TRACKING_STATUS.RUNNING) {
-        closeOpenPeriod(tracking, boundary);
+        closeOpenPeriod(tracking, instant);
     }
 
     tracking.status = TRACKING_STATUS.PAUSED;
@@ -311,7 +320,7 @@ export function switchTracking(
         startedAt: boundary,
         accumulatedMs: 0,
         runningSince: at,
-        runningSinceMono: performance.now(),
+        runningSinceMono: instant.mono,
         periods: [{ startedAt: boundary, endedAt: null }],
         syncState: TRACKING_SYNC_STATE.PENDING,
         timeEntryId: null

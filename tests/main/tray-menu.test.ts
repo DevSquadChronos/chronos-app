@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSnapshot = vi.fn();
 const getTracking = vi.fn();
-const pauseTracking = vi.fn();
-const resumeTracking = vi.fn();
-const applyTrackingTransition = vi.fn();
+const pauseTrackedSession = vi.fn();
+const resumeTrackedSession = vi.fn();
 const applyTrackingSwitch = vi.fn();
 const listOrganizationTasks = vi.fn();
 const readSession = vi.fn();
@@ -63,13 +62,12 @@ vi.mock('electron', () => ({
 
 vi.mock('../../src/main/services/tracking', () => ({
     getSnapshot: (...args: unknown[]) => getSnapshot(...args),
-    getTracking: (...args: unknown[]) => getTracking(...args),
-    pauseTracking: (...args: unknown[]) => pauseTracking(...args),
-    resumeTracking: (...args: unknown[]) => resumeTracking(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 vi.mock('../../src/main/ipc/tracking', () => ({
-    applyTrackingTransition: (...args: unknown[]) => applyTrackingTransition(...args),
+    pauseTrackedSession: (...args: unknown[]) => pauseTrackedSession(...args),
+    resumeTrackedSession: (...args: unknown[]) => resumeTrackedSession(...args),
     applyTrackingSwitch: (...args: unknown[]) => applyTrackingSwitch(...args)
 }));
 
@@ -122,47 +120,36 @@ describe('tray quick controls', () => {
         FakeTray.instances = [];
         getSnapshot.mockReset();
         getTracking.mockReset();
-        pauseTracking.mockReset();
-        resumeTracking.mockReset();
-        applyTrackingTransition.mockReset();
+        pauseTrackedSession.mockReset();
+        resumeTrackedSession.mockReset();
         applyTrackingSwitch.mockReset();
         readSession.mockReset();
         listOrganizationTasks.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
-        applyTrackingTransition.mockReturnValue({ ok: true, tracking: null });
+        pauseTrackedSession.mockReturnValue({ ok: true, tracking: null });
+        resumeTrackedSession.mockReturnValue({ ok: true, tracking: null });
     });
 
-    it('offers Pause while running and calls pauseTracking through applyTrackingTransition', async () => {
+    it('offers Pause while running, taking the capture timer and idle watch down with it', async () => {
         getSnapshot.mockReturnValue(snapshot({ status: 'running' }));
 
         await openTrayMenu();
         findItem('Pause').click?.();
 
-        expect(applyTrackingTransition).toHaveBeenCalledWith(
-            expect.any(Function),
-            expect.any(Function)
-        );
-
-        const [transition] = applyTrackingTransition.mock.calls[0] as [() => void];
-        transition();
-
-        expect(pauseTracking).toHaveBeenCalledTimes(1);
-        expect(resumeTracking).not.toHaveBeenCalled();
+        expect(pauseTrackedSession).toHaveBeenCalledWith(expect.any(Function));
+        expect(resumeTrackedSession).not.toHaveBeenCalled();
     });
 
-    it('offers Resume while paused and calls resumeTracking through applyTrackingTransition', async () => {
+    it('offers Resume while paused, bringing the capture timer and idle watch back up', async () => {
         getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
 
         await openTrayMenu();
         findItem('Resume').click?.();
 
-        const [transition] = applyTrackingTransition.mock.calls[0] as [() => void];
-        transition();
-
-        expect(resumeTracking).toHaveBeenCalledTimes(1);
-        expect(pauseTracking).not.toHaveBeenCalled();
+        expect(resumeTrackedSession).toHaveBeenCalledWith(expect.any(Function));
+        expect(pauseTrackedSession).not.toHaveBeenCalled();
     });
 
     it('never offers a Stop action', async () => {
@@ -175,7 +162,7 @@ describe('tray quick controls', () => {
 
     it('logs only the error code — never the raw error — when a transition fails', async () => {
         getSnapshot.mockReturnValue(snapshot({ status: 'running' }));
-        applyTrackingTransition.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+        pauseTrackedSession.mockReturnValue({ ok: false, error: { code: 'not_running' } });
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
         await openTrayMenu();

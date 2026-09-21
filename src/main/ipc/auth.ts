@@ -8,10 +8,14 @@ import {
     validateSession
 } from '../services/auth';
 import { clearSession, readSession, writeSession } from '../services/storage';
-import { abandonTracking } from '../services/tracking';
+import { abandonTracking, restoreTracking } from '../services/tracking';
+import { stopCaptureTimer } from '../services/screenshot';
+import { stopIdleWatch } from '../services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
+import { resumeAllSync } from '../services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
+import { syncRestoredTracking } from './tracking';
 import { apiBaseUrl } from '../services/api';
 import {
     AUTH_ERROR_CODE,
@@ -34,6 +38,12 @@ function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
+function resumeSyncAfterSignIn(memberId: string, getWindow: () => BrowserWindow | null): void {
+    resumeAllSync();
+    restoreTracking(memberId);
+    syncRestoredTracking(getWindow);
+}
+
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
         'auth:sign-in-with-password',
@@ -53,6 +63,8 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             if (!writeSession(result.value)) {
                 return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
             }
+
+            resumeSyncAfterSignIn(result.value.memberId, getWindow);
 
             return { ok: true, session: toSessionSummary(result.value) };
         }
@@ -84,6 +96,8 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
+        resumeSyncAfterSignIn(result.value.memberId, getWindow);
+
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
@@ -94,6 +108,8 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const existing = readSession();
 
         abandonTracking();
+        stopCaptureTimer();
+        stopIdleWatch();
         clearSession();
         emitTrackingStateChanged(getWindow(), null);
 

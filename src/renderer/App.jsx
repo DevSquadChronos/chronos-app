@@ -3,6 +3,7 @@ import SignInScreen from '@/components/auth/SignInScreen';
 import AppShell from '@/components/layout/AppShell';
 import IconRail from '@/components/layout/IconRail';
 import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
+import IdlePromptDialog from '@/components/IdlePromptDialog';
 import TimerScreen from '@/screens/TimerScreen';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
@@ -81,6 +82,7 @@ export default function App() {
     return (
         <>
             <ScreenRecordingPermissionGate />
+            <IdlePromptDialog />
             <AppShell
                 withTitleBarSpacer={platform === 'darwin'}
                 rail={

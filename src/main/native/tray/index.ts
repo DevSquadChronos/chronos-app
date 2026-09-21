@@ -1,7 +1,7 @@
 import { Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { getSnapshot, getTracking, pauseTracking, resumeTracking } from '../../services/tracking';
-import { applyTrackingSwitch, applyTrackingTransition } from '../../ipc/tracking';
+import { getSnapshot, getTracking } from '../../services/tracking';
+import { applyTrackingSwitch, pauseTrackedSession, resumeTrackedSession } from '../../ipc/tracking';
 import { setTrayTrackingStateListener } from '../../ipc/tracking-events';
 import type { TrackingSnapshot } from '../../../contracts/tracking';
 import type { WorkspaceTask } from '../../../contracts/organizations';
@@ -91,8 +91,8 @@ function refreshDisplay(): void {
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
-    const transition = snapshot.status === 'running' ? pauseTracking : resumeTracking;
-    const result = applyTrackingTransition(transition, getWindow);
+    const transition = snapshot.status === 'running' ? pauseTrackedSession : resumeTrackedSession;
+    const result = transition(getWindow);
 
     if (!result.ok) {
         console.error('[tray] transition failed', result.error.code);
