@@ -33,8 +33,8 @@ if (!gotSingleInstanceLock) {
 
 function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
-        width: 690,
-        height: 700,
+        width: 1200,
+        height: 660,
         minWidth: 640,
         minHeight: 480,
         show: false,
