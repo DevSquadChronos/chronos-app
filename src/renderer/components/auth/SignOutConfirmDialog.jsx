@@ -48,7 +48,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
             {trigger ? (
                 <span onClick={beginSignOut}>{trigger}</span>
             ) : (
-                <Button variant="destructive-soft" disabled={pending} onClick={beginSignOut}>
+                <Button variant="danger" disabled={pending} onClick={beginSignOut}>
                     Sign out
                 </Button>
             )}
@@ -72,7 +72,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                         <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
                             Cancel
                         </Button>
-                        <Button variant="destructive" disabled={pending} onClick={confirmSignOut}>
+                        <Button variant="danger" disabled={pending} onClick={confirmSignOut}>
                             {pending
                                 ? 'Signing out…'
                                 : isRunning
