@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 import GoogleIcon from '@/icons/google.tsx';
 import PasswordInput from '@/components/password-input.tsx';
+import SignInBrandHeader from '@/components/auth/SignInBrandHeader';
+import SignInFooter from '@/components/auth/SignInFooter';
+import SignInSidebar from '@/components/auth/SignInSidebar';
 
 const ERROR_COPY = {
     invalid_credentials: 'Incorrect email or password.',
@@ -24,12 +27,14 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
     const [password, setPassword] = useState('');
     const [pending, setPending] = useState(null);
     const [message, setMessage] = useState(initialMessage);
+    const [fieldError, setFieldError] = useState(false);
 
     async function handlePasswordSubmit(event) {
         event.preventDefault();
         if (pending) return;
 
         setMessage(null);
+        setFieldError(false);
         setPending('password');
 
         try {
@@ -40,7 +45,9 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
                 return;
             }
 
-            setMessage(errorMessage(result?.error?.code) ?? errorMessage('unknown_error'));
+            const code = result?.error?.code;
+            setMessage(errorMessage(code) ?? errorMessage('unknown_error'));
+            setFieldError(code === 'invalid_credentials');
         } catch {
             setMessage(errorMessage('unknown_error'));
         } finally {
@@ -71,76 +78,103 @@ export default function SignInScreen({ initialMessage = null, onSignedIn }) {
     }
 
     return (
-        <main className="flex h-screen flex-col items-center justify-center gap-6 bg-card px-6 text-foreground">
-            <div className="w-full max-w-sm space-y-6">
-                <div className="space-y-1 text-center">
-                    <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
-                    <p className="text-sm text-muted-foreground">Chronos</p>
-                </div>
+        <main className="relative isolate flex h-screen items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-b from-indigo-50 via-indigo-100 to-indigo-200 p-6 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
+            <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -z-10 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent_55%)]"
+                style={{
+                    backgroundImage:
+                        'repeating-linear-gradient(to right, rgba(164,152,228,0.6), rgba(164,152,228,0.6) 2px, transparent 2px, transparent 128px), repeating-linear-gradient(to bottom, rgba(164,152,228,0.6), rgba(164,152,228,0.6) 2px, transparent 2px, transparent 128px)'
+                }}
+            />
 
-                {message && (
-                    <p
-                        role="alert"
-                        className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                    >
-                        {message}
-                    </p>
-                )}
+            <div className="relative flex w-full max-w-5xl overflow-hidden rounded-3xl shadow-2xl">
+                <SignInSidebar />
 
-                <form className="space-y-4" onSubmit={handlePasswordSubmit}>
-                    <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            placeholder="Email"
-                            autoComplete="email"
-                            required
-                            value={email}
+                <div className="flex w-full flex-col justify-center gap-5 bg-white px-8 pt-10 pb-8 sm:px-14 sm:py-20 dark:bg-slate-950">
+                    <SignInBrandHeader />
+
+                    <div className="flex flex-col gap-1.5">
+                        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                            Welcome back
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Sign in to your Chronos workspace.
+                        </p>
+                    </div>
+
+                    <form className="flex flex-col gap-5" onSubmit={handlePasswordSubmit}>
+                        {message && (
+                            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                                {message}
+                            </p>
+                        )}
+
+                        <div className="grid gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="email">Email</Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    placeholder="you@company.com"
+                                    autoComplete="email"
+                                    required
+                                    value={email}
+                                    disabled={pending !== null}
+                                    aria-invalid={fieldError}
+                                    onChange={(event) => setEmail(event.target.value)}
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="password">Password</Label>
+                                <PasswordInput
+                                    id="password"
+                                    name="password"
+                                    placeholder="••••••••"
+                                    autoFocus
+                                    autoComplete="current-password"
+                                    required
+                                    value={password}
+                                    disabled={pending !== null}
+                                    aria-invalid={fieldError}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                />
+                            </div>
+                        </div>
+
+                        <Button
+                            type="submit"
+                            size="lg"
+                            className="w-full"
                             disabled={pending !== null}
-                            onChange={(event) => setEmail(event.target.value)}
-                        />
-                    </div>
+                            aria-busy={pending === 'password'}
+                        >
+                            {pending === 'password' && <Spinner />}
+                            Sign in
+                        </Button>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="password">Password</Label>
-                        <PasswordInput
-                            id="password"
-                            name="password"
-                            placeholder="Password"
-                            autoFocus
-                            autoComplete="current-password"
-                            required
-                            value={password}
+                        <div className="flex items-center gap-2">
+                            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                            <span className="text-xs tracking-[0.3px] text-slate-400">or</span>
+                            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                        </div>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-12 w-full border-slate-300 bg-white text-[#1e2230] shadow-[0px_1px_2px_0px_rgba(15,23,42,0.05)] hover:bg-slate-50 hover:text-[#1e2230] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:text-slate-100"
                             disabled={pending !== null}
-                            onChange={(event) => setPassword(event.target.value)}
-                        />
-                    </div>
+                            aria-busy={pending === 'google'}
+                            onClick={handleGoogleSignIn}
+                        >
+                            {pending === 'google' ? <Spinner /> : <GoogleIcon className="size-5" />}
+                            Continue with Google
+                        </Button>
 
-                    <Button type="submit" className="w-full" disabled={pending !== null}>
-                        {pending === 'password' ? 'Signing in…' : 'Sign in'}
-                    </Button>
-                </form>
-
-                <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-card px-2 text-muted-foreground">or</span>
-                    </div>
+                        <SignInFooter />
+                    </form>
                 </div>
-
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className={cn('w-full')}
-                    disabled={pending !== null}
-                    onClick={handleGoogleSignIn}
-                >
-                    <GoogleIcon className="size-5" />
-                    {pending === 'google' ? 'Waiting for Google…' : 'Sign in with Google'}
-                </Button>
             </div>
         </main>
     );
