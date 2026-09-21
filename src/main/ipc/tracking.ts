@@ -16,6 +16,8 @@ import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
 import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
 import { startIdleWatch, stopIdleWatch } from '../services/idle';
+import { clearPending, markPending } from '../services/sync/control-queue';
+import { pauseAllSync } from '../services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '../types/global';
@@ -71,11 +73,14 @@ async function syncTracking(
     if (result.ok) {
         setTimeEntryId(tracking.clientSessionId, result.value);
         applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
+        clearPending(tracking.clientSessionId);
 
         return TRACKING_SYNC_STATE.SYNCED;
     }
 
     if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
+        clearPending(tracking.clientSessionId);
+        pauseAllSync();
         clearSession();
         abandonTracking();
         stopCaptureTimer();
@@ -92,6 +97,14 @@ async function syncTracking(
             : TRACKING_SYNC_STATE.FAILED;
 
     applySyncState(failureTarget, syncState, getWindow);
+
+    if (syncState === TRACKING_SYNC_STATE.FAILED) {
+        markPending(tracking, token, getWindow, (nextTracking, nextToken, nextGetWindow) =>
+            syncTracking(nextTracking, nextToken, nextGetWindow, failureTarget)
+        );
+    } else {
+        clearPending(tracking.clientSessionId);
+    }
 
     return syncState;
 }
@@ -260,6 +273,15 @@ export function registerTrackingHandlers(
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
         return resumeTrackedSession(getWindow);
     });
+}
+
+export function syncRestoredTracking(getWindow: () => BrowserWindow | null): void {
+    const tracking = getTracking();
+    const stored = readSession();
+
+    if (!tracking || !stored) return;
+
+    syncInBackground(tracking, stored.token, getWindow);
 }
 
 export function syncOnQuit(): void {

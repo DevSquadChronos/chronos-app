@@ -73,6 +73,19 @@ describe('screenshot api', () => {
             expect(form.get('image')).toBeInstanceOf(Blob);
         });
 
+        it('sends the queue entry id as client_id, for backend-side dedup (DTT-103)', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot(
+                'token-123',
+                entry({ id: 'queue-entry-42' }),
+                Buffer.from([1])
+            );
+
+            const form = fetchMock.mock.calls[0][1].body as FormData;
+            expect(form.get('client_id')).toBe('queue-entry-42');
+        });
+
         it('lets FormData set its own content type so the multipart boundary survives', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
 
@@ -143,20 +156,42 @@ describe('screenshot api', () => {
             });
         });
 
-        it.each([401, 403, 404, 422, 500])('reports failure on a %i response', async (status) => {
-            fetchMock.mockResolvedValue(jsonResponse({}, status));
+        it.each([401, 403])(
+            'classifies a %i as an account-level error (DTT-103)',
+            async (status) => {
+                fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+                await expect(
+                    uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+                ).resolves.toEqual({ ok: false, errorKind: 'account' });
+            }
+        );
+
+        it.each([404, 422])(
+            'classifies a %i as a rejected, item-level error (DTT-103)',
+            async (status) => {
+                fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+                await expect(
+                    uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+                ).resolves.toEqual({ ok: false, errorKind: 'rejected' });
+            }
+        );
+
+        it('classifies a server fault as retryable (DTT-103)', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 500));
 
             await expect(
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
-            ).resolves.toEqual({ ok: false });
+            ).resolves.toEqual({ ok: false, errorKind: 'retryable' });
         });
 
-        it('resolves rather than throwing when the request fails', async () => {
+        it('resolves rather than throwing when the request fails, and classifies it as retryable', async () => {
             fetchMock.mockRejectedValue(new Error('offline'));
 
             await expect(
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
-            ).resolves.toEqual({ ok: false });
+            ).resolves.toEqual({ ok: false, errorKind: 'retryable' });
         });
     });
 
@@ -279,6 +314,7 @@ describe('screenshot api', () => {
             expect([...formOf().keys()].sort()).toEqual([
                 'activity_percent',
                 'captured_at',
+                'client_id',
                 'display_index',
                 'image'
             ]);

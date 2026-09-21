@@ -7,6 +7,7 @@ import type {
     QueuedScreenshot,
     ScreenshotWarning
 } from '../../../contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getTracking } from '../tracking';
@@ -14,6 +15,8 @@ import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
 import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
 import { setIdleThresholdMinutes } from '../idle';
+import { pauseAllSync } from '../sync/account';
+import { isMediaQueuePaused, setMediaQueuePendingProvider } from '../sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -22,6 +25,7 @@ const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
+const MAX_UPLOAD_ATTEMPTS = 10;
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
@@ -198,6 +202,8 @@ export function getQueue(): readonly QueuedScreenshot[] {
     return queue;
 }
 
+setMediaQueuePendingProvider(() => getQueue().length > 0);
+
 function removeQueueEntry(id: string): void {
     const entry = queue.find((item) => item.id === id);
 
@@ -321,12 +327,12 @@ async function captureForAllDisplays(
     writeQueueIndex();
 }
 
-async function retryQueuedUploads(): Promise<void> {
+export async function retryQueuedUploads(): Promise<void> {
     ensureQueueLoaded();
 
     const stored = readSession();
 
-    if (!stored || queue.length === 0) return;
+    if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of [...queue]) {
         let imageBytes: Buffer;
@@ -347,7 +353,26 @@ async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
+        if (result.errorKind === SYNC_FAILURE_KIND.ACCOUNT) {
+            console.error('[screenshot] account-level error, pausing sync', entry.id);
+            pauseAllSync();
+            break;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
+            console.error('[screenshot] discarding rejected item', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         entry.uploadAttempts += 1;
+
+        if (entry.uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+            console.error('[screenshot] discarding after max upload attempts', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         writeQueueIndex();
     }
 }
@@ -359,8 +384,6 @@ async function captureTick(): Promise<void> {
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
         await captureForAllDisplays(session, activityPercent);
     }
-
-    await retryQueuedUploads();
 }
 
 function scheduleNextTick(): void {

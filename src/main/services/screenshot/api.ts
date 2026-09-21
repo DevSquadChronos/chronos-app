@@ -3,6 +3,8 @@ import type {
     QueuedScreenshot,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
+import { classifyHttpFailure } from '../../constants/http-status';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '../../constants/idle';
 import { api } from '../api';
 
@@ -67,6 +69,7 @@ export async function uploadQueuedScreenshot(
     );
     form.append('captured_at', toBackendTimestamp(entry.capturedAt));
     form.append('display_index', String(entry.displayIndex));
+    form.append('client_id', entry.id);
 
     if (entry.activityPercent !== null) {
         form.append('activity_percent', String(entry.activityPercent));
@@ -77,8 +80,12 @@ export async function uploadQueuedScreenshot(
         { token, body: form }
     );
 
-    if (result.kind !== 'success') {
-        return { ok: false };
+    if (result.kind === 'network-error') {
+        return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };
+    }
+
+    if (result.kind === 'http-error') {
+        return { ok: false, errorKind: classifyHttpFailure(result.status) };
     }
 
     if (result.data === undefined) {

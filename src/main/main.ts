@@ -5,9 +5,20 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerIdleHandlers } from './ipc/idle';
-import { registerTrackingHandlers, stopTrackingAfterIdle, syncOnQuit } from './ipc/tracking';
+import { registerSyncHandlers } from './ipc/sync';
+import { emitSyncStatusChanged } from './ipc/sync-events';
+import { onSyncStateChanged } from './services/sync/events';
+import { getSyncStatus } from './services/sync/status';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { startHeartbeat } from './services/sync/heartbeat';
+import {
+    registerTrackingHandlers,
+    stopTrackingAfterIdle,
+    syncOnQuit,
+    syncRestoredTracking
+} from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
-import { loadQueueIndex, setMainWindowProvider } from './services/screenshot';
+import { loadQueueIndex, retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import {
     setIdleAttentionHandler,
     setIdleTransitions,
@@ -20,6 +31,7 @@ import { destroyTray, initTray } from './native/tray';
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
 const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
+const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || 60_000;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -106,17 +118,24 @@ app.whenReady().then(() => {
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
+    registerSyncHandlers(ipcMain);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({ stop: stopTrackingAfterIdle });
+    startHeartbeat(async () => {
+        await Promise.all([retryControlQueuePending(), retryQueuedUploads()]);
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+    }, syncHeartbeatIntervalMs);
+    onSyncStateChanged(() => emitSyncStatusChanged(mainWindow, getSyncStatus()));
 
     const storedSession = readSession();
 
     if (storedSession) {
         restoreTracking(storedSession.memberId);
+        syncRestoredTracking(() => mainWindow);
     }
 
     mainWindow = createWindow();

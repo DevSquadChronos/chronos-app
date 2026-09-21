@@ -113,23 +113,29 @@ describe('tracking api', () => {
         expect(fetchMock.mock.calls[0][0]).toContain('/api/organizations/atlas%20labs/tracking');
     });
 
-    it('reports session_expired on 401', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}, 401));
+    it.each([401, 403])(
+        'reports session_expired on %i, an account-level problem (DTT-103)',
+        async (status) => {
+            fetchMock.mockResolvedValue(jsonResponse({}, status));
 
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: false,
-            error: { code: 'session_expired' }
-        });
-    });
+            await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+                ok: false,
+                error: { code: 'session_expired' }
+            });
+        }
+    );
 
-    it.each([403, 404, 422])('reports session_rejected on %i', async (status) => {
-        fetchMock.mockResolvedValue(jsonResponse({}, status));
+    it.each([404, 422])(
+        'reports session_rejected on %i, an item-level problem (DTT-103)',
+        async (status) => {
+            fetchMock.mockResolvedValue(jsonResponse({}, status));
 
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: false,
-            error: { code: 'session_rejected' }
-        });
-    });
+            await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+                ok: false,
+                error: { code: 'session_rejected' }
+            });
+        }
+    );
 
     it('reports unknown_error on a server fault, which stays retryable', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 500));

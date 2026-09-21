@@ -4,6 +4,7 @@ import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../co
 import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
+import type { SyncStatus } from '../contracts/sync';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -41,6 +42,11 @@ export interface ScreenshotApi {
     onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void) => () => void;
 }
 
+export interface SyncApi {
+    getStatus: () => Promise<SyncStatus>;
+    onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
+}
+
 export interface PermissionsApi {
     getScreenRecordingStatus: () => Promise<ScreenRecordingStatus>;
     openScreenRecordingSettings: () => Promise<void>;
@@ -54,6 +60,7 @@ export interface WindowApi {
     tracking: TrackingApi;
     idle: IdleApi;
     screenshot: ScreenshotApi;
+    sync: SyncApi;
     permissions: PermissionsApi;
 }
 

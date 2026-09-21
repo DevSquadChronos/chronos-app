@@ -1,3 +1,5 @@
+import type { SyncFailureKind } from './sync';
+
 export interface QueuedScreenshot {
     id: string;
     clientSessionId: string;
@@ -23,6 +25,7 @@ export interface MonitoringSettings {
 export interface UploadScreenshotResult {
     ok: boolean;
     settings?: MonitoringSettings;
+    errorKind?: SyncFailureKind;
 }
 
 export type ScreenshotWarning = Record<string, never>;
