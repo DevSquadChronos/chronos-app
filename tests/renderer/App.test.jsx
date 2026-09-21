@@ -43,6 +43,7 @@ describe('App', () => {
         cleanup();
         delete window.api;
         document.documentElement.classList.remove('dark');
+        localStorage.clear();
     });
 
     it('shows the signed-in member email once the session resolves', async () => {
@@ -61,6 +62,38 @@ describe('App', () => {
         expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
     });
 
+    it('persists the dark mode choice across remounts', async () => {
+        const { unmount } = render(<App />);
+
+        const toggle = await screen.findByRole('button', { name: /switch to dark mode/i });
+        fireEvent.click(toggle);
+        unmount();
+
+        render(<App />);
+
+        expect(
+            await screen.findByRole('button', { name: /switch to light mode/i })
+        ).toBeInTheDocument();
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+
+    it('defaults to dark mode when the OS prefers it and nothing is stored', async () => {
+        const matchMediaMock = vi.fn().mockReturnValue({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+        });
+        vi.stubGlobal('matchMedia', matchMediaMock);
+
+        render(<App />);
+
+        expect(
+            await screen.findByRole('button', { name: /switch to light mode/i })
+        ).toBeInTheDocument();
+
+        vi.unstubAllGlobals();
+    });
+
     it('shows the sign-in screen when no session is stored', async () => {
         window.api.auth.getSession = vi.fn().mockResolvedValue({
             signedIn: false,
@@ -69,6 +102,6 @@ describe('App', () => {
 
         render(<App />);
 
-        expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
     });
 });
