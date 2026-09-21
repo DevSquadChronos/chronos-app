@@ -5,6 +5,7 @@ import ProjectListPanel from '@/screens/ProjectListPanel';
 import TaskListPanel from '@/screens/TaskListPanel';
 import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
+import useSyncStatus from '@/hooks/use-sync-status';
 import {
     filterProjectsByName,
     filterTasksByTitle,
@@ -44,6 +45,7 @@ export default function TimerScreen({ email }) {
         switchTask
     } = useTracking();
     const screenshotWarning = useScreenshotWarning();
+    const syncStatus = useSyncStatus();
 
     useEffect(() => {
         let cancelled = false;
@@ -216,6 +218,7 @@ export default function TimerScreen({ email }) {
                     elapsedMs={trackedTotalMs}
                     error={trackingError}
                     screenshotWarning={screenshotWarning}
+                    syncStatus={syncStatus}
                     onStart={handleStart}
                     onPause={pause}
                     onResume={resume}

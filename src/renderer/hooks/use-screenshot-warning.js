@@ -1,13 +1,7 @@
-import { useEffect, useState } from 'react';
+import useBridgeState from '@/hooks/use-bridge-state';
 
 export default function useScreenshotWarning() {
-    const [warning, setWarning] = useState(null);
-
-    useEffect(() => {
-        const unsubscribe = window.api?.screenshot?.onCaptureWarning((value) => setWarning(value));
-
-        return () => unsubscribe?.();
-    }, []);
-
-    return warning;
+    return useBridgeState({
+        subscribe: (callback) => window.api?.screenshot?.onCaptureWarning(callback)
+    });
 }

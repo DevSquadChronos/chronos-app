@@ -202,4 +202,127 @@ describe('preload', () => {
             handler
         );
     });
+    it('exposes the idle answers as named methods only', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
+
+        expect(Object.keys(idle).sort()).toEqual([
+            'getPrompt',
+            'notWorking',
+            'onPromptChanged',
+            'working'
+        ]);
+        expect(idle.invoke).toBeUndefined();
+        expect(idle.send).toBeUndefined();
+        expect(idle.on).toBeUndefined();
+    });
+
+    it('wires idle.getPrompt to the idle:get-prompt channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: { getPrompt: () => Promise<unknown> } }).idle;
+        await idle.getPrompt();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('idle:get-prompt');
+    });
+
+    it.each([
+        ['working', 'idle:working'],
+        ['notWorking', 'idle:not-working']
+    ])('sends the episode id with idle.%s', async (method, channel) => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const idle = (exposed.api as { idle: Record<string, (id: string) => Promise<unknown>> })
+            .idle;
+        await idle[method]('0d6d7f8e-1a2b-4c3d-9e0f-112233445566');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, {
+            episodeId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566'
+        });
+    });
+
+    it('strips the IPC event from pushed idle prompts and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const idle = (
+            exposed.api as {
+                idle: { onPromptChanged: (cb: (prompt: unknown) => void) => () => void };
+            }
+        ).idle;
+
+        const unsubscribe = idle.onPromptChanged((prompt) => received.push(prompt));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, prompt: unknown) => void
+        ];
+
+        expect(channel).toBe('idle:on-prompt-changed');
+
+        handler({ sender: 'ipc-event' }, { episodeId: 'abc', idleMs: 300_000 });
+
+        expect(received).toEqual([{ episodeId: 'abc', idleMs: 300_000 }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('idle:on-prompt-changed', handler);
+    });
+
+    it('exposes the sync answers as named methods only (DTT-103)', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const sync = (exposed.api as { sync: Record<string, unknown> }).sync;
+
+        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged']);
+        expect(sync.invoke).toBeUndefined();
+        expect(sync.send).toBeUndefined();
+        expect(sync.on).toBeUndefined();
+    });
+
+    it('wires sync.getStatus to the sync:get-status channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const sync = (exposed.api as { sync: { getStatus: () => Promise<unknown> } }).sync;
+        await sync.getStatus();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('sync:get-status');
+    });
+
+    it('strips the IPC event from pushed sync status and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const sync = (
+            exposed.api as {
+                sync: { onStateChanged: (cb: (status: unknown) => void) => () => void };
+            }
+        ).sync;
+
+        const unsubscribe = sync.onStateChanged((status) => received.push(status));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, status: unknown) => void
+        ];
+
+        expect(channel).toBe('sync:on-state-changed');
+
+        handler(
+            { sender: 'ipc-event' },
+            { controlQueue: 'idle', mediaQueue: 'idle', offline: false }
+        );
+
+        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('sync:on-state-changed', handler);
+    });
 });

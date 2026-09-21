@@ -123,4 +123,72 @@ describe('TopBar', () => {
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
     });
+
+    it('reports no internet when offline and the connectivity check has failed (DTT-103)', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{
+                    controlQueue: 'pending',
+                    mediaQueue: 'idle',
+                    online: false,
+                    offline: true
+                }}
+            />
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(/no internet/i);
+    });
+
+    it('reports the server as unreachable when offline but the internet is fine (DTT-103)', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{
+                    controlQueue: 'pending',
+                    mediaQueue: 'idle',
+                    online: true,
+                    offline: true
+                }}
+            />
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(/can't reach the server/i);
+    });
+
+    it('hides the offline indicator once both queues are caught up', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{
+                    controlQueue: 'idle',
+                    mediaQueue: 'idle',
+                    online: true,
+                    offline: false
+                }}
+            />
+        );
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('does not show the offline indicator while merely paused for reauth', () => {
+        render(
+            <TopBar
+                tracking={snapshot()}
+                elapsedMs={0}
+                syncStatus={{
+                    controlQueue: 'paused',
+                    mediaQueue: 'paused',
+                    online: true,
+                    offline: false
+                }}
+            />
+        );
+
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
 });

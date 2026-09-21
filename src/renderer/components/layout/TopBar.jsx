@@ -15,6 +15,14 @@ const ERROR_MESSAGES = {
 };
 
 const SCREENSHOT_WARNING_MESSAGE = 'Screenshots have stopped working. Tracking continues normally.';
+const NO_INTERNET_MESSAGE = 'No internet connection — buffering.';
+const SERVER_UNREACHABLE_MESSAGE = "Can't reach the server — buffering.";
+
+function syncStatusMessage(syncStatus) {
+    if (!syncStatus?.offline) return null;
+
+    return syncStatus.online ? SERVER_UNREACHABLE_MESSAGE : NO_INTERNET_MESSAGE;
+}
 
 const CONTROL_CLASSES =
     'flex size-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -67,6 +75,7 @@ export default function TopBar({
     elapsedMs = 0,
     error = null,
     screenshotWarning = null,
+    syncStatus = null,
     onStart,
     onPause,
     onResume
@@ -86,12 +95,19 @@ export default function TopBar({
               ? SCREENSHOT_WARNING_MESSAGE
               : null;
 
+    const syncMessage = syncStatusMessage(syncStatus);
+
     return (
         <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
             <div className="min-w-0">
                 <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
                 <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
                 {message && <p className="truncate text-sm text-destructive">{message}</p>}
+                {syncMessage && (
+                    <p className="mt-2 text-xs font-medium text-muted-foreground" role="status">
+                        {syncMessage}
+                    </p>
+                )}
             </div>
 
             <div className="flex shrink-0 items-center gap-4">

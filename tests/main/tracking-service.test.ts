@@ -232,6 +232,93 @@ describe('tracking service', () => {
         );
     });
 
+    describe('pause and resume at a past instant', () => {
+        it('closes the open period where the member stopped, not where the pause happened', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(600_000);
+
+            const session = expectOk<Record<string, unknown>>(
+                service.pauseTracking({
+                    iso: '2026-09-04T13:05:00.000Z',
+                    mono: performance.now() - 300_000
+                })
+            );
+
+            expect(session.accumulatedMs).toBe(300_000);
+            expect(session.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:05:00.000Z' }
+            ]);
+        });
+
+        it('reopens the clock at the instant given, so a kept stretch counts in full', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(600_000);
+
+            const at = {
+                iso: '2026-09-04T13:05:00.000Z',
+                mono: performance.now() - 300_000
+            };
+
+            service.pauseTracking(at);
+
+            const resumed = expectOk<Record<string, unknown>>(service.resumeTracking(at));
+
+            expect(resumed.runningSince).toBe(Date.parse('2026-09-04T13:05:00.000Z'));
+            expect(resumed.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:05:00.000Z' },
+                { startedAt: '2026-09-04T13:05:00.000Z', endedAt: null }
+            ]);
+
+            const paused = expectOk<{ accumulatedMs: number }>(service.pauseTracking());
+
+            expect(paused.accumulatedMs).toBe(600_000);
+        });
+
+        it('clamps an instant that predates the open period instead of losing time', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(60_000);
+
+            const session = expectOk<Record<string, unknown>>(
+                service.pauseTracking({
+                    iso: '2026-09-04T12:00:00.000Z',
+                    mono: performance.now() - 3_660_000
+                })
+            );
+
+            expect(session.accumulatedMs).toBe(0);
+            expect(session.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:00.000Z' }
+            ]);
+        });
+
+        it('clamps a resume that predates the period it follows', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(60_000);
+            service.pauseTracking();
+
+            const resumed = expectOk<{ runningSince: number; periods: unknown[] }>(
+                service.resumeTracking({
+                    iso: '2026-09-04T12:30:00.000Z',
+                    mono: performance.now() - 1_800_000
+                })
+            );
+
+            expect(resumed.runningSince).toBe(Date.parse('2026-09-04T13:01:00.000Z'));
+            expect(resumed.periods.at(-1)).toEqual({
+                startedAt: '2026-09-04T13:01:00.000Z',
+                endedAt: null
+            });
+        });
+    });
+
     describe('switch', () => {
         const SWITCH_TO = {
             organizationSlug: 'atlas-labs',

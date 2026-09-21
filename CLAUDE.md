@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-Governing principles: `.ds/memory/constitution.md` (v1.2.0).
+Governing principles: `.ds/memory/constitution.md` (v1.3.0).
 Shared agent guide: `AGENTS.md` (keep in sync).
 Path-scoped traps: `.ai/rules/` — read `index.md` before editing matched paths.
 
@@ -59,11 +59,27 @@ reformatted) and `pnpm-lock.yaml`.
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
-- `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT` via `define` —
-  `.env` edits need a rebuild (`pnpm dev` does it)
+- `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
+  `SYNC_HEARTBEAT_INTERVAL_MS` via `define` — `.env` edits need a rebuild (`pnpm dev` does it)
 - Config: `.env` (git-ignored; template `.env.example`). `DEV_SERVER_PORT` default `5174`,
-  read by `vite.config.js` (`loadEnv`) and `build.js` (`process.loadEnvFile`)
+  read by `vite.config.js` (`loadEnv`) and `build.js` (`process.loadEnvFile`).
+  `SYNC_HEARTBEAT_INTERVAL_MS` default `60000` — how often the offline-buffer heartbeat
+  (`src/main/services/sync/heartbeat.ts`) retries pending tracked time and screenshots
 - Dev loads `http://localhost:${devServerPort}`; prod loads `dist/app/index.html` from `__dirname`
+
+`src/main/` is organized by responsibility — never cram a feature into one file:
+
+- `ipc/` — `ipcMain.handle` registration + payload validation (glue to `services/`)
+- `services/` — stateful business logic; MUST NOT import Electron UI construction APIs
+  (`Tray`, `Menu`, `BrowserWindow`, `NativeImage`)
+- `native/<feature>/` — Electron-native OS UI surfaces (tray, dock, notifications, global
+  shortcuts). Split each feature by concern (state, view/menu construction, formatting,
+  types) instead of one growing file — see `native/tray/` for the pattern
+- `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
+  `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
+  cross to preload/renderer
+- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+  never add a type there that nothing outside `main/` consumes
 
 ## Electron security & IPC
 
@@ -81,7 +97,8 @@ Prefer `invoke`/`handle`. Validate payloads in main. Push listeners strip `IpcRe
 forward serializable args, return unsubscribe. Ship main + preload + renderer + `contracts/`
 together. Guard navigation / `shell.openExternal`.
 
-Current surface: `app:info` → `window.api.getAppInfo()`.
+Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`.
 
 ## Renderer conventions
 

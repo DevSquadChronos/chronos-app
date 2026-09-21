@@ -3,19 +3,32 @@ import type {
     QueuedScreenshot,
     UploadScreenshotResult
 } from '../../../contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
+import { classifyHttpFailure } from '../../constants/http-status';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '../../constants/idle';
 import { api } from '../api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
     screenshotInterval: number;
     blurScreenshots: boolean;
+    idleReminder?: unknown;
+}
+
+function toIdleReminderMinutes(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+        return DEFAULT_IDLE_REMINDER_MINUTES;
+    }
+
+    return raw;
 }
 
 function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettings {
     return {
         screenshotCapture: raw.screenshotCapture,
         screenshotIntervalMinutes: raw.screenshotInterval,
-        blurScreenshots: raw.blurScreenshots
+        blurScreenshots: raw.blurScreenshots,
+        idleReminderMinutes: toIdleReminderMinutes(raw.idleReminder)
     };
 }
 
@@ -56,14 +69,23 @@ export async function uploadQueuedScreenshot(
     );
     form.append('captured_at', toBackendTimestamp(entry.capturedAt));
     form.append('display_index', String(entry.displayIndex));
+    form.append('client_id', entry.id);
+
+    if (entry.activityPercent !== null) {
+        form.append('activity_percent', String(entry.activityPercent));
+    }
 
     const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
         path,
         { token, body: form }
     );
 
-    if (result.kind !== 'success') {
-        return { ok: false };
+    if (result.kind === 'network-error') {
+        return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };
+    }
+
+    if (result.kind === 'http-error') {
+        return { ok: false, errorKind: classifyHttpFailure(result.status) };
     }
 
     if (result.data === undefined) {

@@ -3,6 +3,8 @@ import type { ListOrganizationsResult, ListTasksResult } from '../contracts/orga
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
+import type { SyncStatus } from '../contracts/sync';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -29,8 +31,20 @@ export interface TrackingApi {
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
 
+export interface IdleApi {
+    getPrompt: () => Promise<GetIdlePromptResult>;
+    working: (episodeId: string) => Promise<IdleResult>;
+    notWorking: (episodeId: string) => Promise<IdleResult>;
+    onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
+}
+
 export interface ScreenshotApi {
     onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void) => () => void;
+}
+
+export interface SyncApi {
+    getStatus: () => Promise<SyncStatus>;
+    onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
 }
 
 export interface PermissionsApi {
@@ -44,7 +58,9 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     tasks: TasksApi;
     tracking: TrackingApi;
+    idle: IdleApi;
     screenshot: ScreenshotApi;
+    sync: SyncApi;
     permissions: PermissionsApi;
 }
 

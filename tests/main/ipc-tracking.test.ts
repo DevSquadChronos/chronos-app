@@ -11,6 +11,10 @@ const getTracking = vi.fn();
 const setSyncState = vi.fn();
 const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
+const startIdleWatch = vi.fn();
+const stopIdleWatch = vi.fn();
+const startCaptureTimer = vi.fn();
+const stopCaptureTimer = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -42,6 +46,16 @@ vi.mock('../../src/main/services/tracking', async () => {
 
 vi.mock('../../src/main/services/tracking/api', () => ({
     upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
+}));
+
+vi.mock('../../src/main/services/idle', () => ({
+    startIdleWatch: (...args: unknown[]) => startIdleWatch(...args),
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+}));
+
+vi.mock('../../src/main/services/screenshot', () => ({
+    startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
+    stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -105,6 +119,10 @@ describe('tracking IPC', () => {
         setSyncState.mockReset();
         setTimeEntryId.mockReset();
         upsertTrackingSession.mockReset();
+        startIdleWatch.mockReset();
+        stopIdleWatch.mockReset();
+        startCaptureTimer.mockReset();
+        stopCaptureTimer.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         getTracking.mockReturnValue(null);
@@ -121,6 +139,62 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
         expect(handlers['tracking:switch']).toBeTypeOf('function');
+    });
+
+    it('watches for idleness from the moment tracking starts', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+
+        expect(startIdleWatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('watches again when the member resumes', async () => {
+        resumeTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:resume']({});
+
+        expect(startIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopIdleWatch).not.toHaveBeenCalled();
+    });
+
+    it('stops watching, and drops any waiting prompt, when the member pauses by hand', async () => {
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:pause']({});
+
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(startIdleWatch).not.toHaveBeenCalled();
+    });
+
+    it.each(['tracking:pause', 'tracking:resume'])(
+        'leaves the watch alone when %s is refused',
+        async (channel) => {
+            pauseTracking.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+            resumeTracking.mockReturnValue({ ok: false, error: { code: 'not_paused' } });
+
+            const handlers = await register(createWindow());
+            await handlers[channel]({});
+
+            expect(startIdleWatch).not.toHaveBeenCalled();
+            expect(stopIdleWatch).not.toHaveBeenCalled();
+        }
+    );
+
+    it('pauses at the answer and drops the watch when idleness stops the tracker', async () => {
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+
+        const { stopTrackingAfterIdle } = await import('../../src/main/ipc/tracking');
+        const result = stopTrackingAfterIdle();
+
+        expect(pauseTracking).toHaveBeenCalledTimes(1);
+        expect(result.ok).toBe(true);
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(startIdleWatch).not.toHaveBeenCalled();
     });
 
     it('reports no open session at rest without touching the network', async () => {
@@ -322,6 +396,22 @@ describe('tracking IPC', () => {
         expect(abandonTracking).toHaveBeenCalledTimes(1);
     });
 
+    it('stops watching for idle once the server has refused the session', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        getTracking.mockReturnValue(trackingSession());
+        upsertTrackingSession.mockResolvedValue({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+        await vi.waitFor(() => expect(abandonTracking).toHaveBeenCalledTimes(1));
+
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+    });
+
     describe('tracking:switch', () => {
         const CLOSED = trackingSession({
             clientSessionId: 'closed-0000-4000-8000-000000000000',
@@ -344,6 +434,27 @@ describe('tracking IPC', () => {
 
         beforeEach(() => {
             getTracking.mockReturnValue(OPENED);
+        });
+
+        it('picks the idle watch back up when the switch follows a manual pause', async () => {
+            getTracking.mockReturnValueOnce(trackingSession({ status: 'paused' }));
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(startIdleWatch).toHaveBeenCalledTimes(1);
+            expect(startCaptureTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the running watch and the capture interval where they are', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(startIdleWatch).not.toHaveBeenCalled();
+            expect(startCaptureTimer).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -637,5 +748,36 @@ describe('tracking IPC', () => {
 
         expect(clearSession).not.toHaveBeenCalled();
         expect(abandonTracking).not.toHaveBeenCalled();
+    });
+
+    it('marks the session pending on failure, and a later retry (heartbeat) succeeds with no further action (DTT-103)', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        setSyncState.mockImplementation((_id: unknown, syncState: unknown) =>
+            trackingSession({ syncState })
+        );
+        upsertTrackingSession
+            .mockResolvedValueOnce({ ok: false, error: { code: 'unknown_error' } })
+            .mockResolvedValueOnce({ ok: true, value: 4110 });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        for (let i = 0; i < 5; i += 1) await Promise.resolve();
+        expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+
+        const { getControlQueueState, retryPending } =
+            await import('../../src/main/services/sync/control-queue');
+
+        expect(getControlQueueState()).toBe('pending');
+
+        await retryPending();
+
+        expect(upsertTrackingSession).toHaveBeenCalledTimes(2);
+        expect(getControlQueueState()).toBe('idle');
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            'tracking:on-state-changed',
+            expect.objectContaining({ syncState: 'synced' })
+        );
     });
 });

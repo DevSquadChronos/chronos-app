@@ -32,6 +32,12 @@ describe('App', () => {
                 resume: vi.fn(),
                 onStateChanged: vi.fn().mockReturnValue(() => {})
             },
+            idle: {
+                getPrompt: vi.fn().mockResolvedValue({ ok: true, prompt: null }),
+                working: vi.fn(),
+                notWorking: vi.fn(),
+                onPromptChanged: vi.fn().mockReturnValue(() => {})
+            },
             permissions: {
                 getScreenRecordingStatus: vi.fn().mockResolvedValue('granted'),
                 openScreenRecordingSettings: vi.fn().mockResolvedValue(undefined)

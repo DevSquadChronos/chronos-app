@@ -16,6 +16,10 @@ const fetchMonitoringSettings = vi.fn();
 const uploadQueuedScreenshot = vi.fn();
 const webContentsExecuteJavaScript = vi.fn();
 const emitScreenshotCaptureWarning = vi.fn();
+const startActivitySampling = vi.fn();
+const stopActivitySampling = vi.fn();
+const takeIntervalActivity = vi.fn();
+const setIdleThresholdMinutes = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -36,6 +40,16 @@ vi.mock('../../src/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args)
 }));
 
+vi.mock('../../src/main/services/activity', () => ({
+    startActivitySampling: () => startActivitySampling(),
+    stopActivitySampling: () => stopActivitySampling(),
+    takeIntervalActivity: () => takeIntervalActivity()
+}));
+
+vi.mock('../../src/main/services/idle', () => ({
+    setIdleThresholdMinutes: (...args: unknown[]) => setIdleThresholdMinutes(...args)
+}));
+
 vi.mock('../../src/main/services/screenshot/capture', () => ({
     captureAllDisplays: (...args: unknown[]) => captureAllDisplays(...args)
 }));
@@ -54,6 +68,10 @@ async function loadService() {
     const service = await import('../../src/main/services/screenshot');
     service.setMainWindowProvider(() => fakeWindow as never);
     return service;
+}
+
+async function loadMediaQueue() {
+    return import('../../src/main/services/sync/media-queue');
 }
 
 function fakeCapture(displayIndex: number, byte: number) {
@@ -90,6 +108,7 @@ function queuedEntry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreensho
         displayIndex: 0,
         filePath: join(SCREENSHOTS_DIR, 'shot-1.png'),
         uploadAttempts: 0,
+        activityPercent: null,
         ...overrides
     };
 }
@@ -122,6 +141,11 @@ describe('screenshot service', () => {
         uploadQueuedScreenshot.mockReset();
         webContentsExecuteJavaScript.mockReset();
         emitScreenshotCaptureWarning.mockReset();
+        startActivitySampling.mockReset();
+        stopActivitySampling.mockReset();
+        takeIntervalActivity.mockReset();
+        takeIntervalActivity.mockReturnValue(null);
+        setIdleThresholdMinutes.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getTracking.mockReturnValue(null);
@@ -129,7 +153,8 @@ describe('screenshot service', () => {
         fetchMonitoringSettings.mockResolvedValue({
             screenshotCapture: true,
             screenshotIntervalMinutes: 1,
-            blurScreenshots: false
+            blurScreenshots: false,
+            idleReminderMinutes: 5
         });
         uploadQueuedScreenshot.mockResolvedValue({ ok: true });
         webContentsExecuteJavaScript.mockResolvedValue(Buffer.from('blurred').toString('base64'));
@@ -143,6 +168,56 @@ describe('screenshot service', () => {
         vi.useRealTimers();
         rmSync(QUEUE_PATH, { force: true });
         clearDir(SCREENSHOTS_DIR);
+    });
+
+    describe('idle threshold (DTT-101)', () => {
+        it('hands the organization idle reminder to the watcher when a session starts', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 10,
+                blurScreenshots: false,
+                idleReminderMinutes: 3
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+
+            expect(setIdleThresholdMinutes).toHaveBeenCalledWith(3);
+        });
+
+        it('refreshes the threshold from an upload response', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({
+                ok: true,
+                settings: {
+                    screenshotCapture: true,
+                    screenshotIntervalMinutes: 1,
+                    blurScreenshots: false,
+                    idleReminderMinutes: 15
+                }
+            });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
+
+            expect(setIdleThresholdMinutes).toHaveBeenCalledWith(15);
+        });
+
+        it('leaves the threshold in force when the settings cannot be read', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue(null);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+
+            expect(setIdleThresholdMinutes).not.toHaveBeenCalled();
+        });
     });
 
     describe('capture (US1)', () => {
@@ -293,8 +368,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).toHaveBeenCalledWith(
                 'token-123',
@@ -305,27 +379,84 @@ describe('screenshot service', () => {
             expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
         });
 
-        it('keeps a failed upload queued, increments its attempt count, and retries on the next tick', async () => {
+        it('keeps a failed upload queued, increments its attempt count, and retries on the next call (DTT-103: retryable)', async () => {
             seedQueuedFile();
-            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
 
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 1 })
             ]);
             expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(true);
 
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).toHaveBeenCalledTimes(2);
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 2 })
             ]);
+        });
+
+        it('discards an item once it exceeds the max upload attempts (DTT-103)', async () => {
+            writeFileSync(join(SCREENSHOTS_DIR, 'shot-1.png'), Buffer.from([9]));
+            writeFileSync(QUEUE_PATH, JSON.stringify([queuedEntry({ uploadAttempts: 9 })]));
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+        });
+
+        it('discards an item immediately when the server rejects it as invalid (DTT-103)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'rejected' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toHaveLength(0);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+        });
+
+        it('stops the whole tick and leaves the item queued on an account-level error (DTT-103)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'account' });
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(screenshot.getQueue()).toEqual([
+                expect.objectContaining({ id: 'shot-1', uploadAttempts: 0 })
+            ]);
+            expect((await loadMediaQueue()).getMediaQueueState()).toBe('paused');
+        });
+
+        it('retries independently of the capture timer, even while tracking is paused (DTT-103 regression)', async () => {
+            seedQueuedFile();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            await startTimer(screenshot);
+            screenshot.stopCaptureTimer();
+
+            await screenshot.retryQueuedUploads();
+
+            expect(uploadQueuedScreenshot).toHaveBeenCalledTimes(1);
         });
 
         it('does not attempt uploads when nobody is signed in', async () => {
@@ -335,10 +466,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            // No stored session means bootstrap can't fetch settings either, so the
-            // timer falls back to the default interval instead of the mocked one.
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(FALLBACK_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
             expect(screenshot.getQueue()).toHaveLength(1);
@@ -354,8 +482,7 @@ describe('screenshot service', () => {
             const screenshot = await loadService();
             screenshot.loadQueueIndex();
 
-            await startTimer(screenshot);
-            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.getScreenshotIntervalMs()).toBe(7 * 60_000);
             expect(screenshot.isScreenshotCaptureEnabled()).toBe(false);
@@ -467,6 +594,7 @@ describe('screenshot service', () => {
 
             await startTimer(screenshot);
             await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await screenshot.retryQueuedUploads();
 
             expect(screenshot.isBlurEnabled()).toBe(true);
         });
@@ -558,6 +686,154 @@ describe('screenshot service', () => {
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(1, fakeWindow, {});
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(2, fakeWindow, null);
             expect(emitScreenshotCaptureWarning).toHaveBeenNthCalledWith(3, fakeWindow, {});
+        });
+    });
+    describe('activity percentage (DTT-100)', () => {
+        it('stamps the interval activity on every display it captured', async () => {
+            captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(73);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue).toHaveLength(2);
+            expect(queue[0].activityPercent).toBe(73);
+            expect(queue[1].activityPercent).toBe(73);
+        });
+
+        it('reads the interval activity once per tick, not once per display', async () => {
+            captureAllDisplays.mockResolvedValue([fakeCapture(0, 1), fakeCapture(1, 2)]);
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(50);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps an interval measured as idle apart from one never measured', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValueOnce(0).mockReturnValueOnce(null);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue[0].activityPercent).toBe(0);
+            expect(queue[1].activityPercent).toBeNull();
+        });
+
+        it('consumes the interval activity even on a tick that captures nothing', async () => {
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(captureAllDisplays).not.toHaveBeenCalled();
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
+        });
+
+        it('samples activity for as long as the capture timer runs', async () => {
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            expect(startActivitySampling).toHaveBeenCalledTimes(1);
+
+            screenshot.stopCaptureTimer();
+            expect(stopActivitySampling).toHaveBeenCalled();
+        });
+
+        it('keeps the interval activity when a blur failure redoes the capture', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1,
+                blurScreenshots: true
+            });
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            webContentsExecuteJavaScript.mockRejectedValueOnce(new Error('no window'));
+            takeIntervalActivity.mockReturnValueOnce(64).mockReturnValueOnce(12);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            const queue = screenshot.getQueue();
+
+            expect(queue).toHaveLength(1);
+            expect(queue[0].activityPercent).toBe(64);
+            expect(takeIntervalActivity).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads a queue entry written before this feature as not measured', async () => {
+            const { activityPercent: _ignored, ...legacy } = queuedEntry();
+
+            writeFileSync(QUEUE_PATH, JSON.stringify([legacy]));
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            expect(screenshot.getQueue()).toEqual([queuedEntry()]);
+        });
+
+        it('drops an entry whose activity percentage is out of range or malformed', async () => {
+            writeFileSync(
+                QUEUE_PATH,
+                JSON.stringify([
+                    queuedEntry(),
+                    { ...queuedEntry(), id: 'shot-2', activityPercent: 101 },
+                    { ...queuedEntry(), id: 'shot-3', activityPercent: -1 },
+                    { ...queuedEntry(), id: 'shot-4', activityPercent: 40.5 },
+                    { ...queuedEntry(), id: 'shot-5', activityPercent: '40' }
+                ])
+            );
+
+            const screenshot = await loadService();
+            screenshot.loadQueueIndex();
+
+            expect(screenshot.getQueue()).toEqual([queuedEntry()]);
+        });
+
+        it('persists nothing about the member beyond the fields the queue declares', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+            takeIntervalActivity.mockReturnValue(30);
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(Object.keys(screenshot.getQueue()[0]).sort()).toEqual([
+                'activityPercent',
+                'capturedAt',
+                'clientSessionId',
+                'displayIndex',
+                'filePath',
+                'id',
+                'memberId',
+                'organizationSlug',
+                'taskId',
+                'uploadAttempts'
+            ]);
         });
     });
 });

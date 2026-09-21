@@ -7,11 +7,16 @@ import type {
     QueuedScreenshot,
     ScreenshotWarning
 } from '../../../contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
 import { TRACKING_STATUS } from '../../../contracts/tracking';
 import type { TrackingSession } from '../../types/models';
 import { getTracking } from '../tracking';
 import { readSession } from '../storage';
 import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
+import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
+import { setIdleThresholdMinutes } from '../idle';
+import { pauseAllSync } from '../sync/account';
+import { isMediaQueuePaused, setMediaQueuePendingProvider } from '../sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -20,6 +25,7 @@ const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
+const MAX_UPLOAD_ATTEMPTS = 10;
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
@@ -69,6 +75,8 @@ function applyMonitoringSettings(settings: MonitoringSettings): void {
     ) {
         intervalMs = settings.screenshotIntervalMinutes * 60_000;
     }
+
+    setIdleThresholdMinutes(settings.idleReminderMinutes);
 }
 
 function blurScript(base64Png: string): string {
@@ -143,8 +151,15 @@ function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
         candidate.filePath.length > 0 &&
         typeof candidate.uploadAttempts === 'number' &&
         Number.isSafeInteger(candidate.uploadAttempts) &&
-        candidate.uploadAttempts >= 0
+        candidate.uploadAttempts >= 0 &&
+        isValidActivityPercent(candidate.activityPercent)
     );
+}
+
+function isValidActivityPercent(value: unknown): boolean {
+    if (value === undefined || value === null) return true;
+
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 100;
 }
 
 function writeQueueIndex(): void {
@@ -168,7 +183,11 @@ export function loadQueueIndex(): void {
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
 
-        queue = Array.isArray(parsed) ? parsed.filter(isValidQueuedScreenshot) : [];
+        queue = Array.isArray(parsed)
+            ? parsed
+                  .filter(isValidQueuedScreenshot)
+                  .map((entry) => ({ ...entry, activityPercent: entry.activityPercent ?? null }))
+            : [];
     } catch {
         queue = [];
     }
@@ -182,6 +201,8 @@ export function getQueue(): readonly QueuedScreenshot[] {
     ensureQueueLoaded();
     return queue;
 }
+
+setMediaQueuePendingProvider(() => getQueue().length > 0);
 
 function removeQueueEntry(id: string): void {
     const entry = queue.find((item) => item.id === id);
@@ -207,6 +228,7 @@ function persistCapture(
         | 'memberId'
         | 'capturedAt'
         | 'displayIndex'
+        | 'activityPercent'
     >,
     png: Buffer
 ): void {
@@ -226,7 +248,11 @@ function persistCapture(
     }
 }
 
-async function captureForAllDisplays(session: TrackingSession, attempt = 1): Promise<void> {
+async function captureForAllDisplays(
+    session: TrackingSession,
+    activityPercent: number | null,
+    attempt = 1
+): Promise<void> {
     ensureQueueLoaded();
 
     let captures: Array<{ displayIndex: number; png: Buffer }>;
@@ -259,6 +285,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             | 'memberId'
             | 'capturedAt'
             | 'displayIndex'
+            | 'activityPercent'
         >;
         png: Buffer;
     }> = [];
@@ -270,7 +297,8 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             taskId: session.taskId,
             memberId: session.memberId,
             capturedAt,
-            displayIndex
+            displayIndex,
+            activityPercent
         };
 
         if (!blurEnabled) {
@@ -284,7 +312,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             console.error('[screenshot] blur failed, discarding capture', displayIndex, error);
 
             if (attempt < MAX_CAPTURE_ATTEMPTS) {
-                return captureForAllDisplays(session, attempt + 1);
+                return captureForAllDisplays(session, activityPercent, attempt + 1);
             }
 
             console.error('[screenshot] blur failed after max attempts, dropping this cycle');
@@ -299,12 +327,12 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
     writeQueueIndex();
 }
 
-async function retryQueuedUploads(): Promise<void> {
+export async function retryQueuedUploads(): Promise<void> {
     ensureQueueLoaded();
 
     const stored = readSession();
 
-    if (!stored || queue.length === 0) return;
+    if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of [...queue]) {
         let imageBytes: Buffer;
@@ -325,19 +353,37 @@ async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
+        if (result.errorKind === SYNC_FAILURE_KIND.ACCOUNT) {
+            console.error('[screenshot] account-level error, pausing sync', entry.id);
+            pauseAllSync();
+            break;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
+            console.error('[screenshot] discarding rejected item', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         entry.uploadAttempts += 1;
+
+        if (entry.uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+            console.error('[screenshot] discarding after max upload attempts', entry.id);
+            removeQueueEntry(entry.id);
+            continue;
+        }
+
         writeQueueIndex();
     }
 }
 
 async function captureTick(): Promise<void> {
     const session = getTracking();
+    const activityPercent = takeIntervalActivity();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
-        await captureForAllDisplays(session);
+        await captureForAllDisplays(session, activityPercent);
     }
-
-    await retryQueuedUploads();
 }
 
 function scheduleNextTick(): void {
@@ -362,6 +408,7 @@ async function bootstrapMonitoringSettings(): Promise<void> {
 export function startCaptureTimer(): void {
     stopCaptureTimer();
     timerRunning = true;
+    startActivitySampling();
 
     void bootstrapMonitoringSettings().finally(() => {
         if (timerRunning) scheduleNextTick();
@@ -370,6 +417,7 @@ export function startCaptureTimer(): void {
 
 export function stopCaptureTimer(): void {
     timerRunning = false;
+    stopActivitySampling();
 
     if (captureTimer === null) return;
 
