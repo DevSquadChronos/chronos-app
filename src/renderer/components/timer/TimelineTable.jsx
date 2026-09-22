@@ -10,7 +10,8 @@ import {
     TableHeader,
     TableRow
 } from '@/components/ui/table';
-import { formatDurationShort } from '@/lib/utils';
+import { TIMELINE_ROW_KIND } from '@/lib/timeline';
+import { cn, formatDurationShort } from '@/lib/utils';
 import { LOAD_STATUS } from '@/lib/status';
 
 const HEADING_ID = 'todays-timeline-heading';
@@ -100,26 +101,33 @@ export default function TimelineTable({ rows, status, stale = false, onRetry }) 
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {rows.map((row) => (
-                            <TableRow key={row.id}>
-                                <TableCell className="tabular-nums">
-                                    {clockTime(row.startedAt)}
-                                </TableCell>
-                                <TableCell className="tabular-nums">
-                                    {row.endedAt === null ? '' : clockTime(row.endedAt)}
-                                </TableCell>
-                                <TableCell className="tabular-nums">
-                                    {formatDurationShort(row.durationMs) || '0m'}
-                                </TableCell>
-                                <TableCell className="max-w-[16rem] truncate">
-                                    {row.projectName}
-                                </TableCell>
-                                <TableCell className="max-w-[20rem] truncate">
-                                    {row.taskTitle ?? '—'}
-                                </TableCell>
-                                <TableCell />
-                            </TableRow>
-                        ))}
+                        {rows.map((row) => {
+                            const untracked = row.kind === TIMELINE_ROW_KIND.GAP;
+
+                            return (
+                                <TableRow
+                                    key={row.id}
+                                    className={cn(untracked && 'text-muted-foreground')}
+                                >
+                                    <TableCell className="tabular-nums">
+                                        {clockTime(row.startedAt)}
+                                    </TableCell>
+                                    <TableCell className="tabular-nums">
+                                        {row.endedAt === null ? '' : clockTime(row.endedAt)}
+                                    </TableCell>
+                                    <TableCell className="tabular-nums">
+                                        {formatDurationShort(row.durationMs) || '0m'}
+                                    </TableCell>
+                                    <TableCell className="max-w-[16rem] truncate">
+                                        {untracked ? 'Not Working' : row.projectName}
+                                    </TableCell>
+                                    <TableCell className="max-w-[20rem] truncate">
+                                        {untracked ? 'Not Working' : (row.taskTitle ?? '—')}
+                                    </TableCell>
+                                    <TableCell />
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </div>

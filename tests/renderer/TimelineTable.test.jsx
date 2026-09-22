@@ -28,6 +28,14 @@ const ROWS = [
     }
 ];
 
+const GAP_ROW = {
+    kind: 'gap',
+    id: 'gap:0',
+    startedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
+    endedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
+    durationMs: 6_120_000
+};
+
 function renderTable(overrides = {}) {
     return render(
         <TimelineTable
@@ -133,5 +141,40 @@ describe('TimelineTable', () => {
 
         expect(screen.getByText('New hours section')).toBeInTheDocument();
         expect(screen.getByText(/not up to date/i)).toBeInTheDocument();
+    });
+
+    it('reads Not Working in place of a project and task on a gap row', () => {
+        renderTable({ rows: [GAP_ROW] });
+
+        const row = screen.getAllByRole('row')[1];
+
+        expect(within(row).getAllByText(/not working/i)).toHaveLength(2);
+    });
+
+    it('shows the span and duration of a gap row', () => {
+        renderTable({ rows: [GAP_ROW] });
+
+        const row = screen.getAllByRole('row')[1];
+
+        expect(within(row).getByText('7:58')).toBeInTheDocument();
+        expect(within(row).getByText('9:40')).toBeInTheDocument();
+        expect(within(row).getByText('1h 42m')).toBeInTheDocument();
+    });
+
+    it('offers no control at all on a gap row', () => {
+        renderTable({ rows: [GAP_ROW] });
+
+        const row = screen.getAllByRole('row')[1];
+
+        expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('renders gap rows subordinate to tracked rows', () => {
+        renderTable({ rows: [GAP_ROW, ...ROWS] });
+
+        const rows = screen.getAllByRole('row');
+
+        expect(rows[1].className).toContain('text-muted-foreground');
+        expect(rows[2].className).not.toContain('text-muted-foreground');
     });
 });

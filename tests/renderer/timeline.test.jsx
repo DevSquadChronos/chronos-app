@@ -113,4 +113,154 @@ describe('buildTimelineRows', () => {
 
         expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
     });
+
+    describe('gap rows', () => {
+        it('spans the untracked time between two stretches', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 58).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 10, 42).toISOString()
+                })
+            ]);
+
+            const gaps = rows.filter((row) => row.kind === 'gap');
+
+            expect(gaps).toHaveLength(2);
+            expect(new Date(gaps[1].startedAt).getHours()).toBe(7);
+            expect(new Date(gaps[1].endedAt).getHours()).toBe(9);
+            expect(gaps[1].durationMs).toBe(102 * 60_000);
+        });
+
+        it('covers midnight up to the first stretch of the day', () => {
+            const [leading] = build([entry()]);
+
+            expect(leading.kind).toBe('gap');
+            expect(new Date(leading.startedAt).getTime()).toBe(DAY_START);
+            expect(new Date(leading.endedAt).getHours()).toBe(7);
+            expect(leading.durationMs).toBe((7 * 60 + 54) * 60_000);
+        });
+
+        it('emits no leading gap when the first stretch starts at midnight', () => {
+            const rows = build([
+                entry({
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 0, 30).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
+        });
+
+        it('emits no gap between contiguous stretches', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 54).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 58).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
+        });
+
+        it('emits no gap when stretches overlap', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 8, 0).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 9, 0).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
+        });
+
+        it('never emits a trailing gap between the last stretch and now', () => {
+            const rows = build([
+                entry({
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 9, 0).toISOString()
+                })
+            ]);
+
+            expect(rows.at(-1).kind).toBe('tracked');
+        });
+
+        it('emits nothing after an open stretch', () => {
+            const rows = build(
+                [
+                    entry({
+                        startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                        endedAt: null
+                    })
+                ],
+                { runningSince: new Date(2026, 8, 22, 0, 0).getTime() }
+            );
+
+            expect(rows.at(-1).kind).toBe('tracked');
+            expect(rows.at(-1).running).toBe(true);
+        });
+
+        it('carries no project, task or action data', () => {
+            const [leading] = build([entry()]);
+
+            expect(leading.projectId).toBeUndefined();
+            expect(leading.projectName).toBeUndefined();
+            expect(leading.taskTitle).toBeUndefined();
+        });
+
+        it('gives every gap a key distinct from every entry id', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 58).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 10, 42).toISOString()
+                })
+            ]);
+
+            expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+        });
+
+        it('leaves no gap and no overlap across the whole day', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 58).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 10, 42).toISOString()
+                })
+            ]);
+
+            expect(new Date(rows[0].startedAt).getTime()).toBe(DAY_START);
+
+            for (let index = 1; index < rows.length; index++) {
+                expect(rows[index].startedAt).toBe(rows[index - 1].endedAt);
+            }
+        });
+    });
 });
