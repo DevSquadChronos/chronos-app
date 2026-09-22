@@ -16,12 +16,12 @@ export default function SidebarFooter({ email, name, avatar, dark, onToggleDark,
     const ThemeIcon = dark ? Sun : Moon;
 
     return (
-        <div className="border-t border-border p-2">
+        <div className="p-2 pb-4">
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <button
                         type="button"
-                        className="flex h-auto min-h-12 w-full items-start gap-2 rounded-md py-2 pl-2 pr-2 text-left transition-colors hover:bg-indigo-50 dark:hover:bg-indigo-400/20"
+                        className="flex h-auto min-h-12 w-full items-start gap-2 rounded-md border border-slate-200 py-2 pl-2 pr-2 text-left transition-colors hover:border-transparent hover:bg-indigo-50 dark:border-slate-700 dark:hover:bg-indigo-400/20"
                     >
                         <UserAvatar
                             user={{ name: displayName, avatar }}

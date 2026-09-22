@@ -1,12 +1,17 @@
 import { LOAD_STATUS } from '@/lib/status';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
+import OrganizationSwitcher from './OrganizationSwitcher';
 import RecentlyTimedSection from './RecentlyTimedSection';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
 import SidebarFooter from './SidebarFooter';
 
 export default function Sidebar({
+    organizations,
+    activeOrganizationId,
+    onSelectOrganization,
+    organizationsEmptyLabel,
     tasks,
     tasksStatus,
     tasksError,
@@ -31,6 +36,18 @@ export default function Sidebar({
         <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80">
             <SidebarBrandHeader />
             <SidebarInfoHeader />
+
+            <div className="px-2 pt-2">
+                {organizations.length > 0 ? (
+                    <OrganizationSwitcher
+                        organizations={organizations}
+                        activeOrganizationId={activeOrganizationId}
+                        onSelect={onSelectOrganization}
+                    />
+                ) : (
+                    <p className="p-2 text-sm text-muted-foreground">{organizationsEmptyLabel}</p>
+                )}
+            </div>
 
             <SidebarSearch
                 value={search}

@@ -199,6 +199,14 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     return (
         <div className="flex h-full min-h-0 w-full">
             <Sidebar
+                organizations={organizations}
+                activeOrganizationId={activeOrganizationId}
+                onSelectOrganization={setActiveOrganizationId}
+                organizationsEmptyLabel={
+                    organizationsStatus === LOAD_STATUS.ERROR
+                        ? 'Organizations unavailable'
+                        : 'No organizations yet'
+                }
                 tasks={tasks}
                 tasksStatus={tasksStatus}
                 tasksError={tasksError}
@@ -233,17 +241,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         onPause={pause}
                         onResume={resume}
                     />
-                    <WorkspaceBar
-                        organizations={organizations}
-                        activeOrganizationId={activeOrganizationId}
-                        onSelectOrganization={setActiveOrganizationId}
-                        emptyLabel={
-                            organizationsStatus === LOAD_STATUS.ERROR
-                                ? 'Organizations unavailable'
-                                : 'No organizations yet'
-                        }
-                        email={email}
-                    />
+                    <WorkspaceBar email={email} />
                 </div>
 
                 <div className="min-h-0 flex-1" />
