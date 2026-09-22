@@ -1,4 +1,4 @@
-import { RotateCw } from 'lucide-react';
+import { Pencil, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,7 +50,7 @@ function TimelineSkeleton() {
     );
 }
 
-export default function TimelineTable({ rows, status, stale = false, onRetry }) {
+export default function TimelineTable({ rows, status, stale = false, onRetry, onEdit }) {
     if (status === LOAD_STATUS.ERROR) {
         return (
             <Shell>
@@ -124,7 +124,18 @@ export default function TimelineTable({ rows, status, stale = false, onRetry }) 
                                     <TableCell className="max-w-[20rem] truncate">
                                         {untracked ? 'Not Working' : (row.taskTitle ?? '—')}
                                     </TableCell>
-                                    <TableCell />
+                                    <TableCell>
+                                        {!untracked && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label={`Edit entry for ${row.taskTitle ?? row.projectName}`}
+                                                onClick={() => onEdit(row)}
+                                            >
+                                                <Pencil />
+                                            </Button>
+                                        )}
+                                    </TableCell>
                                 </TableRow>
                             );
                         })}

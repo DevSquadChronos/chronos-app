@@ -55,7 +55,10 @@ contextBridge.exposeInMainWorld('api', {
 
     timeEntries: {
         list: (organizationSlug: string): Promise<ListTimeEntriesResult> =>
-            ipcRenderer.invoke('time-entries:list', { organizationSlug })
+            ipcRenderer.invoke('time-entries:list', { organizationSlug }),
+
+        openProject: (organizationSlug: string, projectId: number): Promise<void> =>
+            ipcRenderer.invoke('time-entries:open-project', { organizationSlug, projectId })
     },
 
     tracking: {

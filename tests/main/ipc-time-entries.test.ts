@@ -4,6 +4,12 @@ import { TASKS_ERROR_CODE } from '../../src/contracts/organizations';
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const readTimeEntries = vi.fn();
+const openExternal = vi.fn();
+const openProjectPage = vi.fn();
+
+vi.mock('electron', () => ({
+    shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
+}));
 
 vi.mock('../../src/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -12,7 +18,8 @@ vi.mock('../../src/main/services/storage', () => ({
 }));
 
 vi.mock('../../src/main/services/time-entries', () => ({
-    readTimeEntries: (...args: unknown[]) => readTimeEntries(...args)
+    readTimeEntries: (...args: unknown[]) => readTimeEntries(...args),
+    openProjectPage: (...args: unknown[]) => openProjectPage(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -53,6 +60,8 @@ describe('time entries IPC', () => {
         readSession.mockReset();
         clearSession.mockReset();
         readTimeEntries.mockReset();
+        openProjectPage.mockReset();
+        openExternal.mockReset();
         readSession.mockReturnValue({ token: 'token-123' });
     });
 
@@ -151,5 +160,55 @@ describe('time entries IPC', () => {
 
         expect(result).toEqual({ ok: false, error: { code } });
         expect(clearSession).not.toHaveBeenCalled();
+    });
+});
+
+describe('time entries open-project IPC', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        openProjectPage.mockReset();
+        readSession.mockReturnValue({ token: 'token-123' });
+    });
+
+    it('registers the time-entries:open-project channel', async () => {
+        const handlers = await register(createWindow());
+
+        expect(handlers['time-entries:open-project']).toBeTypeOf('function');
+    });
+
+    it('opens the project page for a valid payload', async () => {
+        const handlers = await register(createWindow());
+
+        await handlers['time-entries:open-project'](
+            {},
+            { organizationSlug: 'atlas-labs', projectId: 12 }
+        );
+
+        expect(openProjectPage).toHaveBeenCalledWith('atlas-labs', 12);
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a null payload', null],
+        ['a non-object payload', 'atlas-labs'],
+        ['a slug with a path traversal segment', { organizationSlug: '../../etc', projectId: 12 }],
+        ['a slug with a slash', { organizationSlug: 'atlas/labs', projectId: 12 }],
+        ['a slug with uppercase characters', { organizationSlug: 'Atlas-Labs', projectId: 12 }],
+        ['an over-long slug', { organizationSlug: 'a'.repeat(65), projectId: 12 }],
+        ['a missing project id', { organizationSlug: 'atlas-labs' }],
+        ['a non-numeric project id', { organizationSlug: 'atlas-labs', projectId: '12' }],
+        ['a fractional project id', { organizationSlug: 'atlas-labs', projectId: 1.5 }],
+        ['a zero project id', { organizationSlug: 'atlas-labs', projectId: 0 }],
+        ['a negative project id', { organizationSlug: 'atlas-labs', projectId: -3 }],
+        [
+            'a project id carrying a url',
+            { organizationSlug: 'atlas-labs', projectId: 'file:///etc/passwd' }
+        ]
+    ])('refuses %s without opening anything', async (_label, payload) => {
+        const handlers = await register(createWindow());
+
+        await handlers['time-entries:open-project']({}, payload);
+
+        expect(openProjectPage).not.toHaveBeenCalled();
     });
 });

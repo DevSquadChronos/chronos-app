@@ -3,7 +3,8 @@ import { TASKS_ERROR_CODE, type TasksError } from '../../contracts/organizations
 import type { TimelineEntry } from '../../contracts/time-entries';
 import type { Outcome } from '../types/global';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '../../helpers/periods';
-import { api, organizationPath, toOutcome } from './api';
+import { shell } from 'electron';
+import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
 
 const instantSchema = z.string().refine((value) => !Number.isNaN(Date.parse(value)));
@@ -59,4 +60,10 @@ export async function readTimeEntries(
         networkError: TASKS_ERROR_CODE.NETWORK_ERROR,
         httpError: httpErrorCode
     });
+}
+
+export async function openProjectPage(organizationSlug: string, projectId: number): Promise<void> {
+    await shell.openExternal(
+        `${apiBaseUrl()}/${encodeURIComponent(organizationSlug)}/projects/${projectId}`
+    );
 }

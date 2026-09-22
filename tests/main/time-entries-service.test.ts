@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readTimeEntries } from '../../src/main/services/time-entries';
+import { openProjectPage, readTimeEntries } from '../../src/main/services/time-entries';
 import { TASKS_ERROR_CODE } from '../../src/contracts/organizations';
 
 const fetchMock = vi.fn();
+const openExternal = vi.fn();
+
+vi.mock('electron', () => ({
+    shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
+}));
 
 function jsonResponse(body: unknown, status = 200): Response {
     return {
@@ -181,5 +186,32 @@ describe('time entries service', () => {
             ok: false,
             error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
         });
+    });
+});
+
+describe('openProjectPage', () => {
+    beforeEach(() => {
+        openExternal.mockReset();
+    });
+
+    it('composes the project url from the api base url', async () => {
+        await openProjectPage('atlas-labs', 12);
+
+        expect(openExternal).toHaveBeenCalledWith('http://localhost:8000/atlas-labs/projects/12');
+    });
+
+    it('escapes the slug rather than letting it shape the url', async () => {
+        await openProjectPage('atlas labs', 12);
+
+        expect(openExternal).toHaveBeenCalledWith('http://localhost:8000/atlas%20labs/projects/12');
+    });
+
+    it('always opens the configured host', async () => {
+        await openProjectPage('atlas-labs', 99);
+
+        const url = new URL(openExternal.mock.calls[0][0] as string);
+
+        expect(url.protocol).toBe('http:');
+        expect(url.host).toBe('localhost:8000');
     });
 });

@@ -84,7 +84,8 @@ function mockApi({
             get: vi.fn().mockResolvedValue({ ok: true, summary })
         },
         timeEntries: {
-            list: vi.fn().mockResolvedValue({ ok: true, entries })
+            list: vi.fn().mockResolvedValue({ ok: true, entries }),
+            openProject: vi.fn().mockResolvedValue(undefined)
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks })
@@ -951,6 +952,61 @@ describe('TimerScreen summary cards', () => {
         await pickTask('Mobile App', 'Offline sync');
 
         expect(screen.getByRole('button', { name: /start timer/i })).toBeEnabled();
+    });
+});
+
+describe('TimerScreen timeline', () => {
+    const ENTRIES = [
+        {
+            id: 1,
+            startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+            endedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
+            trackedSeconds: 240,
+            project: { id: 12, name: 'Claude Design' },
+            task: { id: 907, title: 'New hours section' }
+        }
+    ];
+
+    beforeEach(() => {
+        mockApi({ entries: ENTRIES });
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('lists the day entries under the summary cards', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        expect(await screen.findByText('New hours section')).toBeInTheDocument();
+        expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
+    });
+
+    it('derives a gap row from midnight to the first stretch', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByText('New hours section');
+
+        expect(screen.getAllByText(/not working/i).length).toBeGreaterThan(0);
+    });
+
+    it('opens the row project in the web app when the edit control is used', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: /edit entry for new hours section/i })
+        );
+
+        expect(window.api.timeEntries.openProject).toHaveBeenCalledWith('orbit-works', 12);
+    });
+
+    it('says nothing was tracked when the day is empty', async () => {
+        mockApi({ entries: [] });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        expect(await screen.findByText(/no time tracked today/i)).toBeInTheDocument();
     });
 });
 

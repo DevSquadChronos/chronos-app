@@ -177,4 +177,30 @@ describe('TimelineTable', () => {
         expect(rows[1].className).toContain('text-muted-foreground');
         expect(rows[2].className).not.toContain('text-muted-foreground');
     });
+
+    it('offers an edit control naming the row on a tracked row', () => {
+        renderTable();
+
+        expect(
+            screen.getByRole('button', { name: /edit entry for new hours section/i })
+        ).toBeInTheDocument();
+    });
+
+    it('names the edit control after the project when the entry has no task', () => {
+        renderTable({ rows: [{ ...ROWS[0], taskTitle: null }] });
+
+        expect(
+            screen.getByRole('button', { name: /edit entry for claude design/i })
+        ).toBeInTheDocument();
+    });
+
+    it('calls onEdit with the row it belongs to', () => {
+        const onEdit = vi.fn();
+
+        renderTable({ onEdit });
+
+        fireEvent.click(screen.getByRole('button', { name: /edit entry for ui audit/i }));
+
+        expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 2, projectId: 12 }));
+    });
 });

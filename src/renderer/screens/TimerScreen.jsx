@@ -216,6 +216,15 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 : null
     });
 
+    const editEntry = useCallback(
+        (row) => {
+            if (!activeOrganizationSlug) return;
+
+            void window.api?.timeEntries?.openProject(activeOrganizationSlug, row.projectId);
+        },
+        [activeOrganizationSlug]
+    );
+
     const selectTask = useCallback(
         (taskId) => {
             const picked = tasks.find((task) => task.id === taskId);
@@ -306,6 +315,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         status={timelineStatus}
                         stale={timelineStale}
                         onRetry={retryTimeline}
+                        onEdit={editEntry}
                     />
                 </div>
             </div>
