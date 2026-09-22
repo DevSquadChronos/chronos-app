@@ -1,13 +1,14 @@
 import { Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input.jsx';
 
-export default function SidebarSearch({ value, onChange, hidden = false }) {
+export default function SidebarSearch({ value, onChange, hidden = false, ref }) {
     if (hidden) return null;
 
     return (
         <div className="relative px-3 py-5">
             <Search className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+                ref={ref}
                 type="text"
                 placeholder="Search projects & tasks"
                 value={value}
