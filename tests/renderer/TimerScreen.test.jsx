@@ -106,6 +106,12 @@ describe('TimerScreen organizations', () => {
         delete window.api;
     });
 
+    it('exposes the task sidebar as a labeled navigation landmark', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        expect(await screen.findByRole('navigation', { name: 'Tasks' })).toBeInTheDocument();
+    });
+
     it('opens on the organization flagged as current', async () => {
         render(<TimerScreen email="member@example.com" name="Member Example" />);
 
@@ -180,6 +186,139 @@ describe('TimerScreen project and task panels', () => {
 
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+    });
+
+    it('expands and collapses projects as the arrow keys cross project boundaries', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(await screen.findByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(await screen.findByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+    });
+
+    it('moves real keyboard focus onto each task as the arrow keys navigate', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toHaveFocus();
+    });
+
+    it('re-expands the previous project at its last task when arrowing back up into it', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        await screen.findByRole('button', { name: 'Dark mode audit' });
+
+        fireEvent.keyDown(window, { key: 'ArrowUp' });
+
+        expect(await screen.findByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+    });
+
+    it('wraps from the last task back to the top (recently timed) on ArrowDown', async () => {
+        const recentlyTracked = TASKS.map((task) =>
+            task.id === 503 ? { ...task, lastTrackedAt: '2026-09-22T09:00:00.000Z' } : task
+        );
+        mockApi({ tasks: recentlyTracked });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        // Sequence: Dark mode audit (recently timed) -> Offline sync -> Retry
+        // queue -> Dark mode audit again (its natural spot in Atlas Redesign,
+        // now that Recently Timed and Projects are no longer de-duplicated
+        // against each other) -> Retry backoff.
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(screen.getByRole('heading', { name: 'Retry backoff' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+        // By now both copies of "Dark mode audit" exist in the DOM (its
+        // Projects occurrence, index 3, was visited on the way to Retry
+        // backoff). Wrapping back to index 0 must focus the Recently Timed
+        // copy specifically, not the Projects one.
+        const [recentlyTimedCopy, projectCopy] = screen.getAllByRole('button', {
+            name: 'Dark mode audit'
+        });
+
+        expect(recentlyTimedCopy).toHaveFocus();
+        expect(projectCopy).not.toHaveFocus();
+        expect(recentlyTimedCopy).toHaveAttribute('aria-pressed', 'true');
+        expect(projectCopy).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('still reaches the first project in its own right after recently timed fully overlaps it', async () => {
+        const recentlyTracked = TASKS.map((task) =>
+            task.id === 501
+                ? { ...task, lastTrackedAt: '2026-09-22T08:00:00.000Z' }
+                : task.id === 502
+                  ? { ...task, lastTrackedAt: '2026-09-22T09:00:00.000Z' }
+                  : task
+        );
+        mockApi({ tasks: recentlyTracked });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        // Both of Mobile App's tasks are also recently timed. Recently
+        // Timed and Projects must stay independent sequences: Mobile App
+        // (the first project) is still fully reachable at its own natural
+        // position, and Atlas Redesign (the second project) is reached
+        // right after it — neither gets skipped by the overlap.
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+    });
+
+    it('wraps from the top (recently timed) back to the last task on ArrowUp', async () => {
+        const recentlyTracked = TASKS.map((task) =>
+            task.id === 503 ? { ...task, lastTrackedAt: '2026-09-22T09:00:00.000Z' } : task
+        );
+        mockApi({ tasks: recentlyTracked });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowUp' });
+
+        expect(screen.getByRole('heading', { name: 'Retry backoff' })).toBeInTheDocument();
     });
 
     it('collapses a project again when its row is picked a second time', async () => {
@@ -312,6 +451,21 @@ describe('TimerScreen project and task panels', () => {
         expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
     });
 
+    it('leaves the search field on Escape and resumes arrow-key navigation', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+        const search = screen.getByPlaceholderText(/search projects & tasks/i);
+        fireEvent.keyDown(window, { key: '/' });
+        expect(search).toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(search).not.toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('heading', { name: 'Offline sync' })).toBeInTheDocument();
+    });
+
     it('keeps the start control unavailable when the task list fails to load', async () => {
         mockApi();
         window.api.tasks.list = vi
@@ -349,6 +503,25 @@ describe('TimerScreen project and task panels', () => {
 
         await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs'));
         expect(startButton()).toBeDisabled();
+    });
+
+    it('toggles the theme from the command palette', async () => {
+        const onToggleDark = vi.fn();
+        render(
+            <TimerScreen
+                email="member@example.com"
+                name="Member Example"
+                dark={false}
+                onToggleDark={onToggleDark}
+            />
+        );
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        fireEvent.keyDown(window, { key: 'k', metaKey: true });
+        fireEvent.click(await screen.findByText('Switch to dark mode'));
+
+        expect(onToggleDark).toHaveBeenCalled();
     });
 });
 
@@ -466,6 +639,24 @@ describe('TimerScreen task switching', () => {
         expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
     });
 
+    it('does not switch tracking when navigating with the arrow keys', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+    });
+
     it('only selects when nothing is tracking', async () => {
         mockApi({ tasks: TASKS });
 
@@ -475,6 +666,54 @@ describe('TimerScreen task switching', () => {
 
         expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
         expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+    });
+
+    it('starts tracking the focused task on Enter when nothing is tracking', async () => {
+        mockApi({ tasks: TASKS });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'Enter' });
+
+        expect(window.api.tracking.start).toHaveBeenCalledWith({
+            organizationSlug: 'orbit-works',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App'
+        });
+    });
+
+    it('switches to the focused task on Enter when a different task is already tracking', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('heading', { name: 'Offline sync' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'Enter' });
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalledWith({
+            organizationSlug: 'orbit-works',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        });
+    });
+
+    it('does nothing on Enter when the focused task is already the one tracking', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByRole('heading', { name: 'Offline sync' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        fireEvent.keyDown(window, { key: 'Enter' });
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
     });
 });
 
@@ -775,7 +1014,7 @@ describe('TimerScreen recently timed', () => {
         expect(screen.getByRole('button', { name: /Dark mode audit/ })).toBeInTheDocument();
     });
 
-    it('selects and expands into the task picked from recently timed', async () => {
+    it('selects into the task picked from recently timed without expanding its copy in the project tree', async () => {
         mockApi({ tasks: RECENTLY_TRACKED });
 
         render(<TimerScreen email="member@example.com" name="Member Example" />);
@@ -787,7 +1026,88 @@ describe('TimerScreen recently timed', () => {
 
         const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
 
-        expect(atlasRedesignButtons.at(-1)).toHaveAttribute('aria-expanded', 'true');
+        expect(atlasRedesignButtons[0]).toHaveAttribute('aria-expanded', 'true');
+        expect(atlasRedesignButtons.at(-1)).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('scrolls only the clicked copy of a task shared with the project tree', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        // Expand the main Projects tree's own Atlas Redesign group (its
+        // accordion state is independent of Recently Timed's) so both
+        // copies of "Dark mode audit" exist in the DOM before either is
+        // ever selected.
+        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
+        fireEvent.click(atlasRedesignButtons.at(-1));
+
+        const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
+            name: 'Dark mode audit'
+        });
+        const recentlyTimedScroll = vi.fn();
+        const projectScroll = vi.fn();
+        recentlyTimedButton.scrollIntoView = recentlyTimedScroll;
+        projectButton.scrollIntoView = projectScroll;
+
+        fireEvent.click(recentlyTimedButton);
+
+        expect(recentlyTimedScroll).toHaveBeenCalled();
+        expect(projectScroll).not.toHaveBeenCalled();
+        expect(recentlyTimedButton).toHaveAttribute('aria-pressed', 'true');
+        expect(projectButton).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('scrolls only the project copy when a shared task is picked from the project tree', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
+        fireEvent.click(atlasRedesignButtons.at(-1));
+
+        const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
+            name: 'Dark mode audit'
+        });
+        const recentlyTimedScroll = vi.fn();
+        const projectScroll = vi.fn();
+        recentlyTimedButton.scrollIntoView = recentlyTimedScroll;
+        projectButton.scrollIntoView = projectScroll;
+
+        fireEvent.click(projectButton);
+
+        expect(projectScroll).toHaveBeenCalled();
+        expect(recentlyTimedScroll).not.toHaveBeenCalled();
+        expect(projectButton).toHaveAttribute('aria-pressed', 'true');
+        expect(recentlyTimedButton).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('focuses only the recently timed copy when arrow keys land on it, not the project copy', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        // Expand the main Projects tree's own Atlas Redesign group so both
+        // copies of "Dark mode audit" exist in the DOM before navigating.
+        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
+        fireEvent.click(atlasRedesignButtons.at(-1));
+
+        const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
+            name: 'Dark mode audit'
+        });
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(recentlyTimedButton).toHaveFocus();
+        expect(projectButton).not.toHaveFocus();
+        expect(recentlyTimedButton).toHaveAttribute('aria-pressed', 'true');
+        expect(projectButton).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('stays out of the way when nothing has ever been tracked', async () => {
@@ -798,6 +1118,20 @@ describe('TimerScreen recently timed', () => {
         await screen.findByRole('button', { name: /Mobile App/ });
 
         expect(screen.queryByText(/recently timed/i)).not.toBeInTheDocument();
+    });
+
+    it('reaches a recently timed task before the project tree when navigating with arrow keys', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText(/recently timed/i);
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByRole('heading', { name: 'Offline sync' })).toBeInTheDocument();
     });
 
     it('hides while a search is active', async () => {
