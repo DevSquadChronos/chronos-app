@@ -1,6 +1,7 @@
 import TimerStatusBadge from '@/components/timer/TimerStatusBadge';
 import TimerDisplay from '@/components/timer/TimerDisplay';
 import TimerControl from '@/components/timer/TimerControl';
+import { TIMER_STATUS } from '@/lib/status';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -26,10 +27,10 @@ function syncStatusMessage(syncStatus) {
 }
 
 function panelStatus(tracking, selectedTask) {
-    if (tracking?.status === TRACKING_STATUS.RUNNING) return 'running';
-    if (tracking?.status === TRACKING_STATUS.PAUSED) return 'paused';
+    if (tracking?.status === TRACKING_STATUS.RUNNING) return TIMER_STATUS.RUNNING;
+    if (tracking?.status === TRACKING_STATUS.PAUSED) return TIMER_STATUS.PAUSED;
 
-    return selectedTask ? 'ready' : 'idle';
+    return selectedTask ? TIMER_STATUS.READY : TIMER_STATUS.IDLE;
 }
 
 export default function TimerPanel({

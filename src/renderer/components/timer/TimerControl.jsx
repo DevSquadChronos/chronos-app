@@ -1,8 +1,9 @@
 import { Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { TIMER_STATUS } from '@/lib/status';
 
 export default function TimerControl({ status, onStart, onPause, onResume }) {
-    if (status === 'running') {
+    if (status === TIMER_STATUS.RUNNING) {
         return (
             <Button variant="danger" size="lg" onClick={onPause}>
                 <Pause />
@@ -11,7 +12,7 @@ export default function TimerControl({ status, onStart, onPause, onResume }) {
         );
     }
 
-    if (status === 'paused') {
+    if (status === TIMER_STATUS.PAUSED) {
         return (
             <Button size="lg" onClick={onResume}>
                 <Play />
@@ -21,7 +22,7 @@ export default function TimerControl({ status, onStart, onPause, onResume }) {
     }
 
     return (
-        <Button size="lg" disabled={status === 'idle'} onClick={onStart}>
+        <Button size="lg" disabled={status === TIMER_STATUS.IDLE} onClick={onStart}>
             <Play />
             Start Timer
         </Button>
