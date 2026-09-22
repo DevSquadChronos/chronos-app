@@ -782,10 +782,10 @@ describe('TimerScreen recently timed', () => {
         fireEvent.click(screen.getAllByRole('button', { name: /Dark mode audit/ })[0]);
 
         expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
-            'aria-expanded',
-            'true'
-        );
+
+        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
+
+        expect(atlasRedesignButtons.at(-1)).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('stays out of the way when nothing has ever been tracked', async () => {

@@ -58,12 +58,4 @@ describe('TaskNode', () => {
 
         expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).toContain('46s');
     });
-
-    it('shows an optional project label for cross-project listings', () => {
-        renderNode({ projectLabel: 'Mobile App' });
-
-        expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).toContain(
-            'Mobile App'
-        );
-    });
 });

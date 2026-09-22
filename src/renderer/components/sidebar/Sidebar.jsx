@@ -55,7 +55,7 @@ export default function Sidebar({
                 hidden={tasksStatus === LOAD_STATUS.EMPTY}
             />
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-gutter:stable]">
                 {!searchTerm && (
                     <RecentlyTimedSection
                         tasks={tasks}
