@@ -73,7 +73,8 @@ function mockApi({
     organizations = ORGANIZATIONS,
     tasks = [],
     tracking = null,
-    summary = SUMMARY
+    summary = SUMMARY,
+    entries = []
 } = {}) {
     window.api = {
         organizations: {
@@ -81,6 +82,9 @@ function mockApi({
         },
         timeSummary: {
             get: vi.fn().mockResolvedValue({ ok: true, summary })
+        },
+        timeEntries: {
+            list: vi.fn().mockResolvedValue({ ok: true, entries })
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks })
@@ -992,6 +996,37 @@ describe('TimerScreen summary freshness', () => {
 
         await vi.waitFor(() =>
             expect(window.api.timeSummary.get.mock.calls.length).toBeGreaterThan(
+                readsAfterFirstSync
+            )
+        );
+    });
+
+    it('re-reads the timeline on every checkpoint, not just the first of a session', async () => {
+        let onStateChanged = () => {};
+
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            onStateChanged = callback;
+            return () => {};
+        });
+        window.api.tracking.getState = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+        });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await vi.waitFor(() =>
+            expect(window.api.timeEntries.list).toHaveBeenCalledWith('orbit-works')
+        );
+
+        const readsAfterFirstSync = window.api.timeEntries.list.mock.calls.length;
+
+        await act(async () => {
+            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+        });
+
+        await vi.waitFor(() =>
+            expect(window.api.timeEntries.list.mock.calls.length).toBeGreaterThan(
                 readsAfterFirstSync
             )
         );

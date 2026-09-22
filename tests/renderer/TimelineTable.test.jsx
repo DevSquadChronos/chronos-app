@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import TimelineTable from '@/components/timer/TimelineTable';
+import { LOAD_STATUS } from '@/lib/status';
+
+const ROWS = [
+    {
+        kind: 'tracked',
+        id: 1,
+        startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+        endedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
+        durationMs: 240_000,
+        projectId: 12,
+        projectName: 'Claude Design',
+        taskTitle: 'New hours section',
+        running: false
+    },
+    {
+        kind: 'tracked',
+        id: 2,
+        startedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
+        endedAt: new Date(2026, 8, 22, 10, 42).toISOString(),
+        durationMs: 3_720_000,
+        projectId: 12,
+        projectName: 'Claude Design',
+        taskTitle: 'UI Audit',
+        running: false
+    }
+];
+
+function renderTable(overrides = {}) {
+    return render(
+        <TimelineTable
+            rows={ROWS}
+            status={LOAD_STATUS.READY}
+            stale={false}
+            onRetry={() => {}}
+            onEdit={() => {}}
+            {...overrides}
+        />
+    );
+}
+
+describe('TimelineTable', () => {
+    afterEach(cleanup);
+
+    it('names the section', () => {
+        renderTable();
+
+        expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
+    });
+
+    it('renders exactly one project column', () => {
+        renderTable();
+
+        expect(screen.getAllByRole('columnheader', { name: /^project$/i })).toHaveLength(1);
+    });
+
+    it('does not render the delete or resume actions from the design', () => {
+        renderTable();
+
+        expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /resume/i })).not.toBeInTheDocument();
+    });
+
+    it('renders one row per entry, in order', () => {
+        renderTable();
+
+        const rows = screen.getAllByRole('row').slice(1);
+
+        expect(rows).toHaveLength(2);
+        expect(within(rows[0]).getByText('New hours section')).toBeInTheDocument();
+        expect(within(rows[1]).getByText('UI Audit')).toBeInTheDocument();
+    });
+
+    it('shows the start, end and duration of a tracked row', () => {
+        renderTable();
+
+        const row = screen.getAllByRole('row')[1];
+
+        expect(within(row).getByText('7:54')).toBeInTheDocument();
+        expect(within(row).getByText('7:58')).toBeInTheDocument();
+        expect(within(row).getByText('4m')).toBeInTheDocument();
+    });
+
+    it('renders a duration under a minute as 0m rather than blank', () => {
+        renderTable({ rows: [{ ...ROWS[0], durationMs: 400 }] });
+
+        expect(screen.getByText('0m')).toBeInTheDocument();
+    });
+
+    it('leaves a running row without an end time', () => {
+        renderTable({
+            rows: [{ ...ROWS[0], endedAt: null, running: true }]
+        });
+
+        const row = screen.getAllByRole('row')[1];
+
+        expect(within(row).queryByText('7:58')).not.toBeInTheDocument();
+    });
+
+    it('renders a dash in the task cell when the entry has no task', () => {
+        renderTable({ rows: [{ ...ROWS[0], taskTitle: null }] });
+
+        expect(screen.getByText('—')).toBeInTheDocument();
+    });
+
+    it('shows skeletons while loading and no figures', () => {
+        renderTable({ rows: [], status: LOAD_STATUS.LOADING });
+
+        expect(screen.queryByRole('row')).not.toBeInTheDocument();
+        expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+    });
+
+    it('says nothing was tracked when the day is empty', () => {
+        renderTable({ rows: [], status: LOAD_STATUS.EMPTY });
+
+        expect(screen.getByText(/no time tracked today/i)).toBeInTheDocument();
+        expect(screen.queryByRole('row')).not.toBeInTheDocument();
+    });
+
+    it('offers a retry when the timeline is unavailable', () => {
+        const onRetry = vi.fn();
+
+        renderTable({ rows: [], status: LOAD_STATUS.ERROR, onRetry });
+
+        fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+        expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the rows and marks them out of date after a failed refresh', () => {
+        renderTable({ stale: true });
+
+        expect(screen.getByText('New hours section')).toBeInTheDocument();
+        expect(screen.getByText(/not up to date/i)).toBeInTheDocument();
+    });
+});

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TimerPanel from '@/components/timer/TimerPanel';
 import StatCards from '@/components/timer/StatCards';
+import TimelineTable from '@/components/timer/TimelineTable';
 import Sidebar from '@/components/sidebar/Sidebar';
 import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import useSyncStatus from '@/hooks/use-sync-status';
 import useTimeSummary from '@/hooks/use-time-summary';
+import useTimeEntries from '@/hooks/use-time-entries';
 import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
+import { buildTimelineRows } from '@/lib/timeline';
+import { startOfDay } from '../../helpers/periods';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
-import { TRACKING_SYNC_STATE } from '../../contracts/tracking';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '../../contracts/tracking';
 
 export default function TimerScreen({ email, name, avatar, dark, onToggleDark, onSignedOut }) {
     const [organizations, setOrganizations] = useState([]);
@@ -79,6 +83,13 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         stale: summaryStale,
         retry: retrySummary
     } = useTimeSummary(activeOrganizationSlug, summaryToken);
+
+    const {
+        entries: timeEntries,
+        status: timelineStatus,
+        stale: timelineStale,
+        retry: retryTimeline
+    } = useTimeEntries(activeOrganizationSlug, summaryToken);
 
     useEffect(() => {
         setSelectedTaskId(null);
@@ -196,6 +207,14 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         ) + (tracksActiveOrganization ? elapsedMs : 0);
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
+    const timelineRows = buildTimelineRows(timeEntries ?? [], {
+        dayStart: startOfDay(new Date()).getTime(),
+        now: Date.now(),
+        runningSince:
+            tracksActiveOrganization && tracking.status === TRACKING_STATUS.RUNNING
+                ? tracking.runningSince
+                : null
+    });
 
     const selectTask = useCallback(
         (taskId) => {
@@ -280,6 +299,13 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         stale={summaryStale}
                         todayMs={todayMs}
                         onRetry={retrySummary}
+                    />
+
+                    <TimelineTable
+                        rows={timelineRows}
+                        status={timelineStatus}
+                        stale={timelineStale}
+                        onRetry={retryTimeline}
                     />
                 </div>
             </div>
