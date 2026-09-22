@@ -134,14 +134,6 @@ describe('TimerScreen organizations', () => {
 
         expect(await screen.findByRole('button', { name: /Atlas Labs/ })).toBeInTheDocument();
     });
-
-    it('shows an empty state when the member belongs to no organization', async () => {
-        mockApi({ organizations: [] });
-
-        render(<TimerScreen email="member@example.com" />);
-
-        expect(await screen.findByText(/no organizations/i)).toBeInTheDocument();
-    });
 });
 
 describe('TimerScreen project and task panels', () => {

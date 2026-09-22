@@ -11,7 +11,6 @@ export default function Sidebar({
     organizations,
     activeOrganizationId,
     onSelectOrganization,
-    organizationsEmptyLabel,
     tasks,
     tasksStatus,
     tasksError,
@@ -44,12 +43,6 @@ export default function Sidebar({
                         activeOrganizationId={activeOrganizationId}
                         onSelect={onSelectOrganization}
                     />
-                </div>
-            )}
-
-            {organizations.length === 0 && (
-                <div className="px-2 pt-2">
-                    <p className="p-2 text-sm text-muted-foreground">{organizationsEmptyLabel}</p>
                 </div>
             )}
 

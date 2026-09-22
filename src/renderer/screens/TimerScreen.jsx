@@ -202,11 +202,6 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 organizations={organizations}
                 activeOrganizationId={activeOrganizationId}
                 onSelectOrganization={setActiveOrganizationId}
-                organizationsEmptyLabel={
-                    organizationsStatus === LOAD_STATUS.ERROR
-                        ? 'Organizations unavailable'
-                        : 'No organizations yet'
-                }
                 tasks={tasks}
                 tasksStatus={tasksStatus}
                 tasksError={tasksError}
