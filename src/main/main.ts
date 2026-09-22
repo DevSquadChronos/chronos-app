@@ -4,6 +4,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
 import { emitSyncStatusChanged } from './ipc/sync-events';
@@ -116,6 +117,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
+import type { GetTimeSummaryResult } from '../contracts/time-summary';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
 import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
@@ -44,6 +45,11 @@ contextBridge.exposeInMainWorld('api', {
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
             ipcRenderer.invoke('tasks:list', { organizationSlug })
+    },
+
+    timeSummary: {
+        get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
+            ipcRenderer.invoke('time-summary:get', { organizationSlug })
     },
 
     tracking: {
