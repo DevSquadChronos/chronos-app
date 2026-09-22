@@ -22,7 +22,7 @@ export default function TimerDisplay({ ms = 0 }) {
         <div
             role="timer"
             aria-label={spoken(parts)}
-            className="flex items-center justify-center text-6xl leading-none font-bold tracking-tight tabular-nums sm:text-7xl"
+            className="flex items-center justify-center text-6xl leading-[1.2] font-bold tracking-[-0.05em] tabular-nums"
         >
             {segments.map((segment, index) => (
                 <span key={segment + index} className="contents">

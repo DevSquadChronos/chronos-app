@@ -70,7 +70,7 @@ export default function TimerPanel({
                 <TimerStatusBadge status={status} />
 
                 <div className="w-full min-w-0">
-                    <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+                    <h1 className="truncate text-lg font-semibold">{title}</h1>
                     <p className="truncate text-base text-muted-foreground">{subtitle}</p>
                 </div>
             </div>
