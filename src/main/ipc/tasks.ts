@@ -6,11 +6,10 @@ import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
-    type WorkspaceTask,
-    type WorkspaceTaskWithRecency
+    type WorkspaceTask
 } from '../../contracts/organizations';
 
-function withRecency(tasks: WorkspaceTask[]): WorkspaceTaskWithRecency[] {
+function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
     let lastTrackedAtByTaskId: Map<number, string>;
 
     try {

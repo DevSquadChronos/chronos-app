@@ -176,7 +176,8 @@ describe('workspace service', () => {
                         id: 501,
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
-                        trackedSecondsToday: 8_013
+                        trackedSecondsToday: 8_013,
+                        lastTrackedAt: null
                     }
                 ]
             });
@@ -227,7 +228,8 @@ describe('workspace service', () => {
                         id: 501,
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
-                        trackedSecondsToday: 0
+                        trackedSecondsToday: 0,
+                        lastTrackedAt: null
                     }
                 ]
             });
