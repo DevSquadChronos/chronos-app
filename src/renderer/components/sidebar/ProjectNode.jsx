@@ -22,9 +22,9 @@ export default function ProjectNode({
             <CollapsibleTrigger asChild>
                 <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-indigo-50 dark:hover:bg-indigo-400/20"
+                    className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors"
                 >
-                    <span className="truncate text-slate-900 dark:text-slate-100">
+                    <span className="truncate text-slate-900 group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-300">
                         {project.name}
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
