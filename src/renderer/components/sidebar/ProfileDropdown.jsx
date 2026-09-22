@@ -9,10 +9,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { displayNameFromEmail } from '@/lib/utils';
 
 export default function ProfileDropdown({ email, name, avatar, dark, onToggleDark, onSignedOut }) {
-    const displayName = name || displayNameFromEmail(email);
     const ThemeIcon = dark ? Sun : Moon;
 
     return (
@@ -23,15 +21,13 @@ export default function ProfileDropdown({ email, name, avatar, dark, onToggleDar
                     className="flex h-auto min-h-12 w-full items-start gap-2 rounded-md border border-slate-200 py-2 pl-2 pr-2 text-left transition-colors hover:border-transparent hover:bg-indigo-50 dark:border-slate-700 dark:hover:bg-indigo-400/20"
                 >
                     <UserAvatar
-                        user={{ name: displayName, avatar }}
+                        user={{ name, avatar }}
                         square
                         className="rounded-sm"
                         fallbackClassName="rounded-sm"
                     />
                     <span className="grid flex-1 gap-0.5 text-left leading-tight">
-                        <span className="truncate text-sm font-medium text-foreground">
-                            {displayName}
-                        </span>
+                        <span className="truncate text-sm font-medium text-foreground">{name}</span>
                         <span className="truncate text-xs tracking-[0.3px] text-slate-500 dark:text-slate-400">
                             {email}
                         </span>
@@ -44,13 +40,13 @@ export default function ProfileDropdown({ email, name, avatar, dark, onToggleDar
                 <DropdownMenuLabel className="p-0 font-normal">
                     <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                         <UserAvatar
-                            user={{ name: displayName, avatar }}
+                            user={{ name, avatar }}
                             square
                             className="rounded-sm"
                             fallbackClassName="rounded-sm"
                         />
                         <div className="grid flex-1 text-left leading-tight">
-                            <span className="truncate text-sm font-medium">{displayName}</span>
+                            <span className="truncate text-sm font-medium">{name}</span>
                             <span className="truncate text-xs text-muted-foreground">{email}</span>
                         </div>
                     </div>

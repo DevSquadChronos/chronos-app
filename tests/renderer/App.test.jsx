@@ -14,6 +14,7 @@ describe('App', () => {
                 getSession: vi.fn().mockResolvedValue({
                     signedIn: true,
                     email: 'member@example.com',
+                    name: 'Member Example',
                     signInMethod: 'password'
                 }),
                 onSessionInvalidated: vi.fn().mockReturnValue(() => {}),

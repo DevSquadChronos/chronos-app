@@ -15,7 +15,14 @@ function mockApi() {
 }
 
 function renderFooter(props = {}) {
-    return render(<SidebarFooter email="jane.doe@example.com" onSignedOut={() => {}} {...props} />);
+    return render(
+        <SidebarFooter
+            email="jane.doe@example.com"
+            name="Jane Doe"
+            onSignedOut={() => {}}
+            {...props}
+        />
+    );
 }
 
 async function openMenu() {
@@ -33,17 +40,11 @@ describe('SidebarFooter', () => {
         delete window.api;
     });
 
-    it('derives a display name from the email when no name is given', () => {
+    it('shows the member name and email', () => {
         renderFooter();
 
         expect(screen.getByText('Jane Doe')).toBeInTheDocument();
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
-    });
-
-    it('prefers an explicit name over one derived from the email', () => {
-        renderFooter({ name: 'Jane D.' });
-
-        expect(screen.getByText('Jane D.')).toBeInTheDocument();
     });
 
     it('opens a menu with Settings, the theme toggle, and Log out', async () => {

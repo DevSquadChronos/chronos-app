@@ -107,7 +107,7 @@ describe('TimerScreen organizations', () => {
     });
 
     it('opens on the organization flagged as current', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByRole('button', { name: /OrbitWorks/ })).toBeInTheDocument();
     });
@@ -115,7 +115,7 @@ describe('TimerScreen organizations', () => {
     it('hides the organization switcher when the member belongs to only one', async () => {
         mockApi({ organizations: [ORGANIZATIONS[1]], tasks: [] });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByText(/not on any project with tasks/i);
 
@@ -130,7 +130,7 @@ describe('TimerScreen organizations', () => {
             }))
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByRole('button', { name: /Atlas Labs/ })).toBeInTheDocument();
     });
@@ -155,7 +155,7 @@ describe('TimerScreen project and task panels', () => {
     }
 
     it('lists the projects collapsed, with no task visible until one is expanded', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('reveals every task of a project once it is expanded', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
 
@@ -173,7 +173,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('collapses the previously expanded project when a different one is expanded', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
         await pickProject('Atlas Redesign');
@@ -183,7 +183,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('collapses a project again when its row is picked a second time', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
         await pickProject('Mobile App');
@@ -192,7 +192,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('keeps the start control unavailable until a task is picked', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
         expect(startButton()).toBeDisabled();
@@ -203,7 +203,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('replaces the selection when another task is picked', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
@@ -220,7 +220,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('shows the selected task and its project in the header', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Atlas Redesign');
         fireEvent.click(screen.getByRole('button', { name: 'Dark mode audit' }));
@@ -229,7 +229,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('lists only the projects whose own name matches the search', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -240,7 +240,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('lists only the tasks whose own title matches the search, auto-expanded under their project', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -253,7 +253,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('reveals every task of a project matched only by its name', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -264,7 +264,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('reports when nothing matches and offers to clear the search', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -279,7 +279,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('picking a task from the results keeps its project expanded once the search is cleared', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -301,7 +301,7 @@ describe('TimerScreen project and task panels', () => {
     });
 
     it('restores the full list when the search is cleared', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
@@ -318,7 +318,7 @@ describe('TimerScreen project and task panels', () => {
             .fn()
             .mockResolvedValue({ ok: false, error: { code: 'network_error' } });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
         expect(startButton()).toBeDisabled();
@@ -327,14 +327,14 @@ describe('TimerScreen project and task panels', () => {
     it('keeps the start control unavailable when the member is on no project', async () => {
         mockApi({ tasks: [] });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByText(/not on any project with tasks/i)).toBeInTheDocument();
         expect(startButton()).toBeDisabled();
     });
 
     it('fetches tasks for the active organization and clears the selection on switch', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickProject('Mobile App');
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
@@ -363,7 +363,7 @@ describe('TimerScreen tracking', () => {
     });
 
     it('starts a session against the picked task in the active organization', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -377,7 +377,7 @@ describe('TimerScreen tracking', () => {
     });
 
     it('offers no way to end the session once it is open', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -390,7 +390,7 @@ describe('TimerScreen tracking', () => {
     it('adopts a session that was already open when the screen mounted', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByRole('button', { name: /pause timer/i })).toBeInTheDocument();
     });
@@ -398,7 +398,7 @@ describe('TimerScreen tracking', () => {
     it('keeps the tracked task in the header after switching organization', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         fireEvent.keyDown(await screen.findByRole('button', { name: /OrbitWorks/ }), {
             key: 'ArrowDown'
@@ -410,7 +410,7 @@ describe('TimerScreen tracking', () => {
     });
 
     it('surfaces a rejected command instead of changing the displayed state', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         window.api.tracking.start = vi
             .fn()
@@ -433,7 +433,7 @@ describe('TimerScreen task switching', () => {
     it('switches to the picked task while a session is running', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Retry queue');
 
@@ -449,7 +449,7 @@ describe('TimerScreen task switching', () => {
     it('switches from a paused session too', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot({ status: 'paused' }) });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Retry queue');
 
@@ -459,7 +459,7 @@ describe('TimerScreen task switching', () => {
     it('does not switch when the tracked task is picked again', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
 
@@ -469,7 +469,7 @@ describe('TimerScreen task switching', () => {
     it('only selects when nothing is tracking', async () => {
         mockApi({ tasks: TASKS });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Retry queue');
 
@@ -494,7 +494,7 @@ describe("TimerScreen the day's time per task", () => {
             .fn()
             .mockResolvedValue({ ok: true, tracking: trackingSnapshot({ runningSince: null }) });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
 
@@ -522,7 +522,7 @@ describe("TimerScreen the day's time per task", () => {
             })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -557,7 +557,7 @@ describe("TimerScreen the day's time per task", () => {
                 })
             });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -584,7 +584,7 @@ describe("TimerScreen the day's time per task", () => {
             })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByRole('heading', { name: 'Offline sync' });
         await vi.waitFor(() => expect(elapsed()).toBe('02:13:00'));
@@ -618,7 +618,7 @@ describe("TimerScreen the day's time per task", () => {
             })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByRole('heading', { name: 'Offline sync' });
         await vi.waitFor(() => expect(elapsed()).toBe('02:13:00'));
@@ -645,7 +645,7 @@ describe("TimerScreen the day's time per task", () => {
             tracking: trackingSnapshot({ accumulatedMs: 60_000, runningSince: null })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -684,7 +684,7 @@ describe('TimerScreen elapsed display', () => {
             tracking: trackingSnapshot({ runningSince: Date.now() })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -705,7 +705,7 @@ describe('TimerScreen elapsed display', () => {
             tracking: trackingSnapshot({ runningSince: Date.now() })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -735,7 +735,7 @@ describe('TimerScreen elapsed display', () => {
             })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await pickTask('Mobile App', 'Offline sync');
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
@@ -769,7 +769,7 @@ describe('TimerScreen recently timed', () => {
     it('offers a task tracked earlier without expanding its project by hand', async () => {
         mockApi({ tasks: RECENTLY_TRACKED });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByText(/recently timed/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Dark mode audit/ })).toBeInTheDocument();
@@ -778,7 +778,7 @@ describe('TimerScreen recently timed', () => {
     it('selects and expands into the task picked from recently timed', async () => {
         mockApi({ tasks: RECENTLY_TRACKED });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByText(/recently timed/i);
         fireEvent.click(screen.getAllByRole('button', { name: /Dark mode audit/ })[0]);
@@ -793,7 +793,7 @@ describe('TimerScreen recently timed', () => {
     it('stays out of the way when nothing has ever been tracked', async () => {
         mockApi({ tasks: TASKS });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByRole('button', { name: /Mobile App/ });
 
@@ -803,7 +803,7 @@ describe('TimerScreen recently timed', () => {
     it('hides while a search is active', async () => {
         mockApi({ tasks: RECENTLY_TRACKED });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByText(/recently timed/i);
 
