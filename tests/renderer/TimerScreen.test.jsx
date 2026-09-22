@@ -949,3 +949,85 @@ describe('TimerScreen summary cards', () => {
         expect(screen.getByRole('button', { name: /start timer/i })).toBeEnabled();
     });
 });
+
+describe('TimerScreen summary freshness', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        mockApi({ tasks: TASKS });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        cleanup();
+        delete window.api;
+    });
+
+    it('re-reads the summary on every checkpoint, not just the first of a session (DTT-151)', async () => {
+        let onStateChanged = () => {};
+
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            onStateChanged = callback;
+            return () => {};
+        });
+        window.api.tracking.getState = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+        });
+        window.api.timeSummary.get = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, summary: { ...SUMMARY, todaySeconds: 272 } })
+            .mockResolvedValue({ ok: true, summary: { ...SUMMARY, todaySeconds: 423 } });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await vi.waitFor(() =>
+            expect(window.api.timeSummary.get).toHaveBeenCalledWith('orbit-works')
+        );
+
+        const readsAfterFirstSync = window.api.timeSummary.get.mock.calls.length;
+
+        await act(async () => {
+            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+        });
+
+        await vi.waitFor(() =>
+            expect(window.api.timeSummary.get.mock.calls.length).toBeGreaterThan(
+                readsAfterFirstSync
+            )
+        );
+    });
+
+    it('never lets the today figure fall backwards when a checkpoint lands (DTT-151)', async () => {
+        let onStateChanged = () => {};
+
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            onStateChanged = callback;
+            return () => {};
+        });
+        window.api.tracking.getState = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+        });
+        let todaySeconds = 272;
+
+        window.api.timeSummary.get = vi.fn(() =>
+            Promise.resolve({ ok: true, summary: { ...SUMMARY, todaySeconds } })
+        );
+
+        render(<TimerScreen email="member@example.com" />);
+
+        const todayCard = () =>
+            [...document.querySelectorAll('[data-slot="card"]')][0]?.textContent ?? '';
+
+        await vi.waitFor(() => expect(todayCard()).toContain('4m'));
+
+        todaySeconds = 423;
+
+        await act(async () => {
+            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+        });
+
+        await vi.waitFor(() => expect(todayCard()).toContain('7m'));
+        expect(todayCard()).not.toContain('4m');
+    });
+});

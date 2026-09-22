@@ -22,6 +22,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+    const [summaryToken, setSummaryToken] = useState(0);
     const [dailyMs, setDailyMs] = useState({});
 
     const trackedTaskIdRef = useRef(null);
@@ -29,6 +30,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const readSessionRef = useRef(null);
     const openSessionRef = useRef(null);
     const loadedOrganizationSlugRef = useRef(null);
+    const syncedCheckpointRef = useRef(null);
 
     const {
         tracking,
@@ -76,7 +78,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         status: summaryStatus,
         stale: summaryStale,
         retry: retrySummary
-    } = useTimeSummary(activeOrganizationSlug, reloadToken);
+    } = useTimeSummary(activeOrganizationSlug, summaryToken);
 
     useEffect(() => {
         setSelectedTaskId(null);
@@ -160,6 +162,20 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
 
         readSessionRef.current = tracking.sessionId;
         setReloadToken((token) => token + 1);
+    }, [tracking]);
+
+    useEffect(() => {
+        const checkpoint =
+            tracking?.syncState === TRACKING_SYNC_STATE.SYNCED
+                ? `${tracking.sessionId}:${tracking.accumulatedMs}`
+                : tracking
+                  ? syncedCheckpointRef.current
+                  : null;
+
+        if (syncedCheckpointRef.current === checkpoint) return;
+
+        syncedCheckpointRef.current = checkpoint;
+        setSummaryToken((token) => token + 1);
     }, [tracking]);
 
     const searchTerm = search.trim();
