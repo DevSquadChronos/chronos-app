@@ -11,7 +11,7 @@ function SidebarMessage({ children }) {
 
 function SidebarTreeSkeleton() {
     return (
-        <div className="flex flex-col gap-1 px-3 pb-3" role="status" aria-label="Loading projects">
+        <div className="flex flex-col gap-1 pl-3 pb-3" role="status" aria-label="Loading projects">
             <div className="flex h-8 items-center gap-2">
                 <Skeleton className="h-4 w-24" />
             </div>
@@ -96,7 +96,7 @@ export default function SidebarTree({
     }
 
     return (
-        <div className="flex flex-col gap-1 px-3 pb-3">
+        <div className="flex flex-col gap-1 pl-3 pb-3">
             <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
                 Projects
             </h2>
