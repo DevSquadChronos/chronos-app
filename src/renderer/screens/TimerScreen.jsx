@@ -27,6 +27,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const syncedSessionMsRef = useRef(0);
     const readSessionRef = useRef(null);
     const openSessionRef = useRef(null);
+    const loadedOrganizationSlugRef = useRef(null);
 
     const {
         tracking,
@@ -78,6 +79,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
 
         if (!activeOrganizationSlug) {
+            loadedOrganizationSlugRef.current = null;
             setTasks([]);
             setTasksStatus(
                 organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
@@ -85,9 +87,14 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
             return undefined;
         }
 
+        const isOrganizationChange = loadedOrganizationSlugRef.current !== activeOrganizationSlug;
+        loadedOrganizationSlugRef.current = activeOrganizationSlug;
+
         let cancelled = false;
 
-        setTasksStatus(LOAD_STATUS.LOADING);
+        setTasksStatus((current) =>
+            isOrganizationChange || current !== LOAD_STATUS.READY ? LOAD_STATUS.LOADING : current
+        );
 
         window.api?.tasks.list(activeOrganizationSlug).then((result) => {
             if (cancelled) return;
