@@ -1,4 +1,5 @@
 import { LOAD_STATUS } from '@/lib/status';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
 import OrganizationSwitcher from './OrganizationSwitcher';
@@ -52,30 +53,32 @@ export default function Sidebar({
                 hidden={tasksStatus === LOAD_STATUS.EMPTY}
             />
 
-            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-gutter:stable]">
-                {!searchTerm && (
-                    <RecentlyTimedSection
-                        tasks={tasks}
+            <ScrollArea className="min-h-0 flex-1">
+                <div className="flex flex-col gap-6">
+                    {!searchTerm && (
+                        <RecentlyTimedSection
+                            tasks={tasks}
+                            selectedTaskId={selectedTaskId}
+                            trackedTaskId={trackedTaskId}
+                            dailyMs={dailyMs}
+                            onSelectTask={onSelectTask}
+                        />
+                    )}
+
+                    <SidebarTree
+                        status={tasksStatus}
+                        errorCode={tasksError}
+                        projects={projects}
+                        searchTerm={searchTerm}
+                        autoExpandProjectId={autoExpandProjectId}
                         selectedTaskId={selectedTaskId}
                         trackedTaskId={trackedTaskId}
                         dailyMs={dailyMs}
                         onSelectTask={onSelectTask}
+                        onRetry={onRetry}
                     />
-                )}
-
-                <SidebarTree
-                    status={tasksStatus}
-                    errorCode={tasksError}
-                    projects={projects}
-                    searchTerm={searchTerm}
-                    autoExpandProjectId={autoExpandProjectId}
-                    selectedTaskId={selectedTaskId}
-                    trackedTaskId={trackedTaskId}
-                    dailyMs={dailyMs}
-                    onSelectTask={onSelectTask}
-                    onRetry={onRetry}
-                />
-            </div>
+                </div>
+            </ScrollArea>
 
             <SidebarFooter
                 email={email}
