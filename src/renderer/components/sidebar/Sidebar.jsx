@@ -37,17 +37,21 @@ export default function Sidebar({
             <SidebarBrandHeader />
             <SidebarInfoHeader />
 
-            <div className="px-2 pt-2">
-                {organizations.length > 0 ? (
+            {organizations.length > 1 && (
+                <div className="px-2 pt-2">
                     <OrganizationSwitcher
                         organizations={organizations}
                         activeOrganizationId={activeOrganizationId}
                         onSelect={onSelectOrganization}
                     />
-                ) : (
+                </div>
+            )}
+
+            {organizations.length === 0 && (
+                <div className="px-2 pt-2">
                     <p className="p-2 text-sm text-muted-foreground">{organizationsEmptyLabel}</p>
-                )}
-            </div>
+                </div>
+            )}
 
             <SidebarSearch
                 value={search}
@@ -55,7 +59,7 @@ export default function Sidebar({
                 hidden={tasksStatus === LOAD_STATUS.EMPTY}
             />
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-gutter:stable]">
                 {!searchTerm && (
                     <RecentlyTimedSection
                         tasks={tasks}

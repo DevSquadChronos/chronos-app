@@ -1,14 +1,7 @@
 import { memo } from 'react';
 import { cn, formatDurationShort, formatElapsed } from '@/lib/utils';
 
-const TaskNode = memo(function TaskNode({
-    task,
-    selected,
-    tracked,
-    dailyMs,
-    projectLabel = null,
-    onSelect
-}) {
+const TaskNode = memo(function TaskNode({ task, selected, tracked, dailyMs, onSelect }) {
     const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
 
     return (
@@ -34,12 +27,6 @@ const TaskNode = memo(function TaskNode({
             </span>
 
             <span className="flex shrink-0 items-center gap-2">
-                {projectLabel && (
-                    <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                        {projectLabel}
-                    </span>
-                )}
-
                 {daily && (
                     <span
                         className={cn(

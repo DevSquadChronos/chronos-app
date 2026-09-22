@@ -130,6 +130,16 @@ describe('TimerScreen organizations', () => {
         expect(await screen.findByRole('button', { name: /OrbitWorks/ })).toBeInTheDocument();
     });
 
+    it('hides the organization switcher when the member belongs to only one', async () => {
+        mockApi({ organizations: [ORGANIZATIONS[1]], tasks: [] });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByText(/not on any project with tasks/i);
+
+        expect(screen.queryByRole('button', { name: /OrbitWorks/ })).not.toBeInTheDocument();
+    });
+
     it('falls back to the first organization when none is flagged current', async () => {
         mockApi({
             organizations: ORGANIZATIONS.map((organization) => ({
@@ -807,10 +817,10 @@ describe('TimerScreen recently timed', () => {
         fireEvent.click(screen.getAllByRole('button', { name: /Dark mode audit/ })[0]);
 
         expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
-            'aria-expanded',
-            'true'
-        );
+
+        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
+
+        expect(atlasRedesignButtons.at(-1)).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('stays out of the way when nothing has ever been tracked', async () => {
