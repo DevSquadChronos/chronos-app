@@ -1,5 +1,7 @@
 export const TIMELINE_ROW_KIND = { TRACKED: 'tracked', GAP: 'gap' };
 
+const SHORTEST_VISIBLE_GAP_MS = 60_000;
+
 function trackedRow(entry, dayStart, runningSince, now) {
     const startedAt = Math.max(dayStart, Date.parse(entry.startedAt));
     const running = entry.endedAt === null && runningSince !== null;
@@ -37,7 +39,9 @@ export function buildTimelineRows(entries, { dayStart, now, runningSince = null 
         const row = trackedRow(entry, dayStart, runningSince, now);
         const startedAt = Date.parse(row.startedAt);
 
-        if (startedAt > coveredUntil) rows.push(gapRow(coveredUntil, startedAt));
+        if (startedAt - coveredUntil >= SHORTEST_VISIBLE_GAP_MS) {
+            rows.push(gapRow(coveredUntil, startedAt));
+        }
 
         rows.push(row);
 

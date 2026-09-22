@@ -191,6 +191,69 @@ describe('buildTimelineRows', () => {
             expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
         });
 
+        it('emits no gap for an untracked span shorter than a minute', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 54, 0).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 7, 54, 59).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 8, 30).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
+        });
+
+        it('emits a gap for an untracked span of exactly a minute', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 54).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 7, 55).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 8, 30).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(1);
+        });
+
+        it('emits no leading gap when the day opens with less than a minute untracked', () => {
+            const rows = build([
+                entry({
+                    startedAt: new Date(2026, 8, 22, 0, 0, 30).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 1, 0).toISOString()
+                })
+            ]);
+
+            expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(0);
+        });
+
+        it('still hands the suppressed seconds to the next row rather than losing them', () => {
+            const rows = build([
+                entry({
+                    id: 1,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 7, 54, 0).toISOString()
+                }),
+                entry({
+                    id: 2,
+                    startedAt: new Date(2026, 8, 22, 7, 54, 30).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 8, 30).toISOString()
+                })
+            ]);
+
+            expect(rows).toHaveLength(2);
+            expect(rows.every((row) => row.kind === 'tracked')).toBe(true);
+        });
+
         it('never emits a trailing gap between the last stretch and now', () => {
             const rows = build([
                 entry({
