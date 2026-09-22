@@ -1,32 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { groupTasksByProject } from '@/screens/task-grouping';
+import { getRecentlyTimedTasks, groupTasksByProject } from '@/screens/task-grouping';
 import ProjectNode from './ProjectNode';
-
-const MAX_ITEMS = 5;
 
 export default function RecentlyTimedSection({
     tasks,
     selectedTaskId,
     trackedTaskId,
     dailyMs,
-    onSelectTask
+    onSelectTask,
+    autoExpandProjectId = null
 }) {
-    const recent = tasks
-        .filter((task) => task.lastTrackedAt)
-        .sort((a, b) => b.lastTrackedAt.localeCompare(a.lastTrackedAt))
-        .slice(0, MAX_ITEMS);
-
+    const recent = getRecentlyTimedTasks(tasks);
     const projects = groupTasksByProject(recent);
 
     const [expandedProjectId, setExpandedProjectId] = useState(null);
     const hasAutoExpandedRef = useRef(false);
 
     useEffect(() => {
+        if (autoExpandProjectId !== null) {
+            hasAutoExpandedRef.current = true;
+            setExpandedProjectId(autoExpandProjectId);
+            return;
+        }
+
         if (hasAutoExpandedRef.current || projects.length === 0) return;
 
         hasAutoExpandedRef.current = true;
         setExpandedProjectId(projects[0].id);
-    }, [projects.length]);
+    }, [autoExpandProjectId, projects.length]);
 
     if (recent.length === 0) return null;
 

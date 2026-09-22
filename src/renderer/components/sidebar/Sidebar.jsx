@@ -19,20 +19,29 @@ export default function Sidebar({
     searchTerm,
     onSearchChange,
     autoExpandProjectId,
-    selectedTaskId,
+    selectedItem,
     trackedTaskId,
     dailyMs,
     onSelectTask,
+    onSelectRecentlyTimedTask,
     onRetry,
     email,
     name,
     avatar,
     dark,
     onToggleDark,
-    onSignedOut
+    onSignedOut,
+    searchInputRef
 }) {
+    const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';
+    const isProjectsSelected = selectedItem?.section === 'projects';
+
     return (
-        <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80">
+        <aside
+            role="navigation"
+            aria-label="Tasks"
+            className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80"
+        >
             <SidebarBrandHeader />
             <SidebarInfoHeader />
 
@@ -47,6 +56,7 @@ export default function Sidebar({
             )}
 
             <SidebarSearch
+                ref={searchInputRef}
                 value={search}
                 onChange={onSearchChange}
                 hidden={tasksStatus === LOAD_STATUS.EMPTY}
@@ -56,10 +66,11 @@ export default function Sidebar({
                 {!searchTerm && (
                     <RecentlyTimedSection
                         tasks={tasks}
-                        selectedTaskId={selectedTaskId}
+                        selectedTaskId={isRecentlyTimedSelected ? selectedItem.taskId : null}
                         trackedTaskId={trackedTaskId}
                         dailyMs={dailyMs}
-                        onSelectTask={onSelectTask}
+                        onSelectTask={onSelectRecentlyTimedTask}
+                        autoExpandProjectId={isRecentlyTimedSelected ? autoExpandProjectId : null}
                     />
                 )}
 
@@ -68,8 +79,8 @@ export default function Sidebar({
                     errorCode={tasksError}
                     projects={projects}
                     searchTerm={searchTerm}
-                    autoExpandProjectId={autoExpandProjectId}
-                    selectedTaskId={selectedTaskId}
+                    autoExpandProjectId={isProjectsSelected ? autoExpandProjectId : null}
+                    selectedTaskId={isProjectsSelected ? selectedItem.taskId : null}
                     trackedTaskId={trackedTaskId}
                     dailyMs={dailyMs}
                     onSelectTask={onSelectTask}
