@@ -26,12 +26,7 @@ function clockTime(iso) {
 
 function Shell({ children }) {
     return (
-        <Card
-            aria-labelledby={HEADING_ID}
-            className="gap-0 px-5 py-5"
-            role="region"
-            data-slot="timeline"
-        >
+        <Card aria-labelledby={HEADING_ID} className="gap-0 px-5 py-5" role="region">
             <h2 id={HEADING_ID} className="text-lg font-semibold">
                 Today&apos;s timeline
             </h2>
@@ -113,7 +108,11 @@ export default function TimelineTable({ rows, status, stale = false, onRetry, on
                                         {clockTime(row.startedAt)}
                                     </TableCell>
                                     <TableCell className="tabular-nums">
-                                        {row.endedAt === null ? '' : clockTime(row.endedAt)}
+                                        {row.endedAt === null ? (
+                                            <span className="text-muted-foreground">Running</span>
+                                        ) : (
+                                            clockTime(row.endedAt)
+                                        )}
                                     </TableCell>
                                     <TableCell className="tabular-nums">
                                         {formatDurationShort(row.durationMs) || '0m'}

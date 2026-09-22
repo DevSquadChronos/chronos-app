@@ -97,7 +97,7 @@ describe('TimelineTable', () => {
         expect(screen.getByText('0m')).toBeInTheDocument();
     });
 
-    it('leaves a running row without an end time', () => {
+    it('marks a running row as running instead of showing an end time', () => {
         renderTable({
             rows: [{ ...ROWS[0], endedAt: null, running: true }]
         });
@@ -105,6 +105,7 @@ describe('TimelineTable', () => {
         const row = screen.getAllByRole('row')[1];
 
         expect(within(row).queryByText('7:58')).not.toBeInTheDocument();
+        expect(within(row).getByText(/running/i)).toBeInTheDocument();
     });
 
     it('renders a dash in the task cell when the entry has no task', () => {
