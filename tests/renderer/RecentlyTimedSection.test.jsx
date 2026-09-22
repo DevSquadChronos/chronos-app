@@ -84,8 +84,8 @@ describe('RecentlyTimedSection', () => {
 
         expect(screen.getByText('Mobile App')).toBeInTheDocument();
         expect(screen.getByText('Atlas Redesign')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
     it('reports the picked task', () => {
@@ -130,5 +130,32 @@ describe('RecentlyTimedSection', () => {
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
 
         expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+    });
+
+    it('closes the open project group when a different one is opened', () => {
+        renderSection({
+            tasks: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    lastTrackedAt: '2026-09-22T09:00:00.000Z'
+                },
+                {
+                    id: 503,
+                    title: 'Dark mode audit',
+                    project: { id: 9, name: 'Atlas Redesign' },
+                    lastTrackedAt: '2026-09-22T10:00:00.000Z'
+                }
+            ]
+        });
+
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
+
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
     });
 });

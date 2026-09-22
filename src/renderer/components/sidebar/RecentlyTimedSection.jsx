@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { groupTasksByProject } from '@/screens/task-grouping';
 import ProjectNode from './ProjectNode';
 
@@ -11,29 +11,27 @@ export default function RecentlyTimedSection({
     dailyMs,
     onSelectTask
 }) {
-    const [collapsedProjectIds, setCollapsedProjectIds] = useState(() => new Set());
-
     const recent = tasks
         .filter((task) => task.lastTrackedAt)
         .sort((a, b) => b.lastTrackedAt.localeCompare(a.lastTrackedAt))
         .slice(0, MAX_ITEMS);
 
-    if (recent.length === 0) return null;
-
     const projects = groupTasksByProject(recent);
 
+    const [expandedProjectId, setExpandedProjectId] = useState(null);
+    const hasAutoExpandedRef = useRef(false);
+
+    useEffect(() => {
+        if (hasAutoExpandedRef.current || projects.length === 0) return;
+
+        hasAutoExpandedRef.current = true;
+        setExpandedProjectId(projects[0].id);
+    }, [projects.length]);
+
+    if (recent.length === 0) return null;
+
     function toggleExpand(projectId) {
-        setCollapsedProjectIds((current) => {
-            const next = new Set(current);
-
-            if (next.has(projectId)) {
-                next.delete(projectId);
-            } else {
-                next.add(projectId);
-            }
-
-            return next;
-        });
+        setExpandedProjectId((current) => (current === projectId ? null : projectId));
     }
 
     return (
@@ -46,7 +44,7 @@ export default function RecentlyTimedSection({
                 <ProjectNode
                     key={project.id}
                     project={project}
-                    isExpanded={!collapsedProjectIds.has(project.id)}
+                    isExpanded={project.id === expandedProjectId}
                     onToggleExpand={toggleExpand}
                     selectedTaskId={selectedTaskId}
                     trackedTaskId={trackedTaskId}
