@@ -79,7 +79,7 @@ export default function App() {
         <>
             <ScreenRecordingPermissionGate />
             <IdlePromptDialog />
-            <AppShell withTitleBarSpacer={platform === 'darwin'}>
+            <AppShell mac={platform === 'darwin'}>
                 <TimerScreen
                     email={session?.email}
                     name={session?.name}
