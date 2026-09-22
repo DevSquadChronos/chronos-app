@@ -5,7 +5,7 @@ export default function TimerControl({ status, onStart, onPause, onResume }) {
     if (status === 'running') {
         return (
             <Button variant="danger" size="lg" onClick={onPause}>
-                <Pause className="fill-current" />
+                <Pause />
                 Pause
             </Button>
         );
@@ -14,7 +14,7 @@ export default function TimerControl({ status, onStart, onPause, onResume }) {
     if (status === 'paused') {
         return (
             <Button size="lg" onClick={onResume}>
-                <Play className="fill-current" />
+                <Play />
                 Resume
             </Button>
         );
@@ -22,7 +22,7 @@ export default function TimerControl({ status, onStart, onPause, onResume }) {
 
     return (
         <Button size="lg" disabled={status === 'idle'} onClick={onStart}>
-            <Play className="fill-current" />
+            <Play />
             Start Timer
         </Button>
     );
