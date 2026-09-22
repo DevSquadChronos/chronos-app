@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import SignInScreen from '@/components/auth/SignInScreen';
 import AppShell from '@/components/layout/AppShell';
-import IconRail from '@/components/layout/IconRail';
 import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
 import useDarkMode from '@/hooks/use-dark-mode';
 import IdlePromptDialog from '@/components/IdlePromptDialog';
@@ -80,20 +79,15 @@ export default function App() {
         <>
             <ScreenRecordingPermissionGate />
             <IdlePromptDialog />
-            <AppShell
-                withTitleBarSpacer={platform === 'darwin'}
-                rail={
-                    <IconRail
-                        email={session?.email}
-                        name={session?.name}
-                        avatar={session?.avatar}
-                        dark={dark}
-                        onToggleDark={toggleDark}
-                        onSignedOut={handleSignedOut}
-                    />
-                }
-            >
-                <TimerScreen email={session?.email} />
+            <AppShell withTitleBarSpacer={platform === 'darwin'}>
+                <TimerScreen
+                    email={session?.email}
+                    name={session?.name}
+                    avatar={session?.avatar}
+                    dark={dark}
+                    onToggleDark={toggleDark}
+                    onSignedOut={handleSignedOut}
+                />
             </AppShell>
         </>
     );

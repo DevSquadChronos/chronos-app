@@ -87,7 +87,12 @@ function mockApi({ organizations = ORGANIZATIONS, tasks = [], tracking = null } 
 }
 
 async function pickTask(projectName, taskTitle) {
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(projectName) }));
+    const projectButton = await screen.findByRole('button', { name: new RegExp(projectName) });
+
+    if (projectButton.getAttribute('aria-expanded') !== 'true') {
+        fireEvent.click(projectButton);
+    }
+
     fireEvent.click(screen.getByRole('button', { name: new RegExp(taskTitle) }));
 }
 
@@ -147,16 +152,15 @@ describe('TimerScreen project and task panels', () => {
         fireEvent.click(await screen.findByRole('button', { name: new RegExp(name) }));
     }
 
-    it('lists the projects on the left and no task until one is picked', async () => {
+    it('lists the projects collapsed, with no task visible until one is expanded', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         expect(await screen.findByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
-        expect(screen.getByText(/select a project to see its tasks/i)).toBeInTheDocument();
     });
 
-    it('shows every task of the picked project on the right', async () => {
+    it('reveals every task of a project once it is expanded', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         await pickProject('Mobile App');
@@ -166,13 +170,22 @@ describe('TimerScreen project and task panels', () => {
         expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
     });
 
-    it('swaps the task list when another project is picked', async () => {
+    it('collapses the previously expanded project when a different one is expanded', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         await pickProject('Mobile App');
         await pickProject('Atlas Redesign');
 
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+    });
+
+    it('collapses a project again when its row is picked a second time', async () => {
+        render(<TimerScreen email="member@example.com" />);
+
+        await pickProject('Mobile App');
+        await pickProject('Mobile App');
+
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
@@ -224,7 +237,7 @@ describe('TimerScreen project and task panels', () => {
         expect(screen.queryByRole('button', { name: /Atlas Redesign/ })).not.toBeInTheDocument();
     });
 
-    it('lists only the tasks whose own title matches the search', async () => {
+    it('lists only the tasks whose own title matches the search, auto-expanded under their project', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
@@ -232,45 +245,30 @@ describe('TimerScreen project and task panels', () => {
         fireEvent.change(search, { target: { value: 'retry' } });
 
         expect(screen.getByRole('button', { name: /Retry queue/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Retry backoff/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Offline sync/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Dark mode audit/ })).not.toBeInTheDocument();
     });
 
-    it('lists no task of a project matched only by its name', async () => {
+    it('reveals every task of a project matched only by its name', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
         fireEvent.change(search, { target: { value: 'mobile' } });
 
-        expect(screen.queryByRole('button', { name: /Offline sync/ })).not.toBeInTheDocument();
-        expect(screen.getByText(/no task matches/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
     });
 
-    it('lists matching tasks across projects and labels them with their project', async () => {
+    it('reports when nothing matches and offers to clear the search', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
-        fireEvent.change(search, { target: { value: 'retry' } });
+        fireEvent.change(search, { target: { value: 'nothing matches this' } });
 
-        expect(screen.getByText(/no project matches/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Retry queue/ }).textContent).toContain(
-            'Mobile App'
-        );
-        expect(screen.getByRole('button', { name: /Retry backoff/ }).textContent).toContain(
-            'Atlas Redesign'
-        );
-    });
-
-    it('reports when no project matches and offers to clear the search', async () => {
-        render(<TimerScreen email="member@example.com" />);
-
-        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
-
-        fireEvent.change(search, { target: { value: 'retry' } });
-
-        expect(screen.getByText(/no project matches/i)).toBeInTheDocument();
+        expect(screen.getByText(/no results match/i)).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
 
@@ -278,20 +276,7 @@ describe('TimerScreen project and task panels', () => {
         expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
     });
 
-    it('picking a project from the results clears the search and opens that project', async () => {
-        render(<TimerScreen email="member@example.com" />);
-
-        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
-
-        fireEvent.change(search, { target: { value: 'mobile' } });
-        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
-
-        expect(search).toHaveValue('');
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
-    });
-
-    it('picking a task from the results opens its project once the search is cleared', async () => {
+    it('picking a task from the results keeps its project expanded once the search is cleared', async () => {
         render(<TimerScreen email="member@example.com" />);
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
@@ -303,7 +288,10 @@ describe('TimerScreen project and task panels', () => {
 
         fireEvent.change(search, { target: { value: '' } });
 
-        expect(screen.getByRole('heading', { name: 'Atlas Redesign' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toHaveAttribute(
+            'aria-expanded',
+            'true'
+        );
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toHaveAttribute(
             'aria-pressed',
             'true'
@@ -357,8 +345,7 @@ describe('TimerScreen project and task panels', () => {
         });
         fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
 
-        expect(await screen.findByText(/select a project to see its tasks/i)).toBeInTheDocument();
-        expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs');
+        await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs'));
         expect(startButton()).toBeDisabled();
     });
 });
@@ -764,5 +751,64 @@ describe('TimerScreen elapsed display', () => {
         });
 
         expect(elapsed()).toBe('00:00:04');
+    });
+});
+
+describe('TimerScreen recently timed', () => {
+    const RECENTLY_TRACKED = TASKS.map((task) =>
+        task.id === 503 ? { ...task, lastTrackedAt: '2026-09-22T09:00:00.000Z' } : task
+    );
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('offers a task tracked earlier without expanding its project by hand', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        expect(await screen.findByText(/recently timed/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Dark mode audit/ })).toBeInTheDocument();
+    });
+
+    it('selects and expands into the task picked from recently timed', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByText(/recently timed/i);
+        fireEvent.click(screen.getAllByRole('button', { name: /Dark mode audit/ })[0]);
+
+        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
+            'aria-expanded',
+            'true'
+        );
+    });
+
+    it('stays out of the way when nothing has ever been tracked', async () => {
+        mockApi({ tasks: TASKS });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByRole('button', { name: /Mobile App/ });
+
+        expect(screen.queryByText(/recently timed/i)).not.toBeInTheDocument();
+    });
+
+    it('hides while a search is active', async () => {
+        mockApi({ tasks: RECENTLY_TRACKED });
+
+        render(<TimerScreen email="member@example.com" />);
+
+        await screen.findByText(/recently timed/i);
+
+        fireEvent.change(await screen.findByPlaceholderText(/search projects & tasks/i), {
+            target: { value: 'retry' }
+        });
+
+        expect(screen.queryByText(/recently timed/i)).not.toBeInTheDocument();
     });
 });
