@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import TopBar from '@/components/layout/TopBar';
-import WorkspaceBar from '@/components/layout/WorkspaceBar';
+import TimerPanel from '@/components/timer/TimerPanel';
+import StatCards from '@/components/timer/StatCards';
 import Sidebar from '@/components/sidebar/Sidebar';
 import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import useSyncStatus from '@/hooks/use-sync-status';
+import useTimeSummary from '@/hooks/use-time-summary';
 import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
@@ -69,6 +70,13 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const activeOrganization =
         organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
+
+    const {
+        summary,
+        status: summaryStatus,
+        stale: summaryStale,
+        retry: retrySummary
+    } = useTimeSummary(activeOrganizationSlug, reloadToken);
 
     useEffect(() => {
         setSelectedTaskId(null);
@@ -162,6 +170,14 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const autoExpandTask = selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
     const autoExpandProjectId = autoExpandTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
+    const tracksActiveOrganization =
+        tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
+    const todayMs =
+        Math.max(
+            0,
+            (summary?.todaySeconds ?? 0) * 1000 -
+                (tracksActiveOrganization ? tracking.accumulatedMs : 0)
+        ) + (tracksActiveOrganization ? elapsedMs : 0);
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
 
@@ -228,9 +244,9 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 onSignedOut={onSignedOut}
             />
 
-            <div className="flex min-w-0 flex-1 flex-col">
-                <div className="bg-card">
-                    <TopBar
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+                    <TimerPanel
                         selectedTask={selectedTask}
                         tracking={tracking}
                         elapsedMs={trackedTotalMs}
@@ -241,10 +257,15 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         onPause={pause}
                         onResume={resume}
                     />
-                    <WorkspaceBar email={email} />
-                </div>
 
-                <div className="min-h-0 flex-1" />
+                    <StatCards
+                        summary={summary}
+                        status={summaryStatus}
+                        stale={summaryStale}
+                        todayMs={todayMs}
+                        onRetry={retrySummary}
+                    />
+                </div>
             </div>
         </div>
     );
