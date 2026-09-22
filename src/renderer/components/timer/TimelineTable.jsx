@@ -16,7 +16,14 @@ import { LOAD_STATUS } from '@/lib/status';
 
 const HEADING_ID = 'todays-timeline-heading';
 
-const COLUMNS = ['Time Started', 'Time Ended', 'Total Time', 'Project', 'Task', 'Action'];
+const COLUMNS = [
+    { label: 'Time Started', numeric: true },
+    { label: 'Time Ended', numeric: true },
+    { label: 'Total Time', numeric: true },
+    { label: 'Project' },
+    { label: 'Task' },
+    { label: 'Action' }
+];
 
 function clockTime(iso) {
     const date = new Date(iso);
@@ -27,7 +34,7 @@ function clockTime(iso) {
 function Shell({ children }) {
     return (
         <Card aria-labelledby={HEADING_ID} className="gap-0 px-5 py-5" role="region">
-            <h2 id={HEADING_ID} className="text-lg font-semibold">
+            <h2 id={HEADING_ID} className="text-base font-semibold">
                 Today&apos;s timeline
             </h2>
             {children}
@@ -83,14 +90,14 @@ export default function TimelineTable({ rows, status, stale = false, onRetry, on
             <div className="mt-4">
                 <Table>
                     <TableHeader>
-                        <TableRow className="hover:bg-transparent">
+                        <TableRow className="border-slate-300 bg-slate-100 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700/40 dark:hover:bg-slate-700/40">
                             {COLUMNS.map((column) => (
                                 <TableHead
-                                    key={column}
+                                    key={column.label}
                                     scope="col"
-                                    className="text-xs font-semibold text-muted-foreground"
+                                    className={cn(column.numeric && 'text-right')}
                                 >
-                                    {column}
+                                    {column.label}
                                 </TableHead>
                             ))}
                         </TableRow>
@@ -104,17 +111,17 @@ export default function TimelineTable({ rows, status, stale = false, onRetry, on
                                     key={row.id}
                                     className={cn(untracked && 'text-muted-foreground')}
                                 >
-                                    <TableCell className="tabular-nums">
+                                    <TableCell className="text-right tabular-nums">
                                         {clockTime(row.startedAt)}
                                     </TableCell>
-                                    <TableCell className="tabular-nums">
+                                    <TableCell className="text-right tabular-nums">
                                         {row.endedAt === null ? (
                                             <span className="text-muted-foreground">Running</span>
                                         ) : (
                                             clockTime(row.endedAt)
                                         )}
                                     </TableCell>
-                                    <TableCell className="tabular-nums">
+                                    <TableCell className="text-right tabular-nums">
                                         {formatDurationShort(row.durationMs) || '0m'}
                                     </TableCell>
                                     <TableCell className="max-w-[16rem] truncate">
