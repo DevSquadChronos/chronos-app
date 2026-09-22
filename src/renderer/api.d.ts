@@ -5,6 +5,11 @@ import type { ScreenshotWarning } from '../contracts/screenshots';
 import type { ScreenRecordingStatus } from '../contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
 import type { SyncStatus } from '../contracts/sync';
+import type {
+    WebAppOpenResult,
+    WebAppOpenTaskCreateInput,
+    WebAppOpenTimeEditInput
+} from '../contracts/webapp';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -52,6 +57,11 @@ export interface PermissionsApi {
     openScreenRecordingSettings: () => Promise<void>;
 }
 
+export interface WebAppApi {
+    openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
+    openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
+}
+
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
@@ -62,6 +72,7 @@ export interface WindowApi {
     screenshot: ScreenshotApi;
     sync: SyncApi;
     permissions: PermissionsApi;
+    webApp: WebAppApi;
 }
 
 declare global {
