@@ -1,11 +1,34 @@
 import { useEffect, useState } from 'react';
 import { LOAD_STATUS } from '@/lib/status';
 import { Button } from '@/components/ui/button.jsx';
+import { Skeleton } from '@/components/ui/skeleton.jsx';
 import { TASKS_ERROR_CODE } from '../../../contracts/organizations';
 import ProjectNode from './ProjectNode';
 
 function SidebarMessage({ children }) {
     return <p className="px-6 py-4 text-sm text-muted-foreground">{children}</p>;
+}
+
+function SidebarTreeSkeleton() {
+    return (
+        <div className="flex flex-col gap-1 px-3 pb-3" role="status" aria-label="Loading projects">
+            <div className="flex h-8 items-center gap-2">
+                <Skeleton className="h-4 w-24" />
+            </div>
+            <div className="flex h-8 items-center gap-2 pl-4">
+                <Skeleton className="h-3.5 w-32" />
+            </div>
+            <div className="flex h-8 items-center gap-2 pl-4">
+                <Skeleton className="h-3.5 w-28" />
+            </div>
+            <div className="flex h-8 items-center gap-2">
+                <Skeleton className="h-4 w-20" />
+            </div>
+            <div className="flex h-8 items-center gap-2 pl-4">
+                <Skeleton className="h-3.5 w-24" />
+            </div>
+        </div>
+    );
 }
 
 export default function SidebarTree({
@@ -39,7 +62,7 @@ export default function SidebarTree({
     }
 
     if (status === LOAD_STATUS.LOADING) {
-        return <SidebarMessage>Loading projects…</SidebarMessage>;
+        return <SidebarTreeSkeleton />;
     }
 
     if (status === LOAD_STATUS.EMPTY) {

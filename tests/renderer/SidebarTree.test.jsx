@@ -137,10 +137,10 @@ describe('SidebarTree', () => {
         expect(screen.getByText(/no results match/i)).toBeInTheDocument();
     });
 
-    it('renders a loading state while the list is pending', () => {
+    it('renders a loading skeleton while the list is pending', () => {
         renderTree({ status: 'loading', projects: [] });
 
-        expect(screen.getByText(/loading projects/i)).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: /loading projects/i })).toBeInTheDocument();
     });
 
     it('directs the member to their Product Manager or Owner when they are on no project', () => {
