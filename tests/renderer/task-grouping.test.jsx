@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    filterProjectsByName,
-    filterTasksByTitle,
-    groupTasksByProject
-} from '@/screens/task-grouping';
+import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
 
 const TASKS = [
     { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
@@ -25,52 +21,34 @@ describe('groupTasksByProject', () => {
     });
 });
 
-describe('filterProjectsByName', () => {
-    const projects = groupTasksByProject(TASKS);
+describe('filterTasksForTree', () => {
+    it('keeps a task whose own title matches, regardless of its project name', () => {
+        const matching = filterTasksForTree(TASKS, 'offline');
 
-    it('keeps only the projects whose own name matches', () => {
-        const matching = filterProjectsByName(projects, 'atlas');
-
-        expect(matching.map((project) => project.name)).toEqual(['Atlas Redesign']);
+        expect(matching.map((task) => task.title)).toEqual(['Offline sync']);
     });
 
-    it('drops a project whose name does not match, even when one of its tasks does', () => {
-        expect(filterProjectsByName(projects, 'offline sync')).toEqual([]);
+    it('keeps every task of a project whose name matches, even ones whose own title does not', () => {
+        const matching = filterTasksForTree(TASKS, 'mobile');
+
+        expect(matching.map((task) => task.title)).toEqual(['Offline sync', 'Push notifications']);
     });
 
-    it('keeps every task of a matched project, so its full list stays available', () => {
-        expect(filterProjectsByName(projects, 'mobile')[0].tasks).toHaveLength(2);
+    it('keeps a task matched only by title even when its project name does not match', () => {
+        const matching = filterTasksForTree(TASKS, 'dark mode');
+
+        expect(matching.map((task) => task.title)).toEqual(['Dark mode audit']);
     });
 
-    it('matches case-insensitively and ignores surrounding whitespace', () => {
-        expect(filterProjectsByName(projects, '  MOBILE app  ')).toHaveLength(1);
-    });
-
-    it('returns the full list for a blank search', () => {
-        expect(filterProjectsByName(projects, '   ')).toHaveLength(2);
-    });
-});
-
-describe('filterTasksByTitle', () => {
-    it('keeps only the tasks whose own title matches, across every project', () => {
-        const matching = filterTasksByTitle(TASKS, 'o');
-
-        expect(matching.map((task) => task.title)).toEqual([
-            'Offline sync',
-            'Push notifications',
-            'Dark mode audit'
-        ]);
-    });
-
-    it('drops a task whose title does not match, even when its project name does', () => {
-        expect(filterTasksByTitle(TASKS, 'mobile')).toEqual([]);
+    it('drops a task that matches neither its own title nor its project name', () => {
+        expect(filterTasksForTree(TASKS, 'nothing matches this')).toEqual([]);
     });
 
     it('matches case-insensitively and ignores surrounding whitespace', () => {
-        expect(filterTasksByTitle(TASKS, '  DARK MODE  ')).toHaveLength(1);
+        expect(filterTasksForTree(TASKS, '  MOBILE app  ')).toHaveLength(2);
     });
 
     it('returns the full list for a blank search', () => {
-        expect(filterTasksByTitle(TASKS, '   ')).toHaveLength(3);
+        expect(filterTasksForTree(TASKS, '   ')).toHaveLength(3);
     });
 });

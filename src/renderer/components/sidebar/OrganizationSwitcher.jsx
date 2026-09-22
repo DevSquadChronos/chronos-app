@@ -8,7 +8,6 @@ import {
     DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button.jsx';
 
 export default function OrganizationSwitcher({ organizations, activeOrganizationId, onSelect }) {
     const activeOrganization = organizations.find(
@@ -20,11 +19,23 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" type="button">
-                    <Building2 className="size-4 text-muted-foreground" />
-                    {activeOrganization.name}
-                    <ChevronsUpDown className="size-3.5 text-muted-foreground" />
-                </Button>
+                <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 p-2 text-left transition-colors hover:border-transparent hover:bg-indigo-50 dark:border-slate-700 dark:hover:bg-indigo-400/20"
+                >
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-primary text-sidebar-primary-foreground">
+                        <Building2 className="size-5" />
+                    </div>
+                    <span className="grid flex-1 gap-0.5 text-left leading-tight">
+                        <span className="truncate text-sm font-medium text-foreground">
+                            {activeOrganization.name}
+                        </span>
+                        <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            Organization
+                        </span>
+                    </span>
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                </button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="start" sideOffset={4} className="w-64">
@@ -39,7 +50,13 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                         <DropdownMenuItem
                             key={organization.id}
                             className={cn('gap-2', isActive && 'bg-accent text-accent-foreground')}
-                            onSelect={() => onSelect?.(organization.id)}
+                            onSelect={(event) => {
+                                if (isActive) {
+                                    event.preventDefault();
+                                    return;
+                                }
+                                onSelect?.(organization.id);
+                            }}
                         >
                             <span className="flex-1 truncate">{organization.name}</span>
                             <DropdownMenuShortcut className="max-w-24 truncate text-[11px] capitalize">

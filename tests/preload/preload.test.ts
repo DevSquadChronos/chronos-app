@@ -57,6 +57,26 @@ describe('preload', () => {
         });
     });
 
+    it('exposes window.api.timeSummary.get wired to the time-summary:get channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('../../src/preload/preload.ts');
+
+        const api = exposed.api as { timeSummary: { get: (slug: string) => Promise<unknown> } };
+        await api.timeSummary.get('atlas-labs');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('time-summary:get', {
+            organizationSlug: 'atlas-labs'
+        });
+    });
+
+    it('exposes the time summary read as a named method only', async () => {
+        await import('../../src/preload/preload.ts');
+
+        const timeSummary = (exposed.api as { timeSummary: Record<string, unknown> }).timeSummary;
+
+        expect(Object.keys(timeSummary)).toEqual(['get']);
+    });
+
     it('never exposes a generic channel passthrough', async () => {
         await import('../../src/preload/preload.ts');
 

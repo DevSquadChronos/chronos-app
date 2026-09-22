@@ -4,6 +4,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
 import { emitSyncStatusChanged } from './ipc/sync-events';
@@ -52,15 +53,15 @@ if (!gotSingleInstanceLock) {
 
 function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
-        width: 690,
-        height: 700,
+        width: 1200,
+        height: 660,
         minWidth: 640,
         minHeight: 480,
         show: false,
         resizable: true,
-        fullscreenable: false,
+        fullscreenable: true,
         titleBarStyle: isMac ? 'hiddenInset' : 'default',
-        trafficLightPosition: { x: 12, y: 12 },
+        trafficLightPosition: { x: 18, y: 4 },
         webPreferences: {
             preload: resolve(__dirname, 'preload.cjs'),
             contextIsolation: true,
@@ -116,6 +117,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);

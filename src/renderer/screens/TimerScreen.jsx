@@ -1,22 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import TopBar from '@/components/layout/TopBar';
-import WorkspaceBar from '@/components/layout/WorkspaceBar';
-import ProjectListPanel from '@/screens/ProjectListPanel';
-import TaskListPanel from '@/screens/TaskListPanel';
+import TimerPanel from '@/components/timer/TimerPanel';
+import StatCards from '@/components/timer/StatCards';
+import Sidebar from '@/components/sidebar/Sidebar';
 import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import useSyncStatus from '@/hooks/use-sync-status';
-import {
-    filterProjectsByName,
-    filterTasksByTitle,
-    groupTasksByProject
-} from '@/screens/task-grouping';
-import { Card, CardContent } from '@/components/ui/card.tsx';
+import useTimeSummary from '@/hooks/use-time-summary';
+import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
 import { TRACKING_SYNC_STATE } from '../../contracts/tracking';
 
-export default function TimerScreen({ email }) {
+export default function TimerScreen({ email, name, avatar, dark, onToggleDark, onSignedOut }) {
     const [organizations, setOrganizations] = useState([]);
     const [organizationsStatus, setOrganizationsStatus] = useState(LOAD_STATUS.LOADING);
     const [activeOrganizationId, setActiveOrganizationId] = useState(null);
@@ -24,16 +19,18 @@ export default function TimerScreen({ email }) {
     const [tasks, setTasks] = useState([]);
     const [tasksStatus, setTasksStatus] = useState(LOAD_STATUS.LOADING);
     const [tasksError, setTasksError] = useState(null);
-    const [selectedProjectId, setSelectedProjectId] = useState(null);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+    const [summaryToken, setSummaryToken] = useState(0);
     const [dailyMs, setDailyMs] = useState({});
 
     const trackedTaskIdRef = useRef(null);
     const syncedSessionMsRef = useRef(0);
     const readSessionRef = useRef(null);
     const openSessionRef = useRef(null);
+    const loadedOrganizationSlugRef = useRef(null);
+    const syncedCheckpointRef = useRef(null);
 
     const {
         tracking,
@@ -76,8 +73,14 @@ export default function TimerScreen({ email }) {
         organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
 
+    const {
+        summary,
+        status: summaryStatus,
+        stale: summaryStale,
+        retry: retrySummary
+    } = useTimeSummary(activeOrganizationSlug, summaryToken);
+
     useEffect(() => {
-        setSelectedProjectId(null);
         setSelectedTaskId(null);
         setSearch('');
     }, [activeOrganizationSlug]);
@@ -86,6 +89,7 @@ export default function TimerScreen({ email }) {
         if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
 
         if (!activeOrganizationSlug) {
+            loadedOrganizationSlugRef.current = null;
             setTasks([]);
             setTasksStatus(
                 organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
@@ -93,9 +97,14 @@ export default function TimerScreen({ email }) {
             return undefined;
         }
 
+        const isOrganizationChange = loadedOrganizationSlugRef.current !== activeOrganizationSlug;
+        loadedOrganizationSlugRef.current = activeOrganizationSlug;
+
         let cancelled = false;
 
-        setTasksStatus(LOAD_STATUS.LOADING);
+        setTasksStatus((current) =>
+            isOrganizationChange || current !== LOAD_STATUS.READY ? LOAD_STATUS.LOADING : current
+        );
 
         window.api?.tasks.list(activeOrganizationSlug).then((result) => {
             if (cancelled) return;
@@ -155,26 +164,38 @@ export default function TimerScreen({ email }) {
         setReloadToken((token) => token + 1);
     }, [tracking]);
 
+    useEffect(() => {
+        const checkpoint =
+            tracking?.syncState === TRACKING_SYNC_STATE.SYNCED
+                ? `${tracking.sessionId}:${tracking.accumulatedMs}`
+                : tracking
+                  ? syncedCheckpointRef.current
+                  : null;
+
+        if (syncedCheckpointRef.current === checkpoint) return;
+
+        syncedCheckpointRef.current = checkpoint;
+        setSummaryToken((token) => token + 1);
+    }, [tracking]);
+
     const searchTerm = search.trim();
-    const allProjects = groupTasksByProject(tasks);
-    const projects = filterProjectsByName(allProjects, searchTerm);
-    const listedProjectIds = new Set(projects.map((project) => project.id));
-    const activeProject = searchTerm
-        ? null
-        : (allProjects.find((project) => project.id === selectedProjectId) ?? null);
-    const visibleTasks = searchTerm
-        ? filterTasksByTitle(tasks, searchTerm)
-        : (activeProject?.tasks ?? []);
+    const visibleTasks = searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks;
+    const projects = groupTasksByProject(visibleTasks);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
+    const autoExpandTask = selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
+    const autoExpandProjectId = autoExpandTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
+    const tracksActiveOrganization =
+        tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
+    const todayMs =
+        Math.max(
+            0,
+            (summary?.todaySeconds ?? 0) * 1000 -
+                (tracksActiveOrganization ? tracking.accumulatedMs : 0)
+        ) + (tracksActiveOrganization ? elapsedMs : 0);
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
-
-    function selectProject(projectId) {
-        setSelectedProjectId(projectId);
-        setSearch('');
-    }
 
     const selectTask = useCallback(
         (taskId) => {
@@ -183,8 +204,6 @@ export default function TimerScreen({ email }) {
             setSelectedTaskId(taskId);
 
             if (!picked) return;
-
-            setSelectedProjectId(picked.project.id);
 
             if (!tracking || !activeOrganizationSlug || tracking.task.id === picked.id) return;
 
@@ -210,59 +229,60 @@ export default function TimerScreen({ email }) {
     }
 
     return (
-        <>
-            <div className="bg-card">
-                <TopBar
-                    selectedTask={selectedTask}
-                    tracking={tracking}
-                    elapsedMs={trackedTotalMs}
-                    error={trackingError}
-                    screenshotWarning={screenshotWarning}
-                    syncStatus={syncStatus}
-                    onStart={handleStart}
-                    onPause={pause}
-                    onResume={resume}
-                />
-                <WorkspaceBar
-                    organizations={organizations}
-                    activeOrganizationId={activeOrganizationId}
-                    onSelectOrganization={setActiveOrganizationId}
-                    emptyLabel={
-                        organizationsStatus === LOAD_STATUS.ERROR
-                            ? 'Organizations unavailable'
-                            : 'No organizations yet'
-                    }
-                    email={email}
-                />
-            </div>
+        <div className="flex h-full min-h-0 w-full">
+            <Sidebar
+                organizations={organizations}
+                activeOrganizationId={activeOrganizationId}
+                onSelectOrganization={setActiveOrganizationId}
+                organizationsEmptyLabel={
+                    organizationsStatus === LOAD_STATUS.ERROR
+                        ? 'Organizations unavailable'
+                        : 'No organizations yet'
+                }
+                tasks={tasks}
+                tasksStatus={tasksStatus}
+                tasksError={tasksError}
+                projects={projects}
+                search={search}
+                searchTerm={searchTerm}
+                onSearchChange={setSearch}
+                autoExpandProjectId={autoExpandProjectId}
+                selectedTaskId={selectedTaskId}
+                trackedTaskId={trackedTaskId}
+                dailyMs={displayDailyMs}
+                onSelectTask={selectTask}
+                onRetry={() => setReloadToken((token) => token + 1)}
+                email={email}
+                name={name}
+                avatar={avatar}
+                dark={dark}
+                onToggleDark={onToggleDark}
+                onSignedOut={onSignedOut}
+            />
 
-            <div className="min-h-0 flex-1 p-4">
-                <Card className="h-full py-1">
-                    <CardContent className="flex min-h-0 flex-1 p-1">
-                        <ProjectListPanel
-                            status={tasksStatus}
-                            errorCode={tasksError}
-                            projects={projects}
-                            search={search}
-                            onSearchChange={setSearch}
-                            selectedProjectId={selectedProjectId}
-                            onSelectProject={selectProject}
-                            onRetry={() => setReloadToken((token) => token + 1)}
-                        />
-                        <TaskListPanel
-                            status={tasksStatus}
-                            project={activeProject}
-                            tasks={visibleTasks}
-                            searchTerm={searchTerm}
-                            listedProjectIds={listedProjectIds}
-                            dailyMs={displayDailyMs}
-                            trackedTaskId={trackedTaskId}
-                            selectedTaskId={selectedTaskId}
-                            onSelectTask={selectTask}
-                        />
-                    </CardContent>
-                </Card>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+                    <TimerPanel
+                        selectedTask={selectedTask}
+                        tracking={tracking}
+                        elapsedMs={trackedTotalMs}
+                        error={trackingError}
+                        screenshotWarning={screenshotWarning}
+                        syncStatus={syncStatus}
+                        onStart={handleStart}
+                        onPause={pause}
+                        onResume={resume}
+                    />
+
+                    <StatCards
+                        summary={summary}
+                        status={summaryStatus}
+                        stale={summaryStale}
+                        todayMs={todayMs}
+                        onRetry={retrySummary}
+                    />
+                </div>
             </div>
-        </>
+        </div>
     );
 }

@@ -49,22 +49,60 @@ describe('App', () => {
         cleanup();
         delete window.api;
         document.documentElement.classList.remove('dark');
+        localStorage.clear();
     });
 
     it('shows the signed-in member email once the session resolves', async () => {
         render(<App />);
 
-        expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+        expect((await screen.findAllByText('member@example.com')).length).toBeGreaterThan(0);
     });
 
-    it('toggles dark mode when the button is clicked', async () => {
-        render(<App />);
+    async function openProfileMenu() {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /member@example.com/i }), {
+            key: 'ArrowDown'
+        });
+        return screen.findByRole('menu');
+    }
 
-        const toggle = await screen.findByRole('button', { name: /switch to dark mode/i });
-        fireEvent.click(toggle);
+    it('toggles dark mode from the profile menu', async () => {
+        render(<App />);
+        await openProfileMenu();
+
+        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+    });
+
+    it('persists the dark mode choice across remounts', async () => {
+        const { unmount } = render(<App />);
+        await openProfileMenu();
+
+        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        unmount();
+
+        render(<App />);
+        await openProfileMenu();
+
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+
+    it('defaults to dark mode when the OS prefers it and nothing is stored', async () => {
+        const matchMediaMock = vi.fn().mockReturnValue({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+        });
+        vi.stubGlobal('matchMedia', matchMediaMock);
+
+        render(<App />);
+        await openProfileMenu();
+
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+
+        vi.unstubAllGlobals();
     });
 
     it('shows the sign-in screen when no session is stored', async () => {
@@ -75,6 +113,6 @@ describe('App', () => {
 
         render(<App />);
 
-        expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
     });
 });

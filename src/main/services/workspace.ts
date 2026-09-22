@@ -9,6 +9,7 @@ import {
 import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
 import { api, organizationPath, toOutcome } from './api';
+import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '../../helpers/periods';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -25,16 +26,6 @@ const organizationSummarySchema = z
         ...organization,
         isCurrent
     }));
-
-function localDayWindow(): { from: string; to: string } {
-    const from = new Date();
-    from.setHours(0, 0, 0, 0);
-
-    const to = new Date(from);
-    to.setDate(to.getDate() + 1);
-
-    return { from: from.toISOString(), to: to.toISOString() };
-}
 
 const workspaceTaskSchema = z
     .object({
@@ -67,7 +58,7 @@ function parseValidEntries<Schema extends z.ZodType>(
     }, []);
 }
 
-function httpErrorCode(status: number): TasksErrorCode {
+export function httpErrorCode(status: number): TasksErrorCode {
     if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
     if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
         return TASKS_ERROR_CODE.FORBIDDEN;
@@ -95,7 +86,8 @@ export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const query = new URLSearchParams(localDayWindow());
+    const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+    const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
         { token }

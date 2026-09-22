@@ -15,6 +15,7 @@ const startIdleWatch = vi.fn();
 const stopIdleWatch = vi.fn();
 const startCaptureTimer = vi.fn();
 const stopCaptureTimer = vi.fn();
+const recordTaskTracked = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -56,6 +57,10 @@ vi.mock('../../src/main/services/idle', () => ({
 vi.mock('../../src/main/services/screenshot', () => ({
     startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
     stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
+}));
+
+vi.mock('../../src/main/services/recent-tracked-tasks', () => ({
+    recordTaskTracked: (...args: unknown[]) => recordTaskTracked(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -123,6 +128,7 @@ describe('tracking IPC', () => {
         stopIdleWatch.mockReset();
         startCaptureTimer.mockReset();
         stopCaptureTimer.mockReset();
+        recordTaskTracked.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         getTracking.mockReturnValue(null);
@@ -148,6 +154,24 @@ describe('tracking IPC', () => {
         await handlers['tracking:start']({}, VALID_START);
 
         expect(startIdleWatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('records the task as recently tracked once a start succeeds', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+
+        expect(recordTaskTracked).toHaveBeenCalledWith(501);
+    });
+
+    it('does not record anything when a start is refused', async () => {
+        startTracking.mockReturnValue({ ok: false, error: { code: 'already_tracking' } });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+
+        expect(recordTaskTracked).not.toHaveBeenCalled();
     });
 
     it('watches again when the member resumes', async () => {
@@ -496,6 +520,24 @@ describe('tracking IPC', () => {
 
             expect(result).toEqual({ ok: false, error: { code: 'not_tracking' } });
             expect(upsertTrackingSession).not.toHaveBeenCalled();
+        });
+
+        it('records the newly opened task as recently tracked', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(recordTaskTracked).toHaveBeenCalledWith(502);
+        });
+
+        it('does not record anything when a switch is refused', async () => {
+            switchTracking.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(recordTaskTracked).not.toHaveBeenCalled();
         });
 
         it('answers with the opened snapshot and pushes it to the renderer', async () => {
