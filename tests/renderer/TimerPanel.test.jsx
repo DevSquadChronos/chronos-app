@@ -215,4 +215,45 @@ describe('TimerPanel', () => {
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+
+    it('names the member who requested the task', () => {
+        render(
+            <TimerPanel
+                selectedTask={SELECTED}
+                requestedBy={{ id: 9, name: 'Tracy Black', avatar: null }}
+            />
+        );
+
+        expect(screen.getByText(/requested by/i)).toBeInTheDocument();
+        expect(screen.getByText('Tracy Black')).toBeInTheDocument();
+    });
+
+    it('leaves the requester line off when nobody requested the task', () => {
+        render(<TimerPanel selectedTask={SELECTED} />);
+
+        expect(screen.queryByText(/requested by/i)).not.toBeInTheDocument();
+    });
+
+    it('names the requester of the tracked task, not the picked one', () => {
+        render(
+            <TimerPanel
+                selectedTask={SELECTED}
+                tracking={snapshot()}
+                requestedBy={{ id: 9, name: 'Tracy Black', avatar: null }}
+            />
+        );
+
+        expect(screen.getByText('Tracy Black')).toBeInTheDocument();
+    });
+
+    it('falls back to initials when the requester has no avatar', () => {
+        render(
+            <TimerPanel
+                selectedTask={SELECTED}
+                requestedBy={{ id: 9, name: 'Tracy Black', avatar: null }}
+            />
+        );
+
+        expect(screen.getByText('TB')).toBeInTheDocument();
+    });
 });

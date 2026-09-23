@@ -183,6 +183,8 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const projects = groupTasksByProject(visibleTasks);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
+    const panelTaskId = trackedTaskId ?? selectedTaskId;
+    const requestedBy = tasks.find((task) => task.id === panelTaskId)?.requestedBy ?? null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
     const tracksActiveOrganization =
@@ -261,6 +263,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         tracking={tracking}
                         elapsedMs={trackedTotalMs}
                         error={trackingError}
+                        requestedBy={requestedBy}
                         screenshotWarning={screenshotWarning}
                         syncStatus={syncStatus}
                         onStart={handleStart}
