@@ -18,6 +18,7 @@ function Harness(props) {
         onOpenTimeEdit: vi.fn(),
         onOpenTaskCreate: vi.fn(),
         onToggleSidebar: vi.fn(),
+        onOpenProfileMenu: vi.fn(),
         isCommandPaletteOpen: false,
         onCommandPaletteOpenChange: vi.fn(),
         isShortcutsOverlayOpen: false,
@@ -217,6 +218,15 @@ describe('useKeyboardShortcuts', () => {
         press('c');
 
         expect(onOpenTaskCreate).toHaveBeenCalled();
+    });
+
+    it('opens the profile menu on "p" unconditionally', () => {
+        const onOpenProfileMenu = vi.fn();
+        render(<Harness onOpenProfileMenu={onOpenProfileMenu} />);
+
+        press('p');
+
+        expect(onOpenProfileMenu).toHaveBeenCalled();
     });
 
     it('opens the command palette on Cmd/Ctrl+K and closes it on a repeat press', () => {

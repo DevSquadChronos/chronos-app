@@ -21,6 +21,7 @@ export default function useKeyboardShortcuts({
     onOpenTimeEdit,
     onOpenTaskCreate,
     onToggleSidebar,
+    onOpenProfileMenu,
     isCommandPaletteOpen,
     onCommandPaletteOpenChange,
     isShortcutsOverlayOpen,
@@ -136,6 +137,11 @@ export default function useKeyboardShortcuts({
                 case 'c':
                 case 'C':
                     onOpenTaskCreate();
+                    return;
+
+                case 'p':
+                case 'P':
+                    onOpenProfileMenu();
                     return;
 
                 default:

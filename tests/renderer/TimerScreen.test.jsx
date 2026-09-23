@@ -546,6 +546,27 @@ describe('TimerScreen project and task panels', () => {
 
         expect(screen.queryByPlaceholderText(/search projects & tasks/i)).not.toBeInTheDocument();
     });
+
+    it('opens the profile menu with "p"', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.keyDown(window, { key: 'p' });
+
+        expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+    });
+
+    it('opens the profile menu from the command palette', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.keyDown(window, { key: 'k', metaKey: true });
+        fireEvent.click(await screen.findByText('Open profile menu'));
+
+        expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+    });
 });
 
 describe('TimerScreen tracking', () => {

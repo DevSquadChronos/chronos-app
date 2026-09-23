@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useState } from 'react';
+import { useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LOAD_STATUS } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -45,6 +45,8 @@ export default function Sidebar({
     const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
+    const baseFooterTriggerRef = useRef(null);
+    const overlayFooterTriggerRef = useRef(null);
 
     const handleToggle = useCallback(() => {
         if (isNarrowViewport) {
@@ -54,7 +56,18 @@ export default function Sidebar({
         toggle();
     }, [isNarrowViewport, toggle]);
 
-    useImperativeHandle(ref, () => ({ toggle: handleToggle }), [handleToggle]);
+    const showOverlay = peeking || (!collapsed && isNarrowViewport);
+
+    const openProfileMenu = useCallback(() => {
+        const trigger = (showOverlay ? overlayFooterTriggerRef : baseFooterTriggerRef).current;
+        trigger?.focus();
+        trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    }, [showOverlay]);
+
+    useImperativeHandle(ref, () => ({ toggle: handleToggle, openProfileMenu }), [
+        handleToggle,
+        openProfileMenu
+    ]);
 
     const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';
     const isProjectsSelected = selectedItem?.section === 'projects';
@@ -65,9 +78,8 @@ export default function Sidebar({
     }
 
     const showRailBase = collapsed || isNarrowViewport;
-    const showOverlay = peeking || (!collapsed && isNarrowViewport);
 
-    function renderExpandedContent() {
+    function renderExpandedContent(triggerRef) {
         return (
             <>
                 <SidebarBrandHeader
@@ -134,6 +146,7 @@ export default function Sidebar({
                     onToggleDark={onToggleDark}
                     onSignedOut={onSignedOut}
                     onProfileMenuOpenChange={handleProfileMenuOpenChange}
+                    triggerRef={triggerRef}
                 />
             </>
         );
@@ -165,6 +178,7 @@ export default function Sidebar({
                     onToggleDark={onToggleDark}
                     onSignedOut={onSignedOut}
                     compact
+                    triggerRef={baseFooterTriggerRef}
                 />
             </>
         );
@@ -180,7 +194,7 @@ export default function Sidebar({
                     showRailBase ? RAIL_WIDTH_CLASS : EXPANDED_WIDTH_CLASS
                 )}
             >
-                {showRailBase ? renderRailContent() : renderExpandedContent()}
+                {showRailBase ? renderRailContent() : renderExpandedContent(baseFooterTriggerRef)}
             </aside>
 
             {showOverlay && (
@@ -200,7 +214,7 @@ export default function Sidebar({
                             EXPANDED_WIDTH_CLASS
                         )}
                     >
-                        {renderExpandedContent()}
+                        {renderExpandedContent(overlayFooterTriggerRef)}
                     </aside>
                 </>
             )}

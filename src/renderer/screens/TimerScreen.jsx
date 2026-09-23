@@ -52,6 +52,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const syncStatus = useSyncStatus();
     const sidebarRef = useRef(null);
     const toggleSidebar = useCallback(() => sidebarRef.current?.toggle(), []);
+    const openProfileMenu = useCallback(() => sidebarRef.current?.openProfileMenu(), []);
 
     useEffect(() => {
         let cancelled = false;
@@ -326,6 +327,12 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
             label: 'Toggle sidebar',
             shortcutHint: '⌘/Ctrl+[',
             onRun: toggleSidebar
+        },
+        {
+            id: 'open-profile-menu',
+            label: 'Open profile menu',
+            shortcutHint: 'p',
+            onRun: openProfileMenu
         }
     ];
 
@@ -341,6 +348,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         onOpenTimeEdit: handleOpenTimeEdit,
         onOpenTaskCreate: handleOpenTaskCreate,
         onToggleSidebar: toggleSidebar,
+        onOpenProfileMenu: openProfileMenu,
         isCommandPaletteOpen,
         onCommandPaletteOpenChange: setIsCommandPaletteOpen,
         isShortcutsOverlayOpen,

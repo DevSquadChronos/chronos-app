@@ -9,11 +9,13 @@ export default function SidebarFooter({
     onToggleDark,
     onSignedOut,
     compact = false,
-    onProfileMenuOpenChange
+    onProfileMenuOpenChange,
+    triggerRef
 }) {
     return (
         <div className={cn('p-2 pb-4', compact && 'flex justify-center')}>
             <ProfileDropdown
+                ref={triggerRef}
                 email={email}
                 name={name}
                 avatar={avatar}

@@ -42,5 +42,11 @@ export const KEYBOARD_SHORTCUTS = [
         description: 'Collapse/expand sidebar',
         when: 'always'
     },
+    {
+        id: 'open-profile-menu',
+        keys: ['p'],
+        description: 'Open profile menu',
+        when: 'always'
+    },
     { id: 'show-shortcuts', keys: ['?'], description: 'Show shortcuts overlay', when: 'always' }
 ];

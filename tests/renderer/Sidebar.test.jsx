@@ -150,6 +150,26 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
+    it('opens the profile menu imperatively on a wide viewport', () => {
+        setViewportWidth(1280);
+        const ref = createRef();
+        renderSidebar({ ref });
+
+        act(() => ref.current.openProfileMenu());
+
+        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+    });
+
+    it('opens the profile menu imperatively from the collapsed rail on a narrow viewport', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        renderSidebar({ ref });
+
+        act(() => ref.current.openProfileMenu());
+
+        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+    });
+
     it('collapses to a rail when the header toggle is clicked', () => {
         setViewportWidth(1280);
         renderSidebar();
