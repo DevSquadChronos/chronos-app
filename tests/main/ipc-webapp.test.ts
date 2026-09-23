@@ -61,9 +61,7 @@ describe('webApp ipc handlers', () => {
                 taskId: 501
             });
 
-            expect(openExternal).toHaveBeenCalledWith(
-                'https://app.example.com/acme/tasks/501/time'
-            );
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme');
             expect(result).toEqual({ ok: true });
         });
 
@@ -114,7 +112,7 @@ describe('webApp ipc handlers', () => {
                 organizationSlug: 'acme'
             });
 
-            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/tasks/new');
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme');
             expect(result).toEqual({ ok: true });
         });
 
