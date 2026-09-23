@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LOAD_STATUS } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -49,6 +49,7 @@ export default function Sidebar({
     const baseFooterTriggerRef = useRef(null);
     const overlayFooterTriggerRef = useRef(null);
     const suppressPeekUntilRef = useRef(0);
+    const pendingSearchFocusRef = useRef(false);
 
     const handleToggle = useCallback(() => {
         if (isNarrowViewport) {
@@ -66,9 +67,34 @@ export default function Sidebar({
         trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     }, [showOverlay]);
 
-    useImperativeHandle(ref, () => ({ toggle: handleToggle, openProfileMenu }), [
+    const focusSearch = useCallback(() => {
+        if (!collapsed || peeking) {
+            searchInputRef?.current?.focus();
+            return;
+        }
+        pendingSearchFocusRef.current = true;
+        if (isNarrowViewport) {
+            setPeeking(true);
+            return;
+        }
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        expand();
+    }, [collapsed, peeking, isNarrowViewport, expand, searchInputRef]);
+
+    useEffect(() => {
+        if (!pendingSearchFocusRef.current || (collapsed && !peeking)) return;
+        pendingSearchFocusRef.current = false;
+        searchInputRef?.current?.focus();
+    }, [collapsed, peeking, searchInputRef]);
+
+    useEffect(() => {
+        setPeeking(false);
+    }, [isNarrowViewport]);
+
+    useImperativeHandle(ref, () => ({ toggle: handleToggle, openProfileMenu, focusSearch }), [
         handleToggle,
-        openProfileMenu
+        openProfileMenu,
+        focusSearch
     ]);
 
     const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';

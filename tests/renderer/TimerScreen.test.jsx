@@ -567,6 +567,19 @@ describe('TimerScreen project and task panels', () => {
 
         expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
+
+    it('expands a collapsed sidebar and focuses search on "/"', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.keyDown(window, { key: '[', metaKey: true });
+        expect(screen.queryByPlaceholderText(/search projects & tasks/i)).not.toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: '/' });
+
+        expect(await screen.findByPlaceholderText(/search projects & tasks/i)).toHaveFocus();
+    });
 });
 
 describe('TimerScreen tracking', () => {

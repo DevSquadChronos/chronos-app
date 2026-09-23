@@ -53,6 +53,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const sidebarRef = useRef(null);
     const toggleSidebar = useCallback(() => sidebarRef.current?.toggle(), []);
     const openProfileMenu = useCallback(() => sidebarRef.current?.openProfileMenu(), []);
+    const focusSearch = useCallback(() => sidebarRef.current?.focusSearch(), []);
 
     useEffect(() => {
         let cancelled = false;
@@ -281,7 +282,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
             id: 'focus-search',
             label: 'Focus search',
             shortcutHint: '/',
-            onRun: () => searchInputRef.current?.focus()
+            onRun: focusSearch
         },
         {
             id: 'start-tracking',
@@ -340,7 +341,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         visibleTaskIds,
         selectedTaskId,
         onSelectTask: selectTaskFromKeyboard,
-        searchInputRef,
+        onFocusSearch: focusSearch,
         tracking,
         onStart: handleStartOrSwitchFocusedTask,
         onPause: pause,

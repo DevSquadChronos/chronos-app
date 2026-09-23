@@ -1,16 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useRef } from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import useKeyboardShortcuts from '@/hooks/use-keyboard-shortcuts';
 
 function Harness(props) {
-    const localSearchInputRef = useRef(null);
-
     useKeyboardShortcuts({
         visibleTaskIds: [],
         selectedTaskId: null,
         onSelectTask: vi.fn(),
-        searchInputRef: localSearchInputRef,
+        onFocusSearch: vi.fn(),
         tracking: null,
         onStart: vi.fn(),
         onPause: vi.fn(),
@@ -37,12 +34,12 @@ describe('useKeyboardShortcuts', () => {
     afterEach(cleanup);
 
     it('focuses the search input on "/"', () => {
-        const searchInputRef = { current: { focus: vi.fn() } };
-        render(<Harness searchInputRef={searchInputRef} />);
+        const onFocusSearch = vi.fn();
+        render(<Harness onFocusSearch={onFocusSearch} />);
 
         press('/');
 
-        expect(searchInputRef.current.focus).toHaveBeenCalled();
+        expect(onFocusSearch).toHaveBeenCalled();
     });
 
     it('highlights the first task on ArrowDown when nothing is highlighted', () => {
@@ -336,8 +333,8 @@ describe('useKeyboardShortcuts', () => {
 
     it('does not fire "/" or other shortcuts while typing in a text input', () => {
         const onOpenTaskCreate = vi.fn();
-        const searchInputRef = { current: { focus: vi.fn() } };
-        render(<Harness onOpenTaskCreate={onOpenTaskCreate} searchInputRef={searchInputRef} />);
+        const onFocusSearch = vi.fn();
+        render(<Harness onOpenTaskCreate={onOpenTaskCreate} onFocusSearch={onFocusSearch} />);
 
         const input = document.querySelector('[data-testid="text-input"]');
         input.focus();
@@ -345,7 +342,7 @@ describe('useKeyboardShortcuts', () => {
         press('/');
         press('c');
 
-        expect(searchInputRef.current.focus).not.toHaveBeenCalled();
+        expect(onFocusSearch).not.toHaveBeenCalled();
         expect(onOpenTaskCreate).not.toHaveBeenCalled();
     });
 });

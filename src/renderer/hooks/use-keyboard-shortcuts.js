@@ -13,7 +13,7 @@ export default function useKeyboardShortcuts({
     visibleTaskIds,
     selectedTaskId,
     onSelectTask,
-    searchInputRef,
+    onFocusSearch,
     tracking,
     onStart,
     onPause,
@@ -78,7 +78,7 @@ export default function useKeyboardShortcuts({
             switch (event.key) {
                 case '/':
                     event.preventDefault();
-                    searchInputRef?.current?.focus();
+                    onFocusSearch();
                     return;
 
                 case '?':

@@ -170,6 +170,72 @@ describe('Sidebar', () => {
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
 
+    it('expands the collapsed rail and focuses search via an imperative focusSearch call', () => {
+        setViewportWidth(1280);
+        const ref = createRef();
+        const searchInputRef = createRef();
+        renderSidebar({ ref, searchInputRef });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+
+        act(() => ref.current.focusSearch());
+
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
+    });
+
+    it('expands the rail and focuses search via focusSearch on a narrow viewport', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        const searchInputRef = createRef();
+        renderSidebar({ ref, searchInputRef });
+
+        act(() => ref.current.focusSearch());
+
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
+    });
+
+    it('closes the search overlay opened by focusSearch via the backdrop, on a narrow viewport', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        const searchInputRef = createRef();
+        renderSidebar({ ref, searchInputRef });
+
+        act(() => ref.current.focusSearch());
+        const overlayAside = screen
+            .getByPlaceholderText('Search projects & tasks')
+            .closest('aside');
+
+        fireEvent.click(overlayAside.previousSibling);
+
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+    });
+
+    it('closes the search overlay opened by focusSearch via the toggle shortcut, on a narrow viewport', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        const searchInputRef = createRef();
+        renderSidebar({ ref, searchInputRef });
+
+        act(() => ref.current.focusSearch());
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
+
+        act(() => ref.current.toggle());
+
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+    });
+
+    it('focuses search immediately via focusSearch when already expanded', () => {
+        setViewportWidth(1280);
+        const ref = createRef();
+        const searchInputRef = createRef();
+        renderSidebar({ ref, searchInputRef });
+
+        act(() => ref.current.focusSearch());
+
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
+    });
+
     it('collapses to a rail when the header toggle is clicked', () => {
         setViewportWidth(1280);
         renderSidebar();
@@ -281,6 +347,27 @@ describe('Sidebar', () => {
         fireEvent(window, new Event('resize'));
 
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
+    });
+
+    it('closes the mobile peek overlay on resize to a wide viewport', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        renderSidebar({ ref });
+
+        act(() => ref.current.toggle());
+        const overlayAside = screen
+            .getByPlaceholderText('Search projects & tasks')
+            .closest('aside');
+        expect(overlayAside).toHaveClass('absolute');
+
+        setViewportWidth(1280);
+        fireEvent(window, new Event('resize'));
+
+        const expandedAside = screen
+            .getByPlaceholderText('Search projects & tasks')
+            .closest('aside');
+        expect(expandedAside).not.toHaveClass('absolute');
+        expect(screen.queryAllByPlaceholderText('Search projects & tasks')).toHaveLength(1);
     });
 
     it('shows the profile avatar only, without name or email, while collapsed', () => {
