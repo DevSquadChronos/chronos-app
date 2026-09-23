@@ -170,8 +170,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const selectedTaskId = selectedItem?.taskId ?? null;
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
-    const autoExpandTask = selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
-    const autoExpandProjectId = autoExpandTask?.project.id ?? null;
+    const autoExpandProjectId = selectedTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };

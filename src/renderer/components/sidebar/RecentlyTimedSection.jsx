@@ -36,7 +36,7 @@ export default function RecentlyTimedSection({
     }
 
     return (
-        <div className="flex flex-col gap-1 pl-3 pb-3">
+        <div className="flex flex-col gap-1 px-3 pb-3">
             <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
                 Recently Timed
             </h2>

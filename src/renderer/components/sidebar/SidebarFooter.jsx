@@ -1,8 +1,18 @@
+import { cn } from '@/lib/utils';
 import ProfileDropdown from './ProfileDropdown';
 
-export default function SidebarFooter({ email, name, avatar, dark, onToggleDark, onSignedOut }) {
+export default function SidebarFooter({
+    email,
+    name,
+    avatar,
+    dark,
+    onToggleDark,
+    onSignedOut,
+    compact = false,
+    onProfileMenuOpenChange
+}) {
     return (
-        <div className="p-2 pb-4">
+        <div className={cn('p-2 pb-4', compact && 'flex justify-center')}>
             <ProfileDropdown
                 email={email}
                 name={name}
@@ -10,6 +20,8 @@ export default function SidebarFooter({ email, name, avatar, dark, onToggleDark,
                 dark={dark}
                 onToggleDark={onToggleDark}
                 onSignedOut={onSignedOut}
+                compact={compact}
+                onOpenChange={onProfileMenuOpenChange}
             />
         </div>
     );
