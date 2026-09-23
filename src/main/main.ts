@@ -62,7 +62,7 @@ function createWindow(): BrowserWindow {
         resizable: true,
         fullscreenable: true,
         titleBarStyle: isMac ? 'hiddenInset' : 'default',
-        trafficLightPosition: { x: 18, y: 4 },
+        trafficLightPosition: { x: 10, y: 8 },
         webPreferences: {
             preload: resolve(__dirname, 'preload.cjs'),
             contextIsolation: true,

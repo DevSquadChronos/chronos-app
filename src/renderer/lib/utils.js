@@ -7,17 +7,6 @@ export function cn(...inputs) {
     return twMerge(clsx(inputs));
 }
 
-export function displayNameFromEmail(email) {
-    if (!email) return '';
-
-    return email
-        .split('@')[0]
-        .split(/[._-]+/)
-        .filter(Boolean)
-        .map((part) => part[0].toUpperCase() + part.slice(1))
-        .join(' ');
-}
-
 export function formatDurationShort(ms) {
     if (!Number.isFinite(ms) || ms < 1000) return '';
 

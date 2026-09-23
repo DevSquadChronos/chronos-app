@@ -30,11 +30,8 @@ export interface WorkspaceTask {
     title: string;
     project: WorkspaceTaskProject;
     trackedSecondsToday: number;
-}
-
-export interface WorkspaceTaskWithRecency extends WorkspaceTask {
     lastTrackedAt: string | null;
 }
 
 export type ListTasksResult =
-    { ok: true; tasks: WorkspaceTaskWithRecency[] } | { ok: false; error: TasksError };
+    { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
