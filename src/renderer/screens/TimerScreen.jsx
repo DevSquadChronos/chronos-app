@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import TopBar from '@/components/layout/TopBar';
-import WorkspaceBar from '@/components/layout/WorkspaceBar';
+import TimerPanel from '@/components/timer/TimerPanel';
+import StatCards from '@/components/timer/StatCards';
+import TimelineTable from '@/components/timer/TimelineTable';
 import Sidebar from '@/components/sidebar/Sidebar';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/components/shortcuts/ShortcutsOverlay';
@@ -8,11 +9,15 @@ import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import useSyncStatus from '@/hooks/use-sync-status';
 import useKeyboardShortcuts from '@/hooks/use-keyboard-shortcuts';
+import useTimeSummary from '@/hooks/use-time-summary';
+import useTimeEntries from '@/hooks/use-time-entries';
 import {
     filterTasksForTree,
     getRecentlyTimedTasks,
     groupTasksByProject
 } from '@/screens/task-grouping';
+import { buildTimelineRows } from '@/lib/timeline';
+import { startOfDay } from '../../helpers/periods';
 import { LOAD_STATUS } from '@/lib/status';
 import { TASKS_ERROR_CODE } from '../../contracts/organizations';
 import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '../../contracts/tracking';
@@ -28,6 +33,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const [selectedItem, setSelectedItem] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
+    const [summaryToken, setSummaryToken] = useState(0);
     const [dailyMs, setDailyMs] = useState({});
     const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
     const [isShortcutsOverlayOpen, setIsShortcutsOverlayOpen] = useState(false);
@@ -38,6 +44,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const readSessionRef = useRef(null);
     const openSessionRef = useRef(null);
     const loadedOrganizationSlugRef = useRef(null);
+    const syncedCheckpointRef = useRef(null);
 
     const {
         tracking,
@@ -83,6 +90,20 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const activeOrganization =
         organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
+
+    const {
+        summary,
+        status: summaryStatus,
+        stale: summaryStale,
+        retry: retrySummary
+    } = useTimeSummary(activeOrganizationSlug, summaryToken);
+
+    const {
+        entries: timeEntries,
+        status: timelineStatus,
+        stale: timelineStale,
+        retry: retryTimeline
+    } = useTimeEntries(activeOrganizationSlug, summaryToken);
 
     useEffect(() => {
         setSelectedItem(null);
@@ -168,6 +189,20 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         setReloadToken((token) => token + 1);
     }, [tracking]);
 
+    useEffect(() => {
+        const checkpoint =
+            tracking?.syncState === TRACKING_SYNC_STATE.SYNCED
+                ? `${tracking.sessionId}:${tracking.accumulatedMs}`
+                : tracking
+                  ? syncedCheckpointRef.current
+                  : null;
+
+        if (syncedCheckpointRef.current === checkpoint) return;
+
+        syncedCheckpointRef.current = checkpoint;
+        setSummaryToken((token) => token + 1);
+    }, [tracking]);
+
     const searchTerm = search.trim();
     const visibleTasks = searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks;
     const projects = groupTasksByProject(visibleTasks);
@@ -176,8 +211,33 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const trackedTaskId = tracking?.task.id ?? null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
+    const tracksActiveOrganization =
+        tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
+    const todayMs =
+        Math.max(
+            0,
+            (summary?.todaySeconds ?? 0) * 1000 -
+                (tracksActiveOrganization ? tracking.accumulatedMs : 0)
+        ) + (tracksActiveOrganization ? elapsedMs : 0);
     const displayDailyMs =
         trackedTaskId === null ? dailyMs : { ...dailyMs, [trackedTaskId]: trackedTotalMs };
+    const timelineRows = buildTimelineRows(timeEntries ?? [], {
+        dayStart: startOfDay(new Date()).getTime(),
+        now: Date.now(),
+        runningSince:
+            tracksActiveOrganization && tracking.status === TRACKING_STATUS.RUNNING
+                ? tracking.runningSince
+                : null
+    });
+
+    const editEntry = useCallback(
+        (row) => {
+            if (!activeOrganizationSlug) return;
+
+            void window.api?.timeEntries?.openProject(activeOrganizationSlug, row.projectId);
+        },
+        [activeOrganizationSlug]
+    );
 
     const selectTask = useCallback(
         (section, taskId) => {
@@ -262,19 +322,22 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const activeTaskForWebApp =
         selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
 
-    async function handleOpenTimeEdit() {
+    function handleOpenTimeEdit() {
         if (!activeTaskForWebApp || !activeOrganizationSlug) return;
 
-        await window.api?.webApp.openTimeEdit({
-            organizationSlug: activeOrganizationSlug,
-            taskId: activeTaskForWebApp.id
-        });
+        void window.api?.timeEntries?.openProject(
+            activeOrganizationSlug,
+            activeTaskForWebApp.project.id
+        );
     }
 
-    async function handleOpenTaskCreate() {
-        if (!activeOrganizationSlug) return;
+    function handleOpenTaskCreate() {
+        if (!activeTaskForWebApp || !activeOrganizationSlug) return;
 
-        await window.api?.webApp.openTaskCreate({ organizationSlug: activeOrganizationSlug });
+        void window.api?.timeEntries?.openProject(
+            activeOrganizationSlug,
+            activeTaskForWebApp.project.id
+        );
     }
 
     const commandActions = [
@@ -316,6 +379,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
             id: 'create-task',
             label: 'Create new task (web app)',
             shortcutHint: 'c',
+            disabled: !activeTaskForWebApp,
             onRun: handleOpenTaskCreate
         },
         {
@@ -386,9 +450,9 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 onSignedOut={onSignedOut}
             />
 
-            <div className="flex min-w-0 flex-1 flex-col">
-                <div className="bg-card">
-                    <TopBar
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+                    <TimerPanel
                         selectedTask={selectedTask}
                         tracking={tracking}
                         elapsedMs={trackedTotalMs}
@@ -399,10 +463,23 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                         onPause={pause}
                         onResume={resume}
                     />
-                    <WorkspaceBar email={email} />
-                </div>
 
-                <div className="min-h-0 flex-1" />
+                    <StatCards
+                        summary={summary}
+                        status={summaryStatus}
+                        stale={summaryStale}
+                        todayMs={todayMs}
+                        onRetry={retrySummary}
+                    />
+
+                    <TimelineTable
+                        rows={timelineRows}
+                        status={timelineStatus}
+                        stale={timelineStale}
+                        onRetry={retryTimeline}
+                        onEdit={editEntry}
+                    />
+                </div>
             </div>
 
             <CommandPalette
