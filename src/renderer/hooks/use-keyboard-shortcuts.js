@@ -33,22 +33,22 @@ export default function useKeyboardShortcuts({
         function handleKeyDown(event) {
             if (event.defaultPrevented) return;
 
-            const isCommandPaletteKey =
-                (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+            const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+            const withModifier = event.metaKey || event.ctrlKey;
 
-            if (isCommandPaletteKey) {
+            if (withModifier && key === 'k') {
                 event.preventDefault();
                 onCommandPaletteOpenChange(!isCommandPaletteOpen);
                 return;
             }
 
-            if ((event.metaKey || event.ctrlKey) && event.key === '[') {
+            if (withModifier && key === '[') {
                 event.preventDefault();
                 onToggleSidebar();
                 return;
             }
 
-            if (event.key === 'Escape') {
+            if (key === 'Escape') {
                 if (isCommandPaletteOpen) {
                     onCommandPaletteOpenChange(false);
                     return;
@@ -67,7 +67,7 @@ export default function useKeyboardShortcuts({
             }
 
             if (isCommandPaletteOpen || isShortcutsOverlayOpen) {
-                if (isShortcutsOverlayOpen && event.key === '?') {
+                if (isShortcutsOverlayOpen && key === '?') {
                     onShortcutsOverlayOpenChange(false);
                 }
                 return;
@@ -75,7 +75,7 @@ export default function useKeyboardShortcuts({
 
             if (isTypingTarget(document.activeElement)) return;
 
-            switch (event.key) {
+            switch (key) {
                 case '/':
                     event.preventDefault();
                     onFocusSearch();
@@ -99,7 +99,7 @@ export default function useKeyboardShortcuts({
                             : selectedTaskId === null
                               ? -1
                               : visibleTaskIds.indexOf(selectedTaskId);
-                    const isDown = event.key === 'ArrowDown';
+                    const isDown = key === 'ArrowDown';
                     const nextIndex =
                         currentIndex === -1
                             ? isDown
@@ -126,8 +126,7 @@ export default function useKeyboardShortcuts({
                     else onResume();
                     return;
 
-                case 'e':
-                case 'E': {
+                case 'e': {
                     const activeTaskId = selectedTaskId ?? tracking?.task.id ?? null;
                     if (activeTaskId === null) return;
                     onOpenTimeEdit();
@@ -135,12 +134,10 @@ export default function useKeyboardShortcuts({
                 }
 
                 case 'c':
-                case 'C':
                     onOpenTaskCreate();
                     return;
 
                 case 'p':
-                case 'P':
                     onOpenProfileMenu();
                     return;
 

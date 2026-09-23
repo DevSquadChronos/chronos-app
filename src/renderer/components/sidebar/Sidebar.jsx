@@ -51,6 +51,11 @@ export default function Sidebar({
     const suppressPeekUntilRef = useRef(0);
     const pendingSearchFocusRef = useRef(false);
 
+    function suppressHoverPeek() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+    }
+
     const handleToggle = useCallback(() => {
         if (isNarrowViewport) {
             setPeeking((current) => !current);
@@ -67,8 +72,10 @@ export default function Sidebar({
         trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     }, [showOverlay]);
 
+    const isSearchVisible = !collapsed || peeking;
+
     const focusSearch = useCallback(() => {
-        if (!collapsed || peeking) {
+        if (isSearchVisible) {
             searchInputRef?.current?.focus();
             return;
         }
@@ -77,15 +84,15 @@ export default function Sidebar({
             setPeeking(true);
             return;
         }
-        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        suppressHoverPeek();
         expand();
-    }, [collapsed, peeking, isNarrowViewport, expand, searchInputRef]);
+    }, [isSearchVisible, isNarrowViewport, expand, searchInputRef]);
 
     useEffect(() => {
-        if (!pendingSearchFocusRef.current || (collapsed && !peeking)) return;
+        if (!pendingSearchFocusRef.current || !isSearchVisible) return;
         pendingSearchFocusRef.current = false;
         searchInputRef?.current?.focus();
-    }, [collapsed, peeking, searchInputRef]);
+    }, [isSearchVisible, searchInputRef]);
 
     useEffect(() => {
         setPeeking(false);
@@ -106,14 +113,12 @@ export default function Sidebar({
     }
 
     function handleExpand() {
-        setPeeking(false);
-        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        suppressHoverPeek();
         expand();
     }
 
     function handleCollapse() {
-        setPeeking(false);
-        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        suppressHoverPeek();
         collapse();
     }
 

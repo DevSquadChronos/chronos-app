@@ -51,9 +51,9 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const screenshotWarning = useScreenshotWarning();
     const syncStatus = useSyncStatus();
     const sidebarRef = useRef(null);
-    const toggleSidebar = useCallback(() => sidebarRef.current?.toggle(), []);
-    const openProfileMenu = useCallback(() => sidebarRef.current?.openProfileMenu(), []);
-    const focusSearch = useCallback(() => sidebarRef.current?.focusSearch(), []);
+    const toggleSidebar = () => sidebarRef.current?.toggle();
+    const openProfileMenu = () => sidebarRef.current?.openProfileMenu();
+    const focusSearch = () => sidebarRef.current?.focusSearch();
 
     useEffect(() => {
         let cancelled = false;
