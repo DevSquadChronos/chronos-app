@@ -7,7 +7,6 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
         <div
             className={cn(
                 'relative isolate flex h-[68px] shrink-0 items-center justify-between overflow-hidden bg-indigo-950 py-4',
-                '[-webkit-app-region:drag] [.is-mac_&]:h-[88px] [.is-mac_&]:items-end',
                 collapsed ? 'px-2' : 'px-5'
             )}
         >
@@ -29,7 +28,7 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
                     type="button"
                     aria-label="Expand sidebar"
                     onClick={onExpand}
-                    className="mx-auto [-webkit-app-region:no-drag]"
+                    className="mx-auto"
                 >
                     <AppLogo variant="white" size="sm" showText={false} />
                 </button>
@@ -42,7 +41,7 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
                             type="button"
                             aria-label={toggleLabel}
                             onClick={onToggle}
-                            className="flex size-7 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors [-webkit-app-region:no-drag] hover:bg-white/10 hover:text-white"
+                            className="flex size-7 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white"
                         >
                             <PanelLeftIcon strokeWidth={1.5} className="size-5" />
                         </button>
