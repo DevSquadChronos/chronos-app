@@ -134,6 +134,56 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
     });
 
+    it('collapses immediately on a wide viewport, with no stale overlay left over from an earlier peek', () => {
+        vi.useFakeTimers();
+        try {
+            setViewportWidth(1280);
+            renderSidebar();
+
+            fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+            vi.advanceTimersByTime(500);
+            fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+
+            const overlayAside = screen
+                .getByPlaceholderText('Search projects & tasks')
+                .closest('aside');
+            fireEvent.click(within(overlayAside).getByRole('button', { name: 'Expand sidebar' }));
+
+            expect(screen.getAllByPlaceholderText('Search projects & tasks')).toHaveLength(1);
+
+            vi.advanceTimersByTime(500);
+            fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+            expect(
+                screen.queryByPlaceholderText('Search projects & tasks')
+            ).not.toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('ignores a stray hover landing right where the header button used to be, right after collapsing', () => {
+        vi.useFakeTimers();
+        try {
+            setViewportWidth(1280);
+            renderSidebar();
+
+            fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+            fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+
+            expect(
+                screen.queryByPlaceholderText('Search projects & tasks')
+            ).not.toBeInTheDocument();
+
+            vi.advanceTimersByTime(500);
+            fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+
+            expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('expands from the rail when the search icon is clicked, floating like the peek overlay', () => {
         setViewportWidth(600);
         renderSidebar();
