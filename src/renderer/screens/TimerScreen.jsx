@@ -183,8 +183,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const projects = groupTasksByProject(visibleTasks);
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
-    const autoExpandTask = selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
-    const autoExpandProjectId = autoExpandTask?.project.id ?? null;
+    const autoExpandProjectId = selectedTask?.project.id ?? null;
     const trackedTotalMs = (dailyMs[trackedTaskId] ?? 0) + elapsedMs;
     const tracksActiveOrganization =
         tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
@@ -234,11 +233,6 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 organizations={organizations}
                 activeOrganizationId={activeOrganizationId}
                 onSelectOrganization={setActiveOrganizationId}
-                organizationsEmptyLabel={
-                    organizationsStatus === LOAD_STATUS.ERROR
-                        ? 'Organizations unavailable'
-                        : 'No organizations yet'
-                }
                 tasks={tasks}
                 tasksStatus={tasksStatus}
                 tasksError={tasksError}

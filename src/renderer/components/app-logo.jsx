@@ -20,7 +20,7 @@ const TEXT_SIZE_CLASSES = {
     lg: 'text-2xl'
 };
 
-export default function AppLogo({ variant, size = 'md', className }) {
+export default function AppLogo({ variant, size = 'md', showText = true, className }) {
     const isColored = variant === 'colored';
 
     return (
@@ -38,15 +38,17 @@ export default function AppLogo({ variant, size = 'md', className }) {
                     className={ICON_SIZE_CLASSES[size]}
                 />
             </div>
-            <span
-                className={cn(
-                    'font-bold',
-                    TEXT_SIZE_CLASSES[size],
-                    isColored ? 'text-slate-900' : 'text-white'
-                )}
-            >
-                Chronos
-            </span>
+            {showText && (
+                <span
+                    className={cn(
+                        'font-bold',
+                        TEXT_SIZE_CLASSES[size],
+                        isColored ? 'text-slate-900' : 'text-white'
+                    )}
+                >
+                    Chronos
+                </span>
+            )}
         </div>
     );
 }

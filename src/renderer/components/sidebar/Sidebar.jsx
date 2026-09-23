@@ -1,4 +1,9 @@
+import { useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { LOAD_STATUS } from '@/lib/status';
+import { cn } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import useSidebarCollapse from '@/hooks/use-sidebar-collapse';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
 import OrganizationSwitcher from './OrganizationSwitcher';
@@ -7,11 +12,14 @@ import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
 import SidebarFooter from './SidebarFooter';
 
+const RAIL_WIDTH_CLASS = 'w-20';
+const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
+const HOVER_SUPPRESS_MS = 400;
+
 export default function Sidebar({
     organizations,
     activeOrganizationId,
     onSelectOrganization,
-    organizationsEmptyLabel,
     tasks,
     tasksStatus,
     tasksError,
@@ -32,66 +40,157 @@ export default function Sidebar({
     onToggleDark,
     onSignedOut
 }) {
-    return (
-        <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-card xl:w-80">
-            <SidebarBrandHeader />
-            <SidebarInfoHeader />
+    const { collapsed, collapse, expand, isNarrowViewport } = useSidebarCollapse();
+    const [peeking, setPeeking] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const suppressPeekUntilRef = useRef(0);
 
-            {organizations.length > 1 && (
-                <div className="px-2 pt-2">
-                    <OrganizationSwitcher
-                        organizations={organizations}
-                        activeOrganizationId={activeOrganizationId}
-                        onSelect={onSelectOrganization}
-                    />
-                </div>
-            )}
+    function handleProfileMenuOpenChange(open) {
+        setMenuOpen(open);
+        if (!open) setPeeking(false);
+    }
 
-            {organizations.length === 0 && (
-                <div className="px-2 pt-2">
-                    <p className="p-2 text-sm text-muted-foreground">{organizationsEmptyLabel}</p>
-                </div>
-            )}
+    function handleExpand() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        expand();
+    }
 
-            <SidebarSearch
-                value={search}
-                onChange={onSearchChange}
-                hidden={tasksStatus === LOAD_STATUS.EMPTY}
-            />
+    function handleCollapse() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        collapse();
+    }
 
-            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-gutter:stable]">
-                {!searchTerm && (
-                    <RecentlyTimedSection
-                        tasks={tasks}
-                        selectedTaskId={selectedTaskId}
-                        trackedTaskId={trackedTaskId}
-                        dailyMs={dailyMs}
-                        onSelectTask={onSelectTask}
-                    />
+    function handleRailHover() {
+        if (Date.now() < suppressPeekUntilRef.current) return;
+        setPeeking(true);
+    }
+
+    const showRailBase = collapsed || isNarrowViewport;
+    const showOverlay = peeking || (!collapsed && isNarrowViewport);
+
+    function renderExpandedContent() {
+        return (
+            <>
+                <SidebarBrandHeader
+                    collapsed={false}
+                    toggleLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    onToggle={
+                        isNarrowViewport ? undefined : collapsed ? handleExpand : handleCollapse
+                    }
+                />
+                <SidebarInfoHeader />
+
+                {organizations.length > 1 && (
+                    <div className="px-2 pt-2">
+                        <OrganizationSwitcher
+                            organizations={organizations}
+                            activeOrganizationId={activeOrganizationId}
+                            onSelect={onSelectOrganization}
+                        />
+                    </div>
                 )}
 
-                <SidebarTree
-                    status={tasksStatus}
-                    errorCode={tasksError}
-                    projects={projects}
-                    searchTerm={searchTerm}
-                    autoExpandProjectId={autoExpandProjectId}
-                    selectedTaskId={selectedTaskId}
-                    trackedTaskId={trackedTaskId}
-                    dailyMs={dailyMs}
-                    onSelectTask={onSelectTask}
-                    onRetry={onRetry}
+                <SidebarSearch
+                    value={search}
+                    onChange={onSearchChange}
+                    hidden={tasksStatus === LOAD_STATUS.EMPTY}
                 />
-            </div>
 
-            <SidebarFooter
-                email={email}
-                name={name}
-                avatar={avatar}
-                dark={dark}
-                onToggleDark={onToggleDark}
-                onSignedOut={onSignedOut}
-            />
-        </aside>
+                <ScrollArea className="min-h-0 flex-1">
+                    <div className="flex flex-col gap-6">
+                        {!searchTerm && (
+                            <RecentlyTimedSection
+                                tasks={tasks}
+                                selectedTaskId={selectedTaskId}
+                                trackedTaskId={trackedTaskId}
+                                dailyMs={dailyMs}
+                                onSelectTask={onSelectTask}
+                            />
+                        )}
+
+                        <SidebarTree
+                            status={tasksStatus}
+                            errorCode={tasksError}
+                            projects={projects}
+                            searchTerm={searchTerm}
+                            autoExpandProjectId={autoExpandProjectId}
+                            selectedTaskId={selectedTaskId}
+                            trackedTaskId={trackedTaskId}
+                            dailyMs={dailyMs}
+                            onSelectTask={onSelectTask}
+                            onRetry={onRetry}
+                        />
+                    </div>
+                </ScrollArea>
+
+                <SidebarFooter
+                    email={email}
+                    name={name}
+                    avatar={avatar}
+                    dark={dark}
+                    onToggleDark={onToggleDark}
+                    onSignedOut={onSignedOut}
+                    onProfileMenuOpenChange={handleProfileMenuOpenChange}
+                />
+            </>
+        );
+    }
+
+    function renderRailContent() {
+        return (
+            <>
+                <div onMouseEnter={handleRailHover} className="flex min-h-0 flex-1 flex-col">
+                    <SidebarBrandHeader collapsed onExpand={handleExpand} />
+
+                    <div className="flex flex-1 flex-col items-center gap-2 py-3">
+                        <button
+                            type="button"
+                            aria-label="Search projects and tasks"
+                            onClick={handleExpand}
+                            className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-indigo-50 hover:text-foreground dark:hover:bg-indigo-400/20"
+                        >
+                            <Search className="size-4" />
+                        </button>
+                    </div>
+                </div>
+
+                <SidebarFooter
+                    email={email}
+                    name={name}
+                    avatar={avatar}
+                    dark={dark}
+                    onToggleDark={onToggleDark}
+                    onSignedOut={onSignedOut}
+                    compact
+                />
+            </>
+        );
+    }
+
+    return (
+        <div className="relative flex h-full shrink-0">
+            <aside
+                className={cn(
+                    'flex h-full flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200 ease-in-out',
+                    showRailBase ? RAIL_WIDTH_CLASS : EXPANDED_WIDTH_CLASS
+                )}
+            >
+                {showRailBase ? renderRailContent() : renderExpandedContent()}
+            </aside>
+
+            {showOverlay && (
+                <aside
+                    onMouseLeave={() => !menuOpen && setPeeking(false)}
+                    className={cn(
+                        'animate-in fade-in-0 slide-in-from-left-2 absolute top-0 left-0 z-20 flex h-full flex-col overflow-hidden border-r border-border bg-card shadow-xl duration-150 ease-out',
+                        EXPANDED_WIDTH_CLASS
+                    )}
+                >
+                    {renderExpandedContent()}
+                </aside>
+            )}
+        </div>
     );
 }

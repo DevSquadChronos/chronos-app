@@ -249,4 +249,8 @@
     [role='button']:not(:disabled) {
         @apply cursor-pointer;
     }
+    [data-radix-scroll-area-viewport] > div {
+        display: block !important;
+        min-width: 0 !important;
+    }
 }
