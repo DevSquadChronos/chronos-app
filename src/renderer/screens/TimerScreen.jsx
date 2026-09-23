@@ -50,6 +50,8 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     } = useTracking();
     const screenshotWarning = useScreenshotWarning();
     const syncStatus = useSyncStatus();
+    const sidebarRef = useRef(null);
+    const toggleSidebar = useCallback(() => sidebarRef.current?.toggle(), []);
 
     useEffect(() => {
         let cancelled = false;
@@ -318,6 +320,12 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
             id: 'toggle-theme',
             label: dark ? 'Switch to light mode' : 'Switch to dark mode',
             onRun: onToggleDark
+        },
+        {
+            id: 'toggle-sidebar',
+            label: 'Toggle sidebar',
+            shortcutHint: '⌘/Ctrl+[',
+            onRun: toggleSidebar
         }
     ];
 
@@ -332,6 +340,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         onResume: resume,
         onOpenTimeEdit: handleOpenTimeEdit,
         onOpenTaskCreate: handleOpenTaskCreate,
+        onToggleSidebar: toggleSidebar,
         isCommandPaletteOpen,
         onCommandPaletteOpenChange: setIsCommandPaletteOpen,
         isShortcutsOverlayOpen,
@@ -341,6 +350,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     return (
         <div className="flex h-full min-h-0 w-full">
             <Sidebar
+                ref={sidebarRef}
                 searchInputRef={searchInputRef}
                 organizations={organizations}
                 activeOrganizationId={activeOrganizationId}

@@ -36,5 +36,11 @@ export const KEYBOARD_SHORTCUTS = [
         description: 'Open command palette',
         when: 'always'
     },
+    {
+        id: 'toggle-sidebar',
+        keys: ['⌘/Ctrl', '['],
+        description: 'Collapse/expand sidebar',
+        when: 'always'
+    },
     { id: 'show-shortcuts', keys: ['?'], description: 'Show shortcuts overlay', when: 'always' }
 ];

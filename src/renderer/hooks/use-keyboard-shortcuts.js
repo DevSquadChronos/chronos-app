@@ -20,6 +20,7 @@ export default function useKeyboardShortcuts({
     onResume,
     onOpenTimeEdit,
     onOpenTaskCreate,
+    onToggleSidebar,
     isCommandPaletteOpen,
     onCommandPaletteOpenChange,
     isShortcutsOverlayOpen,
@@ -37,6 +38,12 @@ export default function useKeyboardShortcuts({
             if (isCommandPaletteKey) {
                 event.preventDefault();
                 onCommandPaletteOpenChange(!isCommandPaletteOpen);
+                return;
+            }
+
+            if ((event.metaKey || event.ctrlKey) && event.key === '[') {
+                event.preventDefault();
+                onToggleSidebar();
                 return;
             }
 

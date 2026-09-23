@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useImperativeHandle, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LOAD_STATUS } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -39,11 +39,22 @@ export default function Sidebar({
     dark,
     onToggleDark,
     onSignedOut,
-    searchInputRef
+    searchInputRef,
+    ref
 }) {
-    const { collapsed, collapse, expand, isNarrowViewport } = useSidebarCollapse();
+    const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
+
+    const handleToggle = useCallback(() => {
+        if (isNarrowViewport) {
+            setPeeking((current) => !current);
+            return;
+        }
+        toggle();
+    }, [isNarrowViewport, toggle]);
+
+    useImperativeHandle(ref, () => ({ toggle: handleToggle }), [handleToggle]);
 
     const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';
     const isProjectsSelected = selectedItem?.section === 'projects';
@@ -173,17 +184,25 @@ export default function Sidebar({
             </aside>
 
             {showOverlay && (
-                <aside
-                    role="navigation"
-                    aria-label="Tasks"
-                    onMouseLeave={() => !menuOpen && setPeeking(false)}
-                    className={cn(
-                        'animate-in fade-in-0 slide-in-from-left-2 absolute top-0 left-0 z-20 flex h-full flex-col overflow-hidden border-r border-border bg-card shadow-xl duration-150 ease-out',
-                        EXPANDED_WIDTH_CLASS
-                    )}
-                >
-                    {renderExpandedContent()}
-                </aside>
+                <>
+                    <div
+                        aria-hidden="true"
+                        onClick={() => !menuOpen && setPeeking(false)}
+                        className="animate-in fade-in-0 fixed inset-0 z-10 bg-black/20 duration-150 ease-out"
+                    />
+
+                    <aside
+                        role="navigation"
+                        aria-label="Tasks"
+                        onMouseLeave={() => !menuOpen && setPeeking(false)}
+                        className={cn(
+                            'animate-in fade-in-0 slide-in-from-left-2 absolute top-0 left-0 z-20 flex h-full flex-col overflow-hidden border-r border-border bg-card shadow-xl duration-150 ease-out',
+                            EXPANDED_WIDTH_CLASS
+                        )}
+                    >
+                        {renderExpandedContent()}
+                    </aside>
+                </>
             )}
         </div>
     );

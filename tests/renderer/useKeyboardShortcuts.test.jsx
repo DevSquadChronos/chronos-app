@@ -17,6 +17,7 @@ function Harness(props) {
         onResume: vi.fn(),
         onOpenTimeEdit: vi.fn(),
         onOpenTaskCreate: vi.fn(),
+        onToggleSidebar: vi.fn(),
         isCommandPaletteOpen: false,
         onCommandPaletteOpenChange: vi.fn(),
         isShortcutsOverlayOpen: false,

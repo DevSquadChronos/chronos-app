@@ -523,6 +523,29 @@ describe('TimerScreen project and task panels', () => {
 
         expect(onToggleDark).toHaveBeenCalled();
     });
+
+    it('collapses and expands the sidebar with Cmd/Ctrl+[', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.keyDown(window, { key: '[', metaKey: true });
+        expect(screen.queryByPlaceholderText(/search projects & tasks/i)).not.toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: '[', ctrlKey: true });
+        expect(screen.getByPlaceholderText(/search projects & tasks/i)).toBeInTheDocument();
+    });
+
+    it('toggles the sidebar from the command palette', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.keyDown(window, { key: 'k', metaKey: true });
+        fireEvent.click(await screen.findByText('Toggle sidebar'));
+
+        expect(screen.queryByPlaceholderText(/search projects & tasks/i)).not.toBeInTheDocument();
+    });
 });
 
 describe('TimerScreen tracking', () => {

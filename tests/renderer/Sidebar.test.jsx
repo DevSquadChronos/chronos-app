@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createRef } from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '@/components/sidebar/Sidebar';
 import { LOAD_STATUS } from '@/lib/status';
 
@@ -78,6 +79,19 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
+    it('closes the peek overlay by clicking the backdrop', () => {
+        setViewportWidth(600);
+        renderSidebar();
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+        const overlayAside = screen
+            .getByPlaceholderText('Search projects & tasks')
+            .closest('aside');
+
+        fireEvent.click(overlayAside.previousSibling);
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+    });
+
     it('hides the header toggle on a narrow viewport, even while peeking', () => {
         setViewportWidth(600);
         renderSidebar();
@@ -121,6 +135,18 @@ describe('Sidebar', () => {
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
 
         fireEvent.keyDown(profileTrigger, { key: 'Escape' });
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+    });
+
+    it('peeks the sidebar via an imperative toggle call on a narrow viewport, toggling back off', () => {
+        setViewportWidth(600);
+        const ref = createRef();
+        renderSidebar({ ref });
+
+        act(() => ref.current.toggle());
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
+
+        act(() => ref.current.toggle());
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
