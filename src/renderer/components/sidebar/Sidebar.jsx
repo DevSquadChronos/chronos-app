@@ -14,6 +14,7 @@ import SidebarFooter from './SidebarFooter';
 
 const RAIL_WIDTH_CLASS = 'w-20';
 const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
+const HOVER_SUPPRESS_MS = 400;
 
 export default function Sidebar({
     organizations,
@@ -47,6 +48,7 @@ export default function Sidebar({
     const [menuOpen, setMenuOpen] = useState(false);
     const baseFooterTriggerRef = useRef(null);
     const overlayFooterTriggerRef = useRef(null);
+    const suppressPeekUntilRef = useRef(0);
 
     const handleToggle = useCallback(() => {
         if (isNarrowViewport) {
@@ -77,6 +79,23 @@ export default function Sidebar({
         if (!open) setPeeking(false);
     }
 
+    function handleExpand() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        expand();
+    }
+
+    function handleCollapse() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        collapse();
+    }
+
+    function handleRailHover() {
+        if (Date.now() < suppressPeekUntilRef.current) return;
+        setPeeking(true);
+    }
+
     const showRailBase = collapsed || isNarrowViewport;
 
     function renderExpandedContent(triggerRef) {
@@ -85,7 +104,9 @@ export default function Sidebar({
                 <SidebarBrandHeader
                     collapsed={false}
                     toggleLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                    onToggle={isNarrowViewport ? undefined : collapsed ? expand : collapse}
+                    onToggle={
+                        isNarrowViewport ? undefined : collapsed ? handleExpand : handleCollapse
+                    }
                 />
                 <SidebarInfoHeader />
 
@@ -155,14 +176,14 @@ export default function Sidebar({
     function renderRailContent() {
         return (
             <>
-                <div onMouseEnter={() => setPeeking(true)} className="flex min-h-0 flex-1 flex-col">
-                    <SidebarBrandHeader collapsed onExpand={expand} />
+                <div onMouseEnter={handleRailHover} className="flex min-h-0 flex-1 flex-col">
+                    <SidebarBrandHeader collapsed onExpand={handleExpand} />
 
                     <div className="flex flex-1 flex-col items-center gap-2 py-3">
                         <button
                             type="button"
                             aria-label="Search projects and tasks"
-                            onClick={expand}
+                            onClick={handleExpand}
                             className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-indigo-50 hover:text-foreground dark:hover:bg-indigo-400/20"
                         >
                             <Search className="size-4" />
