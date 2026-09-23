@@ -948,11 +948,18 @@ describe('TimerScreen summary cards', () => {
 });
 
 describe('TimerScreen timeline', () => {
+    function todayAt(hours, minutes) {
+        const date = new Date();
+        date.setHours(hours, minutes, 0, 0);
+
+        return date.toISOString();
+    }
+
     const ENTRIES = [
         {
             id: 1,
-            startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
-            endedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
+            startedAt: todayAt(7, 54),
+            endedAt: todayAt(7, 58),
             trackedSeconds: 240,
             project: { id: 12, name: 'Claude Design' },
             task: { id: 907, title: 'New hours section' }
@@ -969,14 +976,14 @@ describe('TimerScreen timeline', () => {
     });
 
     it('lists the day entries under the summary cards', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByText('New hours section')).toBeInTheDocument();
         expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
     });
 
     it('derives a gap row from midnight to the first stretch', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await screen.findByText('New hours section');
 
@@ -984,7 +991,7 @@ describe('TimerScreen timeline', () => {
     });
 
     it('opens the row project in the web app when the edit control is used', async () => {
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         fireEvent.click(
             await screen.findByRole('button', { name: /edit entry for new hours section/i })
@@ -996,7 +1003,7 @@ describe('TimerScreen timeline', () => {
     it('says nothing was tracked when the day is empty', async () => {
         mockApi({ entries: [] });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         expect(await screen.findByText(/no time tracked today/i)).toBeInTheDocument();
     });
@@ -1061,7 +1068,7 @@ describe('TimerScreen summary freshness', () => {
             tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
         });
 
-        render(<TimerScreen email="member@example.com" />);
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
 
         await vi.waitFor(() =>
             expect(window.api.timeEntries.list).toHaveBeenCalledWith('orbit-works')
