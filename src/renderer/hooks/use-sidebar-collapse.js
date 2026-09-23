@@ -35,8 +35,11 @@ export default function useSidebarCollapse() {
     }, []);
 
     const toggle = useCallback(() => {
-        manuallyCollapsedRef.current = true;
-        setCollapsed((current) => !current);
+        setCollapsed((current) => {
+            const next = !current;
+            manuallyCollapsedRef.current = next;
+            return next;
+        });
     }, []);
 
     return { collapsed, collapse, expand, toggle, isNarrowViewport };

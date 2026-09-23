@@ -349,6 +349,24 @@ describe('Sidebar', () => {
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
     });
 
+    it('auto-collapses on resize after expanding via the toggle shortcut on a wide viewport', () => {
+        setViewportWidth(1280);
+        const ref = createRef();
+        renderSidebar({ ref });
+
+        act(() => ref.current.toggle());
+        act(() => ref.current.toggle());
+        expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
+
+        setViewportWidth(600);
+        fireEvent(window, new Event('resize'));
+
+        expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Search projects and tasks' })
+        ).toBeInTheDocument();
+    });
+
     it('closes the mobile peek overlay on resize to a wide viewport', () => {
         setViewportWidth(600);
         const ref = createRef();
