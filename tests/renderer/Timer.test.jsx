@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Timer from '@/renderer/components/timer/Timer';
-import AuthProvider from '@/renderer/contexts/AuthProvider';
-import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
-import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
+import {
+    WithAuth,
+    WithColorScheme,
+    WithTimerWorkspace,
+    WithKeyboardShortcuts
+} from './test-utils/providers';
 import { formatDurationShort } from '@/renderer/lib/utils';
 
 vi.mock('@/renderer/lib/utils', async (importOriginal) => {
@@ -15,15 +17,15 @@ vi.mock('@/renderer/lib/utils', async (importOriginal) => {
 
 function renderTimer() {
     return render(
-        <AuthProvider>
-            <ColorSchemeProvider>
-                <TimerWorkspaceProvider>
-                    <KeyboardShortcutsProvider>
+        <WithAuth>
+            <WithColorScheme>
+                <WithTimerWorkspace>
+                    <WithKeyboardShortcuts>
                         <Timer />
-                    </KeyboardShortcutsProvider>
-                </TimerWorkspaceProvider>
-            </ColorSchemeProvider>
-        </AuthProvider>
+                    </WithKeyboardShortcuts>
+                </WithTimerWorkspace>
+            </WithColorScheme>
+        </WithAuth>
     );
 }
 

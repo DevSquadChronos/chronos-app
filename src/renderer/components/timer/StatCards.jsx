@@ -4,8 +4,8 @@ import { Card } from '@/renderer/components/ui/card';
 import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
 import { formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
-import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeSummary from '@/renderer/hooks/use-time-summary';
 
 const GRID_CLASSES = 'grid gap-4 md:grid-cols-3';
@@ -20,8 +20,9 @@ function comparisonNote(currentSeconds, previousSeconds, periodLabel) {
 }
 
 export default function StatCards() {
-    const { activeOrganizationSlug } = useOrganizationsContext();
-    const { tracking, elapsedMs, summaryToken } = useTrackingContext();
+    const { activeOrganizationSlug } = useOrganizations();
+    const { tracking: trackingSlice } = useTimerWorkspace();
+    const { tracking, elapsedMs, summaryToken } = trackingSlice;
     const {
         summary,
         status,

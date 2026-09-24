@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import TimerPanel from '@/renderer/components/timer/TimerPanel';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
-import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -61,11 +60,11 @@ async function renderPanel(props = {}) {
     mockApi(props);
 
     const result = render(
-        <TimerWorkspaceProvider>
-            <KeyboardShortcutsProvider>
+        <WithTimerWorkspace>
+            <WithKeyboardShortcuts>
                 <TimerPanel />
-            </KeyboardShortcutsProvider>
-        </TimerWorkspaceProvider>
+            </WithKeyboardShortcuts>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

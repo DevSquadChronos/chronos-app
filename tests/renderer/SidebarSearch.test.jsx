@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -28,9 +28,9 @@ function mockApi({ tasks = TASKS } = {}) {
 
 async function renderSearch() {
     const result = render(
-        <TimerWorkspaceProvider>
+        <WithTimerWorkspace>
             <SidebarSearch />
-        </TimerWorkspaceProvider>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

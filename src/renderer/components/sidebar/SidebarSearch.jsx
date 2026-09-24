@@ -1,10 +1,11 @@
 import { Search, X } from 'lucide-react';
 import { Input } from '@/renderer/components/ui/input.jsx';
 import { LOAD_STATUS } from '@/renderer/lib/status';
-import useTaskList from '@/renderer/hooks/use-task-list';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 export default function SidebarSearch({ ref }) {
-    const { search: value, onSearchChange: onChange, status } = useTaskList();
+    const { taskList } = useTimerWorkspace();
+    const { search: value, onSearchChange: onChange, status } = taskList;
 
     if (status === LOAD_STATUS.EMPTY) return null;
 

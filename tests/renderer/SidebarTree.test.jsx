@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -43,10 +43,10 @@ function mockApi({ tasksResult, tasksList } = {}) {
 
 async function renderTree() {
     const result = render(
-        <TimerWorkspaceProvider>
+        <WithTimerWorkspace>
             <SidebarSearch />
             <SidebarTree />
-        </TimerWorkspaceProvider>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

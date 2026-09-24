@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import StatCards from '@/renderer/components/timer/StatCards';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -49,9 +49,9 @@ async function renderCards({ summary = SUMMARY, tracking = null, getMock } = {})
     };
 
     const result = render(
-        <TimerWorkspaceProvider>
+        <WithTimerWorkspace>
             <StatCards />
-        </TimerWorkspaceProvider>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

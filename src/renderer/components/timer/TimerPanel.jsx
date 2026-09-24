@@ -1,9 +1,8 @@
 import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
 import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
 import TimerControl from '@/renderer/components/timer/TimerControl';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
-import useTaskSelection from '@/renderer/hooks/use-task-selection';
-import useKeyboardShortcutsContext from '@/renderer/hooks/use-keyboard-shortcuts-context';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import useScreenshotWarning from '@/renderer/hooks/use-screenshot-warning';
 import useSyncStatus from '@/renderer/hooks/use-sync-status';
 import { TIMER_STATUS } from '@/renderer/lib/status';
@@ -35,8 +34,9 @@ function panelStatus(tracking, selectedTask) {
 }
 
 export default function TimerPanel() {
-    const { tracking, elapsedMs, error, pause, resume } = useTrackingContext();
-    const { selectedTask } = useTaskSelection();
+    const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
+    const { tracking, elapsedMs, error, pause, resume } = trackingSlice;
+    const { selectedTask } = taskSelection;
     const { handleStart } = useKeyboardShortcutsContext();
     const screenshotWarning = useScreenshotWarning();
     const syncStatus = useSyncStatus();

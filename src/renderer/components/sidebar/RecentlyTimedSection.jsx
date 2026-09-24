@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { getRecentlyTimedTasks, groupTasksByProject } from '@/renderer/lib/task-grouping';
-import useTaskSelection from '@/renderer/hooks/use-task-selection';
-import useTaskList from '@/renderer/hooks/use-task-list';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import ProjectNode from './ProjectNode';
 
 export default function RecentlyTimedSection() {
+    const { taskList, taskSelection } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, autoExpandProjectId, selectRecentlyTimedTask } =
-        useTaskSelection();
-    const { tasks, searchTerm, dailyMs } = useTaskList();
+        taskSelection;
+    const { tasks, searchTerm, dailyMs } = taskList;
     const isSelected = selectedItem?.section === 'recently-timed';
     const selectedTaskId = isSelected ? selectedItem.taskId : null;
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;

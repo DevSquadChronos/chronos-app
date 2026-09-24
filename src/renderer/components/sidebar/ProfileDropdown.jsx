@@ -2,8 +2,8 @@ import { ChevronsUpDown, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
 import { cn } from '@/renderer/lib/utils';
-import useAuth from '@/renderer/hooks/use-auth';
-import useColorScheme from '@/renderer/hooks/use-color-scheme';
+import { useAuth } from '@/renderer/contexts/AuthProvider';
+import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
 import {
     DropdownMenu,
     DropdownMenuContent,

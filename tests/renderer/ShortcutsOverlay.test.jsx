@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
-import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
 function mockApi() {
     window.api = {
@@ -18,11 +17,11 @@ function mockApi() {
 
 async function renderOverlay() {
     const result = render(
-        <TimerWorkspaceProvider>
-            <KeyboardShortcutsProvider>
+        <WithTimerWorkspace>
+            <WithKeyboardShortcuts>
                 <ShortcutsOverlay />
-            </KeyboardShortcutsProvider>
-        </TimerWorkspaceProvider>
+            </WithKeyboardShortcuts>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

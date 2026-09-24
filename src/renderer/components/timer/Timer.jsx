@@ -5,14 +5,14 @@ import TimelineTable from '@/renderer/components/timer/TimelineTable';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
-import useTaskList from '@/renderer/hooks/use-task-list';
-import useKeyboardShortcutsContext from '@/renderer/hooks/use-keyboard-shortcuts-context';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
 
 export default function Timer() {
-    const { tracking } = useTrackingContext();
-    const { retry: retryTasks } = useTaskList();
+    const { tracking: trackingSlice, taskList } = useTimerWorkspace();
+    const { tracking } = trackingSlice;
+    const { retry: retryTasks } = taskList;
     const { sidebarRef } = useKeyboardShortcutsContext();
 
     const readSessionRef = useRef(null);

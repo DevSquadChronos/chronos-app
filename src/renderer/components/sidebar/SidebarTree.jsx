@@ -3,8 +3,7 @@ import { LOAD_STATUS } from '@/renderer/lib/status';
 import { Button } from '@/renderer/components/ui/button.jsx';
 import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import useTaskSelection from '@/renderer/hooks/use-task-selection';
-import useTaskList from '@/renderer/hooks/use-task-list';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import ProjectNode from './ProjectNode';
 
 function SidebarMessage({ children }) {
@@ -34,15 +33,9 @@ function SidebarTreeSkeleton() {
 }
 
 export default function SidebarTree() {
-    const { selectedItem, trackedTaskId, autoExpandProjectId, selectTask } = useTaskSelection();
-    const {
-        status,
-        error: errorCode,
-        projects,
-        searchTerm,
-        dailyMs,
-        retry: onRetry
-    } = useTaskList();
+    const { taskList, taskSelection } = useTimerWorkspace();
+    const { selectedItem, trackedTaskId, autoExpandProjectId, selectTask } = taskSelection;
+    const { status, error: errorCode, projects, searchTerm, dailyMs, retry: onRetry } = taskList;
     const isSelected = selectedItem?.section === 'projects';
     const selectedTaskId = isSelected ? selectedItem.taskId : null;
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;

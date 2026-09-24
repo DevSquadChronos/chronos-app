@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -44,9 +44,9 @@ function mockApi({ tasks = TASKS } = {}) {
 
 async function renderSection() {
     const result = render(
-        <TimerWorkspaceProvider>
+        <WithTimerWorkspace>
             <RecentlyTimedSection />
-        </TimerWorkspaceProvider>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

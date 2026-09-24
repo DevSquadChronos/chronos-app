@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import { cn } from '@/renderer/lib/utils';
 import { ScrollArea } from '@/renderer/components/ui/scroll-area';
 import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
-import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { dispatchMenuOpenKeydown } from '@/renderer/lib/synthetic-menu-open';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
@@ -18,8 +18,7 @@ const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
 const HOVER_SUPPRESS_MS = 400;
 
 export default function Sidebar({ ref }) {
-    const { organizations, activeOrganizationId, setActiveOrganizationId } =
-        useOrganizationsContext();
+    const { organizations, activeOrganizationId, setActiveOrganizationId } = useOrganizations();
     const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);

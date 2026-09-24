@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import TimelineTable from '@/renderer/components/timer/TimelineTable';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -63,9 +63,9 @@ async function renderTable({ entries = ENTRIES, tracking = null, listMock } = {}
     };
 
     const result = render(
-        <TimerWorkspaceProvider>
+        <WithTimerWorkspace>
             <TimelineTable />
-        </TimerWorkspaceProvider>
+        </WithTimerWorkspace>
     );
 
     await act(async () => {});

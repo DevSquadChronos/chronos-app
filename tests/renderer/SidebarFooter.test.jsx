@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
-import AuthProvider from '@/renderer/contexts/AuthProvider';
-import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
-import useAuth from '@/renderer/hooks/use-auth';
+import { useAuth } from '@/renderer/contexts/AuthProvider';
+import { WithAuth, WithColorScheme } from './test-utils/providers';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
@@ -29,12 +28,12 @@ function AuthStatusProbe() {
 
 async function renderFooter(props = {}) {
     const result = render(
-        <AuthProvider>
-            <ColorSchemeProvider>
+        <WithAuth>
+            <WithColorScheme>
                 <AuthStatusProbe />
                 <SidebarFooter {...props} />
-            </ColorSchemeProvider>
-        </AuthProvider>
+            </WithColorScheme>
+        </WithAuth>
     );
 
     await act(async () => {});

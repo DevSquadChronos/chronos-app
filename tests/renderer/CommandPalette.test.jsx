@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
-import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
-import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { WithColorScheme, WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -23,13 +21,13 @@ function mockApi() {
 
 async function renderPalette() {
     const result = render(
-        <ColorSchemeProvider>
-            <TimerWorkspaceProvider>
-                <KeyboardShortcutsProvider>
+        <WithColorScheme>
+            <WithTimerWorkspace>
+                <WithKeyboardShortcuts>
                     <CommandPalette />
-                </KeyboardShortcutsProvider>
-            </TimerWorkspaceProvider>
-        </ColorSchemeProvider>
+                </WithKeyboardShortcuts>
+            </WithTimerWorkspace>
+        </WithColorScheme>
     );
 
     await act(async () => {});

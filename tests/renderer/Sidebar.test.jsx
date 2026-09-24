@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
-import AuthProvider from '@/renderer/contexts/AuthProvider';
-import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithAuth, WithColorScheme, WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -43,13 +41,13 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
 
 async function renderSidebar({ ref } = {}) {
     const result = render(
-        <AuthProvider>
-            <ColorSchemeProvider>
-                <TimerWorkspaceProvider>
+        <WithAuth>
+            <WithColorScheme>
+                <WithTimerWorkspace>
                     <Sidebar ref={ref} />
-                </TimerWorkspaceProvider>
-            </ColorSchemeProvider>
-        </AuthProvider>
+                </WithTimerWorkspace>
+            </WithColorScheme>
+        </WithAuth>
     );
 
     await act(async () => {});

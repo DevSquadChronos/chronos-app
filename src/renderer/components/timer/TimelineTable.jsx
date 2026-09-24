@@ -16,8 +16,8 @@ import { cn, formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { startOfDay } from '@/helpers/periods';
 import { TRACKING_STATUS } from '@/contracts/tracking';
-import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
 
 const HEADING_ID = 'todays-timeline-heading';
@@ -59,8 +59,9 @@ function TimelineSkeleton() {
 }
 
 export default function TimelineTable() {
-    const { activeOrganizationSlug } = useOrganizationsContext();
-    const { tracking, summaryToken } = useTrackingContext();
+    const { activeOrganizationSlug } = useOrganizations();
+    const { tracking: trackingSlice } = useTimerWorkspace();
+    const { tracking, summaryToken } = trackingSlice;
     const {
         entries,
         status,

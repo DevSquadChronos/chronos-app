@@ -7,16 +7,16 @@ import {
     CommandList,
     CommandShortcut
 } from '@/renderer/components/ui/command';
-import useColorScheme from '@/renderer/hooks/use-color-scheme';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
-import useTaskSelection from '@/renderer/hooks/use-task-selection';
-import useKeyboardShortcutsContext from '@/renderer/hooks/use-keyboard-shortcuts-context';
+import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 
 export default function CommandPalette() {
     const { scheme, toggleScheme } = useColorScheme();
-    const { tracking, pause, resume } = useTrackingContext();
-    const { selectedTask } = useTaskSelection();
+    const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
+    const { tracking, pause, resume } = trackingSlice;
+    const { selectedTask } = taskSelection;
     const {
         toggleSidebar,
         openProfileMenu,
