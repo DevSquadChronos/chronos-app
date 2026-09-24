@@ -73,7 +73,8 @@ function mockApi({
     organizations = ORGANIZATIONS,
     tasks = [],
     tracking = null,
-    summary = SUMMARY
+    summary = SUMMARY,
+    entries = []
 } = {}) {
     window.api = {
         organizations: {
@@ -81,6 +82,10 @@ function mockApi({
         },
         timeSummary: {
             get: vi.fn().mockResolvedValue({ ok: true, summary })
+        },
+        timeEntries: {
+            list: vi.fn().mockResolvedValue({ ok: true, entries }),
+            openProject: vi.fn().mockResolvedValue(undefined)
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks })
@@ -942,6 +947,68 @@ describe('TimerScreen summary cards', () => {
     });
 });
 
+describe('TimerScreen timeline', () => {
+    function todayAt(hours, minutes) {
+        const date = new Date();
+        date.setHours(hours, minutes, 0, 0);
+
+        return date.toISOString();
+    }
+
+    const ENTRIES = [
+        {
+            id: 1,
+            startedAt: todayAt(7, 54),
+            endedAt: todayAt(7, 58),
+            trackedSeconds: 240,
+            project: { id: 12, name: 'Claude Design' },
+            task: { id: 907, title: 'New hours section' }
+        }
+    ];
+
+    beforeEach(() => {
+        mockApi({ entries: ENTRIES });
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('lists the day entries under the summary cards', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        expect(await screen.findByText('New hours section')).toBeInTheDocument();
+        expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
+    });
+
+    it('derives a gap row from midnight to the first stretch', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await screen.findByText('New hours section');
+
+        expect(screen.getAllByText(/not working/i).length).toBeGreaterThan(0);
+    });
+
+    it('opens the row project in the web app when the edit control is used', async () => {
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: /edit entry for new hours section/i })
+        );
+
+        expect(window.api.timeEntries.openProject).toHaveBeenCalledWith('orbit-works', 12);
+    });
+
+    it('says nothing was tracked when the day is empty', async () => {
+        mockApi({ entries: [] });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        expect(await screen.findByText(/no time tracked today/i)).toBeInTheDocument();
+    });
+});
+
 describe('TimerScreen summary freshness', () => {
     beforeEach(() => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -984,6 +1051,37 @@ describe('TimerScreen summary freshness', () => {
 
         await vi.waitFor(() =>
             expect(window.api.timeSummary.get.mock.calls.length).toBeGreaterThan(
+                readsAfterFirstSync
+            )
+        );
+    });
+
+    it('re-reads the timeline on every checkpoint, not just the first of a session', async () => {
+        let onStateChanged = () => {};
+
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            onStateChanged = callback;
+            return () => {};
+        });
+        window.api.tracking.getState = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+        });
+
+        render(<TimerScreen email="member@example.com" name="Member Example" />);
+
+        await vi.waitFor(() =>
+            expect(window.api.timeEntries.list).toHaveBeenCalledWith('orbit-works')
+        );
+
+        const readsAfterFirstSync = window.api.timeEntries.list.mock.calls.length;
+
+        await act(async () => {
+            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+        });
+
+        await vi.waitFor(() =>
+            expect(window.api.timeEntries.list.mock.calls.length).toBeGreaterThan(
                 readsAfterFirstSync
             )
         );
