@@ -12,7 +12,7 @@ let clock = 0;
 
 async function loadService() {
     vi.resetModules();
-    return import('../../src/main/services/activity');
+    return import('@/main/services/activity');
 }
 
 function tick(idleSeconds: number, elapsedSamples = 1) {

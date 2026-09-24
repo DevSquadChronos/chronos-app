@@ -1,6 +1,6 @@
 import { PanelLeftIcon } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
-import { cn } from '@/lib/utils';
+import AppLogo from '@/renderer/components/ui/app-logo';
+import { cn } from '@/renderer/lib/utils';
 
 export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, onToggle }) {
     return (

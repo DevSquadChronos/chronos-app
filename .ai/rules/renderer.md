@@ -30,8 +30,11 @@ import { ipcRenderer } from 'electron';
 
 ## Keep `@` alias synced
 
-If you touch the alias, update all three: `vite.config.js`, `tsconfig.json`,
-`components.json`.
+`@` resolves to `src/` project-wide, not just `src/renderer/`. If you touch
+the alias, update all five: `vite.config.js`, `tsconfig.json`,
+`vitest.config.ts` (both the `node` and `renderer` test projects), `build.js`
+(esbuild `alias` option), and `components.json` (`aliases.*` point at
+`@/renderer/...`).
 
 ## XSS hygiene
 

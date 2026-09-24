@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import useBridgeState from '@/hooks/use-bridge-state';
+import useBridgeState from '@/renderer/hooks/use-bridge-state';
 
 export default function useIdlePrompt() {
     const [deciding, setDeciding] = useState(false);

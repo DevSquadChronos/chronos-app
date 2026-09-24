@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import {
-    fetchMonitoringSettings,
-    uploadQueuedScreenshot
-} from '../../src/main/services/screenshot/api';
-import type { QueuedScreenshot } from '../../src/contracts/screenshots';
+import { fetchMonitoringSettings, uploadQueuedScreenshot } from '@/main/services/screenshot/api';
+import type { QueuedScreenshot } from '@/contracts/screenshots';
 
 const fetchMock = vi.fn();
 

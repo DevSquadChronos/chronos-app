@@ -5,11 +5,11 @@ import {
     type TasksError,
     type TasksErrorCode,
     type WorkspaceTask
-} from '../../contracts/organizations';
-import type { Outcome } from '../types/global';
-import { HTTP_STATUS } from '../constants/http-status';
+} from '@/contracts/organizations';
+import type { Outcome } from '@/main/types/global';
+import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath, toOutcome } from './api';
-import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '../../helpers/periods';
+import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);

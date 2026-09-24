@@ -1,11 +1,11 @@
 import { Menu } from 'electron';
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
-import type { TrackingSnapshot } from '../../../contracts/tracking';
-import type { WorkspaceTask } from '../../../contracts/organizations';
-import { seedDailyMs } from './elapsed';
+import type { TrackingSnapshot } from '@/contracts/tracking';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import { seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { loadTasks } from './tasks';
 import { truncateTaskTitle, MAX_MENU_ITEM_TASK_TITLE_LENGTH } from './title';
-import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '../../types/tray';
+import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '@/main/types/tray';
 
 function groupTasksByProject(tasks: WorkspaceTask[]): ProjectGroup[] {
     const groups: ProjectGroup[] = [];

@@ -21,14 +21,14 @@ vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/tracking', async () => {
-    const actual = await vi.importActual<typeof import('../../src/main/services/tracking')>(
+vi.mock('@/main/services/tracking', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/tracking')>(
         '../../src/main/services/tracking'
     );
 
@@ -45,21 +45,21 @@ vi.mock('../../src/main/services/tracking', async () => {
     };
 });
 
-vi.mock('../../src/main/services/tracking/api', () => ({
+vi.mock('@/main/services/tracking/api', () => ({
     upsertTrackingSession: (...args: unknown[]) => upsertTrackingSession(...args)
 }));
 
-vi.mock('../../src/main/services/idle', () => ({
+vi.mock('@/main/services/idle', () => ({
     startIdleWatch: (...args: unknown[]) => startIdleWatch(...args),
     stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
 }));
 
-vi.mock('../../src/main/services/screenshot', () => ({
+vi.mock('@/main/services/screenshot', () => ({
     startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
     stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
 }));
 
-vi.mock('../../src/main/services/recent-tracked-tasks', () => ({
+vi.mock('@/main/services/recent-tracked-tasks', () => ({
     recordTaskTracked: (...args: unknown[]) => recordTaskTracked(...args)
 }));
 
@@ -92,7 +92,7 @@ function trackingSession(overrides: Record<string, unknown> = {}) {
 }
 
 async function register(win: ReturnType<typeof createWindow>) {
-    const { registerTrackingHandlers } = await import('../../src/main/ipc/tracking');
+    const { registerTrackingHandlers } = await import('@/main/ipc/tracking');
     const handlers: Record<string, Handler> = {};
 
     registerTrackingHandlers(
@@ -211,7 +211,7 @@ describe('tracking IPC', () => {
     it('pauses at the answer and drops the watch when idleness stops the tracker', async () => {
         pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
 
-        const { stopTrackingAfterIdle } = await import('../../src/main/ipc/tracking');
+        const { stopTrackingAfterIdle } = await import('@/main/ipc/tracking');
         const result = stopTrackingAfterIdle();
 
         expect(pauseTracking).toHaveBeenCalledTimes(1);
@@ -293,7 +293,8 @@ describe('tracking IPC', () => {
                 startedAt: '2026-09-04T13:00:00.000Z',
                 accumulatedMs: 0,
                 runningSince: 1_757_000_000_000,
-                syncState: 'pending'
+                syncState: 'pending',
+                dailyBaselineMs: 0
             }
         });
     });
@@ -809,7 +810,7 @@ describe('tracking IPC', () => {
         expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
 
         const { getControlQueueState, retryPending } =
-            await import('../../src/main/services/sync/control-queue');
+            await import('@/main/services/sync/control-queue');
 
         expect(getControlQueueState()).toBe('pending');
 

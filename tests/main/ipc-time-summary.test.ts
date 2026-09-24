@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TASKS_ERROR_CODE } from '../../src/contracts/organizations';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const readTimeSummary = vi.fn();
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/time-summary', () => ({
+vi.mock('@/main/services/time-summary', () => ({
     readTimeSummary: (...args: unknown[]) => readTimeSummary(...args)
 }));
 
@@ -33,7 +33,7 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow>) {
-    const { registerTimeSummaryHandlers } = await import('../../src/main/ipc/time-summary');
+    const { registerTimeSummaryHandlers } = await import('@/main/ipc/time-summary');
     const handlers: Record<string, Handler> = {};
 
     registerTimeSummaryHandlers(

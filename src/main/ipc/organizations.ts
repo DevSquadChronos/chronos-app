@@ -1,7 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron';
-import { listOrganizations } from '../services/workspace';
+import { listOrganizations } from '@/main/services/workspace';
 import { withSession } from './with-session';
-import type { ListOrganizationsResult } from '../../contracts/organizations';
+import type { ListOrganizationsResult } from '@/contracts/organizations';
 
 export function registerOrganizationHandlers(
     ipc: IpcMain,

@@ -11,18 +11,18 @@ import {
     startTracking,
     switchTracking,
     toSnapshot
-} from '../services/tracking';
-import { upsertTrackingSession } from '../services/tracking/api';
-import { clearSession, readSession } from '../services/storage';
-import { recordTaskTracked } from '../services/recent-tracked-tasks';
-import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
-import { startIdleWatch, stopIdleWatch } from '../services/idle';
-import { clearPending, markPending } from '../services/sync/control-queue';
-import { pauseAllSync } from '../services/sync/account';
+} from '@/main/services/tracking';
+import { upsertTrackingSession } from '@/main/services/tracking/api';
+import { clearSession, readSession } from '@/main/services/storage';
+import { recordTaskTracked } from '@/main/services/recent-tracked-tasks';
+import { startCaptureTimer, stopCaptureTimer } from '@/main/services/screenshot';
+import { startIdleWatch, stopIdleWatch } from '@/main/services/idle';
+import { clearPending, markPending } from '@/main/services/sync/control-queue';
+import { pauseAllSync } from '@/main/services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
-import type { Outcome } from '../types/global';
-import type { TrackingSession } from '../types/models';
+import type { Outcome } from '@/main/types/global';
+import type { TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -31,7 +31,7 @@ import {
     type TrackingError,
     type TrackingResult,
     type TrackingSyncState
-} from '../../contracts/tracking';
+} from '@/contracts/tracking';
 
 const displayTextSchema = z.string().min(1).max(255);
 

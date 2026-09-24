@@ -4,21 +4,21 @@ const getControlQueueState = vi.fn();
 const getMediaQueueState = vi.fn();
 const isOnline = vi.fn();
 
-vi.mock('../../src/main/services/sync/control-queue', () => ({
+vi.mock('@/main/services/sync/control-queue', () => ({
     getControlQueueState: (...args: unknown[]) => getControlQueueState(...args)
 }));
 
-vi.mock('../../src/main/services/sync/media-queue', () => ({
+vi.mock('@/main/services/sync/media-queue', () => ({
     getMediaQueueState: (...args: unknown[]) => getMediaQueueState(...args)
 }));
 
-vi.mock('../../src/main/services/sync/heartbeat', () => ({
+vi.mock('@/main/services/sync/heartbeat', () => ({
     isOnline: (...args: unknown[]) => isOnline(...args)
 }));
 
 async function loadStatus() {
     vi.resetModules();
-    return import('../../src/main/services/sync/status');
+    return import('@/main/services/sync/status');
 }
 
 describe('sync status', () => {

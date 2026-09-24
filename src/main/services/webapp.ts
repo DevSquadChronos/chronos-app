@@ -1,6 +1,6 @@
 import { shell } from 'electron';
-import { WEBAPP_ERROR_CODE, type WebAppError } from '../../contracts/webapp';
-import type { Outcome } from '../types/global';
+import { WEBAPP_ERROR_CODE, type WebAppError } from '@/contracts/webapp';
+import type { Outcome } from '@/main/types/global';
 import { apiBaseUrl } from './api';
 import { listOrganizationTasks } from './workspace';
 

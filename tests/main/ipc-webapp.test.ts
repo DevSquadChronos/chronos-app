@@ -9,13 +9,13 @@ vi.mock('electron', () => ({
     shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/workspace', () => ({
+vi.mock('@/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
@@ -30,7 +30,7 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow>) {
-    const { registerWebAppHandlers } = await import('../../src/main/ipc/webapp');
+    const { registerWebAppHandlers } = await import('@/main/ipc/webapp');
     const handlers: Record<string, Handler> = {};
 
     registerWebAppHandlers(

@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
-import type { TrackingSnapshot } from '../../contracts/tracking';
-import type { ScreenshotWarning } from '../../contracts/screenshots';
+import type { TrackingSnapshot } from '@/contracts/tracking';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
 import { send } from './send';
 
 type TrackingStateListener = (snapshot: TrackingSnapshot | null) => void;

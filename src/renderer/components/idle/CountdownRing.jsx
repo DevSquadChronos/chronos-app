@@ -1,4 +1,4 @@
-import { formatCountdown } from '@/lib/utils';
+import { formatCountdown } from '@/renderer/lib/utils';
 
 const RING_SIZE = 176;
 const RING_STROKE = 5;

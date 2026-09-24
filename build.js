@@ -1,5 +1,6 @@
 import { buildSync } from 'esbuild';
 import { copyFileSync, mkdirSync, readdirSync } from 'fs';
+import { resolve } from 'path';
 
 const dev = process.argv[2] === '--dev';
 
@@ -18,6 +19,9 @@ const options = {
     bundle: true,
     target: 'node24',
     external: ['electron'],
+    alias: {
+        '@': resolve(import.meta.dirname, 'src')
+    },
     define: {
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,

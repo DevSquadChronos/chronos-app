@@ -22,7 +22,7 @@ vi.mock('electron', () => ({
 describe('preload', () => {
     it('exposes window.api.getAppInfo wired to the app:info IPC channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const api = exposed.api as { getAppInfo: () => Promise<unknown> };
         const info = await api.getAppInfo();
@@ -37,7 +37,7 @@ describe('preload', () => {
 
     it('exposes window.api.organizations.list wired to the organizations:list channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const api = exposed.api as { organizations: { list: () => Promise<unknown> } };
         await api.organizations.list();
@@ -47,7 +47,7 @@ describe('preload', () => {
 
     it('exposes window.api.tasks.list wired to the tasks:list channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const api = exposed.api as { tasks: { list: (slug: string) => Promise<unknown> } };
         await api.tasks.list('atlas-labs');
@@ -59,7 +59,7 @@ describe('preload', () => {
 
     it('exposes window.api.timeSummary.get wired to the time-summary:get channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const api = exposed.api as { timeSummary: { get: (slug: string) => Promise<unknown> } };
         await api.timeSummary.get('atlas-labs');
@@ -70,7 +70,7 @@ describe('preload', () => {
     });
 
     it('exposes the time summary read as a named method only', async () => {
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const timeSummary = (exposed.api as { timeSummary: Record<string, unknown> }).timeSummary;
 
@@ -78,7 +78,7 @@ describe('preload', () => {
     });
 
     it('never exposes a generic channel passthrough', async () => {
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const api = exposed.api as Record<string, unknown>;
 
@@ -89,7 +89,7 @@ describe('preload', () => {
     });
 
     it('exposes the tracking commands as named methods only', async () => {
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const tracking = (exposed.api as { tracking: Record<string, unknown> }).tracking;
 
@@ -112,7 +112,7 @@ describe('preload', () => {
         ['resume', 'tracking:resume']
     ])('wires tracking.%s to the %s channel', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const tracking = (exposed.api as { tracking: Record<string, () => Promise<unknown>> })
             .tracking;
@@ -123,7 +123,7 @@ describe('preload', () => {
 
     it('forwards the switch payload to the tracking:switch channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const input = {
             organizationSlug: 'atlas-labs',
@@ -142,7 +142,7 @@ describe('preload', () => {
 
     it('forwards the start payload to the tracking:start channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const input = {
             organizationSlug: 'atlas-labs',
@@ -161,7 +161,7 @@ describe('preload', () => {
 
     it('strips the IPC event from pushed snapshots and unsubscribes cleanly', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const received: unknown[] = [];
         const tracking = (
@@ -193,7 +193,7 @@ describe('preload', () => {
 
     it('strips the IPC event from pushed capture warnings and unsubscribes cleanly', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const received: unknown[] = [];
         const screenshot = (
@@ -223,7 +223,7 @@ describe('preload', () => {
         );
     });
     it('exposes the idle answers as named methods only', async () => {
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
 
@@ -240,7 +240,7 @@ describe('preload', () => {
 
     it('wires idle.getPrompt to the idle:get-prompt channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const idle = (exposed.api as { idle: { getPrompt: () => Promise<unknown> } }).idle;
         await idle.getPrompt();
@@ -253,7 +253,7 @@ describe('preload', () => {
         ['notWorking', 'idle:not-working']
     ])('sends the episode id with idle.%s', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const idle = (exposed.api as { idle: Record<string, (id: string) => Promise<unknown>> })
             .idle;
@@ -266,7 +266,7 @@ describe('preload', () => {
 
     it('strips the IPC event from pushed idle prompts and unsubscribes cleanly', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const received: unknown[] = [];
         const idle = (
@@ -294,7 +294,7 @@ describe('preload', () => {
     });
 
     it('exposes the sync answers as named methods only (DTT-103)', async () => {
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const sync = (exposed.api as { sync: Record<string, unknown> }).sync;
 
@@ -306,7 +306,7 @@ describe('preload', () => {
 
     it('wires sync.getStatus to the sync:get-status channel', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const sync = (exposed.api as { sync: { getStatus: () => Promise<unknown> } }).sync;
         await sync.getStatus();
@@ -316,7 +316,7 @@ describe('preload', () => {
 
     it('strips the IPC event from pushed sync status and unsubscribes cleanly', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('../../src/preload/preload.ts');
+        await import('@/preload/preload.ts');
 
         const received: unknown[] = [];
         const sync = (

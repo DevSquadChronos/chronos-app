@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '../../contracts/tracking';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '@/contracts/tracking';
 
 function elapsedFrom(snapshot) {
     if (!snapshot) return 0;

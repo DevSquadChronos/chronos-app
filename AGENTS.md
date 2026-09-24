@@ -71,8 +71,9 @@ reformatted) and `pnpm-lock.yaml`.
   time — `.env` edits need a rebuild
 - Dev loads `http://localhost:${DEV_SERVER_PORT}`; prod loads `dist/app/index.html`
   relative to `__dirname`
-- Alias `@` → `src/renderer` must stay synced in `vite.config.js`, `tsconfig.json`,
-  and `components.json`
+- Alias `@` → `src/` (project-wide) must stay synced in `vite.config.js`,
+  `tsconfig.json`, `vitest.config.ts` (both projects), `build.js` (esbuild `alias`
+  option), and `components.json` (`aliases.*` point at `@/renderer/...`)
 
 `src/main/` is organized by responsibility — never cram a feature into one file:
 
@@ -85,8 +86,10 @@ reformatted) and `pnpm-lock.yaml`.
 - `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
   `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
   cross to preload/renderer
-- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
   never add a type there that nothing outside `main/` consumes
+- `helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
+  importable from both `main/` and `renderer/`
 
 ## Electron security & IPC (NON-NEGOTIABLE)
 

@@ -4,14 +4,14 @@ const getSyncStatus = vi.fn();
 
 vi.mock('electron', () => ({}));
 
-vi.mock('../../src/main/services/sync/status', () => ({
+vi.mock('@/main/services/sync/status', () => ({
     getSyncStatus: (...args: unknown[]) => getSyncStatus(...args)
 }));
 
 type Handler = () => Promise<unknown>;
 
 async function register() {
-    const { registerSyncHandlers } = await import('../../src/main/ipc/sync');
+    const { registerSyncHandlers } = await import('@/main/ipc/sync');
     const handlers: Record<string, Handler> = {};
 
     registerSyncHandlers({

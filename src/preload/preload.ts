@@ -1,19 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
-import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
-import type { ListTimeEntriesResult } from '../contracts/time-entries';
-import type { GetTimeSummaryResult } from '../contracts/time-summary';
-import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
-import type { ScreenshotWarning } from '../contracts/screenshots';
-import type { ScreenRecordingStatus } from '../contracts/permissions';
-import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
-import type { SyncStatus } from '../contracts/sync';
+import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
+import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
+import type { ScreenRecordingStatus } from '@/contracts/permissions';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
+import type { SyncStatus } from '@/contracts/sync';
 import type {
     WebAppOpenResult,
     WebAppOpenTaskCreateInput,
     WebAppOpenTimeEditInput
-} from '../contracts/webapp';
+} from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);

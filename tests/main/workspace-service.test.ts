@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listOrganizationTasks, listOrganizations } from '../../src/main/services/workspace';
+import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
 
 const fetchMock = vi.fn();
 

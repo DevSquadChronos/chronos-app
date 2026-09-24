@@ -1,5 +1,9 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger
+} from '@/renderer/components/ui/collapsible';
 import TaskNode from './TaskNode';
 
 export default function ProjectNode({

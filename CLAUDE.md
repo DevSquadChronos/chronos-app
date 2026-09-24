@@ -78,8 +78,13 @@ reformatted) and `pnpm-lock.yaml`.
 - `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
   `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
   cross to preload/renderer
-- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+
+`src/shared/` holds code used by more than one process:
+
+- `contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
   never add a type there that nothing outside `main/` consumes
+- `helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
+  importable from both `main/` and `renderer/`
 
 ## Electron security & IPC
 
@@ -103,7 +108,9 @@ Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 ## Renderer conventions
 
 - Vite `root` is `src/renderer/` (`base: './'`)
-- Alias `@` → `src/renderer` synced in `vite.config.js`, `tsconfig.json`, `components.json`
+- Alias `@` → `src/` (project-wide, not just renderer) synced in `vite.config.js`,
+  `tsconfig.json`, `vitest.config.ts` (both projects), `build.js` (esbuild `alias` option),
+  and `components.json` (whose `aliases.*` point at `@/renderer/...`)
 - shadcn/ui `new-york`, **JSX not TSX** — `pnpm dlx shadcn@latest add <name>`
 - Tailwind 4 via `@tailwindcss/vite`; theme in `src/renderer/styles/globals.css`
 - `cn()` from `src/renderer/lib/utils.js`

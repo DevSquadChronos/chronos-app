@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import type { Outcome } from '../../types/global';
-import type { TrackingSession } from '../../types/models';
+import type { Outcome } from '@/main/types/global';
+import type { TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     type TrackingError,
     type TrackingErrorCode,
     type TrackingStatus
-} from '../../../contracts/tracking';
-import { SYNC_FAILURE_KIND, type SyncFailureKind } from '../../../contracts/sync';
-import { classifyHttpFailure } from '../../constants/http-status';
-import { api, organizationPath, toOutcome } from '../api';
+} from '@/contracts/tracking';
+import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
+import { classifyHttpFailure } from '@/main/constants/http-status';
+import { api, organizationPath, toOutcome } from '@/main/services/api';
 
 const sessionResponseSchema = z.object({
     session: z.object({

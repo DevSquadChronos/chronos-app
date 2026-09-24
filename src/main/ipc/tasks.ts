@@ -1,13 +1,13 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { listOrganizationTasks } from '../services/workspace';
-import { getLastTrackedAtByTaskId } from '../services/recent-tracked-tasks';
+import { listOrganizationTasks } from '@/main/services/workspace';
+import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
     type WorkspaceTask
-} from '../../contracts/organizations';
+} from '@/contracts/organizations';
 
 function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
     let lastTrackedAtByTaskId: Map<number, string>;

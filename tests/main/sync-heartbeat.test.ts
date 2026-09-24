@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const notifySyncStateChanged = vi.fn();
 const lookup = vi.fn();
 
-vi.mock('../../src/main/services/sync/events', () => ({
+vi.mock('@/main/services/sync/events', () => ({
     notifySyncStateChanged: (...args: unknown[]) => notifySyncStateChanged(...args)
 }));
 
@@ -13,7 +13,7 @@ vi.mock('node:dns/promises', () => ({
 
 async function loadHeartbeat() {
     vi.resetModules();
-    return import('../../src/main/services/sync/heartbeat');
+    return import('@/main/services/sync/heartbeat');
 }
 
 async function tick(ms: number): Promise<void> {

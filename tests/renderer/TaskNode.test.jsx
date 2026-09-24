@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import TaskNode from '@/components/sidebar/TaskNode';
+import TaskNode from '@/renderer/components/sidebar/TaskNode';
 
 const TASK = { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } };
 
@@ -32,7 +32,7 @@ describe('TaskNode', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /Offline sync/ }));
 
-        expect(onSelect).toHaveBeenCalledWith(501);
+        expect(onSelect).toHaveBeenCalledWith(TASK);
     });
 
     it('marks a selected task distinctly from an unselected one', () => {

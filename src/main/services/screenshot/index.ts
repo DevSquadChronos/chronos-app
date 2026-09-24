@@ -6,17 +6,21 @@ import type {
     MonitoringSettings,
     QueuedScreenshot,
     ScreenshotWarning
-} from '../../../contracts/screenshots';
-import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
-import { TRACKING_STATUS } from '../../../contracts/tracking';
-import type { TrackingSession } from '../../types/models';
-import { getTracking } from '../tracking';
-import { readSession } from '../storage';
-import { emitScreenshotCaptureWarning } from '../../ipc/tracking-events';
-import { startActivitySampling, stopActivitySampling, takeIntervalActivity } from '../activity';
-import { setIdleThresholdMinutes } from '../idle';
-import { pauseAllSync } from '../sync/account';
-import { isMediaQueuePaused, setMediaQueuePendingProvider } from '../sync/media-queue';
+} from '@/contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import type { TrackingSession } from '@/main/types/models';
+import { getTracking } from '@/main/services/tracking';
+import { readSession } from '@/main/services/storage';
+import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
+import {
+    startActivitySampling,
+    stopActivitySampling,
+    takeIntervalActivity
+} from '@/main/services/activity';
+import { setIdleThresholdMinutes } from '@/main/services/idle';
+import { pauseAllSync } from '@/main/services/sync/account';
+import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 

@@ -1,9 +1,9 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { openProjectPage, readTimeEntries } from '../services/time-entries';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { withSession } from './with-session';
-import { TASKS_ERROR_CODE } from '../../contracts/organizations';
-import type { ListTimeEntriesResult } from '../../contracts/time-entries';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 
 const organizationSlugSchema = z
     .string()

@@ -1,6 +1,7 @@
 import { app, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { resolve as resolvePath } from 'node:path';
+import { apiBaseUrl } from './api';
 
 const CALLBACK_PROTOCOL = 'dtt-app';
 const CALLBACK_HOST = 'auth';
@@ -89,7 +90,7 @@ export function handleSecondInstanceArgv(argv: string[]): void {
     }
 }
 
-export async function startGoogleSignInFlow(baseUrl: string): Promise<GoogleCallbackResult> {
+export async function startGoogleSignInFlow(): Promise<GoogleCallbackResult> {
     registerGoogleCallbackProtocol();
 
     const state = generateState();
@@ -103,7 +104,7 @@ export async function startGoogleSignInFlow(baseUrl: string): Promise<GoogleCall
         pendingFlows.set(state, { resolve, timeoutHandle });
     });
 
-    const consentUrl = `${baseUrl}/api/auth/google/redirect?state=${encodeURIComponent(state)}`;
+    const consentUrl = `${apiBaseUrl()}/api/auth/google/redirect?state=${encodeURIComponent(state)}`;
     await shell.openExternal(consentUrl);
 
     return resultPromise;

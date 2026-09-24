@@ -4,13 +4,13 @@ const readSession = vi.fn();
 const clearSession = vi.fn();
 const listOrganizations = vi.fn();
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/workspace', () => ({
+vi.mock('@/main/services/workspace', () => ({
     listOrganizations: (...args: unknown[]) => listOrganizations(...args),
     listOrganizationTasks: vi.fn()
 }));
@@ -38,7 +38,7 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow> | null) {
-    const { registerOrganizationHandlers } = await import('../../src/main/ipc/organizations');
+    const { registerOrganizationHandlers } = await import('@/main/ipc/organizations');
     const { handlers, ipc } = createIpc();
 
     registerOrganizationHandlers(ipc as never, () => win as never);

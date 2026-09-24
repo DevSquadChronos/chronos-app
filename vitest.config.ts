@@ -6,6 +6,11 @@ export default defineConfig({
     test: {
         projects: [
             {
+                resolve: {
+                    alias: {
+                        '@': resolve(import.meta.dirname, 'src')
+                    }
+                },
                 test: {
                     name: 'node',
                     environment: 'node',
@@ -16,7 +21,7 @@ export default defineConfig({
                 plugins: [react()],
                 resolve: {
                     alias: {
-                        '@': resolve(import.meta.dirname, 'src/renderer')
+                        '@': resolve(import.meta.dirname, 'src')
                     }
                 },
                 test: {

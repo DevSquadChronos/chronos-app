@@ -1,12 +1,12 @@
-import type { BackendMember, BackendTokenResponse, Session } from '../types/models';
-import type { Outcome } from '../types/global';
+import type { BackendMember, BackendTokenResponse, Session } from '@/main/types/models';
+import type { Outcome } from '@/main/types/global';
 import {
     AUTH_ERROR_CODE,
     type AuthError,
     type SessionSummary,
     type SignInMethod
-} from '../../contracts/auth';
-import { HTTP_STATUS } from '../constants/http-status';
+} from '@/contracts/auth';
+import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api } from './api';
 
 function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): Session {

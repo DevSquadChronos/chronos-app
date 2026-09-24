@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import SidebarInfoHeader from '@/components/sidebar/SidebarInfoHeader';
+import SidebarInfoHeader from '@/renderer/components/sidebar/SidebarInfoHeader';
 
 describe('SidebarInfoHeader', () => {
     afterEach(cleanup);

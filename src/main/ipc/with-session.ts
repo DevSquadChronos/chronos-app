@@ -1,8 +1,8 @@
 import type { BrowserWindow } from 'electron';
-import { clearSession, readSession } from '../services/storage';
+import { clearSession, readSession } from '@/main/services/storage';
 import { emitSessionInvalidated } from './auth-events';
-import { TASKS_ERROR_CODE, type TasksError } from '../../contracts/organizations';
-import type { Outcome } from '../types/global';
+import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
+import type { Outcome } from '@/main/types/global';
 
 export async function withSession<T>(
     getWindow: () => BrowserWindow | null,
