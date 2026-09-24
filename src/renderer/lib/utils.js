@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-export { formatCountdown, formatElapsed } from '../../helpers/duration';
+export { formatCountdown, formatElapsed } from '@/helpers/duration';
 
 export function cn(...inputs) {
     return twMerge(clsx(inputs));
@@ -18,4 +18,25 @@ export function formatDurationShort(ms) {
     if (minutes > 0) return `${minutes}m`;
 
     return `${totalSeconds}s`;
+}
+
+function getInitial(name) {
+    return Array.from(name)[0] ?? '';
+}
+
+export function getInitials(fullName) {
+    const names = fullName.trim().split(/\s+/u).filter(Boolean);
+
+    if (names.length === 0) {
+        return '';
+    }
+
+    if (names.length === 1) {
+        return getInitial(names[0]).toUpperCase();
+    }
+
+    const firstInitial = getInitial(names[0]);
+    const lastInitial = getInitial(names.at(-1) ?? '');
+
+    return `${firstInitial}${lastInitial}`.toUpperCase();
 }
