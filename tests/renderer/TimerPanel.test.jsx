@@ -204,4 +204,62 @@ describe('TimerPanel', () => {
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+
+    const REQUESTER = { id: 9, name: 'Tracy Black', avatar: null };
+
+    function taskWithRequester(overrides = {}) {
+        return {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 7, name: 'Mobile App' },
+            trackedSecondsToday: 0,
+            requestedBy: REQUESTER,
+            ...overrides
+        };
+    }
+
+    it('names the member who requested the tracked task', async () => {
+        await renderPanel({
+            tasks: [taskWithRequester()],
+            tracking: trackingSnapshot()
+        });
+
+        expect(screen.getByText(/requested by/i)).toBeInTheDocument();
+        expect(screen.getByText('Tracy Black')).toBeInTheDocument();
+    });
+
+    it('leaves the requester line off when nobody requested the task', async () => {
+        await renderPanel({
+            tasks: [taskWithRequester({ requestedBy: null })],
+            tracking: trackingSnapshot()
+        });
+
+        expect(screen.queryByText(/requested by/i)).not.toBeInTheDocument();
+    });
+
+    it('names the requester of the tracked task, not another task in the list', async () => {
+        await renderPanel({
+            tasks: [
+                taskWithRequester(),
+                taskWithRequester({
+                    id: 502,
+                    title: 'Retry queue',
+                    requestedBy: { id: 10, name: 'Someone Else', avatar: null }
+                })
+            ],
+            tracking: trackingSnapshot()
+        });
+
+        expect(screen.getByText('Tracy Black')).toBeInTheDocument();
+        expect(screen.queryByText('Someone Else')).not.toBeInTheDocument();
+    });
+
+    it('falls back to initials when the requester has no avatar', async () => {
+        await renderPanel({
+            tasks: [taskWithRequester()],
+            tracking: trackingSnapshot()
+        });
+
+        expect(screen.getByText('TB')).toBeInTheDocument();
+    });
 });

@@ -32,13 +32,24 @@ const workspaceTaskSchema = z
         id: idSchema,
         title: nameSchema,
         project: z.object({ id: idSchema, name: nameSchema }),
-        tracked_seconds_today: z.number().int().min(0).catch(0)
+        tracked_seconds_today: z.number().int().min(0).catch(0),
+        requested_by: z
+            .object({ id: idSchema, name: nameSchema, avatar: z.string().nullable().catch(null) })
+            .nullable()
+            .catch(null)
     })
-    .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
-        ...task,
-        trackedSecondsToday,
-        lastTrackedAt: null
-    }));
+    .transform(
+        ({
+            tracked_seconds_today: trackedSecondsToday,
+            requested_by: requestedBy,
+            ...task
+        }): WorkspaceTask => ({
+            ...task,
+            trackedSecondsToday,
+            lastTrackedAt: null,
+            requestedBy
+        })
+    );
 
 const organizationsEnvelopeSchema = z
     .object({ organizations: z.unknown() })

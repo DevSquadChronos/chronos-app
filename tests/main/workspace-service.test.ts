@@ -177,7 +177,8 @@ describe('workspace service', () => {
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 8_013,
-                        lastTrackedAt: null
+                        lastTrackedAt: null,
+                        requestedBy: null
                     }
                 ]
             });
@@ -229,10 +230,53 @@ describe('workspace service', () => {
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 0,
-                        lastTrackedAt: null
+                        lastTrackedAt: null,
+                        requestedBy: null
                     }
                 ]
             });
+        });
+
+        it('maps the member who requested the task', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Offline sync',
+                            project: { id: 7, name: 'Mobile App' },
+                            requested_by: { id: 9, name: 'Tracy Black', avatar: 'https://a/t.png' }
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value[0].requestedBy).toEqual({
+                id: 9,
+                name: 'Tracy Black',
+                avatar: 'https://a/t.png'
+            });
+        });
+
+        it('keeps the task when the requester is malformed, without one', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Offline sync',
+                            project: { id: 7, name: 'Mobile App' },
+                            requested_by: { id: 'nine', name: '' }
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value[0].requestedBy).toBeNull();
         });
 
         it('drops tasks with a missing or malformed project', async () => {

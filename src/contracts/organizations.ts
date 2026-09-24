@@ -25,12 +25,19 @@ export interface WorkspaceTaskProject {
     name: string;
 }
 
+export interface WorkspaceTaskRequester {
+    id: number;
+    name: string;
+    avatar: string | null;
+}
+
 export interface WorkspaceTask {
     id: number;
     title: string;
     project: WorkspaceTaskProject;
     trackedSecondsToday: number;
     lastTrackedAt: string | null;
+    requestedBy: WorkspaceTaskRequester | null;
 }
 
 export type ListTasksResult =
