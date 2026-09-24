@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '@/contracts/tracking';
 
+const TICK_MS = 1000;
+
 function elapsedFrom(snapshot) {
     if (!snapshot) return 0;
 
@@ -38,12 +40,26 @@ export default function useTracking() {
     }, [apply]);
 
     useEffect(() => {
-        if (tracking?.status !== TRACKING_STATUS.RUNNING) return undefined;
+        if (tracking?.status !== TRACKING_STATUS.RUNNING || tracking.runningSince === null) {
+            return undefined;
+        }
 
-        const id = setInterval(() => setTick((value) => value + 1), 1000);
+        const runningSince = tracking.runningSince;
+        let timer;
 
-        return () => clearInterval(id);
-    }, [tracking]);
+        function schedule() {
+            const delay = TICK_MS - ((Date.now() - runningSince) % TICK_MS);
+
+            timer = setTimeout(() => {
+                setTick((value) => value + 1);
+                schedule();
+            }, delay);
+        }
+
+        schedule();
+
+        return () => clearTimeout(timer);
+    }, [tracking?.status, tracking?.runningSince]);
 
     const run = useCallback(
         async (command) => {
