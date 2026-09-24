@@ -9,6 +9,7 @@ import {
 import type { Outcome } from '../types/global';
 import { HTTP_STATUS } from '../constants/http-status';
 import { api, organizationPath, toOutcome } from './api';
+import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '../../helpers/periods';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -26,28 +27,29 @@ const organizationSummarySchema = z
         isCurrent
     }));
 
-function localDayWindow(): { from: string; to: string } {
-    const from = new Date();
-    from.setHours(0, 0, 0, 0);
-
-    const to = new Date(from);
-    to.setDate(to.getDate() + 1);
-
-    return { from: from.toISOString(), to: to.toISOString() };
-}
-
 const workspaceTaskSchema = z
     .object({
         id: idSchema,
         title: nameSchema,
         project: z.object({ id: idSchema, name: nameSchema }),
-        tracked_seconds_today: z.number().int().min(0).catch(0)
+        tracked_seconds_today: z.number().int().min(0).catch(0),
+        requested_by: z
+            .object({ id: idSchema, name: nameSchema, avatar: z.string().nullable().catch(null) })
+            .nullable()
+            .catch(null)
     })
-    .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
-        ...task,
-        trackedSecondsToday,
-        lastTrackedAt: null
-    }));
+    .transform(
+        ({
+            tracked_seconds_today: trackedSecondsToday,
+            requested_by: requestedBy,
+            ...task
+        }): WorkspaceTask => ({
+            ...task,
+            trackedSecondsToday,
+            lastTrackedAt: null,
+            requestedBy
+        })
+    );
 
 const organizationsEnvelopeSchema = z
     .object({ organizations: z.unknown() })
@@ -68,7 +70,7 @@ function parseValidEntries<Schema extends z.ZodType>(
     }, []);
 }
 
-function httpErrorCode(status: number): TasksErrorCode {
+export function httpErrorCode(status: number): TasksErrorCode {
     if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
     if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
         return TASKS_ERROR_CODE.FORBIDDEN;
@@ -96,7 +98,8 @@ export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const query = new URLSearchParams(localDayWindow());
+    const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+    const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
         { token }
