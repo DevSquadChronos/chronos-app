@@ -3,21 +3,18 @@ import SignInScreen from '@/components/auth/SignInScreen';
 import AppShell from '@/components/layout/AppShell';
 import IconRail from '@/components/layout/IconRail';
 import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
+import useDarkMode from '@/hooks/use-dark-mode';
 import IdlePromptDialog from '@/components/IdlePromptDialog';
 import TimerScreen from '@/screens/TimerScreen';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
 
 export default function App() {
-    const [dark, setDark] = useState(false);
+    const { dark, toggleDark } = useDarkMode();
     const [platform, setPlatform] = useState(null);
     const [authStatus, setAuthStatus] = useState('loading');
     const [session, setSession] = useState(null);
     const [signInNotice, setSignInNotice] = useState(null);
-
-    useEffect(() => {
-        document.documentElement.classList.toggle('dark', dark);
-    }, [dark]);
 
     useEffect(() => {
         window.api?.getAppInfo().then((info) => setPlatform(info?.platform ?? null));
@@ -91,7 +88,7 @@ export default function App() {
                         name={session?.name}
                         avatar={session?.avatar}
                         dark={dark}
-                        onToggleDark={() => setDark((value) => !value)}
+                        onToggleDark={toggleDark}
                         onSignedOut={handleSignedOut}
                     />
                 }

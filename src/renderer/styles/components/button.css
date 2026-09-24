@@ -1,0 +1,132 @@
+@layer components {
+    .btn-primary,
+    .btn-neutral,
+    .btn-danger,
+    .btn-secondary {
+        @apply rounded-sm! [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05)]!;
+    }
+
+    .btn-primary,
+    .btn-neutral,
+    .btn-danger {
+        @apply text-white;
+    }
+
+    .btn-primary {
+        @apply bg-indigo-700;
+    }
+    .btn-primary:hover {
+        @apply bg-indigo-800;
+    }
+    .btn-primary:focus-visible {
+        @apply border-transparent [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05),0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+
+    .btn-neutral {
+        @apply bg-slate-800 dark:bg-white dark:text-slate-900;
+    }
+    .btn-neutral:hover {
+        @apply bg-slate-950 dark:bg-white/90;
+    }
+    .btn-neutral:focus-visible {
+        @apply border-transparent [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05),0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+
+    .btn-danger {
+        @apply bg-danger-400;
+    }
+    .btn-danger:hover {
+        @apply bg-danger-500 dark:bg-danger-300;
+    }
+    .btn-danger:focus-visible {
+        @apply border-transparent [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05),0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_var(--color-danger-300)]!;
+    }
+
+    .btn-secondary {
+        @apply bg-secondary text-secondary-foreground;
+    }
+    .btn-secondary:hover {
+        @apply bg-secondary/80;
+    }
+    .btn-secondary:focus-visible {
+        @apply border-transparent [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05),0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+
+    .btn-primary:disabled,
+    .btn-neutral:disabled,
+    .btn-danger:disabled,
+    .btn-secondary:disabled {
+        @apply border border-slate-300 bg-slate-100 text-slate-300 opacity-80! shadow-none! dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500;
+    }
+
+    .btn-outline {
+        @apply bg-white shadow-none! dark:bg-card;
+    }
+
+    .btn-primary.btn-outline {
+        @apply border border-indigo-400/50 text-indigo-500 dark:text-indigo-400;
+    }
+    .btn-primary.btn-outline:hover {
+        @apply bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300;
+    }
+    .btn-primary.btn-outline:focus-visible {
+        @apply border-transparent [box-shadow:0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+    .btn-primary.btn-outline:disabled {
+        @apply border-slate-300 bg-slate-50 text-slate-300 opacity-80! dark:border-slate-600 dark:bg-slate-800 dark:text-slate-500;
+    }
+
+    .btn-neutral.btn-outline {
+        @apply border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200;
+    }
+    .btn-neutral.btn-outline:hover {
+        @apply border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-white/20;
+    }
+    .btn-neutral.btn-outline:focus-visible {
+        @apply border-transparent [box-shadow:0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+    .btn-neutral.btn-outline:disabled {
+        @apply border-slate-300 bg-transparent text-slate-300 opacity-80! shadow-none! dark:border-slate-600 dark:text-slate-400;
+    }
+
+    .btn-ghost {
+        @apply bg-transparent shadow-none!;
+    }
+
+    .btn-primary.btn-ghost {
+        @apply text-indigo-500 dark:text-indigo-400;
+    }
+    .btn-primary.btn-ghost:hover {
+        @apply bg-indigo-400/15 text-indigo-600 dark:bg-indigo-400/20 dark:text-indigo-300;
+    }
+    .btn-primary.btn-ghost:focus-visible {
+        @apply border-transparent bg-transparent [box-shadow:0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+    .btn-primary.btn-ghost:disabled {
+        @apply border border-slate-300 bg-slate-50 text-slate-300 opacity-80! dark:border-slate-600 dark:bg-slate-800 dark:text-slate-500;
+    }
+
+    .btn-link {
+        @apply bg-transparent shadow-none!;
+    }
+
+    .btn-primary.btn-link {
+        @apply text-indigo-500/85 dark:text-indigo-400/85;
+    }
+    .btn-primary.btn-link:hover {
+        @apply bg-transparent text-indigo-500 underline decoration-indigo-500 underline-offset-4 dark:text-indigo-400 dark:decoration-indigo-400;
+    }
+    .btn-primary.btn-link:focus-visible {
+        @apply border-transparent [box-shadow:0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
+    }
+    .btn-primary.btn-link:disabled {
+        @apply border-0 bg-transparent text-slate-300 opacity-80! dark:text-slate-500;
+    }
+
+    .btn-join-l {
+        @apply rounded-l-none!;
+    }
+    .btn-join-r {
+        @apply rounded-r-none!;
+    }
+}
