@@ -43,6 +43,20 @@ function resumeSyncAfterSignIn(memberId: string, getWindow: () => BrowserWindow 
     syncRestoredTracking(getWindow);
 }
 
+export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
+    const existing = readSession();
+
+    abandonTracking();
+    stopCaptureTimer();
+    stopIdleWatch();
+    clearSession();
+    emitTrackingStateChanged(getWindow(), null);
+
+    if (existing) {
+        void revokeSession(existing.token);
+    }
+}
+
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
         'auth:sign-in-with-password',
@@ -104,17 +118,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const raw = (payload ?? {}) as { force?: unknown };
         void (typeof raw.force === 'boolean' ? raw.force : undefined);
 
-        const existing = readSession();
-
-        abandonTracking();
-        stopCaptureTimer();
-        stopIdleWatch();
-        clearSession();
-        emitTrackingStateChanged(getWindow(), null);
-
-        if (existing) {
-            void revokeSession(existing.token);
-        }
+        signOutCurrentSession(getWindow);
 
         return { ok: true };
     });

@@ -43,6 +43,16 @@ export function useAuthState() {
     }, []);
 
     useEffect(() => {
+        const unsubscribe = window.api?.auth.onSignedOut(() => {
+            setSession(null);
+            setSignInNotice(null);
+            setStatus(AUTH_STATUS.SIGNED_OUT);
+        });
+
+        return () => unsubscribe?.();
+    }, []);
+
+    useEffect(() => {
         const unsubscribe = window.api?.auth.onSessionInvalidated(() => {
             setSession(null);
             setSignInNotice(SESSION_EXPIRED_MESSAGE);

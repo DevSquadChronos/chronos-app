@@ -11,6 +11,7 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         auth: {
             getSession: vi.fn().mockResolvedValue({ signedIn: true, name, email, avatar }),
             onSessionInvalidated: vi.fn(() => () => {}),
+            onSignedOut: vi.fn(() => () => {}),
             signOut: vi.fn().mockResolvedValue({ ok: true })
         },
         tracking: {

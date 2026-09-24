@@ -7,6 +7,8 @@ export interface TrayMenuHandlers {
     onPauseResume: (snapshot: TrackingSnapshot) => void;
     onSwitchTask: SwitchTaskHandler;
     onOpenWindow: () => void;
+    onSignOut: () => void;
+    onQuit: () => void;
 }
 
 export interface ProjectGroup {
