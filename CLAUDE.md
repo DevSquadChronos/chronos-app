@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-Governing principles: `.ds/memory/constitution.md` (v1.3.0).
+Governing principles: `.ds/memory/constitution.md` (v1.4.0).
 Shared agent guide: `AGENTS.md` (keep in sync).
 Path-scoped traps: `.ai/rules/` — read `index.md` before editing matched paths.
 
@@ -40,6 +40,8 @@ Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
 `pnpm test:watch` for local development.
+A test rendering a context provider directly reuses the `WithX` wrapper components in
+`tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 
 ## Git hooks
 
@@ -79,11 +81,12 @@ reformatted) and `pnpm-lock.yaml`.
   `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
   cross to preload/renderer
 
-`src/shared/` holds code used by more than one process:
+Code used by more than one process lives flat under `src/`, not nested under a
+`shared/` folder:
 
-- `contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
   never add a type there that nothing outside `main/` consumes
-- `helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
+- `src/helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
   importable from both `main/` and `renderer/`
 
 ## Electron security & IPC
@@ -116,6 +119,23 @@ Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 - `cn()` from `src/renderer/lib/utils.js`
 - Icons: `lucide-react`. Primitives: `radix-ui`. Variants: `class-variance-authority`
 - No `dangerouslySetInnerHTML` / `innerHTML` with untrusted data
+- Context files (`src/renderer/contexts/`) are shaped as: `useXState()` (plain
+  hook, all internal state/effects), a bare `createContext(null)`,
+  `export const XProvider = XContext.Provider` (an alias, never a wrapping
+  component), and `export const useX = () => useContext(XContext)` (no throw
+  guard). The render site passes `value={useXState()}` explicitly. **Trap**:
+  the component rendering `<XProvider>` cannot itself consume that same
+  context (directly or via a nested state hook) — the Provider isn't mounted
+  yet during its own render. Give each provider a thin wrapper component so
+  consumers run in a descendant
+- Any live running-duration display (timer panel, tray) ticks via a
+  self-rescheduling `setTimeout` phased against `runningSince`
+  (`delay = 1000 - ((Date.now() - runningSince) % 1000)`), never `setInterval`,
+  with tick-effect deps limited to `status`/`runningSince` — not the whole
+  snapshot — so an unrelated state push can't restart the phase
+- A `selected`-driven `.focus()` effect (e.g. task rows) must skip when
+  `document.activeElement` is a live text input — a filtered list can remount an
+  already-selected node and steal focus from what the user is typing
 
 ## Style
 
