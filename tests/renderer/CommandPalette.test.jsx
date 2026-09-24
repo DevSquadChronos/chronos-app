@@ -1,84 +1,115 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import CommandPalette from '@/components/command-palette/CommandPalette';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
+import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
+import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
 
-const ACTIONS = [
-    { id: 'start', label: 'Start selected task', onRun: vi.fn() },
-    { id: 'create', label: 'Create new task', shortcutHint: 'C', onRun: vi.fn() }
-];
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
-function renderPalette(props = {}) {
-    return render(
-        <CommandPalette open={true} onOpenChange={vi.fn()} actions={ACTIONS} {...props} />
+function mockApi() {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            start: vi.fn(),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+async function renderPalette() {
+    const result = render(
+        <ColorSchemeProvider>
+            <TimerWorkspaceProvider>
+                <KeyboardShortcutsProvider>
+                    <CommandPalette />
+                </KeyboardShortcutsProvider>
+            </TimerWorkspaceProvider>
+        </ColorSchemeProvider>
     );
+
+    await act(async () => {});
+    await act(async () => {});
+
+    return result;
+}
+
+function open() {
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
 }
 
 describe('CommandPalette', () => {
-    afterEach(cleanup);
+    beforeEach(() => mockApi());
 
-    it('lists every provided action', () => {
-        renderPalette();
-
-        expect(screen.getByText('Start selected task')).toBeInTheDocument();
-        expect(screen.getByText('Create new task')).toBeInTheDocument();
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.removeItem('chronos-dark-mode');
+        document.documentElement.classList.remove('dark');
     });
 
-    it('runs the action and closes when an item is picked', () => {
-        const onOpenChange = vi.fn();
-        const onRun = vi.fn();
-        renderPalette({
-            actions: [{ id: 'start', label: 'Start selected task', onRun }],
-            onOpenChange
-        });
+    it('does not render anything when closed', async () => {
+        await renderPalette();
 
-        fireEvent.click(screen.getByText('Start selected task'));
-
-        expect(onRun).toHaveBeenCalled();
-        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
     });
 
-    it('does not render anything when closed', () => {
-        renderPalette({ open: false });
+    it('lists the available actions once opened', async () => {
+        await renderPalette();
+        open();
 
-        expect(screen.queryByText('Start selected task')).not.toBeInTheDocument();
+        expect(await screen.findByText('Focus search')).toBeInTheDocument();
+        expect(screen.getByText('Toggle sidebar')).toBeInTheDocument();
+        expect(screen.getByText('Open profile menu')).toBeInTheDocument();
     });
 
-    it('wraps around when navigating past the top or bottom with the arrow keys', () => {
-        renderPalette();
+    it('runs the action and closes when an item is picked', async () => {
+        await renderPalette();
+        open();
 
-        const input = screen.getByPlaceholderText('Search actions...');
+        fireEvent.click(await screen.findByText('Switch to dark mode'));
 
-        expect(screen.getByRole('option', { name: /Start selected task/ })).toHaveAttribute(
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+    });
+
+    it('does not run or close on a disabled action', async () => {
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Start selected task'));
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(screen.getByText('Focus search')).toBeInTheDocument();
+    });
+
+    it('wraps around when navigating past the top or bottom with the arrow keys', async () => {
+        await renderPalette();
+        open();
+
+        const input = await screen.findByPlaceholderText('Search actions...');
+
+        expect(screen.getByRole('option', { name: /Focus search/ })).toHaveAttribute(
             'aria-selected',
             'true'
         );
 
         fireEvent.keyDown(input, { key: 'ArrowUp' });
 
-        expect(screen.getByRole('option', { name: /Create new task/ })).toHaveAttribute(
+        expect(screen.getByRole('option', { name: /Open profile menu/ })).toHaveAttribute(
             'aria-selected',
             'true'
         );
 
         fireEvent.keyDown(input, { key: 'ArrowDown' });
 
-        expect(screen.getByRole('option', { name: /Start selected task/ })).toHaveAttribute(
+        expect(screen.getByRole('option', { name: /Focus search/ })).toHaveAttribute(
             'aria-selected',
             'true'
         );
-    });
-
-    it('does not run or close on a disabled action', () => {
-        const onOpenChange = vi.fn();
-        const onRun = vi.fn();
-        renderPalette({
-            actions: [{ id: 'start', label: 'Start selected task', disabled: true, onRun }],
-            onOpenChange
-        });
-
-        fireEvent.click(screen.getByText('Start selected task'));
-
-        expect(onRun).not.toHaveBeenCalled();
-        expect(onOpenChange).not.toHaveBeenCalled();
     });
 });

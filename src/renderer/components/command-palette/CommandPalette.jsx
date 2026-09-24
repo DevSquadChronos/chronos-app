@@ -6,11 +6,91 @@ import {
     CommandItem,
     CommandList,
     CommandShortcut
-} from '@/components/ui/command';
+} from '@/renderer/components/ui/command';
+import useColorScheme from '@/renderer/hooks/use-color-scheme';
+import useTrackingContext from '@/renderer/hooks/use-tracking-context';
+import useTaskSelection from '@/renderer/hooks/use-task-selection';
+import useKeyboardShortcutsContext from '@/renderer/hooks/use-keyboard-shortcuts-context';
+import { TRACKING_STATUS } from '@/contracts/tracking';
 
-export default function CommandPalette({ open, onOpenChange, actions }) {
+export default function CommandPalette() {
+    const { scheme, toggleScheme } = useColorScheme();
+    const { tracking, pause, resume } = useTrackingContext();
+    const { selectedTask } = useTaskSelection();
+    const {
+        toggleSidebar,
+        openProfileMenu,
+        focusSearch,
+        isCommandPaletteOpen,
+        setIsCommandPaletteOpen,
+        handleStartOrSwitchFocusedTask,
+        handleOpenTimeEdit,
+        handleOpenTaskCreate
+    } = useKeyboardShortcutsContext();
+
+    const actions = [
+        {
+            id: 'focus-search',
+            label: 'Focus search',
+            shortcutHint: '/',
+            onRun: focusSearch
+        },
+        {
+            id: 'start-tracking',
+            label: 'Start selected task',
+            shortcutHint: 'Enter',
+            disabled: !selectedTask || tracking?.task.id === selectedTask?.id,
+            onRun: handleStartOrSwitchFocusedTask
+        },
+        {
+            id: 'pause-tracking',
+            label: 'Pause current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.RUNNING,
+            onRun: pause
+        },
+        {
+            id: 'resume-tracking',
+            label: 'Resume current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.PAUSED,
+            onRun: resume
+        },
+        {
+            id: 'edit-time',
+            label: "Edit selected task's time (web app)",
+            shortcutHint: 'e',
+            disabled: !selectedTask,
+            onRun: handleOpenTimeEdit
+        },
+        {
+            id: 'create-task',
+            label: 'Create new task (web app)',
+            shortcutHint: 'c',
+            disabled: !selectedTask,
+            onRun: handleOpenTaskCreate
+        },
+        {
+            id: 'toggle-theme',
+            label: scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+            onRun: toggleScheme
+        },
+        {
+            id: 'toggle-sidebar',
+            label: 'Toggle sidebar',
+            shortcutHint: '⌘/Ctrl+[',
+            onRun: toggleSidebar
+        },
+        {
+            id: 'open-profile-menu',
+            label: 'Open profile menu',
+            shortcutHint: 'p',
+            onRun: openProfileMenu
+        }
+    ];
+
     return (
-        <CommandDialog open={open} onOpenChange={onOpenChange}>
+        <CommandDialog open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen}>
             <CommandInput placeholder="Search actions..." />
             <CommandList>
                 <CommandEmpty>No matching action.</CommandEmpty>
@@ -23,7 +103,7 @@ export default function CommandPalette({ open, onOpenChange, actions }) {
                             onSelect={() => {
                                 if (action.disabled) return;
 
-                                onOpenChange(false);
+                                setIsCommandPaletteOpen(false);
                                 action.onRun();
                             }}
                         >
