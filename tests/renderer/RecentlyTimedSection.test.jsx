@@ -158,4 +158,42 @@ describe('RecentlyTimedSection', () => {
         expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
     });
+
+    it('follows autoExpandProjectId, like the projects section does', () => {
+        const props = {
+            tasks: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    lastTrackedAt: '2026-09-22T09:00:00.000Z'
+                },
+                {
+                    id: 503,
+                    title: 'Dark mode audit',
+                    project: { id: 9, name: 'Atlas Redesign' },
+                    lastTrackedAt: '2026-09-22T10:00:00.000Z'
+                }
+            ]
+        };
+
+        const { rerender } = renderSection({ ...props, autoExpandProjectId: null });
+
+        // Defaults to its own first group when nothing is selected yet.
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+        rerender(
+            <RecentlyTimedSection
+                selectedTaskId={501}
+                trackedTaskId={null}
+                dailyMs={{}}
+                onSelectTask={() => {}}
+                autoExpandProjectId={7}
+                {...props}
+            />
+        );
+
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+    });
 });

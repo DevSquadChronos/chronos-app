@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LOAD_STATUS } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -28,22 +28,84 @@ export default function Sidebar({
     searchTerm,
     onSearchChange,
     autoExpandProjectId,
-    selectedTaskId,
+    selectedItem,
     trackedTaskId,
     dailyMs,
     onSelectTask,
+    onSelectRecentlyTimedTask,
     onRetry,
     email,
     name,
     avatar,
     dark,
     onToggleDark,
-    onSignedOut
+    onSignedOut,
+    searchInputRef,
+    ref
 }) {
-    const { collapsed, collapse, expand, isNarrowViewport } = useSidebarCollapse();
+    const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
+    const baseFooterTriggerRef = useRef(null);
+    const overlayFooterTriggerRef = useRef(null);
     const suppressPeekUntilRef = useRef(0);
+    const pendingSearchFocusRef = useRef(false);
+
+    function suppressHoverPeek() {
+        setPeeking(false);
+        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+    }
+
+    const handleToggle = useCallback(() => {
+        if (isNarrowViewport) {
+            setPeeking((current) => !current);
+            return;
+        }
+        toggle();
+    }, [isNarrowViewport, toggle]);
+
+    const showOverlay = peeking || (!collapsed && isNarrowViewport);
+
+    const openProfileMenu = useCallback(() => {
+        const trigger = (showOverlay ? overlayFooterTriggerRef : baseFooterTriggerRef).current;
+        trigger?.focus();
+        trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    }, [showOverlay]);
+
+    const isSearchVisible = !collapsed || peeking;
+
+    const focusSearch = useCallback(() => {
+        if (isSearchVisible) {
+            searchInputRef?.current?.focus();
+            return;
+        }
+        pendingSearchFocusRef.current = true;
+        if (isNarrowViewport) {
+            setPeeking(true);
+            return;
+        }
+        suppressHoverPeek();
+        expand();
+    }, [isSearchVisible, isNarrowViewport, expand, searchInputRef]);
+
+    useEffect(() => {
+        if (!pendingSearchFocusRef.current || !isSearchVisible) return;
+        pendingSearchFocusRef.current = false;
+        searchInputRef?.current?.focus();
+    }, [isSearchVisible, searchInputRef]);
+
+    useEffect(() => {
+        setPeeking(false);
+    }, [isNarrowViewport]);
+
+    useImperativeHandle(ref, () => ({ toggle: handleToggle, openProfileMenu, focusSearch }), [
+        handleToggle,
+        openProfileMenu,
+        focusSearch
+    ]);
+
+    const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';
+    const isProjectsSelected = selectedItem?.section === 'projects';
 
     function handleProfileMenuOpenChange(open) {
         setMenuOpen(open);
@@ -51,14 +113,12 @@ export default function Sidebar({
     }
 
     function handleExpand() {
-        setPeeking(false);
-        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        suppressHoverPeek();
         expand();
     }
 
     function handleCollapse() {
-        setPeeking(false);
-        suppressPeekUntilRef.current = Date.now() + HOVER_SUPPRESS_MS;
+        suppressHoverPeek();
         collapse();
     }
 
@@ -68,9 +128,8 @@ export default function Sidebar({
     }
 
     const showRailBase = collapsed || isNarrowViewport;
-    const showOverlay = peeking || (!collapsed && isNarrowViewport);
 
-    function renderExpandedContent() {
+    function renderExpandedContent(triggerRef) {
         return (
             <>
                 <SidebarBrandHeader
@@ -93,6 +152,7 @@ export default function Sidebar({
                 )}
 
                 <SidebarSearch
+                    ref={searchInputRef}
                     value={search}
                     onChange={onSearchChange}
                     hidden={tasksStatus === LOAD_STATUS.EMPTY}
@@ -103,10 +163,15 @@ export default function Sidebar({
                         {!searchTerm && (
                             <RecentlyTimedSection
                                 tasks={tasks}
-                                selectedTaskId={selectedTaskId}
+                                selectedTaskId={
+                                    isRecentlyTimedSelected ? selectedItem.taskId : null
+                                }
                                 trackedTaskId={trackedTaskId}
                                 dailyMs={dailyMs}
-                                onSelectTask={onSelectTask}
+                                onSelectTask={onSelectRecentlyTimedTask}
+                                autoExpandProjectId={
+                                    isRecentlyTimedSelected ? autoExpandProjectId : null
+                                }
                             />
                         )}
 
@@ -115,8 +180,8 @@ export default function Sidebar({
                             errorCode={tasksError}
                             projects={projects}
                             searchTerm={searchTerm}
-                            autoExpandProjectId={autoExpandProjectId}
-                            selectedTaskId={selectedTaskId}
+                            autoExpandProjectId={isProjectsSelected ? autoExpandProjectId : null}
+                            selectedTaskId={isProjectsSelected ? selectedItem.taskId : null}
                             trackedTaskId={trackedTaskId}
                             dailyMs={dailyMs}
                             onSelectTask={onSelectTask}
@@ -133,6 +198,7 @@ export default function Sidebar({
                     onToggleDark={onToggleDark}
                     onSignedOut={onSignedOut}
                     onProfileMenuOpenChange={handleProfileMenuOpenChange}
+                    triggerRef={triggerRef}
                 />
             </>
         );
@@ -164,6 +230,7 @@ export default function Sidebar({
                     onToggleDark={onToggleDark}
                     onSignedOut={onSignedOut}
                     compact
+                    triggerRef={baseFooterTriggerRef}
                 />
             </>
         );
@@ -172,24 +239,36 @@ export default function Sidebar({
     return (
         <div className="relative flex h-full shrink-0">
             <aside
+                role="navigation"
+                aria-label="Tasks"
                 className={cn(
                     'flex h-full flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200 ease-in-out',
                     showRailBase ? RAIL_WIDTH_CLASS : EXPANDED_WIDTH_CLASS
                 )}
             >
-                {showRailBase ? renderRailContent() : renderExpandedContent()}
+                {showRailBase ? renderRailContent() : renderExpandedContent(baseFooterTriggerRef)}
             </aside>
 
             {showOverlay && (
-                <aside
-                    onMouseLeave={() => !menuOpen && setPeeking(false)}
-                    className={cn(
-                        'animate-in fade-in-0 slide-in-from-left-2 absolute top-0 left-0 z-20 flex h-full flex-col overflow-hidden border-r border-border bg-card shadow-xl duration-150 ease-out',
-                        EXPANDED_WIDTH_CLASS
-                    )}
-                >
-                    {renderExpandedContent()}
-                </aside>
+                <>
+                    <div
+                        aria-hidden="true"
+                        onClick={() => !menuOpen && setPeeking(false)}
+                        className="animate-in fade-in-0 fixed inset-0 z-10 bg-black/20 duration-150 ease-out"
+                    />
+
+                    <aside
+                        role="navigation"
+                        aria-label="Tasks"
+                        onMouseLeave={() => !menuOpen && setPeeking(false)}
+                        className={cn(
+                            'animate-in fade-in-0 slide-in-from-left-2 absolute top-0 left-0 z-20 flex h-full flex-col overflow-hidden border-r border-border bg-card shadow-xl duration-150 ease-out',
+                            EXPANDED_WIDTH_CLASS
+                        )}
+                    >
+                        {renderExpandedContent(overlayFooterTriggerRef)}
+                    </aside>
+                </>
             )}
         </div>
     );

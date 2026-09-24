@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TimerPanel from '@/components/timer/TimerPanel';
 import StatCards from '@/components/timer/StatCards';
 import TimelineTable from '@/components/timer/TimelineTable';
 import Sidebar from '@/components/sidebar/Sidebar';
+import CommandPalette from '@/components/command-palette/CommandPalette';
+import ShortcutsOverlay from '@/components/shortcuts/ShortcutsOverlay';
 import useTracking from '@/hooks/use-tracking';
 import useScreenshotWarning from '@/hooks/use-screenshot-warning';
 import useSyncStatus from '@/hooks/use-sync-status';
+import useKeyboardShortcuts from '@/hooks/use-keyboard-shortcuts';
 import useTimeSummary from '@/hooks/use-time-summary';
 import useTimeEntries from '@/hooks/use-time-entries';
-import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
+import {
+    filterTasksForTree,
+    getRecentlyTimedTasks,
+    groupTasksByProject
+} from '@/screens/task-grouping';
 import { buildTimelineRows } from '@/lib/timeline';
 import { startOfDay } from '../../helpers/periods';
 import { LOAD_STATUS } from '@/lib/status';
@@ -23,12 +30,15 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const [tasks, setTasks] = useState([]);
     const [tasksStatus, setTasksStatus] = useState(LOAD_STATUS.LOADING);
     const [tasksError, setTasksError] = useState(null);
-    const [selectedTaskId, setSelectedTaskId] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
     const [search, setSearch] = useState('');
     const [reloadToken, setReloadToken] = useState(0);
     const [summaryToken, setSummaryToken] = useState(0);
     const [dailyMs, setDailyMs] = useState({});
+    const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+    const [isShortcutsOverlayOpen, setIsShortcutsOverlayOpen] = useState(false);
 
+    const searchInputRef = useRef(null);
     const trackedTaskIdRef = useRef(null);
     const syncedSessionMsRef = useRef(0);
     const readSessionRef = useRef(null);
@@ -47,6 +57,10 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     } = useTracking();
     const screenshotWarning = useScreenshotWarning();
     const syncStatus = useSyncStatus();
+    const sidebarRef = useRef(null);
+    const toggleSidebar = () => sidebarRef.current?.toggle();
+    const openProfileMenu = () => sidebarRef.current?.openProfileMenu();
+    const focusSearch = () => sidebarRef.current?.focusSearch();
 
     useEffect(() => {
         let cancelled = false;
@@ -92,7 +106,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     } = useTimeEntries(activeOrganizationSlug, summaryToken);
 
     useEffect(() => {
-        setSelectedTaskId(null);
+        setSelectedItem(null);
         setSearch('');
     }, [activeOrganizationSlug]);
 
@@ -192,6 +206,7 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     const searchTerm = search.trim();
     const visibleTasks = searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks;
     const projects = groupTasksByProject(visibleTasks);
+    const selectedTaskId = selectedItem?.taskId ?? null;
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
     const trackedTaskId = tracking?.task.id ?? null;
     const panelTaskId = trackedTaskId ?? selectedTaskId;
@@ -227,10 +242,10 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
     );
 
     const selectTask = useCallback(
-        (taskId) => {
+        (section, taskId) => {
             const picked = tasks.find((task) => task.id === taskId);
 
-            setSelectedTaskId(taskId);
+            setSelectedItem({ section, taskId });
 
             if (!picked) return;
 
@@ -246,6 +261,16 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         [tasks, tracking, activeOrganizationSlug, switchTask]
     );
 
+    const selectTaskFromProjects = useCallback(
+        (taskId) => selectTask('projects', taskId),
+        [selectTask]
+    );
+
+    const selectTaskFromRecentlyTimed = useCallback(
+        (taskId) => selectTask('recently-timed', taskId),
+        [selectTask]
+    );
+
     async function handleStart() {
         if (!selectedTask || !activeOrganizationSlug) return;
 
@@ -257,9 +282,151 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
         });
     }
 
+    async function handleStartOrSwitchFocusedTask() {
+        if (!selectedTask || !activeOrganizationSlug) return;
+        if (tracking?.task.id === selectedTask.id) return;
+
+        const input = {
+            organizationSlug: activeOrganizationSlug,
+            taskId: selectedTask.id,
+            taskTitle: selectedTask.title,
+            projectName: selectedTask.project.name
+        };
+
+        await (tracking ? switchTask(input) : start(input));
+    }
+
+    const recentlyTimedIds = useMemo(
+        () =>
+            searchTerm
+                ? []
+                : groupTasksByProject(getRecentlyTimedTasks(tasks)).flatMap((project) =>
+                      project.tasks.map((task) => task.id)
+                  ),
+        [searchTerm, tasks]
+    );
+    const visibleTaskIds = useMemo(() => {
+        const projectIds = projects.flatMap((project) => project.tasks.map((task) => task.id));
+
+        return [...recentlyTimedIds, ...projectIds];
+    }, [recentlyTimedIds, projects]);
+
+    const selectTaskFromKeyboard = useCallback(
+        (taskId, index) => {
+            setSelectedItem({
+                section: index < recentlyTimedIds.length ? 'recently-timed' : 'projects',
+                taskId
+            });
+        },
+        [recentlyTimedIds]
+    );
+
+    const activeTaskForWebApp =
+        selectedTask ?? tasks.find((task) => task.id === trackedTaskId) ?? null;
+
+    function handleOpenTimeEdit() {
+        if (!activeTaskForWebApp || !activeOrganizationSlug) return;
+
+        void window.api?.timeEntries?.openProject(
+            activeOrganizationSlug,
+            activeTaskForWebApp.project.id
+        );
+    }
+
+    function handleOpenTaskCreate() {
+        if (!activeTaskForWebApp || !activeOrganizationSlug) return;
+
+        void window.api?.timeEntries?.openProject(
+            activeOrganizationSlug,
+            activeTaskForWebApp.project.id
+        );
+    }
+
+    const commandActions = [
+        {
+            id: 'focus-search',
+            label: 'Focus search',
+            shortcutHint: '/',
+            onRun: focusSearch
+        },
+        {
+            id: 'start-tracking',
+            label: 'Start selected task',
+            shortcutHint: 'Enter',
+            disabled: !selectedTask || tracking?.task.id === selectedTask?.id,
+            onRun: handleStartOrSwitchFocusedTask
+        },
+        {
+            id: 'pause-tracking',
+            label: 'Pause current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.RUNNING,
+            onRun: pause
+        },
+        {
+            id: 'resume-tracking',
+            label: 'Resume current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.PAUSED,
+            onRun: resume
+        },
+        {
+            id: 'edit-time',
+            label: "Edit selected task's time (web app)",
+            shortcutHint: 'e',
+            disabled: !activeTaskForWebApp,
+            onRun: handleOpenTimeEdit
+        },
+        {
+            id: 'create-task',
+            label: 'Create new task (web app)',
+            shortcutHint: 'c',
+            disabled: !activeTaskForWebApp,
+            onRun: handleOpenTaskCreate
+        },
+        {
+            id: 'toggle-theme',
+            label: dark ? 'Switch to light mode' : 'Switch to dark mode',
+            onRun: onToggleDark
+        },
+        {
+            id: 'toggle-sidebar',
+            label: 'Toggle sidebar',
+            shortcutHint: '⌘/Ctrl+[',
+            onRun: toggleSidebar
+        },
+        {
+            id: 'open-profile-menu',
+            label: 'Open profile menu',
+            shortcutHint: 'p',
+            onRun: openProfileMenu
+        }
+    ];
+
+    useKeyboardShortcuts({
+        visibleTaskIds,
+        selectedTaskId,
+        onSelectTask: selectTaskFromKeyboard,
+        onFocusSearch: focusSearch,
+        tracking,
+        onStart: handleStartOrSwitchFocusedTask,
+        onPause: pause,
+        onResume: resume,
+        onOpenTimeEdit: handleOpenTimeEdit,
+        onOpenTaskCreate: handleOpenTaskCreate,
+        onToggleSidebar: toggleSidebar,
+        onOpenProfileMenu: openProfileMenu,
+        isCommandPaletteOpen,
+        onCommandPaletteOpenChange: setIsCommandPaletteOpen,
+        isShortcutsOverlayOpen,
+        onShortcutsOverlayOpenChange: setIsShortcutsOverlayOpen
+    });
+
     return (
         <div className="flex h-full min-h-0 w-full">
             <Sidebar
+                ref={sidebarRef}
+                searchInputRef={searchInputRef}
                 organizations={organizations}
                 activeOrganizationId={activeOrganizationId}
                 onSelectOrganization={setActiveOrganizationId}
@@ -271,10 +438,11 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                 searchTerm={searchTerm}
                 onSearchChange={setSearch}
                 autoExpandProjectId={autoExpandProjectId}
-                selectedTaskId={selectedTaskId}
+                selectedItem={selectedItem}
                 trackedTaskId={trackedTaskId}
                 dailyMs={displayDailyMs}
-                onSelectTask={selectTask}
+                onSelectTask={selectTaskFromProjects}
+                onSelectRecentlyTimedTask={selectTaskFromRecentlyTimed}
                 onRetry={() => setReloadToken((token) => token + 1)}
                 email={email}
                 name={name}
@@ -316,6 +484,16 @@ export default function TimerScreen({ email, name, avatar, dark, onToggleDark, o
                     />
                 </div>
             </div>
+
+            <CommandPalette
+                open={isCommandPaletteOpen}
+                onOpenChange={setIsCommandPaletteOpen}
+                actions={commandActions}
+            />
+            <ShortcutsOverlay
+                open={isShortcutsOverlayOpen}
+                onOpenChange={setIsShortcutsOverlayOpen}
+            />
         </div>
     );
 }

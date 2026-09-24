@@ -24,15 +24,21 @@ export default function useSidebarCollapse() {
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    const collapse = useCallback(() => {
-        manuallyCollapsedRef.current = true;
-        setCollapsed(true);
+    function setManualCollapsed(next) {
+        manuallyCollapsedRef.current = next;
+        setCollapsed(next);
+    }
+
+    const collapse = useCallback(() => setManualCollapsed(true), []);
+    const expand = useCallback(() => setManualCollapsed(false), []);
+
+    const toggle = useCallback(() => {
+        setCollapsed((current) => {
+            const next = !current;
+            manuallyCollapsedRef.current = next;
+            return next;
+        });
     }, []);
 
-    const expand = useCallback(() => {
-        manuallyCollapsedRef.current = false;
-        setCollapsed(false);
-    }, []);
-
-    return { collapsed, collapse, expand, isNarrowViewport };
+    return { collapsed, collapse, expand, toggle, isNarrowViewport };
 }

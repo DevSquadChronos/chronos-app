@@ -8,6 +8,7 @@ import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
+import { registerWebAppHandlers } from './ipc/webapp';
 import { emitSyncStatusChanged } from './ipc/sync-events';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
@@ -123,6 +124,7 @@ app.whenReady().then(() => {
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
+    registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);

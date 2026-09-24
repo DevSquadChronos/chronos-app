@@ -19,7 +19,8 @@ export default function ProfileDropdown({
     onToggleDark,
     onSignedOut,
     compact = false,
-    onOpenChange
+    onOpenChange,
+    ref
 }) {
     const ThemeIcon = dark ? Sun : Moon;
 
@@ -27,10 +28,11 @@ export default function ProfileDropdown({
         <DropdownMenu onOpenChange={onOpenChange}>
             <DropdownMenuTrigger asChild>
                 <button
+                    ref={ref}
                     type="button"
                     aria-label={compact ? `${name} account menu` : undefined}
                     className={cn(
-                        'flex h-auto min-h-12 items-start gap-2 rounded-md py-2 text-left transition-colors outline-none hover:border-transparent hover:bg-indigo-50 dark:hover:bg-indigo-400/20',
+                        'flex h-auto min-h-12 items-start gap-2 rounded-md py-2 text-left outline-hidden transition-colors hover:border-transparent hover:bg-indigo-50 dark:hover:bg-indigo-400/20',
                         compact
                             ? 'w-fit justify-center px-2'
                             : 'w-full border border-slate-200 pr-2 pl-2 dark:border-slate-700'
