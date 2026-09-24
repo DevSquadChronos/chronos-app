@@ -52,23 +52,23 @@ vi.mock('electron', () => ({
     }
 }));
 
-vi.mock('../../src/main/services/tracking', () => ({
+vi.mock('@/main/services/tracking', () => ({
     getSnapshot: (...args: unknown[]) => getSnapshot(...args),
     getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
-vi.mock('../../src/main/ipc/tracking', () => ({
+vi.mock('@/main/ipc/tracking', () => ({
     pauseTrackedSession: (...args: unknown[]) => pauseTrackedSession(...args),
     resumeTrackedSession: (...args: unknown[]) => resumeTrackedSession(...args),
     applyTrackingSwitch: (...args: unknown[]) => applyTrackingSwitch(...args)
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/workspace', () => ({
+vi.mock('@/main/services/workspace', () => ({
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
 
@@ -103,7 +103,7 @@ describe('tray display', () => {
     it('shows the idle icon and an empty title when nothing is tracked', async () => {
         getSnapshot.mockReturnValue(null);
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -120,7 +120,7 @@ describe('tray display', () => {
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
         getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -137,12 +137,36 @@ describe('tray display', () => {
         vi.useRealTimers();
     });
 
+    it('ticks aligned to the session start, not a fixed offset from when the tray happened to init', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-04T13:00:00.400Z'));
+        getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() - 400 }));
+
+        const { initTray } = await import('@/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        const tray = FakeTray.instances[0];
+
+        expect(tray.title).toBe('Offline sync · 00:00');
+
+        vi.advanceTimersByTime(600);
+        expect(tray.title).toBe('Offline sync · 00:01');
+
+        vi.advanceTimersByTime(1000);
+        expect(tray.title).toBe('Offline sync · 00:02');
+
+        vi.useRealTimers();
+    });
+
     it('shows a distinct icon and a static title while paused', async () => {
         getSnapshot.mockReturnValue(
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 65_000 })
         );
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -158,7 +182,7 @@ describe('tray display', () => {
         vi.useFakeTimers();
         getSnapshot.mockReturnValue(snapshot({ status: 'running', runningSince: Date.now() }));
 
-        const { initTray, destroyTray } = await import('../../src/main/native/tray');
+        const { initTray, destroyTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -192,7 +216,7 @@ describe('tray display', () => {
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
         );
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -216,7 +240,7 @@ describe('tray display', () => {
 
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -248,8 +272,8 @@ describe('tray display', () => {
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
         );
 
-        const { emitTrackingStateChanged } = await import('../../src/main/ipc/tracking-events');
-        const { initTray } = await import('../../src/main/native/tray');
+        const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -306,7 +330,7 @@ describe('tray display', () => {
             })
         );
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -319,7 +343,7 @@ describe('tray display', () => {
     });
 
     it('continues from where it left off after switching away and back to the same task', async () => {
-        const { emitTrackingStateChanged } = await import('../../src/main/ipc/tracking-events');
+        const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
 
         getSnapshot.mockReturnValue(
             snapshot({
@@ -331,7 +355,7 @@ describe('tray display', () => {
             })
         );
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}
@@ -376,7 +400,7 @@ describe('tray display', () => {
             snapshot({ status: 'paused', runningSince: null, accumulatedMs: 30_000 })
         );
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(
             () => null,
             () => {}

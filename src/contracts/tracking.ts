@@ -25,6 +25,7 @@ export interface TrackingSnapshot {
     accumulatedMs: number;
     runningSince: number | null;
     syncState: TrackingSyncState;
+    dailyBaselineMs: number;
 }
 
 export interface StartTrackingInput {
