@@ -1,4 +1,4 @@
-import logoDark from '@/images/logo-dark.png';
+import AppLogo from '@/components/app-logo';
 
 export default function SignInSidebar() {
     return (
@@ -16,12 +16,7 @@ export default function SignInSidebar() {
                 className="absolute top-[360px] left-[300px] -z-10 size-[120px] rounded-full bg-indigo-500 opacity-25 blur-[20px]"
             />
 
-            <div className="flex items-center gap-3">
-                <div className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-white">
-                    <img src={logoDark} alt="" className="size-[33px]" />
-                </div>
-                <span className="text-xl font-bold text-white">Chronos</span>
-            </div>
+            <AppLogo variant="white" />
 
             <div className="flex flex-col gap-4">
                 <h1 className="text-3xl leading-tight font-semibold tracking-tight">

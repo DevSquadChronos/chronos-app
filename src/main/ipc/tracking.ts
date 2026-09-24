@@ -14,6 +14,7 @@ import {
 } from '../services/tracking';
 import { upsertTrackingSession } from '../services/tracking/api';
 import { clearSession, readSession } from '../services/storage';
+import { recordTaskTracked } from '../services/recent-tracked-tasks';
 import { startCaptureTimer, stopCaptureTimer } from '../services/screenshot';
 import { startIdleWatch, stopIdleWatch } from '../services/idle';
 import { clearPending, markPending } from '../services/sync/control-queue';
@@ -183,6 +184,8 @@ export function applyTrackingSwitch(
     const { closed, opened } = result.value;
     const snapshot = toSnapshot(opened);
 
+    recordTaskTracked(opened.taskId);
+
     if (!wasRunning) startTracked();
 
     if (closed) {
@@ -246,7 +249,10 @@ export function registerTrackingHandlers(
             () => startTracking(parsed.data, stored.memberId),
             getWindow
         );
-        if (result.ok) startTracked();
+        if (result.ok) {
+            startTracked();
+            recordTaskTracked(parsed.data.taskId);
+        }
         return result;
     });
 

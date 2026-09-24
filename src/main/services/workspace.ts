@@ -45,7 +45,8 @@ const workspaceTaskSchema = z
     })
     .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
         ...task,
-        trackedSecondsToday
+        trackedSecondsToday,
+        lastTrackedAt: null
     }));
 
 const organizationsEnvelopeSchema = z

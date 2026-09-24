@@ -21,18 +21,10 @@ export function groupTasksByProject(tasks) {
     return groups;
 }
 
-export function filterProjectsByName(projects, search) {
-    const term = search.trim().toLowerCase();
-
-    if (!term) return projects;
-
-    return projects.filter((project) => contains(project.name, term));
-}
-
-export function filterTasksByTitle(tasks, search) {
+export function filterTasksForTree(tasks, search) {
     const term = search.trim().toLowerCase();
 
     if (!term) return tasks;
 
-    return tasks.filter((task) => contains(task.title, term));
+    return tasks.filter((task) => contains(task.title, term) || contains(task.project.name, term));
 }

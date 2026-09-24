@@ -14,6 +14,7 @@ describe('App', () => {
                 getSession: vi.fn().mockResolvedValue({
                     signedIn: true,
                     email: 'member@example.com',
+                    name: 'Member Example',
                     signInMethod: 'password'
                 }),
                 onSessionInvalidated: vi.fn().mockReturnValue(() => {}),
@@ -55,31 +56,37 @@ describe('App', () => {
     it('shows the signed-in member email once the session resolves', async () => {
         render(<App />);
 
-        expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+        expect((await screen.findAllByText('member@example.com')).length).toBeGreaterThan(0);
     });
 
-    it('toggles dark mode when the button is clicked', async () => {
-        render(<App />);
+    async function openProfileMenu() {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /member@example.com/i }), {
+            key: 'ArrowDown'
+        });
+        return screen.findByRole('menu');
+    }
 
-        const toggle = await screen.findByRole('button', { name: /switch to dark mode/i });
-        fireEvent.click(toggle);
+    it('toggles dark mode from the profile menu', async () => {
+        render(<App />);
+        await openProfileMenu();
+
+        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
     });
 
     it('persists the dark mode choice across remounts', async () => {
         const { unmount } = render(<App />);
+        await openProfileMenu();
 
-        const toggle = await screen.findByRole('button', { name: /switch to dark mode/i });
-        fireEvent.click(toggle);
+        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
         unmount();
 
         render(<App />);
+        await openProfileMenu();
 
-        expect(
-            await screen.findByRole('button', { name: /switch to light mode/i })
-        ).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
         expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
@@ -92,10 +99,9 @@ describe('App', () => {
         vi.stubGlobal('matchMedia', matchMediaMock);
 
         render(<App />);
+        await openProfileMenu();
 
-        expect(
-            await screen.findByRole('button', { name: /switch to light mode/i })
-        ).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
 
         vi.unstubAllGlobals();
     });

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
+const getLastTrackedAtByTaskId = vi.fn();
 
 vi.mock('../../src/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -13,6 +14,10 @@ vi.mock('../../src/main/services/storage', () => ({
 vi.mock('../../src/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
+}));
+
+vi.mock('../../src/main/services/recent-tracked-tasks', () => ({
+    getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -42,7 +47,9 @@ describe('tasks IPC', () => {
         readSession.mockReset();
         clearSession.mockReset();
         listOrganizationTasks.mockReset();
+        getLastTrackedAtByTaskId.mockReset();
         readSession.mockReturnValue({ token: 'token-123' });
+        getLastTrackedAtByTaskId.mockReturnValue(new Map());
     });
 
     it('registers the tasks:list channel', async () => {
@@ -93,7 +100,14 @@ describe('tasks IPC', () => {
         expect(listOrganizationTasks).toHaveBeenCalledWith('token-123', 'atlas-labs');
         expect(result).toEqual({
             ok: true,
-            tasks: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
+            tasks: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    lastTrackedAt: null
+                }
+            ]
         });
     });
 
@@ -104,6 +118,47 @@ describe('tasks IPC', () => {
         const result = await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
 
         expect(result).toEqual({ ok: true, tasks: [] });
+    });
+
+    it('merges the locally recorded last-tracked time into each task', async () => {
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
+                { id: 502, title: 'Retry queue', project: { id: 7, name: 'Mobile App' } }
+            ]
+        });
+        getLastTrackedAtByTaskId.mockReturnValue(new Map([[502, '2026-09-22T10:00:00.000Z']]));
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
+            ok: true;
+            tasks: Array<{ id: number; lastTrackedAt: string | null }>;
+        };
+
+        expect(result.tasks.find((task) => task.id === 501)?.lastTrackedAt).toBeNull();
+        expect(result.tasks.find((task) => task.id === 502)?.lastTrackedAt).toBe(
+            '2026-09-22T10:00:00.000Z'
+        );
+    });
+
+    it('fails soft to a null last-tracked time when the local store errors', async () => {
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
+        });
+        getLastTrackedAtByTaskId.mockImplementation(() => {
+            throw new Error('disk error');
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
+            ok: true;
+            tasks: Array<{ lastTrackedAt: string | null }>;
+        };
+
+        expect(result.ok).toBe(true);
+        expect(result.tasks[0].lastTrackedAt).toBeNull();
     });
 
     it('clears the session and notifies the window when the backend rejects the token', async () => {

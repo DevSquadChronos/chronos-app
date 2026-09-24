@@ -30,6 +30,7 @@ export interface WorkspaceTask {
     title: string;
     project: WorkspaceTaskProject;
     trackedSecondsToday: number;
+    lastTrackedAt: string | null;
 }
 
 export type ListTasksResult =
