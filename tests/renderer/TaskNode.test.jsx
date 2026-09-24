@@ -110,4 +110,16 @@ describe('TaskNode', () => {
         expect(node).toHaveAttribute('tabIndex', '0');
         expect(node).toHaveFocus();
     });
+
+    it('does not steal focus from a text input when it mounts already selected', () => {
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+        input.focus();
+
+        renderNode({ selected: true });
+
+        expect(input).toHaveFocus();
+
+        document.body.removeChild(input);
+    });
 });

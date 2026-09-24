@@ -8,6 +8,14 @@ const TaskNode = memo(function TaskNode({ task, selected, tracked, dailyMs, onSe
     useEffect(() => {
         if (!selected) return;
 
+        const activeElement = document.activeElement;
+        const isTyping =
+            activeElement?.tagName === 'INPUT' ||
+            activeElement?.tagName === 'TEXTAREA' ||
+            activeElement?.isContentEditable;
+
+        if (isTyping) return;
+
         buttonRef.current?.focus();
         buttonRef.current?.scrollIntoView({ block: 'nearest' });
     }, [selected]);

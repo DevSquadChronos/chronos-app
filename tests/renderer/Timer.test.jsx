@@ -489,6 +489,20 @@ describe('Timer project and task panels', () => {
         );
     });
 
+    it('keeps focus in the search input when clearing it reveals a previously selected task', async () => {
+        renderTimer();
+
+        const search = await screen.findByPlaceholderText(/search projects & tasks/i);
+
+        fireEvent.change(search, { target: { value: 'dark mode' } });
+        fireEvent.click(screen.getByRole('button', { name: /Dark mode audit/ }));
+
+        search.focus();
+        fireEvent.change(search, { target: { value: '' } });
+
+        expect(search).toHaveFocus();
+    });
+
     it('restores the full list when the search is cleared', async () => {
         renderTimer();
 
