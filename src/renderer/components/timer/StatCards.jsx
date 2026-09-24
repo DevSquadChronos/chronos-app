@@ -1,9 +1,12 @@
 import { RotateCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import StatCard, { StatCardSkeleton } from '@/components/timer/StatCard';
-import { formatDurationShort } from '@/lib/utils';
-import { LOAD_STATUS } from '@/lib/status';
+import { Button } from '@/renderer/components/ui/button';
+import { Card } from '@/renderer/components/ui/card';
+import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
+import { formatDurationShort } from '@/renderer/lib/utils';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
+import useTrackingContext from '@/renderer/hooks/use-tracking-context';
+import useTimeSummary from '@/renderer/hooks/use-time-summary';
 
 const GRID_CLASSES = 'grid gap-4 md:grid-cols-3';
 
@@ -16,7 +19,25 @@ function comparisonNote(currentSeconds, previousSeconds, periodLabel) {
     return `${sign}${formatDurationShort(Math.abs(differenceMs)) || '0m'} vs. last ${periodLabel}`;
 }
 
-export default function StatCards({ summary, status, stale = false, todayMs = 0, onRetry }) {
+export default function StatCards() {
+    const { activeOrganizationSlug } = useOrganizationsContext();
+    const { tracking, elapsedMs, summaryToken } = useTrackingContext();
+    const {
+        summary,
+        status,
+        stale,
+        retry: onRetry
+    } = useTimeSummary(activeOrganizationSlug, summaryToken);
+
+    const tracksActiveOrganization =
+        tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
+    const todayMs =
+        Math.max(
+            0,
+            (summary?.todaySeconds ?? 0) * 1000 -
+                (tracksActiveOrganization ? tracking.accumulatedMs : 0)
+        ) + (tracksActiveOrganization ? elapsedMs : 0);
+
     if (status === LOAD_STATUS.ERROR || (!summary && status !== LOAD_STATUS.LOADING)) {
         return (
             <Card className="flex flex-col items-center gap-3 px-5 py-6 text-center">

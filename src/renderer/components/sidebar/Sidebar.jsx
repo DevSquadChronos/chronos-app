@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { LOAD_STATUS } from '@/lib/status';
-import { cn } from '@/lib/utils';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import useSidebarCollapse from '@/hooks/use-sidebar-collapse';
+import { cn } from '@/renderer/lib/utils';
+import { ScrollArea } from '@/renderer/components/ui/scroll-area';
+import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
+import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
+import { dispatchMenuOpenKeydown } from '@/renderer/lib/synthetic-menu-open';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
 import OrganizationSwitcher from './OrganizationSwitcher';
@@ -16,33 +17,9 @@ const RAIL_WIDTH_CLASS = 'w-20';
 const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
 const HOVER_SUPPRESS_MS = 400;
 
-export default function Sidebar({
-    organizations,
-    activeOrganizationId,
-    onSelectOrganization,
-    tasks,
-    tasksStatus,
-    tasksError,
-    projects,
-    search,
-    searchTerm,
-    onSearchChange,
-    autoExpandProjectId,
-    selectedItem,
-    trackedTaskId,
-    dailyMs,
-    onSelectTask,
-    onSelectRecentlyTimedTask,
-    onRetry,
-    email,
-    name,
-    avatar,
-    dark,
-    onToggleDark,
-    onSignedOut,
-    searchInputRef,
-    ref
-}) {
+export default function Sidebar({ ref }) {
+    const { organizations, activeOrganizationId, setActiveOrganizationId } =
+        useOrganizationsContext();
     const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -50,6 +27,7 @@ export default function Sidebar({
     const overlayFooterTriggerRef = useRef(null);
     const suppressPeekUntilRef = useRef(0);
     const pendingSearchFocusRef = useRef(false);
+    const searchInputRef = useRef(null);
 
     function suppressHoverPeek() {
         setPeeking(false);
@@ -69,7 +47,7 @@ export default function Sidebar({
     const openProfileMenu = useCallback(() => {
         const trigger = (showOverlay ? overlayFooterTriggerRef : baseFooterTriggerRef).current;
         trigger?.focus();
-        trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        dispatchMenuOpenKeydown(trigger);
     }, [showOverlay]);
 
     const isSearchVisible = !collapsed || peeking;
@@ -103,9 +81,6 @@ export default function Sidebar({
         openProfileMenu,
         focusSearch
     ]);
-
-    const isRecentlyTimedSelected = selectedItem?.section === 'recently-timed';
-    const isProjectsSelected = selectedItem?.section === 'projects';
 
     function handleProfileMenuOpenChange(open) {
         setMenuOpen(open);
@@ -146,57 +121,22 @@ export default function Sidebar({
                         <OrganizationSwitcher
                             organizations={organizations}
                             activeOrganizationId={activeOrganizationId}
-                            onSelect={onSelectOrganization}
+                            onSelect={setActiveOrganizationId}
                         />
                     </div>
                 )}
 
-                <SidebarSearch
-                    ref={searchInputRef}
-                    value={search}
-                    onChange={onSearchChange}
-                    hidden={tasksStatus === LOAD_STATUS.EMPTY}
-                />
+                <SidebarSearch ref={searchInputRef} />
 
                 <ScrollArea className="min-h-0 flex-1">
                     <div className="flex flex-col gap-6">
-                        {!searchTerm && (
-                            <RecentlyTimedSection
-                                tasks={tasks}
-                                selectedTaskId={
-                                    isRecentlyTimedSelected ? selectedItem.taskId : null
-                                }
-                                trackedTaskId={trackedTaskId}
-                                dailyMs={dailyMs}
-                                onSelectTask={onSelectRecentlyTimedTask}
-                                autoExpandProjectId={
-                                    isRecentlyTimedSelected ? autoExpandProjectId : null
-                                }
-                            />
-                        )}
+                        <RecentlyTimedSection />
 
-                        <SidebarTree
-                            status={tasksStatus}
-                            errorCode={tasksError}
-                            projects={projects}
-                            searchTerm={searchTerm}
-                            autoExpandProjectId={isProjectsSelected ? autoExpandProjectId : null}
-                            selectedTaskId={isProjectsSelected ? selectedItem.taskId : null}
-                            trackedTaskId={trackedTaskId}
-                            dailyMs={dailyMs}
-                            onSelectTask={onSelectTask}
-                            onRetry={onRetry}
-                        />
+                        <SidebarTree />
                     </div>
                 </ScrollArea>
 
                 <SidebarFooter
-                    email={email}
-                    name={name}
-                    avatar={avatar}
-                    dark={dark}
-                    onToggleDark={onToggleDark}
-                    onSignedOut={onSignedOut}
                     onProfileMenuOpenChange={handleProfileMenuOpenChange}
                     triggerRef={triggerRef}
                 />
@@ -222,16 +162,7 @@ export default function Sidebar({
                     </div>
                 </div>
 
-                <SidebarFooter
-                    email={email}
-                    name={name}
-                    avatar={avatar}
-                    dark={dark}
-                    onToggleDark={onToggleDark}
-                    onSignedOut={onSignedOut}
-                    compact
-                    triggerRef={baseFooterTriggerRef}
-                />
+                <SidebarFooter compact triggerRef={baseFooterTriggerRef} />
             </>
         );
     }

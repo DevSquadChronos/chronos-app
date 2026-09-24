@@ -1,8 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import Sidebar from '@/components/sidebar/Sidebar';
-import { LOAD_STATUS } from '@/lib/status';
+import Sidebar from '@/renderer/components/sidebar/Sidebar';
+import AuthProvider from '@/renderer/contexts/AuthProvider';
+import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
+import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+const TASKS = [
+    {
+        id: 501,
+        title: 'Offline sync',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0
+    }
+];
 
 function setViewportWidth(width) {
     Object.defineProperty(window, 'innerWidth', {
@@ -12,43 +24,52 @@ function setViewportWidth(width) {
     });
 }
 
-function renderSidebar(props = {}) {
-    return render(
-        <Sidebar
-            organizations={[]}
-            activeOrganizationId={null}
-            onSelectOrganization={() => {}}
-            tasks={[]}
-            tasksStatus={LOAD_STATUS.READY}
-            tasksError={null}
-            projects={[]}
-            search=""
-            searchTerm=""
-            onSearchChange={() => {}}
-            autoExpandProjectId={null}
-            selectedTaskId={null}
-            trackedTaskId={null}
-            dailyMs={{}}
-            onSelectTask={() => {}}
-            onRetry={() => {}}
-            email="jane.doe@example.com"
-            name="Jane Doe"
-            onToggleDark={() => {}}
-            onSignedOut={() => {}}
-            {...props}
-        />
+function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } = {}) {
+    window.api = {
+        auth: {
+            getSession: vi.fn().mockResolvedValue({ signedIn: true, name, email, avatar }),
+            onSessionInvalidated: vi.fn(() => () => {})
+        },
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: TASKS }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+async function renderSidebar({ ref } = {}) {
+    const result = render(
+        <AuthProvider>
+            <ColorSchemeProvider>
+                <TimerWorkspaceProvider>
+                    <Sidebar ref={ref} />
+                </TimerWorkspaceProvider>
+            </ColorSchemeProvider>
+        </AuthProvider>
     );
+
+    await act(async () => {});
+    await act(async () => {});
+
+    return result;
 }
 
 describe('Sidebar', () => {
+    beforeEach(() => mockApi());
+
     afterEach(() => {
         cleanup();
         setViewportWidth(1280);
+        delete window.api;
     });
 
-    it('renders expanded in-flow (not floating) on a wide viewport', () => {
+    it('renders expanded in-flow (not floating) on a wide viewport', async () => {
         setViewportWidth(1280);
-        renderSidebar();
+        await renderSidebar();
 
         const expandedAside = screen
             .getByPlaceholderText('Search projects & tasks')
@@ -58,17 +79,17 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
     });
 
-    it('starts collapsed on a narrow viewport', () => {
+    it('starts collapsed on a narrow viewport', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
     });
 
-    it('peeks the full sidebar on hover while collapsed, then closes on mouse leave', () => {
+    it('peeks the full sidebar on hover while collapsed, then closes on mouse leave', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
@@ -79,9 +100,9 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('closes the peek overlay by clicking the backdrop', () => {
+    it('closes the peek overlay by clicking the backdrop', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
         const overlayAside = screen
@@ -92,9 +113,9 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('hides the header toggle on a narrow viewport, even while peeking', () => {
+    it('hides the header toggle on a narrow viewport, even while peeking', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
         const overlayAside = screen
@@ -106,9 +127,9 @@ describe('Sidebar', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('opens the profile menu from the collapsed rail without the peek overlay stealing the click', () => {
+    it('opens the profile menu from the collapsed rail without the peek overlay stealing the click', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.keyDown(screen.getByRole('button', { name: 'Jane Doe account menu' }), {
             key: 'ArrowDown'
@@ -117,9 +138,9 @@ describe('Sidebar', () => {
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
 
-    it('keeps the peek overlay open while its profile menu is open, closing once the menu closes', () => {
+    it('keeps the peek overlay open while its profile menu is open, closing once the menu closes', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
 
@@ -138,10 +159,10 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('peeks the sidebar via an imperative toggle call on a narrow viewport, toggling back off', () => {
+    it('peeks the sidebar via an imperative toggle call on a narrow viewport, toggling back off', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        renderSidebar({ ref });
+        await renderSidebar({ ref });
 
         act(() => ref.current.toggle());
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
@@ -150,31 +171,30 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('opens the profile menu imperatively on a wide viewport', () => {
+    it('opens the profile menu imperatively on a wide viewport', async () => {
         setViewportWidth(1280);
         const ref = createRef();
-        renderSidebar({ ref });
+        await renderSidebar({ ref });
 
         act(() => ref.current.openProfileMenu());
 
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
 
-    it('opens the profile menu imperatively from the collapsed rail on a narrow viewport', () => {
+    it('opens the profile menu imperatively from the collapsed rail on a narrow viewport', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        renderSidebar({ ref });
+        await renderSidebar({ ref });
 
         act(() => ref.current.openProfileMenu());
 
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
 
-    it('expands the collapsed rail and focuses search via an imperative focusSearch call', () => {
+    it('expands the collapsed rail and focuses search via an imperative focusSearch call', async () => {
         setViewportWidth(1280);
         const ref = createRef();
-        const searchInputRef = createRef();
-        renderSidebar({ ref, searchInputRef });
+        await renderSidebar({ ref });
 
         fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
@@ -184,22 +204,20 @@ describe('Sidebar', () => {
         expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
     });
 
-    it('expands the rail and focuses search via focusSearch on a narrow viewport', () => {
+    it('expands the rail and focuses search via focusSearch on a narrow viewport', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        const searchInputRef = createRef();
-        renderSidebar({ ref, searchInputRef });
+        await renderSidebar({ ref });
 
         act(() => ref.current.focusSearch());
 
         expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
     });
 
-    it('closes the search overlay opened by focusSearch via the backdrop, on a narrow viewport', () => {
+    it('closes the search overlay opened by focusSearch via the backdrop, on a narrow viewport', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        const searchInputRef = createRef();
-        renderSidebar({ ref, searchInputRef });
+        await renderSidebar({ ref });
 
         act(() => ref.current.focusSearch());
         const overlayAside = screen
@@ -211,11 +229,10 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('closes the search overlay opened by focusSearch via the toggle shortcut, on a narrow viewport', () => {
+    it('closes the search overlay opened by focusSearch via the toggle shortcut, on a narrow viewport', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        const searchInputRef = createRef();
-        renderSidebar({ ref, searchInputRef });
+        await renderSidebar({ ref });
 
         act(() => ref.current.focusSearch());
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
@@ -225,20 +242,19 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('focuses search immediately via focusSearch when already expanded', () => {
+    it('focuses search immediately via focusSearch when already expanded', async () => {
         setViewportWidth(1280);
         const ref = createRef();
-        const searchInputRef = createRef();
-        renderSidebar({ ref, searchInputRef });
+        await renderSidebar({ ref });
 
         act(() => ref.current.focusSearch());
 
         expect(screen.getByPlaceholderText('Search projects & tasks')).toHaveFocus();
     });
 
-    it('collapses to a rail when the header toggle is clicked', () => {
+    it('collapses to a rail when the header toggle is clicked', async () => {
         setViewportWidth(1280);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
@@ -246,11 +262,11 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
     });
 
-    it('collapses immediately on a wide viewport, with no stale overlay left over from an earlier peek', () => {
-        vi.useFakeTimers();
+    it('collapses immediately on a wide viewport, with no stale overlay left over from an earlier peek', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         try {
             setViewportWidth(1280);
-            renderSidebar();
+            await renderSidebar();
 
             fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
             vi.advanceTimersByTime(500);
@@ -274,11 +290,11 @@ describe('Sidebar', () => {
         }
     });
 
-    it('ignores a stray hover landing right where the header button used to be, right after collapsing', () => {
-        vi.useFakeTimers();
+    it('ignores a stray hover landing right where the header button used to be, right after collapsing', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         try {
             setViewportWidth(1280);
-            renderSidebar();
+            await renderSidebar();
 
             fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
             fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
@@ -296,9 +312,9 @@ describe('Sidebar', () => {
         }
     });
 
-    it('expands from the rail when the search icon is clicked, floating like the peek overlay', () => {
+    it('expands from the rail when the search icon is clicked, floating like the peek overlay', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.click(screen.getByRole('button', { name: 'Search projects and tasks' }));
 
@@ -309,9 +325,9 @@ describe('Sidebar', () => {
         expect(expandedAside).toHaveClass('absolute');
     });
 
-    it('re-collapses to the rail once the viewport is resized, after a manual expand while narrow', () => {
+    it('re-collapses to the rail once the viewport is resized, after a manual expand while narrow', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.click(screen.getByRole('button', { name: 'Search projects and tasks' }));
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
@@ -325,9 +341,9 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
     });
 
-    it('keeps a manual collapse even after the viewport grows again', () => {
+    it('keeps a manual collapse even after the viewport grows again', async () => {
         setViewportWidth(1280);
-        renderSidebar();
+        await renderSidebar();
 
         fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
@@ -337,9 +353,9 @@ describe('Sidebar', () => {
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
     });
 
-    it('auto-expands again on resize when the member never collapsed it manually', () => {
+    it('auto-expands again on resize when the member never collapsed it manually', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         expect(screen.queryByPlaceholderText('Search projects & tasks')).not.toBeInTheDocument();
 
@@ -349,10 +365,10 @@ describe('Sidebar', () => {
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
     });
 
-    it('auto-collapses on resize after expanding via the toggle shortcut on a wide viewport', () => {
+    it('auto-collapses on resize after expanding via the toggle shortcut on a wide viewport', async () => {
         setViewportWidth(1280);
         const ref = createRef();
-        renderSidebar({ ref });
+        await renderSidebar({ ref });
 
         act(() => ref.current.toggle());
         act(() => ref.current.toggle());
@@ -367,10 +383,10 @@ describe('Sidebar', () => {
         ).toBeInTheDocument();
     });
 
-    it('closes the mobile peek overlay on resize to a wide viewport', () => {
+    it('closes the mobile peek overlay on resize to a wide viewport', async () => {
         setViewportWidth(600);
         const ref = createRef();
-        renderSidebar({ ref });
+        await renderSidebar({ ref });
 
         act(() => ref.current.toggle());
         const overlayAside = screen
@@ -388,9 +404,9 @@ describe('Sidebar', () => {
         expect(screen.queryAllByPlaceholderText('Search projects & tasks')).toHaveLength(1);
     });
 
-    it('shows the profile avatar only, without name or email, while collapsed', () => {
+    it('shows the profile avatar only, without name or email, while collapsed', async () => {
         setViewportWidth(600);
-        renderSidebar();
+        await renderSidebar();
 
         expect(screen.getByRole('button', { name: 'Jane Doe account menu' })).toBeInTheDocument();
         expect(screen.queryByText('jane.doe@example.com')).not.toBeInTheDocument();

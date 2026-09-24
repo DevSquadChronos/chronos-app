@@ -1,8 +1,12 @@
 import { Search, X } from 'lucide-react';
-import { Input } from '@/components/ui/input.jsx';
+import { Input } from '@/renderer/components/ui/input.jsx';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import useTaskList from '@/renderer/hooks/use-task-list';
 
-export default function SidebarSearch({ value, onChange, hidden = false, ref }) {
-    if (hidden) return null;
+export default function SidebarSearch({ ref }) {
+    const { search: value, onSearchChange: onChange, status } = useTaskList();
+
+    if (status === LOAD_STATUS.EMPTY) return null;
 
     return (
         <div className="relative px-3 py-5">

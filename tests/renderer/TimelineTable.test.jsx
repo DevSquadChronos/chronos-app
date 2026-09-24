@@ -1,207 +1,258 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import TimelineTable from '@/components/timer/TimelineTable';
-import { LOAD_STATUS } from '@/lib/status';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import TimelineTable from '@/renderer/components/timer/TimelineTable';
+import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
 
-const ROWS = [
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+
+const ENTRIES = [
     {
-        kind: 'tracked',
         id: 1,
         startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
         endedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
-        durationMs: 240_000,
-        projectId: 12,
-        projectName: 'Claude Design',
-        taskTitle: 'New hours section',
-        running: false
+        trackedSeconds: 240,
+        project: { id: 12, name: 'Claude Design' },
+        task: { title: 'New hours section' }
     },
     {
-        kind: 'tracked',
         id: 2,
         startedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
         endedAt: new Date(2026, 8, 22, 10, 42).toISOString(),
-        durationMs: 3_720_000,
-        projectId: 12,
-        projectName: 'Claude Design',
-        taskTitle: 'UI Audit',
-        running: false
+        trackedSeconds: 3_720,
+        project: { id: 12, name: 'Claude Design' },
+        task: { title: 'UI Audit' }
     }
 ];
 
-const GAP_ROW = {
-    kind: 'gap',
-    id: 'gap:0',
-    startedAt: new Date(2026, 8, 22, 7, 58).toISOString(),
-    endedAt: new Date(2026, 8, 22, 9, 40).toISOString(),
-    durationMs: 6_120_000
-};
+const ADJACENT_ENTRIES = [ENTRIES[0], { ...ENTRIES[1], startedAt: ENTRIES[0].endedAt }];
 
-function renderTable(overrides = {}) {
-    return render(
-        <TimelineTable
-            rows={ROWS}
-            status={LOAD_STATUS.READY}
-            stale={false}
-            onRetry={() => {}}
-            onEdit={() => {}}
-            {...overrides}
-        />
+function trackingSnapshot(overrides = {}) {
+    return {
+        sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'acme',
+        task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+        status: 'running',
+        startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
+        accumulatedMs: 0,
+        runningSince: new Date(2026, 8, 22, 7, 54).getTime(),
+        syncState: 'synced',
+        dailyBaselineMs: 0,
+        ...overrides
+    };
+}
+
+let trackingStateCallback;
+
+async function renderTable({ entries = ENTRIES, tracking = null, listMock } = {}) {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            onStateChanged: vi.fn((callback) => {
+                trackingStateCallback = callback;
+                return () => {};
+            })
+        },
+        timeEntries: {
+            list: listMock ?? vi.fn().mockResolvedValue({ ok: true, entries }),
+            openProject: vi.fn().mockResolvedValue(undefined)
+        }
+    };
+
+    const result = render(
+        <TimerWorkspaceProvider>
+            <TimelineTable />
+        </TimerWorkspaceProvider>
     );
+
+    await act(async () => {});
+
+    return result;
 }
 
 describe('TimelineTable', () => {
-    afterEach(cleanup);
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.setSystemTime(new Date(2026, 8, 22, 12, 0, 0));
+    });
 
-    it('names the section', () => {
-        renderTable();
+    afterEach(() => {
+        vi.useRealTimers();
+        cleanup();
+        delete window.api;
+        trackingStateCallback = undefined;
+    });
+
+    it('names the section', async () => {
+        await renderTable();
 
         expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
     });
 
-    it('renders exactly one project column', () => {
-        renderTable();
+    it('renders exactly one project column', async () => {
+        await renderTable();
 
         expect(screen.getAllByRole('columnheader', { name: /^project$/i })).toHaveLength(1);
     });
 
-    it('does not render the delete or resume actions from the design', () => {
-        renderTable();
+    it('does not render the delete or resume actions from the design', async () => {
+        await renderTable();
 
         expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /resume/i })).not.toBeInTheDocument();
     });
 
-    it('renders one row per entry, in order', () => {
-        renderTable();
+    it('renders one row per entry, in order', async () => {
+        await renderTable({ entries: ADJACENT_ENTRIES });
 
-        const rows = screen.getAllByRole('row').slice(1);
+        const titles = screen
+            .getAllByRole('row')
+            .slice(1)
+            .map((row) => row.textContent);
+        const firstIndex = titles.findIndex((text) => text.includes('New hours section'));
+        const secondIndex = titles.findIndex((text) => text.includes('UI Audit'));
 
-        expect(rows).toHaveLength(2);
-        expect(within(rows[0]).getByText('New hours section')).toBeInTheDocument();
-        expect(within(rows[1]).getByText('UI Audit')).toBeInTheDocument();
+        expect(firstIndex).toBeGreaterThanOrEqual(0);
+        expect(secondIndex).toBeGreaterThan(firstIndex);
     });
 
-    it('shows the start, end and duration of a tracked row', () => {
-        renderTable();
+    it('shows the start, end and duration of a tracked row', async () => {
+        await renderTable();
 
-        const row = screen.getAllByRole('row')[1];
+        const row = screen.getByText('New hours section').closest('tr');
 
         expect(within(row).getByText('7:54')).toBeInTheDocument();
         expect(within(row).getByText('7:58')).toBeInTheDocument();
         expect(within(row).getByText('4m')).toBeInTheDocument();
     });
 
-    it('renders a duration under a minute as 0m rather than blank', () => {
-        renderTable({ rows: [{ ...ROWS[0], durationMs: 400 }] });
+    it('renders a duration under a minute as 0m rather than blank', async () => {
+        await renderTable({ entries: [{ ...ENTRIES[0], trackedSeconds: 0 }] });
 
         expect(screen.getByText('0m')).toBeInTheDocument();
     });
 
-    it('marks a running row as running instead of showing an end time', () => {
-        renderTable({
-            rows: [{ ...ROWS[0], endedAt: null, running: true }]
+    it('marks a running row as running instead of showing an end time', async () => {
+        await renderTable({
+            entries: [{ ...ENTRIES[0], endedAt: null }],
+            tracking: trackingSnapshot()
         });
 
-        const row = screen.getAllByRole('row')[1];
+        const row = screen.getByText(/running/i).closest('tr');
 
         expect(within(row).queryByText('7:58')).not.toBeInTheDocument();
         expect(within(row).getByText(/running/i)).toBeInTheDocument();
     });
 
-    it('renders a dash in the task cell when the entry has no task', () => {
-        renderTable({ rows: [{ ...ROWS[0], taskTitle: null }] });
+    it('renders a dash in the task cell when the entry has no task', async () => {
+        await renderTable({ entries: [{ ...ENTRIES[0], task: null }] });
 
         expect(screen.getByText('—')).toBeInTheDocument();
     });
 
-    it('shows skeletons while loading and no figures', () => {
-        renderTable({ rows: [], status: LOAD_STATUS.LOADING });
+    it('shows skeletons while loading and no figures', async () => {
+        await renderTable({ listMock: vi.fn(() => new Promise(() => {})) });
 
         expect(screen.queryByRole('row')).not.toBeInTheDocument();
         expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
     });
 
-    it('says nothing was tracked when the day is empty', () => {
-        renderTable({ rows: [], status: LOAD_STATUS.EMPTY });
+    it('says nothing was tracked when the day is empty', async () => {
+        await renderTable({ entries: [] });
 
         expect(screen.getByText(/no time tracked today/i)).toBeInTheDocument();
         expect(screen.queryByRole('row')).not.toBeInTheDocument();
     });
 
-    it('offers a retry when the timeline is unavailable', () => {
-        const onRetry = vi.fn();
-
-        renderTable({ rows: [], status: LOAD_STATUS.ERROR, onRetry });
+    it('offers a retry when the timeline is unavailable', async () => {
+        const list = vi.fn().mockResolvedValue({ ok: false, error: {} });
+        await renderTable({ listMock: list });
 
         fireEvent.click(screen.getByRole('button', { name: /try again/i }));
-        expect(onRetry).toHaveBeenCalledTimes(1);
+
+        await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
     });
 
-    it('keeps the rows and marks them out of date after a failed refresh', () => {
-        renderTable({ stale: true });
+    it('keeps the rows and marks them out of date after a failed refresh', async () => {
+        const list = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, entries: ENTRIES })
+            .mockResolvedValueOnce({ ok: false, error: {} });
+        await renderTable({ listMock: list });
 
         expect(screen.getByText('New hours section')).toBeInTheDocument();
-        expect(screen.getByText(/not up to date/i)).toBeInTheDocument();
+
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot());
+        });
+
+        expect(await screen.findByText(/not up to date/i)).toBeInTheDocument();
+        expect(screen.getByText('New hours section')).toBeInTheDocument();
     });
 
-    it('reads Not Working in place of a project and task on a gap row', () => {
-        renderTable({ rows: [GAP_ROW] });
+    function middleGapRow() {
+        return screen
+            .getAllByText(/not working/i)
+            .map((element) => element.closest('tr'))
+            .find((row) => within(row).queryByText('7:58'));
+    }
 
-        const row = screen.getAllByRole('row')[1];
+    it('reads Not Working in place of a project and task on a gap row', async () => {
+        await renderTable();
 
-        expect(within(row).getAllByText(/not working/i)).toHaveLength(2);
+        expect(within(middleGapRow()).getAllByText(/not working/i)).toHaveLength(2);
     });
 
-    it('shows the span and duration of a gap row', () => {
-        renderTable({ rows: [GAP_ROW] });
+    it('shows the span and duration of a gap row', async () => {
+        await renderTable();
 
-        const row = screen.getAllByRole('row')[1];
+        const row = middleGapRow();
 
         expect(within(row).getByText('7:58')).toBeInTheDocument();
         expect(within(row).getByText('9:40')).toBeInTheDocument();
         expect(within(row).getByText('1h 42m')).toBeInTheDocument();
     });
 
-    it('offers no control at all on a gap row', () => {
-        renderTable({ rows: [GAP_ROW] });
+    it('offers no control at all on a gap row', async () => {
+        await renderTable();
 
-        const row = screen.getAllByRole('row')[1];
-
-        expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+        expect(within(middleGapRow()).queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('renders gap rows subordinate to tracked rows', () => {
-        renderTable({ rows: [GAP_ROW, ...ROWS] });
+    it('renders gap rows subordinate to tracked rows', async () => {
+        await renderTable();
 
-        const rows = screen.getAllByRole('row');
+        const trackedRow = screen.getByText('New hours section').closest('tr');
+        const gapRow = middleGapRow();
 
-        expect(rows[1].className).toContain('text-muted-foreground');
-        expect(rows[2].className).not.toContain('text-muted-foreground');
+        expect(trackedRow.className).not.toContain('text-muted-foreground');
+        expect(gapRow.className).toContain('text-muted-foreground');
     });
 
-    it('offers an edit control naming the row on a tracked row', () => {
-        renderTable();
+    it('offers an edit control naming the row on a tracked row', async () => {
+        await renderTable();
 
         expect(
             screen.getByRole('button', { name: /edit entry for new hours section/i })
         ).toBeInTheDocument();
     });
 
-    it('names the edit control after the project when the entry has no task', () => {
-        renderTable({ rows: [{ ...ROWS[0], taskTitle: null }] });
+    it('names the edit control after the project when the entry has no task', async () => {
+        await renderTable({ entries: [{ ...ENTRIES[0], task: null }] });
 
         expect(
             screen.getByRole('button', { name: /edit entry for claude design/i })
         ).toBeInTheDocument();
     });
 
-    it('calls onEdit with the row it belongs to', () => {
-        const onEdit = vi.fn();
-
-        renderTable({ onEdit });
+    it('calls the project-edit bridge with the row it belongs to', async () => {
+        await renderTable();
 
         fireEvent.click(screen.getByRole('button', { name: /edit entry for ui audit/i }));
 
-        expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 2, projectId: 12 }));
+        expect(window.api.timeEntries.openProject).toHaveBeenCalledWith('acme', 12);
     });
 });

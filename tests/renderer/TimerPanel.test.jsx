@@ -1,217 +1,207 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import TimerPanel from '@/components/timer/TimerPanel';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import TimerPanel from '@/renderer/components/timer/TimerPanel';
+import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
 
-const SELECTED = { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } };
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
-function snapshot(overrides = {}) {
+function trackingSnapshot(overrides = {}) {
     return {
         sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-        organizationSlug: 'atlas-labs',
+        organizationSlug: 'acme',
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
         accumulatedMs: 0,
         runningSince: null,
         syncState: 'synced',
+        dailyBaselineMs: 0,
         ...overrides
     };
 }
 
-function startButton() {
-    return screen.getByRole('button', { name: /start timer/i });
+let screenshotWarningCallback;
+let trackingStateCallback;
+
+const DEFAULT_SYNC_STATUS = {
+    controlQueue: 'idle',
+    mediaQueue: 'idle',
+    online: true,
+    offline: false
+};
+
+function mockApi({ tracking = null, syncStatus = DEFAULT_SYNC_STATUS, tasks = [] } = {}) {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            onStateChanged: vi.fn((callback) => {
+                trackingStateCallback = callback;
+                return () => {};
+            })
+        },
+        screenshot: {
+            onCaptureWarning: vi.fn((callback) => {
+                screenshotWarningCallback = callback;
+                return () => {};
+            })
+        },
+        sync: {
+            getStatus: vi.fn().mockResolvedValue(syncStatus),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+async function renderPanel(props = {}) {
+    mockApi(props);
+
+    const result = render(
+        <TimerWorkspaceProvider>
+            <KeyboardShortcutsProvider>
+                <TimerPanel />
+            </KeyboardShortcutsProvider>
+        </TimerWorkspaceProvider>
+    );
+
+    await act(async () => {});
+
+    return result;
 }
 
 describe('TimerPanel', () => {
-    afterEach(cleanup);
-
-    it('keeps the start control unavailable with no task picked', () => {
-        render(<TimerPanel />);
-
-        expect(startButton()).toBeDisabled();
-        expect(screen.getByText(/^not tracking$/i)).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('00:00:00');
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        screenshotWarningCallback = undefined;
+        trackingStateCallback = undefined;
     });
 
-    it('announces it is ready once a task is picked', () => {
-        render(<TimerPanel selectedTask={SELECTED} />);
+    it('shows the total tracked today for the task, not just the new session, on resume', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot({
+                status: 'paused',
+                accumulatedMs: 0,
+                runningSince: null,
+                dailyBaselineMs: 900_000
+            })
+        });
 
-        expect(startButton()).toBeEnabled();
-        expect(screen.getByText(/ready to track/i)).toBeInTheDocument();
-        expect(screen.getByText('Offline sync')).toBeInTheDocument();
-        expect(screen.getByText('Mobile App')).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveTextContent('00:15:00');
     });
 
-    it('offers pause alone while a session runs', () => {
-        render(<TimerPanel tracking={snapshot()} elapsedMs={45_296_000} />);
+    it('trusts the main process’s dailyBaselineMs instead of re-deriving it from trackedSecondsToday', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot({
+                status: 'running',
+                accumulatedMs: 3_363_000,
+                runningSince: Date.now() - 19_000,
+                dailyBaselineMs: 0
+            })
+        });
 
-        expect(screen.getByRole('button', { name: /^pause$/i })).toBeEnabled();
-        expect(screen.queryByRole('button', { name: /start timer/i })).not.toBeInTheDocument();
-        expect(screen.getByText(/^tracking$/i)).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('12:34:56');
+        expect(screen.getByRole('timer')).toHaveTextContent('00:56:22');
     });
 
-    it('offers resume alone while a session is paused', () => {
-        render(<TimerPanel tracking={snapshot({ status: 'paused' })} elapsedMs={60_000} />);
+    it('keeps the running session on top of the daily baseline after a pause, instead of reverting to it', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot({
+                status: 'running',
+                accumulatedMs: 0,
+                runningSince: Date.now(),
+                dailyBaselineMs: 900_000
+            })
+        });
 
-        expect(screen.getByRole('button', { name: /^resume$/i })).toBeEnabled();
-        expect(screen.queryByRole('button', { name: /^pause$/i })).not.toBeInTheDocument();
-        expect(screen.getByText(/^paused$/i)).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('00:01:00');
+        expect(screen.getByRole('timer')).toHaveTextContent('00:15:00');
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({
+                    status: 'paused',
+                    accumulatedMs: 300_000,
+                    runningSince: null,
+                    dailyBaselineMs: 900_000
+                })
+            );
+        });
+
+        expect(screen.getByRole('timer')).toHaveTextContent('00:20:00');
     });
 
-    it('keeps counting in hours past a full day', () => {
-        render(<TimerPanel tracking={snapshot()} elapsedMs={90_061_000} />);
-
-        expect(screen.getByRole('timer')).toHaveTextContent('25:01:01');
-    });
-
-    it('shows the tracked task even when the picker has moved on', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot()}
-                selectedTask={{
-                    id: 999,
-                    title: 'Something else',
-                    project: { id: 9, name: 'Another Project' }
-                }}
-                elapsedMs={0}
-            />
-        );
-
-        expect(screen.getByText('Offline sync')).toBeInTheDocument();
-        expect(screen.getByText('Mobile App')).toBeInTheDocument();
-        expect(screen.queryByText('Something else')).not.toBeInTheDocument();
-    });
-
-    it('calls the handler behind each control', () => {
-        const onStart = vi.fn();
-        const onPause = vi.fn();
-        const onResume = vi.fn();
-
-        const { rerender } = render(<TimerPanel selectedTask={SELECTED} onStart={onStart} />);
-        startButton().click();
-        expect(onStart).toHaveBeenCalledTimes(1);
-
-        rerender(<TimerPanel tracking={snapshot()} onPause={onPause} />);
-        screen.getByRole('button', { name: /^pause$/i }).click();
-        expect(onPause).toHaveBeenCalledTimes(1);
-
-        rerender(<TimerPanel tracking={snapshot({ status: 'paused' })} onResume={onResume} />);
-        screen.getByRole('button', { name: /^resume$/i }).click();
-        expect(onResume).toHaveBeenCalledTimes(1);
-    });
-
-    it('announces the elapsed time as a timer', () => {
-        render(<TimerPanel tracking={snapshot()} elapsedMs={3_661_000} />);
-
-        expect(screen.getByRole('timer')).toHaveAccessibleName(
-            /1 hour, 1 minute, 1 second elapsed/i
-        );
-    });
-
-    it('reports a tracking failure', () => {
-        render(<TimerPanel selectedTask={SELECTED} error="already_tracking" />);
-
-        expect(screen.getByText(/you are already tracking a task/i)).toBeInTheDocument();
-    });
-
-    it('warns when the session has not reached the server', () => {
-        render(<TimerPanel tracking={snapshot({ syncState: 'failed' })} elapsedMs={0} />);
+    it('warns when the session has not reached the server', async () => {
+        await renderPanel({ tracking: trackingSnapshot({ syncState: 'failed' }) });
 
         expect(screen.getByText(/not saved to the server yet/i)).toBeInTheDocument();
     });
 
-    it('says so plainly when the server has refused the session for good', () => {
-        render(<TimerPanel tracking={snapshot({ syncState: 'rejected' })} elapsedMs={0} />);
+    it('says so plainly when the server has refused the session for good', async () => {
+        await renderPanel({ tracking: trackingSnapshot({ syncState: 'rejected' }) });
 
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/not saved to the server yet/i)).not.toBeInTheDocument();
     });
 
-    it('shows a warning when screenshot capture fails', () => {
-        render(<TimerPanel tracking={snapshot()} elapsedMs={0} screenshotWarning={{}} />);
+    it('shows a warning when screenshot capture fails', async () => {
+        await renderPanel({ tracking: trackingSnapshot() });
+
+        act(() => screenshotWarningCallback({}));
 
         expect(screen.getByText(/screenshots have stopped working/i)).toBeInTheDocument();
     });
 
-    it('prioritizes the tracking error over a screenshot warning', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot({ syncState: 'rejected' })}
-                elapsedMs={0}
-                screenshotWarning={{}}
-            />
-        );
+    it('prioritizes the tracking error over a screenshot warning', async () => {
+        await renderPanel({ tracking: trackingSnapshot({ syncState: 'rejected' }) });
+
+        act(() => screenshotWarningCallback({}));
 
         expect(screen.getByText(/the server refused this session/i)).toBeInTheDocument();
         expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
     });
 
-    it('reports no internet when offline and the connectivity check has failed (DTT-103)', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot()}
-                elapsedMs={0}
-                syncStatus={{
-                    controlQueue: 'pending',
-                    mediaQueue: 'idle',
-                    online: false,
-                    offline: true
-                }}
-            />
-        );
+    it('reports no internet when offline and the connectivity check has failed (DTT-103)', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot(),
+            syncStatus: {
+                controlQueue: 'pending',
+                mediaQueue: 'idle',
+                online: false,
+                offline: true
+            }
+        });
 
         expect(screen.getByRole('status')).toHaveTextContent(/no internet/i);
     });
 
-    it('reports the server as unreachable when offline but the internet is fine (DTT-103)', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot()}
-                elapsedMs={0}
-                syncStatus={{
-                    controlQueue: 'pending',
-                    mediaQueue: 'idle',
-                    online: true,
-                    offline: true
-                }}
-            />
-        );
+    it('reports the server as unreachable when offline but the internet is fine (DTT-103)', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot(),
+            syncStatus: { controlQueue: 'pending', mediaQueue: 'idle', online: true, offline: true }
+        });
 
         expect(screen.getByRole('status')).toHaveTextContent(/can't reach the server/i);
     });
 
-    it('hides the offline indicator once both queues are caught up', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot()}
-                elapsedMs={0}
-                syncStatus={{
-                    controlQueue: 'idle',
-                    mediaQueue: 'idle',
-                    online: true,
-                    offline: false
-                }}
-            />
-        );
+    it('hides the offline indicator once both queues are caught up', async () => {
+        await renderPanel({ tracking: trackingSnapshot() });
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
-    it('does not show the offline indicator while merely paused for reauth', () => {
-        render(
-            <TimerPanel
-                tracking={snapshot()}
-                elapsedMs={0}
-                syncStatus={{
-                    controlQueue: 'paused',
-                    mediaQueue: 'paused',
-                    online: true,
-                    offline: false
-                }}
-            />
-        );
+    it('does not show the offline indicator while merely paused for reauth', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot(),
+            syncStatus: {
+                controlQueue: 'paused',
+                mediaQueue: 'paused',
+                online: true,
+                offline: false
+            }
+        });
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });

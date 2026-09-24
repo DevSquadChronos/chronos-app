@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { LOAD_STATUS } from '@/lib/status';
-import { Button } from '@/components/ui/button.jsx';
-import { Skeleton } from '@/components/ui/skeleton.jsx';
-import { TASKS_ERROR_CODE } from '../../../contracts/organizations';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { Button } from '@/renderer/components/ui/button.jsx';
+import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import useTaskSelection from '@/renderer/hooks/use-task-selection';
+import useTaskList from '@/renderer/hooks/use-task-list';
 import ProjectNode from './ProjectNode';
 
 function SidebarMessage({ children }) {
@@ -31,25 +33,27 @@ function SidebarTreeSkeleton() {
     );
 }
 
-export default function SidebarTree({
-    status,
-    errorCode = null,
-    projects,
-    searchTerm = '',
-    autoExpandProjectId = null,
-    selectedTaskId,
-    trackedTaskId,
-    dailyMs,
-    onSelectTask,
-    onRetry
-}) {
+export default function SidebarTree() {
+    const { selectedItem, trackedTaskId, autoExpandProjectId, selectTask } = useTaskSelection();
+    const {
+        status,
+        error: errorCode,
+        projects,
+        searchTerm,
+        dailyMs,
+        retry: onRetry
+    } = useTaskList();
+    const isSelected = selectedItem?.section === 'projects';
+    const selectedTaskId = isSelected ? selectedItem.taskId : null;
+    const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
+
     const [expandedProjectId, setExpandedProjectId] = useState(null);
 
     useEffect(() => {
-        if (autoExpandProjectId === null) return;
+        if (sectionAutoExpandProjectId === null) return;
 
-        setExpandedProjectId(autoExpandProjectId);
-    }, [autoExpandProjectId]);
+        setExpandedProjectId(sectionAutoExpandProjectId);
+    }, [sectionAutoExpandProjectId]);
 
     function isProjectExpanded(project) {
         if (searchTerm) return true;
@@ -110,7 +114,7 @@ export default function SidebarTree({
                     selectedTaskId={selectedTaskId}
                     trackedTaskId={trackedTaskId}
                     dailyMs={dailyMs}
-                    onSelectTask={onSelectTask}
+                    onSelectTask={selectTask}
                 />
             ))}
         </div>

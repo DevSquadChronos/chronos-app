@@ -1,0 +1,192 @@
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import useOrganizations from '@/renderer/hooks/use-organizations';
+import useTracking from '@/renderer/hooks/use-tracking';
+import useTasks from '@/renderer/hooks/use-tasks';
+import {
+    filterTasksForTree,
+    getRecentlyTimedTasks,
+    groupTasksByProject
+} from '@/renderer/lib/task-grouping';
+import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+
+export const TimerWorkspaceContext = createContext(null);
+
+export default function TimerWorkspaceProvider({ children }) {
+    const organizations = useOrganizations();
+    const { activeOrganizationSlug, status: organizationsStatus } = organizations;
+
+    const tracking = useTracking();
+    const { tracking: trackingState, elapsedMs, switchTask } = tracking;
+
+    const [summaryToken, setSummaryToken] = useState(0);
+    const syncedCheckpointRef = useRef(null);
+
+    useEffect(() => {
+        const checkpoint =
+            trackingState?.syncState === TRACKING_SYNC_STATE.SYNCED
+                ? `${trackingState.sessionId}:${trackingState.accumulatedMs}`
+                : trackingState
+                  ? syncedCheckpointRef.current
+                  : null;
+
+        if (syncedCheckpointRef.current === checkpoint) return;
+
+        syncedCheckpointRef.current = checkpoint;
+        setSummaryToken((token) => token + 1);
+    }, [trackingState]);
+
+    const trackingWithSummaryToken = { ...tracking, summaryToken };
+
+    const [search, setSearch] = useState('');
+    const {
+        tasks,
+        status: tasksStatus,
+        error: tasksError,
+        retry: retryTasks
+    } = useTasks(activeOrganizationSlug, organizationsStatus);
+
+    useEffect(() => {
+        setSearch('');
+    }, [activeOrganizationSlug]);
+
+    const searchTerm = search.trim();
+    const projects = groupTasksByProject(
+        searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
+    );
+    const dailyMs = Object.fromEntries(
+        tasks.map((task) => {
+            const baseMs = task.trackedSecondsToday * 1000;
+
+            if (trackingState?.task.id !== task.id) return [task.id, baseMs];
+
+            return [task.id, trackingState.dailyBaselineMs + elapsedMs];
+        })
+    );
+
+    const taskList = {
+        tasks,
+        status: tasksStatus,
+        error: tasksError,
+        projects,
+        search,
+        searchTerm,
+        onSearchChange: setSearch,
+        retry: retryTasks,
+        dailyMs
+    };
+
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [selectedTask, setSelectedTask] = useState(null);
+    const lastIndexRef = useRef(-1);
+
+    useEffect(() => {
+        setSelectedItem(null);
+        setSelectedTask(null);
+    }, [activeOrganizationSlug]);
+
+    const trackedTaskId = trackingState?.task.id ?? null;
+    const autoExpandProjectId = selectedTask?.project.id ?? null;
+
+    const selectTask = useCallback(
+        (section, task) => {
+            setSelectedItem({ section, taskId: task.id });
+            setSelectedTask(task);
+
+            if (!trackingState || !activeOrganizationSlug || trackingState.task.id === task.id) {
+                return;
+            }
+
+            void switchTask({
+                organizationSlug: activeOrganizationSlug,
+                taskId: task.id,
+                taskTitle: task.title,
+                projectName: task.project.name
+            });
+        },
+        [trackingState, activeOrganizationSlug, switchTask]
+    );
+
+    const selectTaskFromProjects = useCallback(
+        (task) => selectTask('projects', task),
+        [selectTask]
+    );
+
+    const selectTaskFromRecentlyTimed = useCallback(
+        (task) => selectTask('recently-timed', task),
+        [selectTask]
+    );
+
+    const recentlyTimedIds = useMemo(
+        () =>
+            searchTerm
+                ? []
+                : groupTasksByProject(getRecentlyTimedTasks(tasks)).flatMap((project) =>
+                      project.tasks.map((task) => task.id)
+                  ),
+        [searchTerm, tasks]
+    );
+
+    const visibleTaskIds = useMemo(() => {
+        const projectIds = projects.flatMap((project) => project.tasks.map((task) => task.id));
+
+        return [...recentlyTimedIds, ...projectIds];
+    }, [recentlyTimedIds, projects]);
+
+    const navigateTask = useCallback(
+        (direction) => {
+            if (visibleTaskIds.length === 0) return false;
+
+            const selectedTaskId = selectedItem?.taskId ?? null;
+            const trackedIndex = lastIndexRef.current;
+            const currentIndex =
+                selectedTaskId !== null &&
+                trackedIndex >= 0 &&
+                trackedIndex < visibleTaskIds.length &&
+                visibleTaskIds[trackedIndex] === selectedTaskId
+                    ? trackedIndex
+                    : selectedTaskId === null
+                      ? -1
+                      : visibleTaskIds.indexOf(selectedTaskId);
+            const isDown = direction === 'down';
+            const nextIndex =
+                currentIndex === -1
+                    ? isDown
+                        ? 0
+                        : visibleTaskIds.length - 1
+                    : (currentIndex + (isDown ? 1 : -1) + visibleTaskIds.length) %
+                      visibleTaskIds.length;
+
+            lastIndexRef.current = nextIndex;
+
+            const taskId = visibleTaskIds[nextIndex];
+            const section = nextIndex < recentlyTimedIds.length ? 'recently-timed' : 'projects';
+            const task = tasks.find((candidate) => candidate.id === taskId);
+
+            if (!task) return true;
+
+            setSelectedItem({ section, taskId: task.id });
+            setSelectedTask(task);
+
+            return true;
+        },
+        [visibleTaskIds, recentlyTimedIds, tasks, selectedItem]
+    );
+
+    const taskSelection = {
+        selectedItem,
+        selectedTask,
+        trackedTaskId,
+        autoExpandProjectId,
+        selectTask: selectTaskFromProjects,
+        selectRecentlyTimedTask: selectTaskFromRecentlyTimed,
+        navigateTask
+    };
+
+    return (
+        <TimerWorkspaceContext.Provider
+            value={{ organizations, tracking: trackingWithSummaryToken, taskList, taskSelection }}
+        >
+            {children}
+        </TimerWorkspaceContext.Provider>
+    );
+}
