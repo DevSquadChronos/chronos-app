@@ -4,17 +4,26 @@ import AppShell from '@/renderer/components/layout/AppShell';
 import ScreenRecordingPermissionGate from '@/renderer/components/permissions/ScreenRecordingPermissionGate';
 import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 import Timer from '@/renderer/components/timer/Timer';
-import AuthProvider from '@/renderer/contexts/AuthProvider';
-import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
-import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
-import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
-import useAuth from '@/renderer/hooks/use-auth';
+import { AuthProvider, useAuthState, useAuth } from '@/renderer/contexts/AuthProvider';
+import { ColorSchemeProvider, useColorSchemeState } from '@/renderer/contexts/ColorSchemeProvider';
+import {
+    OrganizationsProvider,
+    useOrganizationsState
+} from '@/renderer/contexts/OrganizationsProvider';
+import {
+    TimerWorkspaceProvider,
+    useTimerWorkspaceState
+} from '@/renderer/contexts/TimerWorkspaceProvider';
+import {
+    KeyboardShortcutsProvider,
+    useKeyboardShortcutsState
+} from '@/renderer/contexts/KeyboardShortcutsProvider';
 import { AUTH_STATUS } from '@/renderer/lib/status';
 
 export default function App() {
     return (
-        <ColorSchemeProvider>
-            <AuthProvider>
+        <ColorSchemeProvider value={useColorSchemeState()}>
+            <AuthProvider value={useAuthState()}>
                 <AppContent />
             </AuthProvider>
         </ColorSchemeProvider>
@@ -41,15 +50,33 @@ function AppContent() {
         return <SignIn initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
     }
 
+    return <SignedInWorkspace platform={platform} />;
+}
+
+function SignedInWorkspace({ platform }) {
     return (
-        <TimerWorkspaceProvider>
-            <KeyboardShortcutsProvider>
-                <ScreenRecordingPermissionGate />
-                <IdlePromptDialog />
-                <AppShell withTitleBarSpacer={platform === 'darwin'}>
-                    <Timer />
-                </AppShell>
-            </KeyboardShortcutsProvider>
+        <OrganizationsProvider value={useOrganizationsState()}>
+            <TimerWorkspaceLayer platform={platform} />
+        </OrganizationsProvider>
+    );
+}
+
+function TimerWorkspaceLayer({ platform }) {
+    return (
+        <TimerWorkspaceProvider value={useTimerWorkspaceState()}>
+            <KeyboardShortcutsWorkspace platform={platform} />
         </TimerWorkspaceProvider>
+    );
+}
+
+function KeyboardShortcutsWorkspace({ platform }) {
+    return (
+        <KeyboardShortcutsProvider value={useKeyboardShortcutsState()}>
+            <ScreenRecordingPermissionGate />
+            <IdlePromptDialog />
+            <AppShell withTitleBarSpacer={platform === 'darwin'}>
+                <Timer />
+            </AppShell>
+        </KeyboardShortcutsProvider>
     );
 }

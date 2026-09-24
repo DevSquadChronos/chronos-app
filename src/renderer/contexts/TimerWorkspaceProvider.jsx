@@ -1,5 +1,12 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import useOrganizations from '@/renderer/hooks/use-organizations';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState
+} from 'react';
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
 import {
@@ -8,12 +15,10 @@ import {
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
-export const TimerWorkspaceContext = createContext(null);
-
-export default function TimerWorkspaceProvider({ children }) {
-    const organizations = useOrganizations();
-    const { activeOrganizationSlug, status: organizationsStatus } = organizations;
+export function useTimerWorkspaceState() {
+    const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
     const { tracking: trackingState, elapsedMs, switchTask } = tracking;
@@ -182,11 +187,15 @@ export default function TimerWorkspaceProvider({ children }) {
         navigateTask
     };
 
-    return (
-        <TimerWorkspaceContext.Provider
-            value={{ organizations, tracking: trackingWithSummaryToken, taskList, taskSelection }}
-        >
-            {children}
-        </TimerWorkspaceContext.Provider>
-    );
+    return {
+        tracking: trackingWithSummaryToken,
+        taskList,
+        taskSelection
+    };
 }
+
+export const TimerWorkspaceContext = createContext(null);
+
+export const TimerWorkspaceProvider = TimerWorkspaceContext.Provider;
+
+export const useTimerWorkspace = () => useContext(TimerWorkspaceContext);

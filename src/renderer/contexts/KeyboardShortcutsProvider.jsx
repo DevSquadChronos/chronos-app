@@ -1,15 +1,13 @@
-import { createContext, useCallback, useRef, useState } from 'react';
-import useOrganizationsContext from '@/renderer/hooks/use-organizations-context';
-import useTrackingContext from '@/renderer/hooks/use-tracking-context';
-import useTaskSelection from '@/renderer/hooks/use-task-selection';
+import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useKeyboardShortcuts from '@/renderer/hooks/use-keyboard-shortcuts';
 
-export const KeyboardShortcutsContext = createContext(null);
-
-export default function KeyboardShortcutsProvider({ children }) {
-    const { activeOrganizationSlug } = useOrganizationsContext();
-    const { tracking, pause, resume, start, switchTask } = useTrackingContext();
-    const { selectedItem, selectedTask, navigateTask } = useTaskSelection();
+export function useKeyboardShortcutsState() {
+    const { activeOrganizationSlug } = useOrganizations();
+    const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
+    const { tracking, pause, resume, start, switchTask } = trackingSlice;
+    const { selectedItem, selectedTask, navigateTask } = taskSelection;
 
     const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
     const [isShortcutsOverlayOpen, setIsShortcutsOverlayOpen] = useState(false);
@@ -76,24 +74,24 @@ export default function KeyboardShortcutsProvider({ children }) {
         onShortcutsOverlayOpenChange: setIsShortcutsOverlayOpen
     });
 
-    return (
-        <KeyboardShortcutsContext.Provider
-            value={{
-                sidebarRef,
-                toggleSidebar,
-                openProfileMenu,
-                focusSearch,
-                isCommandPaletteOpen,
-                setIsCommandPaletteOpen,
-                isShortcutsOverlayOpen,
-                setIsShortcutsOverlayOpen,
-                handleStart,
-                handleStartOrSwitchFocusedTask,
-                handleOpenTimeEdit,
-                handleOpenTaskCreate
-            }}
-        >
-            {children}
-        </KeyboardShortcutsContext.Provider>
-    );
+    return {
+        sidebarRef,
+        toggleSidebar,
+        openProfileMenu,
+        focusSearch,
+        isCommandPaletteOpen,
+        setIsCommandPaletteOpen,
+        isShortcutsOverlayOpen,
+        setIsShortcutsOverlayOpen,
+        handleStart,
+        handleStartOrSwitchFocusedTask,
+        handleOpenTimeEdit,
+        handleOpenTaskCreate
+    };
 }
+
+export const KeyboardShortcutsContext = createContext(null);
+
+export const KeyboardShortcutsProvider = KeyboardShortcutsContext.Provider;
+
+export const useKeyboardShortcutsContext = () => useContext(KeyboardShortcutsContext);

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 
-export default function useOrganizations() {
+export function useOrganizationsState() {
     const [organizations, setOrganizations] = useState([]);
     const [status, setStatus] = useState(LOAD_STATUS.LOADING);
     const [activeOrganizationId, setActiveOrganizationId] = useState(null);
@@ -43,3 +43,9 @@ export default function useOrganizations() {
         activeOrganizationSlug
     };
 }
+
+export const OrganizationsContext = createContext(null);
+
+export const OrganizationsProvider = OrganizationsContext.Provider;
+
+export const useOrganizations = () => useContext(OrganizationsContext);

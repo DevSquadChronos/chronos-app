@@ -1,11 +1,9 @@
-import { createContext, useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AUTH_STATUS } from '@/renderer/lib/status';
 
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
 
-export const AuthContext = createContext(null);
-
-export default function AuthProvider({ children }) {
+export function useAuthState() {
     const [status, setStatus] = useState(AUTH_STATUS.LOADING);
     const [session, setSession] = useState(null);
     const [signInNotice, setSignInNotice] = useState(null);
@@ -54,19 +52,19 @@ export default function AuthProvider({ children }) {
         return () => unsubscribe?.();
     }, []);
 
-    return (
-        <AuthContext.Provider
-            value={{
-                status,
-                signInNotice,
-                name: session?.name ?? '',
-                email: session?.email ?? '',
-                avatar: session?.avatar,
-                signOut,
-                handleSignedIn
-            }}
-        >
-            {children}
-        </AuthContext.Provider>
-    );
+    return {
+        status,
+        signInNotice,
+        name: session?.name ?? '',
+        email: session?.email ?? '',
+        avatar: session?.avatar,
+        signOut,
+        handleSignedIn
+    };
 }
+
+export const AuthContext = createContext(null);
+
+export const AuthProvider = AuthContext.Provider;
+
+export const useAuth = () => useContext(AuthContext);
