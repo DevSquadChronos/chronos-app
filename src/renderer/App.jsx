@@ -1,69 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
-import SignInScreen from '@/components/auth/SignInScreen';
-import AppShell from '@/components/layout/AppShell';
-import ScreenRecordingPermissionGate from '@/components/ScreenRecordingPermissionGate';
-import useDarkMode from '@/hooks/use-dark-mode';
-import IdlePromptDialog from '@/components/IdlePromptDialog';
-import TimerScreen from '@/screens/TimerScreen';
-
-const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
+import { useEffect, useState } from 'react';
+import SignIn from '@/renderer/components/auth/SignIn';
+import AppShell from '@/renderer/components/layout/AppShell';
+import ScreenRecordingPermissionGate from '@/renderer/components/permissions/ScreenRecordingPermissionGate';
+import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
+import Timer from '@/renderer/components/timer/Timer';
+import AuthProvider from '@/renderer/contexts/AuthProvider';
+import ColorSchemeProvider from '@/renderer/contexts/ColorSchemeProvider';
+import TimerWorkspaceProvider from '@/renderer/contexts/TimerWorkspaceProvider';
+import KeyboardShortcutsProvider from '@/renderer/contexts/KeyboardShortcutsProvider';
+import useAuth from '@/renderer/hooks/use-auth';
+import { AUTH_STATUS } from '@/renderer/lib/status';
 
 export default function App() {
-    const { dark, toggleDark } = useDarkMode();
+    return (
+        <ColorSchemeProvider>
+            <AuthProvider>
+                <AppContent />
+            </AuthProvider>
+        </ColorSchemeProvider>
+    );
+}
+
+function AppContent() {
     const [platform, setPlatform] = useState(null);
-    const [authStatus, setAuthStatus] = useState('loading');
-    const [session, setSession] = useState(null);
-    const [signInNotice, setSignInNotice] = useState(null);
+    const { status: authStatus, signInNotice, handleSignedIn } = useAuth();
 
     useEffect(() => {
         window.api?.getAppInfo().then((info) => setPlatform(info?.platform ?? null));
     }, []);
 
-    useEffect(() => {
-        let cancelled = false;
-
-        window.api?.auth.getSession().then((result) => {
-            if (cancelled) return;
-
-            if (result?.signedIn) {
-                setSession(result);
-                setAuthStatus('signed-in');
-            } else {
-                setSignInNotice(
-                    result?.reason === 'session_expired' ? SESSION_EXPIRED_MESSAGE : null
-                );
-                setAuthStatus('signed-out');
-            }
-        });
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = window.api?.auth.onSessionInvalidated(() => {
-            setSession(null);
-            setSignInNotice(SESSION_EXPIRED_MESSAGE);
-            setAuthStatus('signed-out');
-        });
-
-        return () => unsubscribe?.();
-    }, []);
-
-    const handleSignedIn = useCallback((newSession) => {
-        setSession(newSession);
-        setSignInNotice(null);
-        setAuthStatus('signed-in');
-    }, []);
-
-    const handleSignedOut = useCallback(() => {
-        setSession(null);
-        setSignInNotice(null);
-        setAuthStatus('signed-out');
-    }, []);
-
-    if (authStatus === 'loading') {
+    if (authStatus === AUTH_STATUS.LOADING) {
         return (
             <main className="flex h-screen items-center justify-center bg-background text-foreground">
                 <p className="text-sm text-muted-foreground">Loading…</p>
@@ -71,24 +37,19 @@ export default function App() {
         );
     }
 
-    if (authStatus === 'signed-out') {
-        return <SignInScreen initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
+    if (authStatus === AUTH_STATUS.SIGNED_OUT) {
+        return <SignIn initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
     }
 
     return (
-        <>
-            <ScreenRecordingPermissionGate />
-            <IdlePromptDialog />
-            <AppShell withTitleBarSpacer={platform === 'darwin'}>
-                <TimerScreen
-                    email={session?.email}
-                    name={session?.name}
-                    avatar={session?.avatar}
-                    dark={dark}
-                    onToggleDark={toggleDark}
-                    onSignedOut={handleSignedOut}
-                />
-            </AppShell>
-        </>
+        <TimerWorkspaceProvider>
+            <KeyboardShortcutsProvider>
+                <ScreenRecordingPermissionGate />
+                <IdlePromptDialog />
+                <AppShell withTitleBarSpacer={platform === 'darwin'}>
+                    <Timer />
+                </AppShell>
+            </KeyboardShortcutsProvider>
+        </TimerWorkspaceProvider>
     );
 }

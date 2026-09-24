@@ -1,7 +1,9 @@
 import { ChevronsUpDown, LogOut, Moon, Settings, Sun } from 'lucide-react';
-import UserAvatar from '@/components/user-avatar';
-import SignOutConfirmDialog from '@/components/auth/SignOutConfirmDialog';
-import { cn } from '@/lib/utils';
+import UserAvatar from '@/renderer/components/ui/user-avatar';
+import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
+import { cn } from '@/renderer/lib/utils';
+import useAuth from '@/renderer/hooks/use-auth';
+import useColorScheme from '@/renderer/hooks/use-color-scheme';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,20 +11,12 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu';
+} from '@/renderer/components/ui/dropdown-menu';
 
-export default function ProfileDropdown({
-    email,
-    name,
-    avatar,
-    dark,
-    onToggleDark,
-    onSignedOut,
-    compact = false,
-    onOpenChange,
-    ref
-}) {
-    const ThemeIcon = dark ? Sun : Moon;
+export default function ProfileDropdown({ compact = false, onOpenChange, ref }) {
+    const { name, email, avatar, signOut } = useAuth();
+    const { scheme, toggleScheme } = useColorScheme();
+    const ThemeIcon = scheme === 'dark' ? Sun : Moon;
 
     return (
         <DropdownMenu onOpenChange={onOpenChange}>
@@ -87,17 +81,17 @@ export default function ProfileDropdown({
                 <DropdownMenuItem
                     onSelect={(event) => {
                         event.preventDefault();
-                        onToggleDark?.();
+                        toggleScheme();
                     }}
                 >
                     <ThemeIcon />
-                    {dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                    {scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
 
                 <SignOutConfirmDialog
-                    onSignedOut={onSignedOut}
+                    onSignedOut={signOut}
                     trigger={
                         <DropdownMenuItem
                             variant="destructive"
