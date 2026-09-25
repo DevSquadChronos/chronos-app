@@ -3,7 +3,7 @@ import type { TrackingStatus, TrackingSyncState } from '@/contracts/tracking';
 
 export interface Session {
     token: string;
-    memberId: string;
+    userId: string;
     email: string;
     name: string | null;
     avatar: string | null;
@@ -35,14 +35,14 @@ export interface RunningPeriod {
 
 export interface TrackingSession {
     clientSessionId: string;
-    memberId: string;
+    userId: string;
     organizationSlug: string;
     taskId: number;
     taskTitle: string;
     projectName: string;
     status: TrackingStatus;
     startedAt: string;
-    accumulatedMs: number;
+    durationMs: number;
     runningSince: number | null;
     runningSinceMono: number | null;
     periods: RunningPeriod[];
