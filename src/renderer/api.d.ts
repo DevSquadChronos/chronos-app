@@ -1,4 +1,9 @@
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
+import type {
+    GetSessionResult,
+    SessionInvalidatedPayload,
+    SignInResult,
+    SignOutResult
+} from '@/contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
@@ -14,7 +19,7 @@ import type {
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
     signInWithGoogle: () => Promise<SignInResult>;
-    signOut: (opts?: { force?: boolean }) => Promise<{ ok: true }>;
+    signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
 }

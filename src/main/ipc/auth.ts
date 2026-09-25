@@ -8,8 +8,18 @@ import {
     validateSession
 } from '@/main/services/auth';
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
-import { abandonTracking, restoreTracking } from '@/main/services/tracking';
-import { stopCaptureTimer } from '@/main/services/screenshot';
+import { abandonTracking, listPendingSessions, restoreTracking } from '@/main/services/tracking';
+import {
+    getQueue as getScreenshotQueue,
+    retryQueuedUploads,
+    stopCaptureTimer
+} from '@/main/services/screenshot';
+import {
+    getQueue as getActivityQueue,
+    retryQueuedUploads as retryQueuedActivityUploads,
+    stopActivityReportTimer
+} from '@/main/services/activity-report';
+import { retryPending as retryControlQueuePending } from '@/main/services/sync/control-queue';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
@@ -18,10 +28,12 @@ import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
 import {
     AUTH_ERROR_CODE,
+    SIGN_OUT_ERROR_CODE,
     type AuthError,
     type AuthErrorCode,
     type GetSessionResult,
-    type SignInResult
+    type SignInResult,
+    type SignOutResult
 } from '@/contracts/auth';
 
 const signInWithPasswordSchema = z.object({
@@ -31,15 +43,17 @@ const signInWithPasswordSchema = z.object({
 
 const googleAuthorizationCodeSchema = z.string().min(1);
 
-type SignOutResponse = { ok: true };
+function pendingSyncCount(): number {
+    return listPendingSessions().length + getScreenshotQueue().length + getActivityQueue().length;
+}
 
 function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
-function resumeSyncAfterSignIn(memberId: string, getWindow: () => BrowserWindow | null): void {
+function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | null): void {
     resumeAllSync();
-    restoreTracking(memberId);
+    restoreTracking(userId);
     syncRestoredTracking(getWindow);
 }
 
@@ -63,7 +77,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
                 return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
             }
 
-            resumeSyncAfterSignIn(result.value.memberId, getWindow);
+            resumeSyncAfterSignIn(result.value.userId, getWindow);
 
             return { ok: true, session: toSessionSummary(result.value) };
         }
@@ -95,19 +109,37 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
-        resumeSyncAfterSignIn(result.value.memberId, getWindow);
+        resumeSyncAfterSignIn(result.value.userId, getWindow);
 
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
-    ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResponse> => {
+    ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResult> => {
         const raw = (payload ?? {}) as { force?: unknown };
         void (typeof raw.force === 'boolean' ? raw.force : undefined);
 
+        if (pendingSyncCount() > 0) {
+            await Promise.all([
+                retryControlQueuePending(),
+                retryQueuedUploads(),
+                retryQueuedActivityUploads()
+            ]);
+        }
+
+        const remaining = pendingSyncCount();
+
+        if (remaining > 0) {
+            return {
+                ok: false,
+                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
+            };
+        }
+
         const existing = readSession();
 
-        abandonTracking();
         stopCaptureTimer();
+        stopActivityReportTimer();
+        abandonTracking();
         stopIdleWatch();
         clearSession();
         emitTrackingStateChanged(getWindow(), null);

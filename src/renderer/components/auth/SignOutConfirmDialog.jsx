@@ -15,6 +15,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [pending, setPending] = useState(false);
     const [hasActiveEntry, setHasActiveEntry] = useState(false);
     const [isRunning, setIsRunning] = useState(false);
+    const [blockedCount, setBlockedCount] = useState(null);
 
     async function beginSignOut() {
         if (pending) return;
@@ -24,6 +25,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
 
         setHasActiveEntry(Boolean(tracking));
         setIsRunning(tracking?.status === TRACKING_STATUS.RUNNING);
+        setBlockedCount(null);
         setOpen(true);
     }
 
@@ -35,7 +37,14 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
             if (isRunning) {
                 await window.api?.tracking.pause();
             }
-            await window.api?.auth.signOut({ force: hasActiveEntry });
+
+            const result = await window.api?.auth.signOut({ force: hasActiveEntry });
+
+            if (result && !result.ok) {
+                setBlockedCount(result.error.pendingCount);
+                return;
+            }
+
             setOpen(false);
             onSignedOut?.();
         } finally {
@@ -57,14 +66,20 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            {isRunning ? 'Pause tracking and sign out?' : 'Sign out?'}
+                            {blockedCount !== null
+                                ? "Can't sign out yet"
+                                : isRunning
+                                  ? 'Pause tracking and sign out?'
+                                  : 'Sign out?'}
                         </DialogTitle>
                         <DialogDescription>
-                            {isRunning
-                                ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
-                                : hasActiveEntry
-                                  ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
-                                  : "You'll need to sign in again to continue tracking time."}
+                            {blockedCount !== null
+                                ? `${blockedCount} unsynced item${blockedCount === 1 ? '' : 's'} couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.`
+                                : isRunning
+                                  ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                  : hasActiveEntry
+                                    ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
+                                    : "You'll need to sign in again to continue tracking time."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -75,9 +90,11 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                         <Button variant="danger" disabled={pending} onClick={confirmSignOut}>
                             {pending
                                 ? 'Signing out…'
-                                : isRunning
-                                  ? 'Pause tracking and sign out'
-                                  : 'Sign out'}
+                                : blockedCount !== null
+                                  ? 'Try again'
+                                  : isRunning
+                                    ? 'Pause tracking and sign out'
+                                    : 'Sign out'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
