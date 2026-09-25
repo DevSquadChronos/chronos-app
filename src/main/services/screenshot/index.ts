@@ -1,6 +1,6 @@
 import { app, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
     MonitoringSettings,
@@ -12,30 +12,35 @@ import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
 import { getTracking } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
+import { getDb } from '@/main/services/db';
 import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
-import {
-    startActivitySampling,
-    stopActivitySampling,
-    takeIntervalActivity
-} from '@/main/services/activity';
 import { setIdleThresholdMinutes } from '@/main/services/idle';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
-const QUEUE_FILE_NAME = 'screenshots-queue.json';
 const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
 const MAX_UPLOAD_ATTEMPTS = 10;
 
+interface PendingScreenshotRow {
+    id: string;
+    client_session_id: string;
+    organization_slug: string;
+    task_id: number;
+    user_id: string;
+    captured_at: string;
+    display_index: number;
+    file_path: string;
+    upload_attempts: number;
+}
+
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
 let captureEnabled = true;
 let blurEnabled = false;
-let queue: QueuedScreenshot[] = [];
-let queueLoaded = false;
 let timerRunning = false;
 let captureTimer: ReturnType<typeof setTimeout> | null = null;
 let getMainWindow: (() => BrowserWindow | null) | null = null;
@@ -43,10 +48,6 @@ let currentWarning: ScreenshotWarning | null = null;
 
 export function setMainWindowProvider(provider: () => BrowserWindow | null): void {
     getMainWindow = provider;
-}
-
-function queuePath(): string {
-    return join(app.getPath('userData'), QUEUE_FILE_NAME);
 }
 
 function screenshotsDir(): string {
@@ -130,109 +131,50 @@ function reportCaptureSuccess(): void {
     emitScreenshotCaptureWarning(getMainWindow?.() ?? null, null);
 }
 
-function isValidQueuedScreenshot(value: unknown): value is QueuedScreenshot {
-    if (!value || typeof value !== 'object') return false;
-
-    const candidate = value as Record<string, unknown>;
-
-    return (
-        typeof candidate.id === 'string' &&
-        candidate.id.length > 0 &&
-        typeof candidate.clientSessionId === 'string' &&
-        candidate.clientSessionId.length > 0 &&
-        typeof candidate.organizationSlug === 'string' &&
-        typeof candidate.taskId === 'number' &&
-        Number.isSafeInteger(candidate.taskId) &&
-        candidate.taskId > 0 &&
-        typeof candidate.memberId === 'string' &&
-        candidate.memberId.length > 0 &&
-        typeof candidate.capturedAt === 'string' &&
-        candidate.capturedAt.length > 0 &&
-        typeof candidate.displayIndex === 'number' &&
-        Number.isSafeInteger(candidate.displayIndex) &&
-        candidate.displayIndex >= 0 &&
-        typeof candidate.filePath === 'string' &&
-        candidate.filePath.length > 0 &&
-        typeof candidate.uploadAttempts === 'number' &&
-        Number.isSafeInteger(candidate.uploadAttempts) &&
-        candidate.uploadAttempts >= 0 &&
-        isValidActivityPercent(candidate.activityPercent)
-    );
-}
-
-function isValidActivityPercent(value: unknown): boolean {
-    if (value === undefined || value === null) return true;
-
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 100;
-}
-
-function writeQueueIndex(): void {
-    try {
-        writeFileSync(queuePath(), JSON.stringify(queue), { mode: 0o600 });
-    } catch (error) {
-        console.error('[screenshot] failed to persist queue index', error);
-    }
-}
-
-export function loadQueueIndex(): void {
-    queueLoaded = true;
-
-    const filePath = queuePath();
-
-    if (!existsSync(filePath)) {
-        queue = [];
-        return;
-    }
-
-    try {
-        const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-
-        queue = Array.isArray(parsed)
-            ? parsed
-                  .filter(isValidQueuedScreenshot)
-                  .map((entry) => ({ ...entry, activityPercent: entry.activityPercent ?? null }))
-            : [];
-    } catch {
-        queue = [];
-    }
-}
-
-function ensureQueueLoaded(): void {
-    if (!queueLoaded) loadQueueIndex();
+function rowToEntry(row: PendingScreenshotRow): QueuedScreenshot {
+    return {
+        id: row.id,
+        clientSessionId: row.client_session_id,
+        organizationSlug: row.organization_slug,
+        taskId: row.task_id,
+        userId: row.user_id,
+        capturedAt: row.captured_at,
+        displayIndex: row.display_index,
+        filePath: row.file_path,
+        uploadAttempts: row.upload_attempts
+    };
 }
 
 export function getQueue(): readonly QueuedScreenshot[] {
-    ensureQueueLoaded();
-    return queue;
+    const rows = getDb()
+        .prepare('SELECT * FROM screenshots ORDER BY rowid ASC')
+        .all() as unknown as PendingScreenshotRow[];
+
+    return rows.map(rowToEntry);
 }
 
-setMediaQueuePendingProvider(() => getQueue().length > 0);
+setMediaQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
 
 function removeQueueEntry(id: string): void {
-    const entry = queue.find((item) => item.id === id);
+    const db = getDb();
+    const row = db.prepare('SELECT file_path FROM screenshots WHERE id = ?').get(id) as
+        Pick<PendingScreenshotRow, 'file_path'> | undefined;
 
-    queue = queue.filter((item) => item.id !== id);
-    writeQueueIndex();
+    db.prepare('DELETE FROM screenshots WHERE id = ?').run(id);
 
-    if (!entry) return;
+    if (!row) return;
 
     try {
-        rmSync(entry.filePath, { force: true });
+        rmSync(row.file_path, { force: true });
     } catch (error) {
-        console.error('[screenshot] failed to remove uploaded file', entry.id, error);
+        console.error('[screenshot] failed to remove uploaded file', id, error);
     }
 }
 
 function persistCapture(
     meta: Pick<
         QueuedScreenshot,
-        | 'clientSessionId'
-        | 'organizationSlug'
-        | 'taskId'
-        | 'memberId'
-        | 'capturedAt'
-        | 'displayIndex'
-        | 'activityPercent'
+        'clientSessionId' | 'organizationSlug' | 'taskId' | 'userId' | 'capturedAt' | 'displayIndex'
     >,
     png: Buffer
 ): void {
@@ -242,7 +184,23 @@ function persistCapture(
 
         writeFileSync(filePath, png, { mode: 0o600 });
 
-        queue.push({ ...meta, id, filePath, uploadAttempts: 0 });
+        getDb()
+            .prepare(
+                `INSERT INTO screenshots (
+                    id, client_session_id, organization_slug, task_id, user_id,
+                    captured_at, display_index, file_path, upload_attempts
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
+            )
+            .run(
+                id,
+                meta.clientSessionId,
+                meta.organizationSlug,
+                meta.taskId,
+                meta.userId,
+                meta.capturedAt,
+                meta.displayIndex,
+                filePath
+            );
     } catch (error) {
         console.error(
             '[screenshot] failed to persist capture for display',
@@ -252,13 +210,7 @@ function persistCapture(
     }
 }
 
-async function captureForAllDisplays(
-    session: TrackingSession,
-    activityPercent: number | null,
-    attempt = 1
-): Promise<void> {
-    ensureQueueLoaded();
-
+async function captureForAllDisplays(session: TrackingSession, attempt = 1): Promise<void> {
     let captures: Array<{ displayIndex: number; png: Buffer }>;
 
     try {
@@ -286,10 +238,9 @@ async function captureForAllDisplays(
             | 'clientSessionId'
             | 'organizationSlug'
             | 'taskId'
-            | 'memberId'
+            | 'userId'
             | 'capturedAt'
             | 'displayIndex'
-            | 'activityPercent'
         >;
         png: Buffer;
     }> = [];
@@ -299,10 +250,9 @@ async function captureForAllDisplays(
             clientSessionId: session.clientSessionId,
             organizationSlug: session.organizationSlug,
             taskId: session.taskId,
-            memberId: session.memberId,
+            userId: session.userId,
             capturedAt,
-            displayIndex,
-            activityPercent
+            displayIndex
         };
 
         if (!blurEnabled) {
@@ -316,7 +266,7 @@ async function captureForAllDisplays(
             console.error('[screenshot] blur failed, discarding capture', displayIndex, error);
 
             if (attempt < MAX_CAPTURE_ATTEMPTS) {
-                return captureForAllDisplays(session, activityPercent, attempt + 1);
+                return captureForAllDisplays(session, attempt + 1);
             }
 
             console.error('[screenshot] blur failed after max attempts, dropping this cycle');
@@ -327,18 +277,21 @@ async function captureForAllDisplays(
     for (const { meta, png } of blurredCaptures) {
         persistCapture(meta, png);
     }
+}
 
-    writeQueueIndex();
+function incrementUploadAttempts(id: string, uploadAttempts: number): void {
+    getDb()
+        .prepare('UPDATE screenshots SET upload_attempts = ? WHERE id = ?')
+        .run(uploadAttempts, id);
 }
 
 export async function retryQueuedUploads(): Promise<void> {
-    ensureQueueLoaded();
-
     const stored = readSession();
+    const queue = getQueue();
 
     if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
-    for (const entry of [...queue]) {
+    for (const entry of queue) {
         let imageBytes: Buffer;
 
         try {
@@ -369,24 +322,32 @@ export async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
-        entry.uploadAttempts += 1;
+        const uploadAttempts = entry.uploadAttempts + 1;
 
-        if (entry.uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+        console.error(
+            '[screenshot] upload failed, will retry',
+            entry.id,
+            'attempt',
+            uploadAttempts,
+            'errorKind:',
+            result.errorKind
+        );
+
+        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
             console.error('[screenshot] discarding after max upload attempts', entry.id);
             removeQueueEntry(entry.id);
             continue;
         }
 
-        writeQueueIndex();
+        incrementUploadAttempts(entry.id, uploadAttempts);
     }
 }
 
 async function captureTick(): Promise<void> {
     const session = getTracking();
-    const activityPercent = takeIntervalActivity();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
-        await captureForAllDisplays(session, activityPercent);
+        await captureForAllDisplays(session);
     }
 }
 
@@ -412,7 +373,6 @@ async function bootstrapMonitoringSettings(): Promise<void> {
 export function startCaptureTimer(): void {
     stopCaptureTimer();
     timerRunning = true;
-    startActivitySampling();
 
     void bootstrapMonitoringSettings().finally(() => {
         if (timerRunning) scheduleNextTick();
@@ -421,7 +381,6 @@ export function startCaptureTimer(): void {
 
 export function stopCaptureTimer(): void {
     timerRunning = false;
-    stopActivitySampling();
 
     if (captureTimer === null) return;
 
