@@ -12,7 +12,7 @@ import { api } from './api';
 function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): Session {
     return {
         token: payload.token,
-        memberId: String(payload.member.id),
+        userId: String(payload.member.id),
         email: payload.member.email,
         name: payload.member.name ?? null,
         avatar: payload.member.avatar ?? null,

@@ -15,7 +15,7 @@ function isValidSession(value: unknown): value is Session {
     return (
         typeof candidate.token === 'string' &&
         candidate.token.length > 0 &&
-        typeof candidate.memberId === 'string' &&
+        typeof candidate.userId === 'string' &&
         typeof candidate.email === 'string' &&
         (candidate.signInMethod === 'password' || candidate.signInMethod === 'google') &&
         typeof candidate.createdAt === 'string'

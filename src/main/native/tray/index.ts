@@ -126,7 +126,7 @@ function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void
             taskTitle: task.title,
             projectName: task.project.name
         },
-        session.memberId,
+        session.userId,
         getWindow
     );
 
