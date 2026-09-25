@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getControlQueueState = vi.fn();
 const getMediaQueueState = vi.fn();
+const getActivityQueueState = vi.fn();
 const isOnline = vi.fn();
 
 vi.mock('@/main/services/sync/control-queue', () => ({
@@ -10,6 +11,10 @@ vi.mock('@/main/services/sync/control-queue', () => ({
 
 vi.mock('@/main/services/sync/media-queue', () => ({
     getMediaQueueState: (...args: unknown[]) => getMediaQueueState(...args)
+}));
+
+vi.mock('@/main/services/sync/activity-queue', () => ({
+    getActivityQueueState: (...args: unknown[]) => getActivityQueueState(...args)
 }));
 
 vi.mock('@/main/services/sync/heartbeat', () => ({
@@ -25,53 +30,88 @@ describe('sync status', () => {
     beforeEach(() => {
         getControlQueueState.mockReset();
         getMediaQueueState.mockReset();
+        getActivityQueueState.mockReset();
         isOnline.mockReset();
         getControlQueueState.mockReturnValue('idle');
         getMediaQueueState.mockReturnValue('idle');
+        getActivityQueueState.mockReturnValue('idle');
         isOnline.mockReturnValue(true);
     });
 
-    it('reports offline false when both queues are idle and online', async () => {
+    it('reports online true and syncStuck false when all queues are idle and online', async () => {
         const status = await loadStatus();
 
         expect(status.getSyncStatus()).toEqual({
             controlQueue: 'idle',
             mediaQueue: 'idle',
+            activityQueue: 'idle',
             online: true,
-            offline: false
+            syncStuck: false
         });
     });
 
-    it('reports offline true when the connectivity check has failed, even with nothing pending', async () => {
-        isOnline.mockReturnValue(false);
+    describe('online — pure connectivity, never affected by queue state', () => {
+        it('reports online false only when the connectivity check has failed', async () => {
+            isOnline.mockReturnValue(false);
 
-        const status = await loadStatus();
+            const status = await loadStatus();
 
-        expect(status.getSyncStatus().offline).toBe(true);
+            expect(status.getSyncStatus().online).toBe(false);
+        });
+
+        it('reports online true even with every queue stuck retrying, as long as reachable', async () => {
+            getControlQueueState.mockReturnValue('pending');
+            getMediaQueueState.mockReturnValue('pending');
+            getActivityQueueState.mockReturnValue('pending');
+
+            const status = await loadStatus();
+
+            expect(status.getSyncStatus().online).toBe(true);
+        });
     });
 
-    it('reports offline true when the control queue is retrying', async () => {
-        getControlQueueState.mockReturnValue('pending');
+    describe('syncStuck — a queue genuinely failing while online', () => {
+        it('reports syncStuck true when the control queue is retrying', async () => {
+            getControlQueueState.mockReturnValue('pending');
 
-        const status = await loadStatus();
+            const status = await loadStatus();
 
-        expect(status.getSyncStatus().offline).toBe(true);
-    });
+            expect(status.getSyncStatus().syncStuck).toBe(true);
+        });
 
-    it('reports offline true when the media queue is retrying', async () => {
-        getMediaQueueState.mockReturnValue('pending');
+        it('reports syncStuck true when the media queue is retrying', async () => {
+            getMediaQueueState.mockReturnValue('pending');
 
-        const status = await loadStatus();
+            const status = await loadStatus();
 
-        expect(status.getSyncStatus().offline).toBe(true);
-    });
+            expect(status.getSyncStatus().syncStuck).toBe(true);
+        });
 
-    it('does not count a paused queue as offline (that is a separate reauth state)', async () => {
-        getControlQueueState.mockReturnValue('paused');
-        getMediaQueueState.mockReturnValue('paused');
+        it('reports syncStuck true when the activity queue is retrying', async () => {
+            getActivityQueueState.mockReturnValue('pending');
 
-        const status = await loadStatus();
+            const status = await loadStatus();
 
-        expect(status.getSyncStatus().offline).toBe(false);
+            expect(status.getSyncStatus().syncStuck).toBe(true);
+        });
+
+        it('does not count a paused queue as stuck (that is a separate reauth state)', async () => {
+            getControlQueueState.mockReturnValue('paused');
+            getMediaQueueState.mockReturnValue('paused');
+            getActivityQueueState.mockReturnValue('paused');
+
+            const status = await loadStatus();
+
+            expect(status.getSyncStatus().syncStuck).toBe(false);
+        });
+
+        it('stays false while offline even if a queue still reads pending — no internet already explains it', async () => {
+            isOnline.mockReturnValue(false);
+            getControlQueueState.mockReturnValue('pending');
+
+            const status = await loadStatus();
+
+            expect(status.getSyncStatus()).toMatchObject({ online: false, syncStuck: false });
+        });
     });
 });

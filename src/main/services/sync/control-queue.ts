@@ -1,52 +1,25 @@
-import type { BrowserWindow } from 'electron';
 import { SYNC_QUEUE_STATE, type SyncQueueState } from '@/contracts/sync';
-import { TRACKING_SYNC_STATE, type TrackingSyncState } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
+import { listPendingSessions } from '@/main/services/tracking';
 import { notifySyncStateChanged } from './events';
 
-export type SyncAttempt = (
-    tracking: TrackingSession,
-    token: string,
-    getWindow: () => BrowserWindow | null
-) => Promise<TrackingSyncState | null>;
+export type RetryHandler = (session: TrackingSession) => Promise<void>;
 
-interface PendingEntry {
-    tracking: TrackingSession;
-    token: string;
-    getWindow: () => BrowserWindow | null;
-    attemptSync: SyncAttempt;
-}
-
-const pending = new Map<string, PendingEntry>();
 let paused = false;
+let retryHandler: RetryHandler | null = null;
 
-export function markPending(
-    tracking: TrackingSession,
-    token: string,
-    getWindow: () => BrowserWindow | null,
-    attemptSync: SyncAttempt
-): void {
-    if (paused) return;
-
-    pending.set(tracking.clientSessionId, { tracking, token, getWindow, attemptSync });
-    notifySyncStateChanged();
-}
-
-export function clearPending(clientSessionId: string): void {
-    if (!pending.delete(clientSessionId)) return;
-
-    notifySyncStateChanged();
+export function setRetryHandler(handler: RetryHandler): void {
+    retryHandler = handler;
 }
 
 export function getControlQueueState(): SyncQueueState {
     if (paused) return SYNC_QUEUE_STATE.PAUSED;
 
-    return pending.size === 0 ? SYNC_QUEUE_STATE.IDLE : SYNC_QUEUE_STATE.PENDING;
+    return listPendingSessions().length === 0 ? SYNC_QUEUE_STATE.IDLE : SYNC_QUEUE_STATE.PENDING;
 }
 
 export function pauseAccountSync(): void {
     paused = true;
-    pending.clear();
     notifySyncStateChanged();
 }
 
@@ -56,15 +29,11 @@ export function resumeAccountSync(): void {
 }
 
 export async function retryPending(): Promise<void> {
-    if (paused || pending.size === 0) return;
+    if (paused || !retryHandler) return;
 
-    await Promise.all(
-        [...pending.values()].map(async (entry) => {
-            const result = await entry.attemptSync(entry.tracking, entry.token, entry.getWindow);
+    const pending = listPendingSessions();
 
-            if (result !== TRACKING_SYNC_STATE.FAILED) {
-                clearPending(entry.tracking.clientSessionId);
-            }
-        })
-    );
+    if (pending.length === 0) return;
+
+    await Promise.all(pending.map((session) => retryHandler!(session)));
 }

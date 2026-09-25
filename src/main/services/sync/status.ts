@@ -1,4 +1,5 @@
 import { SYNC_QUEUE_STATE, type SyncQueueState, type SyncStatus } from '@/contracts/sync';
+import { getActivityQueueState } from './activity-queue';
 import { getControlQueueState } from './control-queue';
 import { getMediaQueueState } from './media-queue';
 import { isOnline } from './heartbeat';
@@ -10,12 +11,15 @@ function isPending(state: SyncQueueState): boolean {
 export function getSyncStatus(): SyncStatus {
     const controlQueue = getControlQueueState();
     const mediaQueue = getMediaQueueState();
+    const activityQueue = getActivityQueueState();
     const online = isOnline();
 
     return {
         controlQueue,
         mediaQueue,
+        activityQueue,
         online,
-        offline: !online || isPending(controlQueue) || isPending(mediaQueue)
+        syncStuck:
+            online && (isPending(controlQueue) || isPending(mediaQueue) || isPending(activityQueue))
     };
 }
