@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
+
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+
+function trackingSnapshot(overrides = {}) {
+    return {
+        sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'acme',
+        task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+        status: 'running',
+        startedAt: '2026-09-04T13:00:00.000Z',
+        durationMs: 0,
+        runningSince: null,
+        syncState: 'synced',
+        dailyBaselineMs: 0,
+        ...overrides
+    };
+}
+
+let trackingStateCallback;
+
+function mockApi({ tracking = null } = {}) {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            onStateChanged: vi.fn((callback) => {
+                trackingStateCallback = callback;
+                return () => {};
+            })
+        },
+        screenshot: { onCaptureWarning: vi.fn(() => () => {}) },
+        sync: {
+            getStatus: vi.fn().mockResolvedValue({
+                controlQueue: 'idle',
+                mediaQueue: 'idle',
+                online: true,
+                syncStuck: false
+            }),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+function SummaryTokenProbe() {
+    const { tracking } = useTimerWorkspace();
+
+    return <span data-testid="summary-token">{tracking.summaryToken}</span>;
+}
+
+async function renderProbe(props = {}) {
+    mockApi(props);
+
+    render(
+        <WithTimerWorkspace>
+            <SummaryTokenProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        trackingStateCallback = undefined;
+    });
+
+    it("bumps summaryToken on resume even though durationMs is unchanged, so Today's timeline refetches", async () => {
+        await renderProbe({
+            tracking: trackingSnapshot({
+                status: 'paused',
+                durationMs: 300_000,
+                runningSince: null
+            })
+        });
+
+        const tokenAfterPause = Number(screen.getByTestId('summary-token').textContent);
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({
+                    status: 'running',
+                    durationMs: 300_000,
+                    runningSince: Date.now()
+                })
+            );
+        });
+
+        const tokenAfterResume = Number(screen.getByTestId('summary-token').textContent);
+
+        expect(tokenAfterResume).toBeGreaterThan(tokenAfterPause);
+    });
+});

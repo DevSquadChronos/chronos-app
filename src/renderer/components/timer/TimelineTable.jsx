@@ -158,7 +158,7 @@ export default function TimelineTable() {
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {formatDurationShort(row.durationMs) || '0m'}
+                                        {formatDurationShort(row.durationMs) || '0s'}
                                     </TableCell>
                                     <TableCell className="max-w-[16rem] truncate">
                                         {untracked ? 'Not Working' : row.projectName}

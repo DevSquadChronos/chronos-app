@@ -29,7 +29,7 @@ export function useTimerWorkspaceState() {
     useEffect(() => {
         const checkpoint =
             trackingState?.syncState === TRACKING_SYNC_STATE.SYNCED
-                ? `${trackingState.sessionId}:${trackingState.accumulatedMs}`
+                ? `${trackingState.sessionId}:${trackingState.durationMs}:${trackingState.status}`
                 : trackingState
                   ? syncedCheckpointRef.current
                   : null;
