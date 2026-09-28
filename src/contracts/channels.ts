@@ -1,10 +1,3 @@
-/**
- * Single source of truth for IPC channel names, shared by the main-process
- * handlers (`ipcMain.handle`/`webContents.send`) and the preload bridge
- * (`ipcRenderer.invoke`/`ipcRenderer.on`). Keeping both sides pinned to the
- * same constant turns a channel-name typo into a compile error instead of a
- * silent runtime mismatch.
- */
 export const IPC_CHANNELS = {
     app: {
         info: 'app:info'
