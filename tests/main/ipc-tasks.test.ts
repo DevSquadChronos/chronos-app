@@ -4,6 +4,7 @@ const readSession = vi.fn();
 const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
+const listClosedUnsyncedToday = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -18,6 +19,10 @@ vi.mock('@/main/services/workspace', () => ({
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
     getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
+}));
+
+vi.mock('@/main/services/tracking', () => ({
+    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -48,8 +53,10 @@ describe('tasks IPC', () => {
         clearSession.mockReset();
         listOrganizationTasks.mockReset();
         getLastTrackedAtByTaskId.mockReset();
-        readSession.mockReturnValue({ token: 'token-123' });
+        listClosedUnsyncedToday.mockReset();
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         getLastTrackedAtByTaskId.mockReturnValue(new Map());
+        listClosedUnsyncedToday.mockReturnValue([]);
     });
 
     it('registers the tasks:list channel', async () => {
@@ -140,6 +147,65 @@ describe('tasks IPC', () => {
         expect(result.tasks.find((task) => task.id === 502)?.lastTrackedAt).toBe(
             '2026-09-22T10:00:00.000Z'
         );
+    });
+
+    it('adds locally tracked, not-yet-synced time today onto a task closed while offline (DTT-179)', async () => {
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    trackedSecondsToday: 600
+                },
+                {
+                    id: 502,
+                    title: 'Retry queue',
+                    project: { id: 7, name: 'Mobile App' },
+                    trackedSecondsToday: 0
+                }
+            ]
+        });
+        listClosedUnsyncedToday.mockReturnValue([
+            { taskId: 501, durationMs: 125_000 },
+            { taskId: 501, durationMs: 30_000 }
+        ]);
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
+            ok: true;
+            tasks: Array<{ id: number; trackedSecondsToday: number }>;
+        };
+
+        expect(listClosedUnsyncedToday).toHaveBeenCalledWith('member-1', 'atlas-labs');
+        expect(result.tasks.find((task) => task.id === 501)?.trackedSecondsToday).toBe(755);
+        expect(result.tasks.find((task) => task.id === 502)?.trackedSecondsToday).toBe(0);
+    });
+
+    it('fails soft, leaving trackedSecondsToday untouched, when the local queue query errors', async () => {
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    trackedSecondsToday: 600
+                }
+            ]
+        });
+        listClosedUnsyncedToday.mockImplementation(() => {
+            throw new Error('disk error');
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
+            ok: true;
+            tasks: Array<{ trackedSecondsToday: number }>;
+        };
+
+        expect(result.tasks[0].trackedSecondsToday).toBe(600);
     });
 
     it('fails soft to a null last-tracked time when the local store errors', async () => {
