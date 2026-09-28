@@ -1,9 +1,11 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
+import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
 
 const organizationSlugSchema = z
     .string()
@@ -17,6 +19,46 @@ const openProjectPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema,
     projectId: z.number().int().positive()
 });
+
+// One row per closed period, not per session — a paused/resumed session tracks several
+// distinct periods today, each of which is its own timeline entry once synced. `id` is
+// synthesized (negative, so it can never collide with a real backend id) since these
+// haven't reached the backend yet.
+function localEntriesToday(organizationSlug: string): TimelineEntry[] {
+    const stored = readSession();
+
+    if (!stored) return [];
+
+    let entries: TimelineEntry[];
+
+    try {
+        entries = [];
+        let syntheticId = -1;
+
+        for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
+            for (const period of session.periods) {
+                if (period.endedAt === null) continue;
+
+                const trackedSeconds = Math.round(
+                    (Date.parse(period.endedAt) - Date.parse(period.startedAt)) / 1000
+                );
+
+                entries.push({
+                    id: syntheticId--,
+                    startedAt: period.startedAt,
+                    endedAt: period.endedAt,
+                    trackedSeconds,
+                    project: { id: null, name: session.projectName },
+                    task: { id: session.taskId, title: session.taskTitle }
+                });
+            }
+        }
+    } catch {
+        return [];
+    }
+
+    return entries;
+}
 
 export function registerTimeEntriesHandlers(
     ipc: IpcMain,
@@ -32,13 +74,26 @@ export function registerTimeEntriesHandlers(
             }
 
             const { organizationSlug } = parsed.data;
+            const local = localEntriesToday(organizationSlug);
             const result = await withSession(getWindow, (token) =>
                 readTimeEntries(token, organizationSlug)
             );
 
-            return result.ok
-                ? { ok: true, entries: result.value }
-                : { ok: false, error: result.error };
+            if (result.ok) {
+                const entries = [...result.value, ...local].sort(
+                    (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)
+                );
+
+                return { ok: true, entries };
+            }
+
+            // Offline: fall back to whatever is safely on disk instead of an error screen —
+            // still accurate, just not the backend's confirmation of it yet.
+            if (result.error.code === TASKS_ERROR_CODE.NETWORK_ERROR) {
+                return { ok: true, entries: local };
+            }
+
+            return { ok: false, error: result.error };
         }
     );
 

@@ -1,7 +1,7 @@
 import type { TasksError } from './organizations';
 
 export interface TimelineEntryProject {
-    id: number;
+    id: number | null;
     name: string;
 }
 
