@@ -8,6 +8,7 @@ import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
+    type TaskLocalOverlayEntry,
     type WorkspaceTask
 } from '@/contracts/organizations';
 
@@ -26,36 +27,40 @@ function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
     }));
 }
 
-function withUnsyncedToday(tasks: WorkspaceTask[], organizationSlug: string): WorkspaceTask[] {
-    const stored = readSession();
-
-    if (!stored) return tasks;
-
-    let unsyncedMsByTaskId: Map<number, number>;
+// Purely local (a JSON file read plus a SQLite query, no backend call) — always resolves,
+// online or off, so the renderer can refresh "recently tracked" ordering and today's totals
+// without waiting on (or being blocked by) a `tasks:list` round trip.
+function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
+    const entries = new Map<number, TaskLocalOverlayEntry>();
 
     try {
-        unsyncedMsByTaskId = new Map();
-
-        for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
-            unsyncedMsByTaskId.set(
-                session.taskId,
-                (unsyncedMsByTaskId.get(session.taskId) ?? 0) + session.durationMs
-            );
+        for (const [taskId, lastTrackedAt] of getLastTrackedAtByTaskId()) {
+            entries.set(taskId, { taskId, lastTrackedAt, unsyncedTodaySeconds: 0 });
         }
     } catch {
-        return tasks;
+        // fail soft — no recency overlay this round
     }
 
-    return tasks.map((task) => {
-        const unsyncedMs = unsyncedMsByTaskId.get(task.id);
+    const stored = readSession();
 
-        if (!unsyncedMs) return task;
+    if (stored) {
+        try {
+            for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
+                const entry = entries.get(session.taskId) ?? {
+                    taskId: session.taskId,
+                    lastTrackedAt: null,
+                    unsyncedTodaySeconds: 0
+                };
 
-        return {
-            ...task,
-            trackedSecondsToday: task.trackedSecondsToday + Math.round(unsyncedMs / 1000)
-        };
-    });
+                entry.unsyncedTodaySeconds += Math.round(session.durationMs / 1000);
+                entries.set(session.taskId, entry);
+            }
+        } catch {
+            // fail soft — no unsynced-today overlay this round
+        }
+    }
+
+    return [...entries.values()];
 }
 
 const organizationSlugSchema = z
@@ -82,7 +87,16 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         );
 
         return result.ok
-            ? { ok: true, tasks: withUnsyncedToday(withRecency(result.value), organizationSlug) }
+            ? { ok: true, tasks: withRecency(result.value) }
             : { ok: false, error: result.error };
     });
+
+    ipc.handle(
+        'tasks:local-overlay',
+        async (_event, payload: unknown): Promise<TaskLocalOverlayEntry[]> => {
+            const parsed = listTasksPayloadSchema.safeParse(payload);
+
+            return parsed.success ? localOverlay(parsed.data.organizationSlug) : [];
+        }
+    );
 }

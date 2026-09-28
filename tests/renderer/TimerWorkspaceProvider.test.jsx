@@ -22,12 +22,15 @@ function trackingSnapshot(overrides = {}) {
 
 let trackingStateCallback;
 
-function mockApi({ tracking = null } = {}) {
+function mockApi({ tracking = null, tasksList, localOverlay } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
-        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
+        tasks: {
+            list: tasksList ?? vi.fn().mockResolvedValue({ ok: true, tasks: [] }),
+            localOverlay: localOverlay ?? vi.fn().mockResolvedValue([])
+        },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
@@ -54,12 +57,19 @@ function SummaryTokenProbe() {
     return <span data-testid="summary-token">{tracking.summaryToken}</span>;
 }
 
+function TaskListProbe() {
+    const { taskList } = useTimerWorkspace();
+
+    return <span data-testid="task-list">{JSON.stringify(taskList.tasks)}</span>;
+}
+
 async function renderProbe(props = {}) {
     mockApi(props);
 
     render(
         <WithTimerWorkspace>
             <SummaryTokenProbe />
+            <TaskListProbe />
         </WithTimerWorkspace>
     );
 
@@ -130,5 +140,45 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         });
 
         expect(window.api.tasks.list.mock.calls.length).toBe(callsAfterMount);
+    });
+
+    it('moves a task into recently-tracked from the local overlay even when the list refetch fails offline (DTT-179)', async () => {
+        const task = {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 7, name: 'Mobile App' },
+            trackedSecondsToday: 0,
+            lastTrackedAt: null,
+            requestedBy: null
+        };
+
+        const tasksList = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, tasks: [task] })
+            .mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+        const localOverlay = vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([
+                { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 42 }
+            ]);
+
+        await renderProbe({ tracking: null, tasksList, localOverlay });
+
+        expect(JSON.parse(screen.getByTestId('task-list').textContent)[0].lastTrackedAt).toBeNull();
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({
+                    task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                    syncState: 'pending'
+                })
+            );
+        });
+
+        const tasksAfterSwitch = JSON.parse(screen.getByTestId('task-list').textContent);
+
+        expect(tasksAfterSwitch[0].lastTrackedAt).toBe('2026-09-28T09:00:00.000Z');
+        expect(tasksAfterSwitch[0].trackedSecondsToday).toBe(42);
     });
 });

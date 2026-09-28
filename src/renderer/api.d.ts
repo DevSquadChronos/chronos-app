@@ -4,7 +4,11 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
-import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
+import type {
+    ListOrganizationsResult,
+    ListTasksResult,
+    TaskLocalOverlayEntry
+} from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
@@ -32,6 +36,7 @@ export interface OrganizationsApi {
 
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
+    localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
 }
 
 export interface TimeSummaryApi {

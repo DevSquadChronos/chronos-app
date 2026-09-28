@@ -1,10 +1,12 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
-import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { getTracking, listClosedUnsyncedToday } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import type { RunningPeriod, TrackingSession } from '@/main/types/models';
 import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
 
 const organizationSlugSchema = z
@@ -20,41 +22,62 @@ const openProjectPayloadSchema = z.object({
     projectId: z.number().int().positive()
 });
 
-// One row per closed period, not per session — a paused/resumed session tracks several
-// distinct periods today, each of which is its own timeline entry once synced. `id` is
-// synthesized (negative, so it can never collide with a real backend id) since these
-// haven't reached the backend yet.
+// One row per period, not per session — a paused/resumed session tracks several distinct
+// periods today, each its own timeline entry once synced. `id` is synthesized (negative, so
+// it can never collide with a real backend id) since these haven't reached the backend yet.
+//
+// The live session is included too, with its still-open period intact, whenever it hasn't
+// synced yet — otherwise a task just started (or resumed) offline shows nothing "in progress"
+// until sync eventually lands. `listClosedUnsyncedToday` deliberately excludes it (that's the
+// live object's own job), so it's handled here from `getTracking()` directly.
 function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     const stored = readSession();
 
     if (!stored) return [];
 
-    let entries: TimelineEntry[];
+    const entries: TimelineEntry[] = [];
+    let syntheticId = -1;
+
+    function pushPeriods(
+        session: Pick<TrackingSession, 'taskId' | 'taskTitle' | 'projectName'>,
+        periods: RunningPeriod[]
+    ): void {
+        for (const period of periods) {
+            entries.push({
+                id: syntheticId--,
+                startedAt: period.startedAt,
+                endedAt: period.endedAt,
+                trackedSeconds:
+                    period.endedAt === null
+                        ? 0
+                        : Math.round(
+                              (Date.parse(period.endedAt) - Date.parse(period.startedAt)) / 1000
+                          ),
+                project: { id: null, name: session.projectName },
+                task: { id: session.taskId, title: session.taskTitle }
+            });
+        }
+    }
 
     try {
-        entries = [];
-        let syntheticId = -1;
-
         for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
-            for (const period of session.periods) {
-                if (period.endedAt === null) continue;
-
-                const trackedSeconds = Math.round(
-                    (Date.parse(period.endedAt) - Date.parse(period.startedAt)) / 1000
-                );
-
-                entries.push({
-                    id: syntheticId--,
-                    startedAt: period.startedAt,
-                    endedAt: period.endedAt,
-                    trackedSeconds,
-                    project: { id: null, name: session.projectName },
-                    task: { id: session.taskId, title: session.taskTitle }
-                });
-            }
+            pushPeriods(
+                session,
+                session.periods.filter((period) => period.endedAt !== null)
+            );
         }
     } catch {
         return [];
+    }
+
+    const live = getTracking();
+
+    if (
+        live &&
+        live.organizationSlug === organizationSlug &&
+        live.syncState !== TRACKING_SYNC_STATE.SYNCED
+    ) {
+        pushPeriods(live, live.periods);
     }
 
     return entries;

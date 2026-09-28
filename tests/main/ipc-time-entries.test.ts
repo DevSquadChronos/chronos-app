@@ -7,6 +7,7 @@ const readTimeEntries = vi.fn();
 const openExternal = vi.fn();
 const openProjectPage = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
+const getTracking = vi.fn();
 
 vi.mock('electron', () => ({
     shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
@@ -24,7 +25,8 @@ vi.mock('@/main/services/time-entries', () => ({
 }));
 
 vi.mock('@/main/services/tracking', () => ({
-    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args)
+    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args),
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -68,8 +70,10 @@ describe('time entries IPC', () => {
         openProjectPage.mockReset();
         openExternal.mockReset();
         listClosedUnsyncedToday.mockReset();
+        getTracking.mockReset();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listClosedUnsyncedToday.mockReturnValue([]);
+        getTracking.mockReturnValue(null);
     });
 
     it('registers the time-entries:list channel', async () => {
@@ -242,6 +246,78 @@ describe('time entries IPC', () => {
                 periods: [{ startedAt: '2026-09-22T11:10:00.000Z', endedAt: null }]
             }
         ]);
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual([]);
+    });
+
+    it('shows the live session as in-progress once it exists, even before it syncs (DTT-179)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: false,
+            error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
+        });
+        getTracking.mockReturnValue({
+            organizationSlug: 'atlas-labs',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'pending',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual([
+            {
+                id: -1,
+                startedAt: '2026-09-28T09:00:00.000Z',
+                endedAt: null,
+                trackedSeconds: 0,
+                project: { id: null, name: 'Mobile App' },
+                task: { id: 501, title: 'Offline sync' }
+            }
+        ]);
+    });
+
+    it('trusts the backend once the live session has synced, instead of duplicating it', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: ENTRIES });
+        getTracking.mockReturnValue({
+            organizationSlug: 'atlas-labs',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'synced',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual(ENTRIES);
+    });
+
+    it('ignores the live session when it belongs to a different organization', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+        getTracking.mockReturnValue({
+            organizationSlug: 'other-org',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'pending',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
 
         const handlers = await register(createWindow());
         const result = (await handlers['time-entries:list'](
