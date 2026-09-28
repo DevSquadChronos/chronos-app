@@ -6,7 +6,11 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
-import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
+import type {
+    ListOrganizationsResult,
+    ListTasksResult,
+    TaskLocalOverlayEntry
+} from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -55,7 +59,10 @@ contextBridge.exposeInMainWorld('api', {
 
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
-            ipcRenderer.invoke('tasks:list', { organizationSlug })
+            ipcRenderer.invoke('tasks:list', { organizationSlug }),
+
+        localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
+            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug })
     },
 
     timeSummary: {

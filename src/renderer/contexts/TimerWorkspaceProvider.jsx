@@ -9,6 +9,7 @@ import {
 } from 'react';
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
+import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
 import {
     filterTasksForTree,
     getRecentlyTimedTasks,
@@ -47,12 +48,32 @@ export function useTimerWorkspaceState() {
 
     const [search, setSearch] = useState('');
     const {
-        tasks,
+        tasks: fetchedTasks,
         status: tasksStatus,
         error: tasksError,
         stale: tasksStale,
         retry: retryTasks
     } = useTasks(activeOrganizationSlug, organizationsStatus, summaryToken);
+
+    // Local recency/unsynced-today data, applied on top regardless of whether the task list
+    // itself is fresh or a stale offline fallback — this is what "started tasks" reorder into
+    // Recently Tracked and keep an accurate today total even without a live network round trip.
+    const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, summaryToken);
+    const tasks = useMemo(() => {
+        if (Object.keys(localOverlayByTaskId).length === 0) return fetchedTasks;
+
+        return fetchedTasks.map((task) => {
+            const overlay = localOverlayByTaskId[task.id];
+
+            if (!overlay) return task;
+
+            return {
+                ...task,
+                lastTrackedAt: overlay.lastTrackedAt ?? task.lastTrackedAt,
+                trackedSecondsToday: task.trackedSecondsToday + overlay.unsyncedTodaySeconds
+            };
+        });
+    }, [fetchedTasks, localOverlayByTaskId]);
 
     useEffect(() => {
         setSearch('');

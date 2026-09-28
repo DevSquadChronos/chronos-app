@@ -149,65 +149,6 @@ describe('tasks IPC', () => {
         );
     });
 
-    it('adds locally tracked, not-yet-synced time today onto a task closed while offline (DTT-179)', async () => {
-        listOrganizationTasks.mockResolvedValue({
-            ok: true,
-            value: [
-                {
-                    id: 501,
-                    title: 'Offline sync',
-                    project: { id: 7, name: 'Mobile App' },
-                    trackedSecondsToday: 600
-                },
-                {
-                    id: 502,
-                    title: 'Retry queue',
-                    project: { id: 7, name: 'Mobile App' },
-                    trackedSecondsToday: 0
-                }
-            ]
-        });
-        listClosedUnsyncedToday.mockReturnValue([
-            { taskId: 501, durationMs: 125_000 },
-            { taskId: 501, durationMs: 30_000 }
-        ]);
-
-        const handlers = await register(createWindow());
-        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
-            ok: true;
-            tasks: Array<{ id: number; trackedSecondsToday: number }>;
-        };
-
-        expect(listClosedUnsyncedToday).toHaveBeenCalledWith('member-1', 'atlas-labs');
-        expect(result.tasks.find((task) => task.id === 501)?.trackedSecondsToday).toBe(755);
-        expect(result.tasks.find((task) => task.id === 502)?.trackedSecondsToday).toBe(0);
-    });
-
-    it('fails soft, leaving trackedSecondsToday untouched, when the local queue query errors', async () => {
-        listOrganizationTasks.mockResolvedValue({
-            ok: true,
-            value: [
-                {
-                    id: 501,
-                    title: 'Offline sync',
-                    project: { id: 7, name: 'Mobile App' },
-                    trackedSecondsToday: 600
-                }
-            ]
-        });
-        listClosedUnsyncedToday.mockImplementation(() => {
-            throw new Error('disk error');
-        });
-
-        const handlers = await register(createWindow());
-        const result = (await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' })) as {
-            ok: true;
-            tasks: Array<{ trackedSecondsToday: number }>;
-        };
-
-        expect(result.tasks[0].trackedSecondsToday).toBe(600);
-    });
-
     it('fails soft to a null last-tracked time when the local store errors', async () => {
         listOrganizationTasks.mockResolvedValue({
             ok: true,
@@ -251,5 +192,121 @@ describe('tasks IPC', () => {
         expect(clearSession).not.toHaveBeenCalled();
         expect(win.webContents.send).not.toHaveBeenCalled();
         expect(result).toEqual({ ok: false, error: { code: 'forbidden' } });
+    });
+});
+
+describe('tasks local overlay IPC (DTT-179)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        listOrganizationTasks.mockReset();
+        getLastTrackedAtByTaskId.mockReset();
+        listClosedUnsyncedToday.mockReset();
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        getLastTrackedAtByTaskId.mockReturnValue(new Map());
+        listClosedUnsyncedToday.mockReturnValue([]);
+    });
+
+    it('registers the tasks:local-overlay channel', async () => {
+        const handlers = await register(createWindow());
+
+        expect(handlers['tasks:local-overlay']).toBeTypeOf('function');
+    });
+
+    it('never touches the backend — purely local, no session required', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([]);
+        expect(listOrganizationTasks).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid payload with an empty overlay instead of throwing', async () => {
+        const handlers = await register(createWindow());
+
+        await expect(
+            handlers['tasks:local-overlay']({}, { organizationSlug: '../../etc' })
+        ).resolves.toEqual([]);
+    });
+
+    it('reports the last-tracked timestamp for a task started offline', async () => {
+        getLastTrackedAtByTaskId.mockReturnValue(new Map([[501, '2026-09-28T09:00:00.000Z']]));
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([
+            { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 0 }
+        ]);
+    });
+
+    it('sums unsynced periods per task, scoped to the requested organization', async () => {
+        listClosedUnsyncedToday.mockReturnValue([
+            { taskId: 501, durationMs: 125_000 },
+            { taskId: 501, durationMs: 30_000 }
+        ]);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(listClosedUnsyncedToday).toHaveBeenCalledWith('member-1', 'atlas-labs');
+        expect(result).toEqual([{ taskId: 501, lastTrackedAt: null, unsyncedTodaySeconds: 155 }]);
+    });
+
+    it('merges both sources for the same task', async () => {
+        getLastTrackedAtByTaskId.mockReturnValue(new Map([[501, '2026-09-28T09:00:00.000Z']]));
+        listClosedUnsyncedToday.mockReturnValue([{ taskId: 501, durationMs: 125_000 }]);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([
+            { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 125 }
+        ]);
+    });
+
+    it('fails soft to an empty overlay when the local recency store errors', async () => {
+        getLastTrackedAtByTaskId.mockImplementation(() => {
+            throw new Error('disk error');
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([]);
+    });
+
+    it('fails soft, dropping only the unsynced-today piece, when the queue query errors', async () => {
+        getLastTrackedAtByTaskId.mockReturnValue(new Map([[501, '2026-09-28T09:00:00.000Z']]));
+        listClosedUnsyncedToday.mockImplementation(() => {
+            throw new Error('disk error');
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([
+            { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 0 }
+        ]);
     });
 });

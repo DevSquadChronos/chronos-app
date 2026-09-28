@@ -42,3 +42,9 @@ export interface WorkspaceTask {
 
 export type ListTasksResult =
     { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
+
+export interface TaskLocalOverlayEntry {
+    taskId: number;
+    lastTrackedAt: string | null;
+    unsyncedTodaySeconds: number;
+}
