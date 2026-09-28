@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import useKeyboardShortcuts from '@/hooks/use-keyboard-shortcuts';
+import useKeyboardShortcuts from '@/renderer/hooks/use-keyboard-shortcuts';
 
 function Harness(props) {
     useKeyboardShortcuts({
-        visibleTaskIds: [],
         selectedTaskId: null,
-        onSelectTask: vi.fn(),
+        onNavigateTask: vi.fn(),
         onFocusSearch: vi.fn(),
         tracking: null,
         onStart: vi.fn(),
@@ -42,90 +41,36 @@ describe('useKeyboardShortcuts', () => {
         expect(onFocusSearch).toHaveBeenCalled();
     });
 
-    it('highlights the first task on ArrowDown when nothing is highlighted', () => {
-        const onSelectTask = vi.fn();
-        render(<Harness visibleTaskIds={[10, 20, 30]} onSelectTask={onSelectTask} />);
+    it('navigates down on ArrowDown, preventing default when a task was reached', () => {
+        const onNavigateTask = vi.fn().mockReturnValue(true);
+        render(<Harness onNavigateTask={onNavigateTask} />);
 
-        press('ArrowDown');
+        const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true });
+        const preventDefault = vi.spyOn(event, 'preventDefault');
+        fireEvent(window, event);
 
-        expect(onSelectTask).toHaveBeenCalledWith(10, 0);
+        expect(onNavigateTask).toHaveBeenCalledWith('down');
+        expect(preventDefault).toHaveBeenCalled();
     });
 
-    it('wraps to the start of the list on ArrowDown from the last item', () => {
-        const onSelectTask = vi.fn();
-        render(
-            <Harness
-                visibleTaskIds={[10, 20, 30]}
-                selectedTaskId={30}
-                onSelectTask={onSelectTask}
-            />
-        );
-
-        press('ArrowDown');
-
-        expect(onSelectTask).toHaveBeenCalledWith(10, 0);
-    });
-
-    it('wraps to the end of the list on ArrowUp from the first item', () => {
-        const onSelectTask = vi.fn();
-        render(
-            <Harness
-                visibleTaskIds={[10, 20, 30]}
-                selectedTaskId={10}
-                onSelectTask={onSelectTask}
-            />
-        );
+    it('navigates up on ArrowUp', () => {
+        const onNavigateTask = vi.fn().mockReturnValue(true);
+        render(<Harness onNavigateTask={onNavigateTask} />);
 
         press('ArrowUp');
 
-        expect(onSelectTask).toHaveBeenCalledWith(30, 2);
+        expect(onNavigateTask).toHaveBeenCalledWith('up');
     });
 
-    it('does nothing on ArrowDown when the visible list is empty', () => {
-        const onSelectTask = vi.fn();
-        render(<Harness visibleTaskIds={[]} onSelectTask={onSelectTask} />);
+    it('leaves default behavior alone when there is nothing to navigate to', () => {
+        const onNavigateTask = vi.fn().mockReturnValue(false);
+        render(<Harness onNavigateTask={onNavigateTask} />);
 
-        press('ArrowDown');
+        const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true });
+        const preventDefault = vi.spyOn(event, 'preventDefault');
+        fireEvent(window, event);
 
-        expect(onSelectTask).not.toHaveBeenCalled();
-    });
-
-    it('keeps advancing through a list with a repeated id instead of getting stuck', () => {
-        const ids = [10, 20, 10, 30];
-        const onSelectTask = vi.fn();
-        let selectedTaskId = null;
-
-        const { rerender } = render(
-            <Harness
-                visibleTaskIds={ids}
-                selectedTaskId={selectedTaskId}
-                onSelectTask={onSelectTask}
-            />
-        );
-
-        function pressAndRerender() {
-            press('ArrowDown');
-            selectedTaskId = onSelectTask.mock.calls.at(-1)[0];
-            rerender(
-                <Harness
-                    visibleTaskIds={ids}
-                    selectedTaskId={selectedTaskId}
-                    onSelectTask={onSelectTask}
-                />
-            );
-        }
-
-        pressAndRerender();
-        expect(selectedTaskId).toBe(10);
-
-        pressAndRerender();
-        expect(selectedTaskId).toBe(20);
-
-        pressAndRerender();
-        expect(selectedTaskId).toBe(10);
-
-        pressAndRerender();
-        expect(selectedTaskId).toBe(30);
+        expect(preventDefault).not.toHaveBeenCalled();
     });
 
     it('starts tracking the highlighted task on Enter when nothing is tracking', () => {
@@ -226,6 +171,16 @@ describe('useKeyboardShortcuts', () => {
         expect(onOpenProfileMenu).toHaveBeenCalled();
     });
 
+    it('does not fire the "c" shortcut when held with Cmd/Ctrl (e.g. Cmd+C to copy)', () => {
+        const onOpenTaskCreate = vi.fn();
+        render(<Harness onOpenTaskCreate={onOpenTaskCreate} />);
+
+        press('c', { metaKey: true });
+        press('c', { ctrlKey: true });
+
+        expect(onOpenTaskCreate).not.toHaveBeenCalled();
+    });
+
     it('opens the command palette on Cmd/Ctrl+K and closes it on a repeat press', () => {
         const onCommandPaletteOpenChange = vi.fn();
         const { rerender } = render(
@@ -287,11 +242,8 @@ describe('useKeyboardShortcuts', () => {
     it('blurs a focused text input on Escape so navigation resumes, without touching either overlay', () => {
         const onCommandPaletteOpenChange = vi.fn();
         const onShortcutsOverlayOpenChange = vi.fn();
-        const onSelectTask = vi.fn();
         render(
             <Harness
-                visibleTaskIds={[10, 20]}
-                onSelectTask={onSelectTask}
                 onCommandPaletteOpenChange={onCommandPaletteOpenChange}
                 onShortcutsOverlayOpenChange={onShortcutsOverlayOpenChange}
             />
@@ -306,28 +258,14 @@ describe('useKeyboardShortcuts', () => {
         expect(document.activeElement).not.toBe(input);
         expect(onCommandPaletteOpenChange).not.toHaveBeenCalled();
         expect(onShortcutsOverlayOpenChange).not.toHaveBeenCalled();
-
-        press('ArrowDown');
-
-        expect(onSelectTask).toHaveBeenCalledWith(10, 0);
     });
 
-    it('suppresses list/tracking shortcuts while the command palette is open', () => {
-        const onSelectTask = vi.fn();
+    it('suppresses tracking shortcuts while the command palette is open', () => {
         const onOpenTaskCreate = vi.fn();
-        render(
-            <Harness
-                isCommandPaletteOpen={true}
-                visibleTaskIds={[10, 20]}
-                onSelectTask={onSelectTask}
-                onOpenTaskCreate={onOpenTaskCreate}
-            />
-        );
+        render(<Harness isCommandPaletteOpen={true} onOpenTaskCreate={onOpenTaskCreate} />);
 
-        press('ArrowDown');
         press('c');
 
-        expect(onSelectTask).not.toHaveBeenCalled();
         expect(onOpenTaskCreate).not.toHaveBeenCalled();
     });
 

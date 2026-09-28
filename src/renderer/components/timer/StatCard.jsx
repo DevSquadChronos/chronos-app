@@ -1,7 +1,7 @@
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
-import { formatDurationShort } from '@/lib/utils';
+import { Card } from '@/renderer/components/ui/card';
+import { Skeleton } from '@/renderer/components/ui/skeleton';
+import { cn } from '@/renderer/lib/utils';
+import { formatDurationShort } from '@/renderer/lib/utils';
 
 const CARD_CLASSES = 'gap-0 px-5 py-5';
 

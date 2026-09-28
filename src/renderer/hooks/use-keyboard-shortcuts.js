@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { TRACKING_STATUS } from '../../contracts/tracking';
+import { useEffect } from 'react';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { isSyntheticMenuOpenEvent } from '@/renderer/lib/synthetic-menu-open';
 
 function isTypingTarget(element) {
     if (!element) return false;
@@ -10,9 +11,8 @@ function isTypingTarget(element) {
 }
 
 export default function useKeyboardShortcuts({
-    visibleTaskIds,
     selectedTaskId,
-    onSelectTask,
+    onNavigateTask,
     onFocusSearch,
     tracking,
     onStart,
@@ -27,11 +27,10 @@ export default function useKeyboardShortcuts({
     isShortcutsOverlayOpen,
     onShortcutsOverlayOpenChange
 }) {
-    const lastIndexRef = useRef(-1);
-
     useEffect(() => {
         function handleKeyDown(event) {
             if (event.defaultPrevented) return;
+            if (isSyntheticMenuOpenEvent(event)) return;
 
             const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
             const withModifier = event.metaKey || event.ctrlKey;
@@ -47,6 +46,8 @@ export default function useKeyboardShortcuts({
                 onToggleSidebar();
                 return;
             }
+
+            if (withModifier) return;
 
             if (key === 'Escape') {
                 if (isCommandPaletteOpen) {
@@ -86,33 +87,11 @@ export default function useKeyboardShortcuts({
                     return;
 
                 case 'ArrowUp':
-                case 'ArrowDown': {
-                    if (visibleTaskIds.length === 0) return;
-
-                    const trackedIndex = lastIndexRef.current;
-                    const currentIndex =
-                        selectedTaskId !== null &&
-                        trackedIndex >= 0 &&
-                        trackedIndex < visibleTaskIds.length &&
-                        visibleTaskIds[trackedIndex] === selectedTaskId
-                            ? trackedIndex
-                            : selectedTaskId === null
-                              ? -1
-                              : visibleTaskIds.indexOf(selectedTaskId);
-                    const isDown = key === 'ArrowDown';
-                    const nextIndex =
-                        currentIndex === -1
-                            ? isDown
-                                ? 0
-                                : visibleTaskIds.length - 1
-                            : (currentIndex + (isDown ? 1 : -1) + visibleTaskIds.length) %
-                              visibleTaskIds.length;
-
-                    lastIndexRef.current = nextIndex;
-                    event.preventDefault();
-                    onSelectTask(visibleTaskIds[nextIndex], nextIndex);
+                case 'ArrowDown':
+                    if (onNavigateTask(key === 'ArrowDown' ? 'down' : 'up')) {
+                        event.preventDefault();
+                    }
                     return;
-                }
 
                 case 'Enter':
                     if (selectedTaskId === null) return;

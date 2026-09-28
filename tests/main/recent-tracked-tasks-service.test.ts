@@ -23,8 +23,7 @@ describe('recent-tracked-tasks service', () => {
     });
 
     it('reports no last-tracked time for a task that was never recorded', async () => {
-        const { getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+        const { getLastTrackedAtByTaskId } = await import('@/main/services/recent-tracked-tasks');
 
         expect(getLastTrackedAtByTaskId().get(501)).toBeUndefined();
     });
@@ -33,7 +32,7 @@ describe('recent-tracked-tasks service', () => {
         vi.useFakeTimers();
 
         const { recordTaskTracked, getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+            await import('@/main/services/recent-tracked-tasks');
 
         recordTaskTracked(501);
 
@@ -44,7 +43,7 @@ describe('recent-tracked-tasks service', () => {
         vi.useFakeTimers();
 
         const { recordTaskTracked, getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+            await import('@/main/services/recent-tracked-tasks');
 
         recordTaskTracked(501);
         vi.setSystemTime(new Date('2026-09-22T11:00:00.000Z'));
@@ -63,7 +62,7 @@ describe('recent-tracked-tasks service', () => {
         vi.useFakeTimers();
 
         const { recordTaskTracked, getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+            await import('@/main/services/recent-tracked-tasks');
 
         for (let taskId = 1; taskId <= 21; taskId += 1) {
             vi.setSystemTime(new Date(2026, 8, 22, 0, taskId));
@@ -78,8 +77,7 @@ describe('recent-tracked-tasks service', () => {
     });
 
     it('fails soft to an empty map when the file is missing', async () => {
-        const { getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+        const { getLastTrackedAtByTaskId } = await import('@/main/services/recent-tracked-tasks');
 
         expect(getLastTrackedAtByTaskId().size).toBe(0);
     });
@@ -87,8 +85,7 @@ describe('recent-tracked-tasks service', () => {
     it('fails soft to an empty map when the file holds corrupt JSON', async () => {
         writeFileSync(RECENT_TASKS_PATH, 'not json');
 
-        const { getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+        const { getLastTrackedAtByTaskId } = await import('@/main/services/recent-tracked-tasks');
 
         expect(getLastTrackedAtByTaskId().size).toBe(0);
     });
@@ -105,8 +102,7 @@ describe('recent-tracked-tasks service', () => {
             ])
         );
 
-        const { getLastTrackedAtByTaskId } =
-            await import('../../src/main/services/recent-tracked-tasks');
+        const { getLastTrackedAtByTaskId } = await import('@/main/services/recent-tracked-tasks');
 
         const map = getLastTrackedAtByTaskId();
 

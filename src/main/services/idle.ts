@@ -1,14 +1,14 @@
 import { powerMonitor, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { TRACKING_STATUS, type TrackingResult } from '../../contracts/tracking';
+import { TRACKING_STATUS, type TrackingResult } from '@/contracts/tracking';
 import {
     IDLE_ERROR_CODE,
     type IdleError,
     type IdlePrompt,
     type IdleResult
-} from '../../contracts/idle';
-import { DEFAULT_IDLE_REMINDER_MINUTES } from '../constants/idle';
-import { emitIdlePrompt } from '../ipc/idle-events';
+} from '@/contracts/idle';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
+import { emitIdlePrompt } from '@/main/ipc/idle-events';
 import { getSnapshot, getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;

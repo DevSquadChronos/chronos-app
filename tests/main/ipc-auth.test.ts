@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
 }));
 
-vi.mock('../../src/main/services/auth', () => ({
+vi.mock('@/main/services/auth', () => ({
     signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
     exchangeGoogleCode: (...args: unknown[]) => exchangeGoogleCode(...args),
     revokeSession: (...args: unknown[]) => revokeSession(...args),
@@ -30,47 +30,47 @@ vi.mock('../../src/main/services/auth', () => ({
         session ? { signedIn: true, ...(session as object) } : { signedIn: false }
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     writeSession: (...args: unknown[]) => writeSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args)
 }));
 
-vi.mock('../../src/main/services/tracking', () => ({
+vi.mock('@/main/services/tracking', () => ({
     abandonTracking: (...args: unknown[]) => abandonTracking(...args),
     restoreTracking: (...args: unknown[]) => restoreTracking(...args)
 }));
 
-vi.mock('../../src/main/services/idle', () => ({
+vi.mock('@/main/services/idle', () => ({
     stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
 }));
 
-vi.mock('../../src/main/services/screenshot', () => ({
+vi.mock('@/main/services/screenshot', () => ({
     stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
 }));
 
-vi.mock('../../src/main/services/google-oauth', () => ({
+vi.mock('@/main/services/google-oauth', () => ({
     GOOGLE_CALLBACK_ERROR: { NO_ACCOUNT: 'no_account', CANCELLED: 'cancelled' },
     startGoogleSignInFlow: (...args: unknown[]) => startGoogleSignInFlow(...args)
 }));
 
-vi.mock('../../src/main/services/sync/control-queue', () => ({
+vi.mock('@/main/services/sync/control-queue', () => ({
     resumeAccountSync: (...args: unknown[]) => resumeControlQueue(...args)
 }));
 
-vi.mock('../../src/main/services/sync/media-queue', () => ({
+vi.mock('@/main/services/sync/media-queue', () => ({
     resumeAccountSync: (...args: unknown[]) => resumeMediaQueue(...args)
 }));
 
-vi.mock('../../src/main/ipc/auth-events', () => ({
+vi.mock('@/main/ipc/auth-events', () => ({
     emitSessionInvalidated: vi.fn()
 }));
 
-vi.mock('../../src/main/ipc/tracking', () => ({
+vi.mock('@/main/ipc/tracking', () => ({
     syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
 }));
 
-vi.mock('../../src/main/services/api', () => ({
+vi.mock('@/main/services/api', () => ({
     apiBaseUrl: () => 'http://localhost:8000'
 }));
 
@@ -84,10 +84,10 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow> = createWindow()) {
-    const { setTrayTrackingStateListener } = await import('../../src/main/ipc/tracking-events');
+    const { setTrayTrackingStateListener } = await import('@/main/ipc/tracking-events');
     setTrayTrackingStateListener(trayListener);
 
-    const { registerAuthHandlers } = await import('../../src/main/ipc/auth');
+    const { registerAuthHandlers } = await import('@/main/ipc/auth');
     const handlers: Record<string, Handler> = {};
 
     registerAuthHandlers(

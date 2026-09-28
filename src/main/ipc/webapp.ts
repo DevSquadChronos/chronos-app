@@ -1,8 +1,8 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { WEBAPP_ERROR_CODE, type WebAppError, type WebAppOpenResult } from '../../contracts/webapp';
-import { openTaskCreatePage, openTimeEditPage } from '../services/webapp';
-import type { Outcome } from '../types/global';
+import { WEBAPP_ERROR_CODE, type WebAppError, type WebAppOpenResult } from '@/contracts/webapp';
+import { openTaskCreatePage, openTimeEditPage } from '@/main/services/webapp';
+import type { Outcome } from '@/main/types/global';
 import { withSession } from './with-session';
 
 const organizationSlugSchema = z

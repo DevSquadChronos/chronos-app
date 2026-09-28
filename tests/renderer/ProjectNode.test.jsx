@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import ProjectNode from '@/components/sidebar/ProjectNode';
+import ProjectNode from '@/renderer/components/sidebar/ProjectNode';
 
 const PROJECT = {
     id: 7,

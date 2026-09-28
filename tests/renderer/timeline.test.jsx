@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimelineRows } from '@/lib/timeline';
+import { buildTimelineRows } from '@/renderer/lib/timeline';
 
 const DAY_START = new Date(2026, 8, 22, 0, 0, 0, 0).getTime();
 const NOW = new Date(2026, 8, 22, 13, 0, 0, 0).getTime();

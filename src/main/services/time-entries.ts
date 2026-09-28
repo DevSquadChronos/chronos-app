@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { TASKS_ERROR_CODE, type TasksError } from '../../contracts/organizations';
-import type { TimelineEntry } from '../../contracts/time-entries';
-import type { Outcome } from '../types/global';
-import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '../../helpers/periods';
+import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
+import type { TimelineEntry } from '@/contracts/time-entries';
+import type { Outcome } from '@/main/types/global';
+import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
 import { shell } from 'electron';
 import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';

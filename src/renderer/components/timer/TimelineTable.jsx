@@ -1,7 +1,8 @@
+import { useCallback } from 'react';
 import { Pencil, RotateCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/renderer/components/ui/button';
+import { Card } from '@/renderer/components/ui/card';
+import { Skeleton } from '@/renderer/components/ui/skeleton';
 import {
     Table,
     TableBody,
@@ -9,10 +10,15 @@ import {
     TableHead,
     TableHeader,
     TableRow
-} from '@/components/ui/table';
-import { TIMELINE_ROW_KIND } from '@/lib/timeline';
-import { cn, formatDurationShort } from '@/lib/utils';
-import { LOAD_STATUS } from '@/lib/status';
+} from '@/renderer/components/ui/table';
+import { TIMELINE_ROW_KIND, buildTimelineRows } from '@/renderer/lib/timeline';
+import { cn, formatDurationShort } from '@/renderer/lib/utils';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { startOfDay } from '@/helpers/periods';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useTimeEntries from '@/renderer/hooks/use-time-entries';
 
 const HEADING_ID = 'todays-timeline-heading';
 
@@ -52,7 +58,37 @@ function TimelineSkeleton() {
     );
 }
 
-export default function TimelineTable({ rows, status, stale = false, onRetry, onEdit }) {
+export default function TimelineTable() {
+    const { activeOrganizationSlug } = useOrganizations();
+    const { tracking: trackingSlice } = useTimerWorkspace();
+    const { tracking, summaryToken } = trackingSlice;
+    const {
+        entries,
+        status,
+        stale,
+        retry: onRetry
+    } = useTimeEntries(activeOrganizationSlug, summaryToken);
+
+    const tracksActiveOrganization =
+        tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
+    const rows = buildTimelineRows(entries ?? [], {
+        dayStart: startOfDay(new Date()).getTime(),
+        now: Date.now(),
+        runningSince:
+            tracksActiveOrganization && tracking.status === TRACKING_STATUS.RUNNING
+                ? tracking.runningSince
+                : null
+    });
+
+    const onEdit = useCallback(
+        (row) => {
+            if (!activeOrganizationSlug) return;
+
+            void window.api?.timeEntries?.openProject(activeOrganizationSlug, row.projectId);
+        },
+        [activeOrganizationSlug]
+    );
+
     if (status === LOAD_STATUS.ERROR) {
         return (
             <Shell>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import CountdownRing from '@/components/CountdownRing';
+import { Button } from '@/renderer/components/ui/button';
+import CountdownRing from '@/renderer/components/idle/CountdownRing';
 import {
     Dialog,
     DialogContent,
@@ -8,9 +8,9 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle
-} from '@/components/ui/dialog';
-import useIdlePrompt from '@/hooks/use-idle-prompt';
-import { formatElapsed } from '@/lib/utils';
+} from '@/renderer/components/ui/dialog';
+import useIdlePrompt from '@/renderer/hooks/use-idle-prompt';
+import { formatElapsed } from '@/renderer/lib/utils';
 
 export default function IdlePromptDialog() {
     const { prompt, deciding, working, notWorking } = useIdlePrompt();

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import OrganizationSwitcher from '@/components/sidebar/OrganizationSwitcher';
+import OrganizationSwitcher from '@/renderer/components/sidebar/OrganizationSwitcher';
 
 const ORGANIZATIONS = [
     { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' },

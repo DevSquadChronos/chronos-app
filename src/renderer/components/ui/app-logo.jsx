@@ -1,6 +1,6 @@
-import logoDark from '@/images/logo-dark.png';
-import logoWhite from '@/images/logo-white.png';
-import { cn } from '@/lib/utils';
+import logoDark from '@/renderer/images/logo-dark.png';
+import logoWhite from '@/renderer/images/logo-white.png';
+import { cn } from '@/renderer/lib/utils';
 
 const BADGE_SIZE_CLASSES = {
     sm: 'size-11',

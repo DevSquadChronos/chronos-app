@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import SignInScreen from '@/components/auth/SignInScreen';
+import SignIn from '@/renderer/components/auth/SignIn';
 
 function mockApi(signInWithPasswordResult) {
     window.api = {
@@ -11,7 +11,7 @@ function mockApi(signInWithPasswordResult) {
     };
 }
 
-describe('SignInScreen', () => {
+describe('SignIn', () => {
     afterEach(() => {
         cleanup();
         delete window.api;
@@ -19,7 +19,7 @@ describe('SignInScreen', () => {
 
     it('renders the brand header and footer', () => {
         mockApi({ ok: true, session: {} });
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
         expect(screen.getAllByText('Chronos').length).toBeGreaterThan(0);
@@ -29,7 +29,7 @@ describe('SignInScreen', () => {
 
     it('does not render a sign-up or forgot-password affordance', () => {
         mockApi({ ok: true, session: {} });
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
         expect(
@@ -39,7 +39,7 @@ describe('SignInScreen', () => {
 
     it('moves focus to the email field on request', () => {
         mockApi({ ok: true, session: {} });
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         const email = screen.getByLabelText('Email');
         email.focus();
@@ -49,7 +49,7 @@ describe('SignInScreen', () => {
 
     it('marks the email and password fields invalid on bad credentials', async () => {
         mockApi({ ok: false, error: { code: 'invalid_credentials' } });
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } });
         fireEvent.change(screen.getByLabelText('Password'), {
@@ -67,7 +67,7 @@ describe('SignInScreen', () => {
 
     it('does not mark fields invalid for a non-credentials error', async () => {
         mockApi({ ok: false, error: { code: 'network_error' } });
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } });
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'whatever' } });
@@ -92,7 +92,7 @@ describe('SignInScreen', () => {
                 signInWithGoogle: vi.fn()
             }
         };
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } });
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
@@ -126,7 +126,7 @@ describe('SignInScreen', () => {
                 )
             }
         };
-        render(<SignInScreen />);
+        render(<SignIn />);
 
         fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
 
@@ -144,7 +144,7 @@ describe('SignInScreen', () => {
     it('invokes the existing sign-in APIs with the same arguments as before', async () => {
         mockApi({ ok: true, session: { id: 'session-1' } });
         const onSignedIn = vi.fn();
-        render(<SignInScreen onSignedIn={onSignedIn} />);
+        render(<SignIn onSignedIn={onSignedIn} />);
 
         fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } });
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });

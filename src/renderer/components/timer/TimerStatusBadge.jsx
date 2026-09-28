@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils';
-import { TIMER_STATUS } from '@/lib/status';
+import { cn } from '@/renderer/lib/utils';
+import { TIMER_STATUS } from '@/renderer/lib/status';
 
 const BADGES = {
     [TIMER_STATUS.IDLE]: {

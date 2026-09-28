@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 async function loadQueue(hasPending = false) {
     vi.resetModules();
 
-    const queue = await import('../../src/main/services/sync/media-queue');
+    const queue = await import('@/main/services/sync/media-queue');
 
     queue.setMediaQueuePendingProvider(() => hasPending);
 
@@ -26,7 +26,7 @@ describe('media queue', () => {
     it('reports idle before a provider is registered', async () => {
         vi.resetModules();
 
-        const queue = await import('../../src/main/services/sync/media-queue');
+        const queue = await import('@/main/services/sync/media-queue');
 
         expect(queue.getMediaQueueState()).toBe('idle');
     });

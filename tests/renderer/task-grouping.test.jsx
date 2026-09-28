@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterTasksForTree, groupTasksByProject } from '@/screens/task-grouping';
+import { filterTasksForTree, groupTasksByProject } from '@/renderer/lib/task-grouping';
 
 const TASKS = [
     { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },

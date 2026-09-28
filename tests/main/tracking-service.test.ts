@@ -18,12 +18,12 @@ const START = {
 
 async function loadService() {
     vi.resetModules();
-    return import('../../src/main/services/tracking');
+    return import('@/main/services/tracking');
 }
 
 function expectOk<T>(result: { ok: boolean } & Record<string, unknown>): T {
     expect(result.ok).toBe(true);
-    return (result as { value: T }).value;
+    return (result as unknown as { value: T }).value;
 }
 
 describe('tracking service', () => {
@@ -340,6 +340,7 @@ describe('tracking service', () => {
             runningSince: number | null;
             periods: Period[];
             syncState: string;
+            timeEntryId: number | null;
         };
         type Switched = { closed: Session | null; opened: Session };
 
@@ -535,6 +536,35 @@ describe('tracking service', () => {
             expect(
                 service.setSyncState('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 'synced')
             ).toBeNull();
+        });
+    });
+
+    describe('daily baseline', () => {
+        it('attaches the seeded prior-today baseline to every snapshot, for tray and renderer alike', async () => {
+            const service = await loadService();
+            const dailyElapsed = await import('@/main/services/tracking/daily-elapsed');
+
+            service.startTracking(START, 'member-1');
+
+            const snapshot = service.getSnapshot();
+
+            expect(snapshot?.dailyBaselineMs).toBe(0);
+            expect(snapshot).not.toBeNull();
+
+            dailyElapsed.seedDailyMs(
+                [
+                    {
+                        id: START.taskId,
+                        title: START.taskTitle,
+                        project: { id: 7, name: START.projectName },
+                        trackedSecondsToday: 900,
+                        lastTrackedAt: null
+                    }
+                ],
+                snapshot!
+            );
+
+            expect(service.getSnapshot()?.dailyBaselineMs).toBe(900_000);
         });
     });
 

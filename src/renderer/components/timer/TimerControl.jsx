@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { TIMER_STATUS } from '@/lib/status';
+import { Button } from '@/renderer/components/ui/button';
+import { TIMER_STATUS } from '@/renderer/lib/status';
 
 export default function TimerControl({ status, onStart, onPause, onResume }) {
     if (status === TIMER_STATUS.RUNNING) {

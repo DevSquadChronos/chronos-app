@@ -1,4 +1,4 @@
-import { splitDuration } from '../../../helpers/duration';
+import { splitDuration } from '@/helpers/duration';
 
 function pad(value) {
     return String(value).padStart(2, '0');

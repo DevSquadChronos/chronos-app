@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TASKS_ERROR_CODE } from '../../src/contracts/organizations';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
@@ -11,13 +11,13 @@ vi.mock('electron', () => ({
     shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/time-entries', () => ({
+vi.mock('@/main/services/time-entries', () => ({
     readTimeEntries: (...args: unknown[]) => readTimeEntries(...args),
     openProjectPage: (...args: unknown[]) => openProjectPage(...args)
 }));
@@ -43,7 +43,7 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow>) {
-    const { registerTimeEntriesHandlers } = await import('../../src/main/ipc/time-entries');
+    const { registerTimeEntriesHandlers } = await import('@/main/ipc/time-entries');
     const handlers: Record<string, Handler> = {};
 
     registerTimeEntriesHandlers(

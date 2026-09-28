@@ -1,14 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react';
-import type { ComponentProps, Ref } from 'react';
 import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { Input } from '@/renderer/components/ui/input';
+import { cn } from '@/renderer/lib/utils';
 
-export default function PasswordInput({
-    className,
-    ref,
-    ...props
-}: Omit<ComponentProps<'input'>, 'type' | 'size'> & { ref?: Ref<HTMLInputElement> }) {
+export default function PasswordInput({ className, ref, ...props }) {
     const [showPassword, setShowPassword] = useState(false);
 
     return (

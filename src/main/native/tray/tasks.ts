@@ -1,8 +1,8 @@
 import type { BrowserWindow } from 'electron';
-import { withSession } from '../../ipc/with-session';
-import { listOrganizationTasks } from '../../services/workspace';
-import type { TasksError, WorkspaceTask } from '../../../contracts/organizations';
-import type { Outcome } from '../../types/global';
+import { withSession } from '@/main/ipc/with-session';
+import { listOrganizationTasks } from '@/main/services/workspace';
+import type { TasksError, WorkspaceTask } from '@/contracts/organizations';
+import type { Outcome } from '@/main/types/global';
 
 const CACHE_TTL_MS = 60_000;
 

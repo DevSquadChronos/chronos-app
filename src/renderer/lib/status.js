@@ -11,3 +11,9 @@ export const TIMER_STATUS = {
     RUNNING: 'running',
     PAUSED: 'paused'
 };
+
+export const AUTH_STATUS = {
+    LOADING: 'loading',
+    SIGNED_IN: 'signed-in',
+    SIGNED_OUT: 'signed-out'
+};

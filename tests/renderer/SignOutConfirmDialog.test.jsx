@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import SignOutConfirmDialog from '@/components/auth/SignOutConfirmDialog';
+import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
 
 function trackingSnapshot(overrides = {}) {
     return {
@@ -12,6 +12,7 @@ function trackingSnapshot(overrides = {}) {
         accumulatedMs: 0,
         runningSince: null,
         syncState: 'synced',
+        dailyBaselineMs: 0,
         ...overrides
     };
 }

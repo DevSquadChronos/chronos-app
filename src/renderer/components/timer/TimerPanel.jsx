@@ -1,13 +1,13 @@
-import TimerStatusBadge from '@/components/timer/TimerStatusBadge';
-import TimerDisplay from '@/components/timer/TimerDisplay';
-import TimerControl from '@/components/timer/TimerControl';
-import UserAvatar from '@/components/user-avatar';
-import { TIMER_STATUS } from '@/lib/status';
-import {
-    TRACKING_ERROR_CODE,
-    TRACKING_STATUS,
-    TRACKING_SYNC_STATE
-} from '../../../contracts/tracking';
+import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
+import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
+import TimerControl from '@/renderer/components/timer/TimerControl';
+import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import useScreenshotWarning from '@/renderer/hooks/use-screenshot-warning';
+import useSyncStatus from '@/renderer/hooks/use-sync-status';
+import { TIMER_STATUS } from '@/renderer/lib/status';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 
 const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
@@ -50,19 +50,19 @@ function panelStatus(tracking, selectedTask) {
     return selectedTask ? TIMER_STATUS.READY : TIMER_STATUS.IDLE;
 }
 
-export default function TimerPanel({
-    selectedTask = null,
-    tracking = null,
-    elapsedMs = 0,
-    error = null,
-    requestedBy = null,
-    screenshotWarning = null,
-    syncStatus = null,
-    onStart,
-    onPause,
-    onResume
-}) {
+export default function TimerPanel() {
+    const { tracking: trackingSlice, taskSelection, taskList } = useTimerWorkspace();
+    const { tracking, elapsedMs, error, pause, resume } = trackingSlice;
+    const { selectedTask, trackedTaskId } = taskSelection;
+    const { handleStart } = useKeyboardShortcutsContext();
+    const screenshotWarning = useScreenshotWarning();
+    const syncStatus = useSyncStatus();
+
+    const panelTaskId = trackedTaskId ?? selectedTask?.id ?? null;
+    const requestedBy = taskList.tasks.find((task) => task.id === panelTaskId)?.requestedBy ?? null;
+
     const status = panelStatus(tracking, selectedTask);
+    const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
     const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'No task selected');
     const subtitle = tracking
         ? tracking.task.projectName
@@ -85,9 +85,9 @@ export default function TimerPanel({
                 </div>
             </div>
 
-            <TimerDisplay ms={elapsedMs} />
+            <TimerDisplay ms={displayMs} />
 
-            <TimerControl status={status} onStart={onStart} onPause={onPause} onResume={onResume} />
+            <TimerControl status={status} onStart={handleStart} onPause={pause} onResume={resume} />
 
             {requestedBy && (
                 <div className="flex items-center gap-2">

@@ -2,11 +2,11 @@ import type {
     MonitoringSettings,
     QueuedScreenshot,
     UploadScreenshotResult
-} from '../../../contracts/screenshots';
-import { SYNC_FAILURE_KIND } from '../../../contracts/sync';
-import { classifyHttpFailure } from '../../constants/http-status';
-import { DEFAULT_IDLE_REMINDER_MINUTES } from '../../constants/idle';
-import { api } from '../api';
+} from '@/contracts/screenshots';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import { classifyHttpFailure } from '@/main/constants/http-status';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
+import { api } from '@/main/services/api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;

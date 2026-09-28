@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LOAD_STATUS } from '@/lib/status';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 
 export default function useTimeEntries(organizationSlug, reloadToken = 0) {
     const [entries, setEntries] = useState(null);

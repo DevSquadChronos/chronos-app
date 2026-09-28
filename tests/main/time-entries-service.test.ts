@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openProjectPage, readTimeEntries } from '../../src/main/services/time-entries';
-import { TASKS_ERROR_CODE } from '../../src/contracts/organizations';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 
 const fetchMock = vi.fn();
 const openExternal = vi.fn();

@@ -4,7 +4,7 @@ const getPendingPrompt = vi.fn();
 const markWorking = vi.fn();
 const markNotWorking = vi.fn();
 
-vi.mock('../../src/main/services/idle', () => ({
+vi.mock('@/main/services/idle', () => ({
     getPendingPrompt: (...args: unknown[]) => getPendingPrompt(...args),
     markWorking: (...args: unknown[]) => markWorking(...args),
     markNotWorking: (...args: unknown[]) => markNotWorking(...args)
@@ -24,7 +24,7 @@ const PROMPT = {
 };
 
 async function register() {
-    const { registerIdleHandlers } = await import('../../src/main/ipc/idle');
+    const { registerIdleHandlers } = await import('@/main/ipc/idle');
     const handlers: Record<string, Handler> = {};
 
     registerIdleHandlers({

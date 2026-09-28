@@ -1,5 +1,5 @@
-import type { BaseError } from '../../contracts/errors';
-import type { BackendResult, Outcome } from '../types/global';
+import type { BaseError } from '@/contracts/errors';
+import type { BackendResult, Outcome } from '@/main/types/global';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 

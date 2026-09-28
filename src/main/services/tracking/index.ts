@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Outcome } from '../../types/global';
-import type { Instant, RunningPeriod, TrackingSession } from '../../types/models';
+import type { Outcome } from '@/main/types/global';
+import type { Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -13,7 +13,8 @@ import {
     type TrackingError,
     type TrackingSnapshot,
     type TrackingSyncState
-} from '../../../contracts/tracking';
+} from '@/contracts/tracking';
+import { getDailyBaselineMs } from '@/main/services/tracking/daily-elapsed';
 
 const CHECKPOINT_FILE_NAME = 'tracking.json';
 const CHECKPOINT_MAX_BYTES = 64 * 1024;
@@ -174,7 +175,8 @@ export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | nu
         startedAt: value.startedAt,
         accumulatedMs: value.accumulatedMs,
         runningSince: value.runningSince,
-        syncState: value.syncState
+        syncState: value.syncState,
+        dailyBaselineMs: getDailyBaselineMs(value.taskId)
     };
 }
 

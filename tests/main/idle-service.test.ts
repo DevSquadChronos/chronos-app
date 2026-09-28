@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
     powerMonitor: { getSystemIdleTime: () => getSystemIdleTime() }
 }));
 
-vi.mock('../../src/main/services/tracking', () => ({
+vi.mock('@/main/services/tracking', () => ({
     getTracking: (...args: unknown[]) => getTracking(...args),
     getSnapshot: (...args: unknown[]) => getSnapshot(...args)
 }));
@@ -44,7 +44,7 @@ function sentPrompts(win: ReturnType<typeof createWindow>) {
 async function loadService(win: ReturnType<typeof createWindow>) {
     vi.resetModules();
 
-    const service = await import('../../src/main/services/idle');
+    const service = await import('@/main/services/idle');
 
     service.setIdleTransitions({ stop });
     service.setIdleWindowProvider(() => win as never);

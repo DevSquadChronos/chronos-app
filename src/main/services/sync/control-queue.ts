@@ -1,7 +1,7 @@
 import type { BrowserWindow } from 'electron';
-import { SYNC_QUEUE_STATE, type SyncQueueState } from '../../../contracts/sync';
-import { TRACKING_SYNC_STATE, type TrackingSyncState } from '../../../contracts/tracking';
-import type { TrackingSession } from '../../types/models';
+import { SYNC_QUEUE_STATE, type SyncQueueState } from '@/contracts/sync';
+import { TRACKING_SYNC_STATE, type TrackingSyncState } from '@/contracts/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { notifySyncStateChanged } from './events';
 
 export type SyncAttempt = (

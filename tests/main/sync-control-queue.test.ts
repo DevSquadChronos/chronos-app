@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TrackingSession } from '../../src/main/types/models';
+import type { TrackingSession } from '@/main/types/models';
 
 async function loadQueue() {
     vi.resetModules();
-    return import('../../src/main/services/sync/control-queue');
+    return import('@/main/services/sync/control-queue');
 }
 
 function session(overrides: Partial<TrackingSession> = {}): TrackingSession {

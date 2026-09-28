@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { TRACKING_STATUS } from '../../../contracts/tracking';
-import { Button } from '@/components/ui/button';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { Button } from '@/renderer/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -8,7 +8,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle
-} from '@/components/ui/dialog';
+} from '@/renderer/components/ui/dialog';
 
 export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [open, setOpen] = useState(false);

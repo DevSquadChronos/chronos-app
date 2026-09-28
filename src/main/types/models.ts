@@ -1,5 +1,5 @@
-import type { SignInMethod } from '../../contracts/auth';
-import type { TrackingStatus, TrackingSyncState } from '../../contracts/tracking';
+import type { SignInMethod } from '@/contracts/auth';
+import type { TrackingStatus, TrackingSyncState } from '@/contracts/tracking';
 
 export interface Session {
     token: string;

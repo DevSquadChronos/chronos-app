@@ -23,7 +23,7 @@ describe('screenshot capture', () => {
     it('captures a screen source per connected display, indexed by array position', async () => {
         getSources.mockResolvedValue([fakeSource(1), fakeSource(2)]);
 
-        const { captureAllDisplays } = await import('../../src/main/services/screenshot/capture');
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
         const captures = await captureAllDisplays();
 
         expect(captures).toEqual([
@@ -33,7 +33,7 @@ describe('screenshot capture', () => {
     });
 
     it('asks desktopCapturer for screen sources only', async () => {
-        const { captureAllDisplays } = await import('../../src/main/services/screenshot/capture');
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
         await captureAllDisplays();
 
         expect(getSources).toHaveBeenCalledWith(expect.objectContaining({ types: ['screen'] }));
@@ -45,7 +45,7 @@ describe('screenshot capture', () => {
             { size: { width: 1280, height: 800 }, scaleFactor: 2 }
         ]);
 
-        const { captureAllDisplays } = await import('../../src/main/services/screenshot/capture');
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
         await captureAllDisplays();
 
         expect(getSources).toHaveBeenCalledWith(
@@ -56,7 +56,7 @@ describe('screenshot capture', () => {
     it('falls back to a non-zero thumbnail size when no displays are reported', async () => {
         getAllDisplays.mockReturnValue([]);
 
-        const { captureAllDisplays } = await import('../../src/main/services/screenshot/capture');
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
         await captureAllDisplays();
 
         expect(getSources).toHaveBeenCalledWith(
@@ -67,7 +67,7 @@ describe('screenshot capture', () => {
     it('propagates a desktopCapturer failure to the caller', async () => {
         getSources.mockRejectedValue(new Error('capture failed'));
 
-        const { captureAllDisplays } = await import('../../src/main/services/screenshot/capture');
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
 
         await expect(captureAllDisplays()).rejects.toThrow('capture failed');
     });

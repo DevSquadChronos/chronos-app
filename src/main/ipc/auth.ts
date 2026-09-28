@@ -6,24 +6,23 @@ import {
     signInWithPassword,
     toSessionSummary,
     validateSession
-} from '../services/auth';
-import { clearSession, readSession, writeSession } from '../services/storage';
-import { abandonTracking, restoreTracking } from '../services/tracking';
-import { stopCaptureTimer } from '../services/screenshot';
-import { stopIdleWatch } from '../services/idle';
-import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '../services/google-oauth';
-import { resumeAllSync } from '../services/sync/account';
+} from '@/main/services/auth';
+import { clearSession, readSession, writeSession } from '@/main/services/storage';
+import { abandonTracking, restoreTracking } from '@/main/services/tracking';
+import { stopCaptureTimer } from '@/main/services/screenshot';
+import { stopIdleWatch } from '@/main/services/idle';
+import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
+import { resumeAllSync } from '@/main/services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
-import { apiBaseUrl } from '../services/api';
 import {
     AUTH_ERROR_CODE,
     type AuthError,
     type AuthErrorCode,
     type GetSessionResult,
     type SignInResult
-} from '../../contracts/auth';
+} from '@/contracts/auth';
 
 const signInWithPasswordSchema = z.object({
     email: z.email(),
@@ -71,7 +70,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
     );
 
     ipc.handle('auth:sign-in-with-google', async (): Promise<SignInResult> => {
-        const callback = await startGoogleSignInFlow(apiBaseUrl());
+        const callback = await startGoogleSignInFlow();
 
         if (callback.error) {
             const code: AuthErrorCode =

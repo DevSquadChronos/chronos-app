@@ -9,13 +9,13 @@ const syncOnQuit = vi.fn();
 const initTray = vi.fn();
 const destroyTray = vi.fn();
 
-vi.mock('../../src/main/native/tray', () => ({
+vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args)
 }));
 
-vi.mock('../../src/main/services/tracking', async () => {
-    const actual = await vi.importActual<typeof import('../../src/main/services/tracking')>(
+vi.mock('@/main/services/tracking', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/tracking')>(
         '../../src/main/services/tracking'
     );
 
@@ -26,8 +26,8 @@ vi.mock('../../src/main/services/tracking', async () => {
     };
 });
 
-vi.mock('../../src/main/ipc/tracking', async () => {
-    const actual = await vi.importActual<typeof import('../../src/main/ipc/tracking')>(
+vi.mock('@/main/ipc/tracking', async () => {
+    const actual = await vi.importActual<typeof import('@/main/ipc/tracking')>(
         '../../src/main/ipc/tracking'
     );
 
@@ -94,7 +94,7 @@ describe('main', () => {
     });
 
     it('initializes the menu bar Tray once the app is ready', async () => {
-        await import('../../src/main/main.ts');
+        await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
 
@@ -103,7 +103,7 @@ describe('main', () => {
     });
 
     it('destroys the Tray before pausing and syncing the session on quit', async () => {
-        await import('../../src/main/main.ts');
+        await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
 
@@ -116,7 +116,7 @@ describe('main', () => {
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {
-        await import('../../src/main/main.ts');
+        await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
 
@@ -129,7 +129,7 @@ describe('main', () => {
     });
 
     it('closes the open period before the last sync leaves for the server', async () => {
-        await import('../../src/main/main.ts');
+        await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
 

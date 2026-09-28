@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import TaskNode from '@/components/sidebar/TaskNode';
+import TaskNode from '@/renderer/components/sidebar/TaskNode';
 
 const TASK = { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } };
 
@@ -32,7 +32,7 @@ describe('TaskNode', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /Offline sync/ }));
 
-        expect(onSelect).toHaveBeenCalledWith(501);
+        expect(onSelect).toHaveBeenCalledWith(TASK);
     });
 
     it('marks a selected task distinctly from an unselected one', () => {
@@ -109,5 +109,17 @@ describe('TaskNode', () => {
 
         expect(node).toHaveAttribute('tabIndex', '0');
         expect(node).toHaveFocus();
+    });
+
+    it('does not steal focus from a text input when it mounts already selected', () => {
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+        input.focus();
+
+        renderNode({ selected: true });
+
+        expect(input).toHaveFocus();
+
+        document.body.removeChild(input);
     });
 });

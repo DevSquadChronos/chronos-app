@@ -14,7 +14,7 @@
         "noEmit": true,
         "allowJs": true,
         "paths": {
-            "@/*": ["./src/renderer/*"]
+            "@/*": ["./src/*"]
         },
         "types": ["node"]
     },

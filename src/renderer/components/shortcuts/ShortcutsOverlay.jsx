@@ -1,9 +1,12 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { KEYBOARD_SHORTCUTS } from '@/lib/keyboard-shortcuts';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog';
+import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 
-export default function ShortcutsOverlay({ open, onOpenChange }) {
+export default function ShortcutsOverlay() {
+    const { isShortcutsOverlayOpen, setIsShortcutsOverlayOpen } = useKeyboardShortcutsContext();
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={isShortcutsOverlayOpen} onOpenChange={setIsShortcutsOverlayOpen}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Keyboard shortcuts</DialogTitle>
