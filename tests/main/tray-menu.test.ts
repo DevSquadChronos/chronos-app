@@ -87,7 +87,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: Date.now(),
         syncState: 'pending',
         ...overrides
@@ -126,7 +126,7 @@ describe('tray quick controls', () => {
         readSession.mockReset();
         listOrganizationTasks.mockReset();
 
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
         pauseTrackedSession.mockReturnValue({ ok: true, tracking: null });
         resumeTrackedSession.mockReturnValue({ ok: true, tracking: null });

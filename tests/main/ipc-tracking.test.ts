@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync } from 'node:fs';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
@@ -7,6 +8,7 @@ const pauseTracking = vi.fn();
 const resumeTracking = vi.fn();
 const switchTracking = vi.fn();
 const abandonTracking = vi.fn();
+const discardCurrentSession = vi.fn();
 const getTracking = vi.fn();
 const setSyncState = vi.fn();
 const setTimeEntryId = vi.fn();
@@ -15,6 +17,9 @@ const startIdleWatch = vi.fn();
 const stopIdleWatch = vi.fn();
 const startCaptureTimer = vi.fn();
 const stopCaptureTimer = vi.fn();
+const startActivityReportTimer = vi.fn();
+const stopActivityReportTimer = vi.fn();
+const reportNowFor = vi.fn();
 const recordTaskTracked = vi.fn();
 
 vi.mock('electron', () => ({
@@ -39,6 +44,7 @@ vi.mock('@/main/services/tracking', async () => {
         resumeTracking: (...args: unknown[]) => resumeTracking(...args),
         switchTracking: (...args: unknown[]) => switchTracking(...args),
         abandonTracking: (...args: unknown[]) => abandonTracking(...args),
+        discardCurrentSession: (...args: unknown[]) => discardCurrentSession(...args),
         getTracking: (...args: unknown[]) => getTracking(...args),
         setSyncState: (...args: unknown[]) => setSyncState(...args),
         setTimeEntryId: (...args: unknown[]) => setTimeEntryId(...args)
@@ -57,6 +63,12 @@ vi.mock('@/main/services/idle', () => ({
 vi.mock('@/main/services/screenshot', () => ({
     startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
     stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args)
+}));
+
+vi.mock('@/main/services/activity-report', () => ({
+    startActivityReportTimer: (...args: unknown[]) => startActivityReportTimer(...args),
+    stopActivityReportTimer: (...args: unknown[]) => stopActivityReportTimer(...args),
+    reportNowFor: (...args: unknown[]) => reportNowFor(...args)
 }));
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
@@ -81,7 +93,7 @@ function trackingSession(overrides: Record<string, unknown> = {}) {
         projectName: 'Mobile App',
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: 1_757_000_000_000,
         runningSinceMono: 1000,
         periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }],
@@ -120,6 +132,7 @@ describe('tracking IPC', () => {
         resumeTracking.mockReset();
         switchTracking.mockReset();
         abandonTracking.mockReset();
+        discardCurrentSession.mockReset();
         getTracking.mockReset();
         setSyncState.mockReset();
         setTimeEntryId.mockReset();
@@ -128,9 +141,12 @@ describe('tracking IPC', () => {
         stopIdleWatch.mockReset();
         startCaptureTimer.mockReset();
         stopCaptureTimer.mockReset();
+        startActivityReportTimer.mockReset();
+        stopActivityReportTimer.mockReset();
+        reportNowFor.mockReset();
         recordTaskTracked.mockReset();
 
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         getTracking.mockReturnValue(null);
         setSyncState.mockReturnValue(null);
         setTimeEntryId.mockReturnValue(null);
@@ -218,6 +234,7 @@ describe('tracking IPC', () => {
         expect(result.ok).toBe(true);
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
         expect(startIdleWatch).not.toHaveBeenCalled();
     });
 
@@ -291,7 +308,7 @@ describe('tracking IPC', () => {
                 task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
                 status: 'running',
                 startedAt: '2026-09-04T13:00:00.000Z',
-                accumulatedMs: 0,
+                durationMs: 0,
                 runningSince: 1_757_000_000_000,
                 syncState: 'pending',
                 dailyBaselineMs: 0
@@ -435,13 +452,20 @@ describe('tracking IPC', () => {
 
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+
+        // Must flush the in-flight activity window before the session is abandoned —
+        // abandoning first would leave nothing for the flush to attribute it to.
+        expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
+            abandonTracking.mock.invocationCallOrder[0]
+        );
     });
 
     describe('tracking:switch', () => {
         const CLOSED = trackingSession({
             clientSessionId: 'closed-0000-4000-8000-000000000000',
             status: 'paused',
-            accumulatedMs: 30_000,
+            durationMs: 30_000,
             runningSince: null,
             runningSinceMono: null,
             periods: [
@@ -470,6 +494,7 @@ describe('tracking IPC', () => {
 
             expect(startIdleWatch).toHaveBeenCalledTimes(1);
             expect(startCaptureTimer).toHaveBeenCalledTimes(1);
+            expect(startActivityReportTimer).toHaveBeenCalledTimes(1);
         });
 
         it('leaves the running watch and the capture interval where they are', async () => {
@@ -480,6 +505,26 @@ describe('tracking IPC', () => {
 
             expect(startIdleWatch).not.toHaveBeenCalled();
             expect(startCaptureTimer).not.toHaveBeenCalled();
+            expect(startActivityReportTimer).not.toHaveBeenCalled();
+        });
+
+        it('flushes the closed task’s activity window instead of letting the new task absorb it', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(reportNowFor).toHaveBeenCalledWith(CLOSED);
+            expect(reportNowFor).not.toHaveBeenCalledWith(OPENED);
+        });
+
+        it('does not flush when picking the same task back up (nothing actually closed)', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: null, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(reportNowFor).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -773,6 +818,52 @@ describe('tracking IPC', () => {
         expect(abandonTracking).not.toHaveBeenCalled();
     });
 
+    it('discards the session once rejected, since a rejection is permanent and never syncs', async () => {
+        const session = trackingSession();
+
+        startTracking.mockReturnValue({ ok: true, value: session });
+        getTracking.mockReturnValue(session);
+        setSyncState.mockReturnValue(trackingSession({ syncState: 'rejected' }));
+        upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'session_rejected' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        await vi.waitFor(() =>
+            expect(discardCurrentSession).toHaveBeenCalledWith(session.clientSessionId)
+        );
+
+        expect(stopCaptureTimer).toHaveBeenCalled();
+        expect(stopActivityReportTimer).toHaveBeenCalled();
+        expect(stopIdleWatch).toHaveBeenCalled();
+        expect(win.webContents.send).toHaveBeenLastCalledWith('tracking:on-state-changed', null);
+
+        expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
+            discardCurrentSession.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('leaves a rejected background session alone when it is not the live one', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        getTracking.mockReturnValue(trackingSession({ clientSessionId: 'some-other-session' }));
+        setSyncState.mockReturnValue(trackingSession({ syncState: 'rejected' }));
+        upsertTrackingSession.mockResolvedValue({ ok: false, error: { code: 'session_rejected' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        await handlers['tracking:start']({}, VALID_START);
+
+        await vi.waitFor(() =>
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ syncState: 'rejected' })
+            )
+        );
+
+        expect(discardCurrentSession).not.toHaveBeenCalled();
+    });
+
     it('pushes a failed sync state to the renderer without disturbing the session', async () => {
         startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'failed' }));
@@ -794,10 +885,27 @@ describe('tracking IPC', () => {
     });
 
     it('marks the session pending on failure, and a later retry (heartbeat) succeeds with no further action (DTT-103)', async () => {
-        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
-        setSyncState.mockImplementation((_id: unknown, syncState: unknown) =>
-            trackingSession({ syncState })
+        // The control queue is now backed by the real tracking_sessions table (that's the
+        // durability fix), so this integration test needs the real startTracking/setSyncState
+        // behind the mocks, writing to a db path scoped to this one test.
+        const dbDir = '/tmp/dtt-app-test-dtt103';
+        rmSync(dbDir, { recursive: true, force: true });
+        mkdirSync(dbDir, { recursive: true });
+
+        const { app } = await import('electron');
+        vi.mocked(app.getPath).mockReturnValue(dbDir);
+
+        const actualTracking = await vi.importActual<typeof import('@/main/services/tracking')>(
+            '../../src/main/services/tracking'
         );
+        startTracking.mockImplementation(
+            (...args: Parameters<typeof actualTracking.startTracking>) =>
+                actualTracking.startTracking(...args)
+        );
+        setSyncState.mockImplementation((...args: Parameters<typeof actualTracking.setSyncState>) =>
+            actualTracking.setSyncState(...args)
+        );
+
         upsertTrackingSession
             .mockResolvedValueOnce({ ok: false, error: { code: 'unknown_error' } })
             .mockResolvedValueOnce({ ok: true, value: 4110 });
@@ -822,5 +930,7 @@ describe('tracking IPC', () => {
             'tracking:on-state-changed',
             expect.objectContaining({ syncState: 'synced' })
         );
+
+        rmSync(dbDir, { recursive: true, force: true });
     });
 });

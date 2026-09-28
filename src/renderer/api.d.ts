@@ -1,10 +1,17 @@
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
+import type {
+    GetSessionResult,
+    SessionInvalidatedPayload,
+    SignInResult,
+    SignOutResult
+} from '@/contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type {
     WebAppOpenResult,
     WebAppOpenTaskCreateInput,
@@ -14,7 +21,7 @@ import type {
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
     signInWithGoogle: () => Promise<SignInResult>;
-    signOut: (opts?: { force?: boolean }) => Promise<{ ok: true }>;
+    signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
 }
@@ -25,6 +32,15 @@ export interface OrganizationsApi {
 
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
+}
+
+export interface TimeSummaryApi {
+    get: (organizationSlug: string) => Promise<GetTimeSummaryResult>;
+}
+
+export interface TimeEntriesApi {
+    list: (organizationSlug: string) => Promise<ListTimeEntriesResult>;
+    openProject: (organizationSlug: string, projectId: number) => Promise<void>;
 }
 
 export interface TrackingApi {
@@ -67,6 +83,8 @@ export interface WindowApi {
     auth: AuthApi;
     organizations: OrganizationsApi;
     tasks: TasksApi;
+    timeSummary: TimeSummaryApi;
+    timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;
     screenshot: ScreenshotApi;

@@ -19,14 +19,14 @@ function sessionResponse(timeEntryId: number | null = 4110): unknown {
 function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
     return {
         clientSessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-        memberId: 'member-1',
+        userId: 'member-1',
         organizationSlug: 'atlas-labs',
         taskId: 501,
         taskTitle: 'Offline sync',
         projectName: 'Mobile App',
         status: 'paused',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 3_000_000,
+        durationMs: 3_000_000,
         runningSince: null,
         runningSinceMono: null,
         periods: [
@@ -103,7 +103,7 @@ describe('tracking api', () => {
         await upsertTrackingSession('token-123', session());
 
         expect(lastBody().duration_seconds).toBeUndefined();
-        expect(lastBody().accumulated_ms).toBeUndefined();
+        expect(lastBody().duration_ms).toBeUndefined();
     });
 
     it('encodes the slug into the path', async () => {

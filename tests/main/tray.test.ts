@@ -79,7 +79,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: Date.now(),
         syncState: 'pending',
         ...overrides
@@ -163,7 +163,7 @@ describe('tray display', () => {
 
     it('shows a distinct icon and a static title while paused', async () => {
         getSnapshot.mockReturnValue(
-            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 65_000 })
+            snapshot({ status: 'paused', runningSince: null, durationMs: 65_000 })
         );
 
         const { initTray } = await import('@/main/native/tray');
@@ -199,7 +199,7 @@ describe('tray display', () => {
     });
 
     it('shows the task day total right after a restored session, without opening the menu', async () => {
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [
@@ -213,7 +213,7 @@ describe('tray display', () => {
         });
 
         getSnapshot.mockReturnValue(
-            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+            snapshot({ status: 'paused', runningSince: null, durationMs: 78_000 })
         );
 
         const { initTray } = await import('@/main/native/tray');
@@ -231,11 +231,11 @@ describe('tray display', () => {
 
     it('does not retry the day total on every tick when the backend refuses it', async () => {
         vi.useFakeTimers();
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'unknown_error' } });
 
         getSnapshot.mockReturnValue(
-            snapshot({ status: 'running', runningSince: Date.now(), accumulatedMs: 0 })
+            snapshot({ status: 'running', runningSince: Date.now(), durationMs: 0 })
         );
 
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -255,7 +255,7 @@ describe('tray display', () => {
     });
 
     it('clears the menu bar and forgets the day totals when the session ends', async () => {
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [
@@ -269,7 +269,7 @@ describe('tray display', () => {
         });
 
         getSnapshot.mockReturnValue(
-            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 78_000 })
+            snapshot({ status: 'paused', runningSince: null, durationMs: 78_000 })
         );
 
         const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
@@ -307,7 +307,7 @@ describe('tray display', () => {
                 sessionId: 'session-2',
                 status: 'paused',
                 runningSince: null,
-                accumulatedMs: 0
+                durationMs: 0
             })
         );
         emitTrackingStateChanged(null, getSnapshot());
@@ -325,7 +325,7 @@ describe('tray display', () => {
                     title: 'A task title so long it would never fit in the menu bar',
                     projectName: 'Mobile App'
                 },
-                accumulatedMs: 0,
+                durationMs: 0,
                 runningSince: Date.now()
             })
         );
@@ -351,7 +351,7 @@ describe('tray display', () => {
                 task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
                 status: 'paused',
                 runningSince: null,
-                accumulatedMs: 5_000
+                durationMs: 5_000
             })
         );
 
@@ -372,14 +372,14 @@ describe('tray display', () => {
                 task: { id: 777, title: 'Different task', projectName: 'Mobile App' },
                 status: 'running',
                 runningSince: Date.now(),
-                accumulatedMs: 0
+                durationMs: 0
             })
         );
         emitTrackingStateChanged(null, getSnapshot());
 
         expect(tray.title).toBe('Different task · 00:00');
 
-        // Switch back to the original task: its own session is fresh (accumulatedMs: 0)
+        // Switch back to the original task: its own session is fresh (durationMs: 0)
         // too, but the tray should still show the 5s tallied before the switch away.
         getSnapshot.mockReturnValue(
             snapshot({
@@ -387,7 +387,7 @@ describe('tray display', () => {
                 task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
                 status: 'running',
                 runningSince: Date.now(),
-                accumulatedMs: 0
+                durationMs: 0
             })
         );
         emitTrackingStateChanged(null, getSnapshot());
@@ -397,7 +397,7 @@ describe('tray display', () => {
 
     it('reflects an already-restored session immediately at launch, before any tick', async () => {
         getSnapshot.mockReturnValue(
-            snapshot({ status: 'paused', runningSince: null, accumulatedMs: 30_000 })
+            snapshot({ status: 'paused', runningSince: null, durationMs: 30_000 })
         );
 
         const { initTray } = await import('@/main/native/tray');

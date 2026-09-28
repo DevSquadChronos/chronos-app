@@ -9,7 +9,7 @@ function trackingSnapshot(overrides = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: null,
         syncState: 'synced',
         dailyBaselineMs: 0,
@@ -97,5 +97,43 @@ describe('SignOutConfirmDialog', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
         await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
+    });
+
+    it('blocks sign-out and warns when unsynced work remains', async () => {
+        const onSignedOut = vi.fn();
+        window.api.auth.signOut = vi
+            .fn()
+            .mockResolvedValue({ ok: false, error: { code: 'sync_pending', pendingCount: 3 } });
+
+        render(<SignOutConfirmDialog onSignedOut={onSignedOut} />);
+        await openDialog();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        await waitFor(() =>
+            expect(screen.getByRole('heading', { name: "Can't sign out yet" })).toBeInTheDocument()
+        );
+        expect(screen.getByText(/3 unsynced items couldn't be sent/i)).toBeInTheDocument();
+        expect(onSignedOut).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('lets the member retry sign-out after connectivity returns', async () => {
+        const onSignedOut = vi.fn();
+        window.api.auth.signOut = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: false, error: { code: 'sync_pending', pendingCount: 1 } })
+            .mockResolvedValueOnce({ ok: true });
+
+        render(<SignOutConfirmDialog onSignedOut={onSignedOut} />);
+        await openDialog();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+        await screen.findByRole('button', { name: 'Try again' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+        await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
+        expect(window.api.auth.signOut).toHaveBeenCalledTimes(2);
     });
 });

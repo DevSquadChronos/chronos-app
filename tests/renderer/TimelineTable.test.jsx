@@ -33,7 +33,7 @@ function trackingSnapshot(overrides = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: new Date(2026, 8, 22, 7, 54).toISOString(),
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: new Date(2026, 8, 22, 7, 54).getTime(),
         syncState: 'synced',
         dailyBaselineMs: 0,
@@ -129,10 +129,10 @@ describe('TimelineTable', () => {
         expect(within(row).getByText('4m')).toBeInTheDocument();
     });
 
-    it('renders a duration under a minute as 0m rather than blank', async () => {
+    it('renders a duration under a second as 0s rather than blank', async () => {
         await renderTable({ entries: [{ ...ENTRIES[0], trackedSeconds: 0 }] });
 
-        expect(screen.getByText('0m')).toBeInTheDocument();
+        expect(screen.getByText('0s')).toBeInTheDocument();
     });
 
     it('marks a running row as running instead of showing an end time', async () => {

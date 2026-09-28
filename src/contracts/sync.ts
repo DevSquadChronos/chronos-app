@@ -9,8 +9,9 @@ export type SyncQueueState = (typeof SYNC_QUEUE_STATE)[keyof typeof SYNC_QUEUE_S
 export interface SyncStatus {
     controlQueue: SyncQueueState;
     mediaQueue: SyncQueueState;
+    activityQueue: SyncQueueState;
     online: boolean;
-    offline: boolean;
+    syncStuck: boolean;
 }
 
 export const SYNC_FAILURE_KIND = {

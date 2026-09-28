@@ -71,10 +71,6 @@ export async function uploadQueuedScreenshot(
     form.append('display_index', String(entry.displayIndex));
     form.append('client_id', entry.id);
 
-    if (entry.activityPercent !== null) {
-        form.append('activity_percent', String(entry.activityPercent));
-    }
-
     const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
         path,
         { token, body: form }

@@ -1,0 +1,36 @@
+import type { QueuedActivityReport, UploadActivityReportResult } from '@/contracts/activity';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import { classifyHttpFailure } from '@/main/constants/http-status';
+import { api, organizationPath } from '@/main/services/api';
+
+function toBackendTimestamp(capturedAtIso: string): string {
+    return capturedAtIso.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
+}
+
+export async function uploadActivityReport(
+    token: string,
+    entry: QueuedActivityReport
+): Promise<UploadActivityReportResult> {
+    const path = organizationPath(
+        entry.organizationSlug,
+        `/tracking/sessions/${encodeURIComponent(entry.clientSessionId)}/activity`
+    );
+
+    const result = await api.post(path, {
+        token,
+        body: {
+            captured_at: toBackendTimestamp(entry.capturedAt),
+            activity_percent: entry.activityPercent
+        }
+    });
+
+    if (result.kind === 'network-error') {
+        return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };
+    }
+
+    if (result.kind === 'http-error') {
+        return { ok: false, errorKind: classifyHttpFailure(result.status) };
+    }
+
+    return { ok: true };
+}

@@ -25,7 +25,7 @@ describe('sync IPC (DTT-103)', () => {
     beforeEach(() => {
         vi.resetModules();
         getSyncStatus.mockReset();
-        getSyncStatus.mockReturnValue({ controlQueue: 'idle', mediaQueue: 'idle', offline: false });
+        getSyncStatus.mockReturnValue({ controlQueue: 'idle', mediaQueue: 'idle', online: true });
     });
 
     it('registers the sync status channel', async () => {
@@ -38,6 +38,6 @@ describe('sync IPC (DTT-103)', () => {
         const handlers = await register();
         const result = await handlers['sync:get-status']();
 
-        expect(result).toEqual({ controlQueue: 'idle', mediaQueue: 'idle', offline: false });
+        expect(result).toEqual({ controlQueue: 'idle', mediaQueue: 'idle', online: true });
     });
 });

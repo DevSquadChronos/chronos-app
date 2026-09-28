@@ -336,10 +336,10 @@ describe('preload', () => {
 
         handler(
             { sender: 'ipc-event' },
-            { controlQueue: 'idle', mediaQueue: 'idle', offline: false }
+            { controlQueue: 'idle', mediaQueue: 'idle', online: true }
         );
 
-        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }]);
+        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', online: true }]);
 
         unsubscribe();
 

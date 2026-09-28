@@ -22,9 +22,11 @@ const NO_INTERNET_MESSAGE = 'No internet connection — buffering.';
 const SERVER_UNREACHABLE_MESSAGE = "Can't reach the server — buffering.";
 
 function syncStatusMessage(syncStatus) {
-    if (!syncStatus?.offline) return null;
+    if (!syncStatus) return null;
+    if (!syncStatus.online) return NO_INTERNET_MESSAGE;
+    if (syncStatus.syncStuck) return SERVER_UNREACHABLE_MESSAGE;
 
-    return syncStatus.online ? SERVER_UNREACHABLE_MESSAGE : NO_INTERNET_MESSAGE;
+    return null;
 }
 
 function trackingMessage(tracking) {

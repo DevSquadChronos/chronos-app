@@ -6,10 +6,10 @@ let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null
 
 function sessionElapsedMs(snapshot: TrackingSnapshot): number {
     if (snapshot.status === 'running' && snapshot.runningSince !== null) {
-        return snapshot.accumulatedMs + Math.max(0, Date.now() - snapshot.runningSince);
+        return snapshot.durationMs + Math.max(0, Date.now() - snapshot.runningSince);
     }
 
-    return snapshot.accumulatedMs;
+    return snapshot.durationMs;
 }
 
 export function noteSessionChange(snapshot: TrackingSnapshot | null): void {
@@ -51,9 +51,7 @@ export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot):
 
         dailyMs.set(
             task.id,
-            task.id === snapshot.task.id
-                ? Math.max(0, trackedMs - snapshot.accumulatedMs)
-                : trackedMs
+            task.id === snapshot.task.id ? Math.max(0, trackedMs - snapshot.durationMs) : trackedMs
         );
     }
 }

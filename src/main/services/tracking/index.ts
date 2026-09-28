@@ -1,8 +1,5 @@
-import { app } from 'electron';
-import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { getDb } from '@/main/services/db';
 import type { Outcome } from '@/main/types/global';
 import type { Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
 import {
@@ -12,42 +9,33 @@ import {
     type StartTrackingInput,
     type TrackingError,
     type TrackingSnapshot,
+    type TrackingStatus,
     type TrackingSyncState
 } from '@/contracts/tracking';
 import { getDailyBaselineMs } from '@/main/services/tracking/daily-elapsed';
 
-const CHECKPOINT_FILE_NAME = 'tracking.json';
-const CHECKPOINT_MAX_BYTES = 64 * 1024;
 const CHECKPOINT_INTERVAL_MS = 15_000;
 
-const periodSchema = z.object({
-    startedAt: z.string(),
-    endedAt: z.string().nullable()
-}) satisfies z.ZodType<RunningPeriod, unknown>;
-
-const checkpointSchema = z.object({
-    clientSessionId: z.string(),
-    memberId: z.string().min(1),
-    organizationSlug: z.string(),
-    taskId: z.number().int().positive(),
-    taskTitle: z.string(),
-    projectName: z.string(),
-    startedAt: z.string(),
-    accumulatedMs: z.number().min(0),
-    periods: z.array(periodSchema)
-});
-
-type Checkpoint = z.infer<typeof checkpointSchema>;
+interface TrackedSessionRow {
+    client_session_id: string;
+    organization_slug: string;
+    user_id: string;
+    task_id: number;
+    task_title: string;
+    project_name: string;
+    status: TrackingStatus;
+    started_at: string;
+    duration_ms: number;
+    periods_json: string;
+    sync_state: TrackingSyncState;
+    is_current: number;
+}
 
 let tracking: TrackingSession | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
     return { ok: false, error: { code } };
-}
-
-function checkpointPath(): string {
-    return join(app.getPath('userData'), CHECKPOINT_FILE_NAME);
 }
 
 export function instantNow(): Instant {
@@ -64,7 +52,7 @@ function elapsedOfOpenPeriod(target: TrackingSession): number {
     return elapsedUntil(target, performance.now());
 }
 
-function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
+function closedPeriodsAt(target: TrackingSession, at: string): RunningPeriod[] {
     const periods = target.periods.map((period) => ({ ...period }));
     const open = periods.at(-1);
 
@@ -72,33 +60,101 @@ function toCheckpoint(target: TrackingSession, at: string): Checkpoint {
         open.endedAt = at;
     }
 
-    return checkpointSchema.parse({
-        ...target,
-        accumulatedMs: target.accumulatedMs + elapsedOfOpenPeriod(target),
-        periods
-    });
+    return periods;
 }
 
-function clearCheckpoint(): void {
-    try {
-        rmSync(checkpointPath(), { force: true });
-    } catch {
-        //
-    }
+function rowToSession(row: TrackedSessionRow): TrackingSession {
+    return {
+        clientSessionId: row.client_session_id,
+        userId: row.user_id,
+        organizationSlug: row.organization_slug,
+        taskId: row.task_id,
+        taskTitle: row.task_title,
+        projectName: row.project_name,
+        status: row.status,
+        startedAt: row.started_at,
+        durationMs: row.duration_ms,
+        runningSince: null,
+        runningSinceMono: null,
+        periods: JSON.parse(row.periods_json) as RunningPeriod[],
+        syncState: row.sync_state,
+        timeEntryId: null
+    };
 }
 
-function writeCheckpoint(): void {
-    if (!tracking) return;
+function upsertRow(
+    target: TrackingSession,
+    durationMs: number,
+    periods: RunningPeriod[],
+    isCurrent: boolean
+): void {
+    const db = getDb();
+    const at = new Date().toISOString();
 
-    try {
-        writeFileSync(
-            checkpointPath(),
-            JSON.stringify(toCheckpoint(tracking, new Date().toISOString())),
-            { mode: 0o600 }
-        );
-    } catch {
-        //
+    if (isCurrent) {
+        db.prepare(
+            `DELETE FROM tracking_sessions
+             WHERE is_current = 1 AND client_session_id != ? AND sync_state = 'synced'`
+        ).run(target.clientSessionId);
+        db.prepare(
+            `UPDATE tracking_sessions SET is_current = 0
+             WHERE is_current = 1 AND client_session_id != ?`
+        ).run(target.clientSessionId);
     }
+
+    db.prepare(
+        `INSERT INTO tracking_sessions (
+            client_session_id, organization_slug, user_id, task_id, task_title,
+            project_name, status, started_at, duration_ms, periods_json,
+            sync_state, is_current, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(client_session_id) DO UPDATE SET
+            organization_slug = excluded.organization_slug,
+            user_id = excluded.user_id,
+            task_id = excluded.task_id,
+            task_title = excluded.task_title,
+            project_name = excluded.project_name,
+            status = excluded.status,
+            started_at = excluded.started_at,
+            duration_ms = excluded.duration_ms,
+            periods_json = excluded.periods_json,
+            sync_state = excluded.sync_state,
+            is_current = excluded.is_current,
+            updated_at = excluded.updated_at`
+    ).run(
+        target.clientSessionId,
+        target.organizationSlug,
+        target.userId,
+        target.taskId,
+        target.taskTitle,
+        target.projectName,
+        target.status,
+        target.startedAt,
+        durationMs,
+        JSON.stringify(periods),
+        target.syncState,
+        isCurrent ? 1 : 0,
+        at
+    );
+}
+
+function deleteRow(clientSessionId: string): void {
+    getDb()
+        .prepare('DELETE FROM tracking_sessions WHERE client_session_id = ?')
+        .run(clientSessionId);
+}
+
+function writeCheckpoint(target: TrackingSession | null = tracking): void {
+    if (!target) return;
+
+    const at = new Date().toISOString();
+
+    upsertRow(
+        target,
+        target.durationMs + elapsedOfOpenPeriod(target),
+        closedPeriodsAt(target, at),
+        true
+    );
 }
 
 function stopCheckpointTimer(): void {
@@ -110,51 +166,24 @@ function stopCheckpointTimer(): void {
 
 function startCheckpointTimer(): void {
     stopCheckpointTimer();
-    checkpointTimer = setInterval(writeCheckpoint, CHECKPOINT_INTERVAL_MS);
+    checkpointTimer = setInterval(() => writeCheckpoint(), CHECKPOINT_INTERVAL_MS);
 }
 
 export function checkpointNow(): void {
     writeCheckpoint();
 }
 
-export function restoreTracking(memberId: string): TrackingSession | null {
-    const filePath = checkpointPath();
+export function restoreTracking(userId: string): TrackingSession | null {
+    const row = getDb()
+        .prepare('SELECT * FROM tracking_sessions WHERE user_id = ? AND is_current = 1')
+        .get(userId) as TrackedSessionRow | undefined;
 
-    if (!existsSync(filePath)) return null;
-
-    let parsed: unknown = null;
-
-    try {
-        if (statSync(filePath).size > CHECKPOINT_MAX_BYTES) {
-            clearCheckpoint();
-            return null;
-        }
-
-        parsed = JSON.parse(readFileSync(filePath, 'utf8'));
-    } catch {
-        clearCheckpoint();
-        return null;
-    }
-
-    const checkpoint = checkpointSchema.safeParse(parsed);
-
-    if (!checkpoint.success) {
-        clearCheckpoint();
-        return null;
-    }
-
-    if (checkpoint.data.memberId !== memberId) {
-        return null;
-    }
+    if (!row) return null;
 
     tracking = {
-        ...checkpoint.data,
-        periods: checkpoint.data.periods.map((period) => ({ ...period })),
+        ...rowToSession(row),
         status: TRACKING_STATUS.PAUSED,
-        runningSince: null,
-        runningSinceMono: null,
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     return tracking;
@@ -173,7 +202,7 @@ export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | nu
         task: { id: value.taskId, title: value.taskTitle, projectName: value.projectName },
         status: value.status,
         startedAt: value.startedAt,
-        accumulatedMs: value.accumulatedMs,
+        durationMs: value.durationMs,
         runningSince: value.runningSince,
         syncState: value.syncState,
         dailyBaselineMs: getDailyBaselineMs(value.taskId)
@@ -184,10 +213,35 @@ export function getSnapshot(): TrackingSnapshot | null {
     return toSnapshot(tracking);
 }
 
+export function listPendingSessions(): TrackingSession[] {
+    const rows = getDb()
+        .prepare(
+            `SELECT * FROM tracking_sessions WHERE sync_state IN ('pending', 'failed') ORDER BY updated_at ASC`
+        )
+        .all() as unknown as TrackedSessionRow[];
+
+    return rows.map(rowToSession);
+}
+
 export function setSyncState(
     clientSessionId: string,
     syncState: TrackingSyncState
 ): TrackingSession | null {
+    const db = getDb();
+    const row = db
+        .prepare('SELECT * FROM tracking_sessions WHERE client_session_id = ?')
+        .get(clientSessionId) as TrackedSessionRow | undefined;
+
+    if (!row) return null;
+
+    if (syncState === TRACKING_SYNC_STATE.SYNCED && row.is_current === 0) {
+        deleteRow(clientSessionId);
+    } else {
+        db.prepare(
+            'UPDATE tracking_sessions SET sync_state = ?, updated_at = ? WHERE client_session_id = ?'
+        ).run(syncState, new Date().toISOString(), clientSessionId);
+    }
+
     if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
 
     tracking.syncState = syncState;
@@ -211,7 +265,7 @@ function closeOpenPeriod(target: TrackingSession, at: Instant): void {
         open.endedAt = at.iso < open.startedAt ? open.startedAt : at.iso;
     }
 
-    target.accumulatedMs += elapsedUntil(target, at.mono);
+    target.durationMs += elapsedUntil(target, at.mono);
 
     target.runningSince = null;
     target.runningSinceMono = null;
@@ -219,7 +273,7 @@ function closeOpenPeriod(target: TrackingSession, at: Instant): void {
 
 export function startTracking(
     input: StartTrackingInput,
-    memberId: string
+    userId: string
 ): Outcome<TrackingSession, TrackingError> {
     if (tracking) return failure(TRACKING_ERROR_CODE.ALREADY_TRACKING);
 
@@ -227,14 +281,14 @@ export function startTracking(
 
     tracking = {
         clientSessionId: randomUUID(),
-        memberId,
+        userId,
         organizationSlug: input.organizationSlug,
         taskId: input.taskId,
         taskTitle: input.taskTitle,
         projectName: input.projectName,
         status: TRACKING_STATUS.RUNNING,
         startedAt,
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
@@ -289,7 +343,7 @@ export function resumeTracking(
 
 export function switchTracking(
     input: StartTrackingInput,
-    memberId: string
+    userId: string
 ): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
     if (!tracking) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
 
@@ -311,16 +365,18 @@ export function switchTracking(
 
     const closed = tracking;
 
+    upsertRow(closed, closed.durationMs, closed.periods, false);
+
     tracking = {
         clientSessionId: randomUUID(),
-        memberId,
+        userId,
         organizationSlug: input.organizationSlug,
         taskId: input.taskId,
         taskTitle: input.taskTitle,
         projectName: input.projectName,
         status: TRACKING_STATUS.RUNNING,
         startedAt: boundary,
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: at,
         runningSinceMono: instant.mono,
         periods: [{ startedAt: boundary, endedAt: null }],
@@ -344,4 +400,13 @@ export function abandonTracking(): TrackingSession | null {
     tracking = null;
 
     return abandoned;
+}
+
+export function discardCurrentSession(clientSessionId: string): void {
+    if (tracking && tracking.clientSessionId === clientSessionId) {
+        stopCheckpointTimer();
+        tracking = null;
+    }
+
+    deleteRow(clientSessionId);
 }

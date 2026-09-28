@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
+import type {
+    GetSessionResult,
+    SessionInvalidatedPayload,
+    SignInResult,
+    SignOutResult
+} from '@/contracts/auth';
 import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -34,7 +39,7 @@ contextBridge.exposeInMainWorld('api', {
         signInWithGoogle: (): Promise<SignInResult> =>
             ipcRenderer.invoke('auth:sign-in-with-google'),
 
-        signOut: (opts?: { force?: boolean }): Promise<{ ok: true }> =>
+        signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
             ipcRenderer.invoke('auth:sign-out', opts ?? {}),
 
         getSession: (): Promise<GetSessionResult> => ipcRenderer.invoke('auth:get-session'),

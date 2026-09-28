@@ -20,8 +20,11 @@ export async function captureAllDisplays(): Promise<CapturedDisplay[]> {
         thumbnailSize: captureThumbnailSize()
     });
 
-    return sources.map((source, displayIndex) => ({
-        displayIndex,
-        png: source.thumbnail.toPNG()
-    }));
+    return sources
+        .map((source, displayIndex) => ({ displayIndex, source }))
+        .filter(({ source }) => !source.thumbnail.isEmpty())
+        .map(({ displayIndex, source }) => ({
+            displayIndex,
+            png: source.thumbnail.toPNG()
+        }));
 }

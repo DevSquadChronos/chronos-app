@@ -12,7 +12,7 @@ function trackingSnapshot(overrides = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: null,
         syncState: 'synced',
         dailyBaselineMs: 0,
@@ -27,7 +27,7 @@ const DEFAULT_SYNC_STATUS = {
     controlQueue: 'idle',
     mediaQueue: 'idle',
     online: true,
-    offline: false
+    syncStuck: false
 };
 
 function mockApi({ tracking = null, syncStatus = DEFAULT_SYNC_STATUS, tasks = [] } = {}) {
@@ -84,7 +84,7 @@ describe('TimerPanel', () => {
         await renderPanel({
             tracking: trackingSnapshot({
                 status: 'paused',
-                accumulatedMs: 0,
+                durationMs: 0,
                 runningSince: null,
                 dailyBaselineMs: 900_000
             })
@@ -97,7 +97,7 @@ describe('TimerPanel', () => {
         await renderPanel({
             tracking: trackingSnapshot({
                 status: 'running',
-                accumulatedMs: 3_363_000,
+                durationMs: 3_363_000,
                 runningSince: Date.now() - 19_000,
                 dailyBaselineMs: 0
             })
@@ -110,7 +110,7 @@ describe('TimerPanel', () => {
         await renderPanel({
             tracking: trackingSnapshot({
                 status: 'running',
-                accumulatedMs: 0,
+                durationMs: 0,
                 runningSince: Date.now(),
                 dailyBaselineMs: 900_000
             })
@@ -122,7 +122,7 @@ describe('TimerPanel', () => {
             trackingStateCallback(
                 trackingSnapshot({
                     status: 'paused',
-                    accumulatedMs: 300_000,
+                    durationMs: 300_000,
                     runningSince: null,
                     dailyBaselineMs: 900_000
                 })
@@ -162,30 +162,35 @@ describe('TimerPanel', () => {
         expect(screen.queryByText(/screenshots have stopped working/i)).not.toBeInTheDocument();
     });
 
-    it('reports no internet when offline and the connectivity check has failed (DTT-103)', async () => {
+    it('reports no internet when the connectivity check has failed, regardless of queue state (DTT-103)', async () => {
         await renderPanel({
             tracking: trackingSnapshot(),
             syncStatus: {
                 controlQueue: 'pending',
                 mediaQueue: 'idle',
                 online: false,
-                offline: true
+                syncStuck: false
             }
         });
 
         expect(screen.getByRole('status')).toHaveTextContent(/no internet/i);
     });
 
-    it('reports the server as unreachable when offline but the internet is fine (DTT-103)', async () => {
+    it('reports the server as unreachable when a queue is stuck but the internet is fine (DTT-103)', async () => {
         await renderPanel({
             tracking: trackingSnapshot(),
-            syncStatus: { controlQueue: 'pending', mediaQueue: 'idle', online: true, offline: true }
+            syncStatus: {
+                controlQueue: 'pending',
+                mediaQueue: 'idle',
+                online: true,
+                syncStuck: true
+            }
         });
 
         expect(screen.getByRole('status')).toHaveTextContent(/can't reach the server/i);
     });
 
-    it('hides the offline indicator once both queues are caught up', async () => {
+    it('hides the offline indicator once every queue is caught up', async () => {
         await renderPanel({ tracking: trackingSnapshot() });
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -198,11 +203,27 @@ describe('TimerPanel', () => {
                 controlQueue: 'paused',
                 mediaQueue: 'paused',
                 online: true,
-                offline: false
+                syncStuck: false
             }
         });
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('shows only the offline message when offline and a queue happens to read pending (offline wins)', async () => {
+        await renderPanel({
+            tracking: trackingSnapshot(),
+            syncStatus: {
+                controlQueue: 'pending',
+                mediaQueue: 'idle',
+                online: false,
+                syncStuck: false
+            }
+        });
+
+        const status = screen.getByRole('status');
+        expect(status).toHaveTextContent(/no internet/i);
+        expect(status).not.toHaveTextContent(/can't reach the server/i);
     });
 
     const REQUESTER = { id: 9, name: 'Tracy Black', avatar: null };
