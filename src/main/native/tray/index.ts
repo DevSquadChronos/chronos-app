@@ -17,6 +17,8 @@ import {
     resetDailyElapsed,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
 import { buildTrayMenu } from './menu';
@@ -29,6 +31,7 @@ let boundGetWindow: (() => BrowserWindow | null) | null = null;
 let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
 let seedAttempted = new Set<number>();
+let unsubscribeFromSyncState: (() => void) | null = null;
 
 function getWindow(): BrowserWindow | null {
     return boundGetWindow ? boundGetWindow() : null;
@@ -55,6 +58,16 @@ function forgetUserState(): void {
     seedAttempted = new Set();
     clearTaskCache();
     resetDailyElapsed();
+}
+
+// A failed seed attempt isn't retried on every tick (that would hammer a backend that's
+// genuinely refusing it) — only once connectivity actually comes back. `hasDailyBase` still
+// short-circuits tasks that already seeded successfully, so this is safe to clear wholesale.
+function retrySeedingOnceOnline(): void {
+    if (!isOnline()) return;
+
+    seedAttempted = new Set();
+    refreshDisplay();
 }
 
 function ensureDailyBase(snapshot: TrackingSnapshot): void {
@@ -157,6 +170,7 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
     tray.on('click', showMenu);
 
     setTrayTrackingStateListener(refreshDisplay);
+    unsubscribeFromSyncState = onSyncStateChanged(retrySeedingOnceOnline);
     refreshDisplay();
 
     return tray;
@@ -165,6 +179,8 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
 export function destroyTray(): void {
     stopTicker();
     setTrayTrackingStateListener(null);
+    unsubscribeFromSyncState?.();
+    unsubscribeFromSyncState = null;
 
     if (tray) {
         tray.destroy();

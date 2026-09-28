@@ -254,6 +254,50 @@ describe('tray display', () => {
         vi.useRealTimers();
     });
 
+    it('retries the day total once connectivity comes back, instead of staying stuck forever (DTT-179)', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        listOrganizationTasks
+            .mockResolvedValueOnce({ ok: false, error: { code: 'network_error' } })
+            .mockResolvedValueOnce({
+                ok: true,
+                value: [
+                    {
+                        id: 501,
+                        title: 'Offline sync',
+                        project: { id: 2, name: 'Mobile App' },
+                        trackedSecondsToday: 270
+                    }
+                ]
+            });
+
+        getSnapshot.mockReturnValue(
+            snapshot({ status: 'paused', runningSince: null, durationMs: 78_000 })
+        );
+
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const { notifySyncStateChanged } = await import('@/main/services/sync/events');
+        const { initTray } = await import('@/main/native/tray');
+        initTray(
+            () => null,
+            () => {}
+        );
+
+        await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
+        // Let the failed attempt's .finally() clear the in-flight guard before retrying.
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const tray = FakeTray.instances[0];
+        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+
+        notifySyncStateChanged();
+
+        await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+
+        errorSpy.mockRestore();
+    });
+
     it('clears the menu bar and forgets the day totals when the session ends', async () => {
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
