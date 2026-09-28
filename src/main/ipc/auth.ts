@@ -26,6 +26,7 @@ import { resumeAllSync } from '@/main/services/sync/account';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
+import { IPC_CHANNELS } from '@/contracts/channels';
 import {
     AUTH_ERROR_CODE,
     SIGN_OUT_ERROR_CODE,
@@ -59,7 +60,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
 
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
-        'auth:sign-in-with-password',
+        IPC_CHANNELS.auth.signInWithPassword,
         async (_event, payload: unknown): Promise<SignInResult> => {
             const parsed = signInWithPasswordSchema.safeParse(payload);
 
@@ -83,7 +84,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         }
     );
 
-    ipc.handle('auth:sign-in-with-google', async (): Promise<SignInResult> => {
+    ipc.handle(IPC_CHANNELS.auth.signInWithGoogle, async (): Promise<SignInResult> => {
         const callback = await startGoogleSignInFlow();
 
         if (callback.error) {
@@ -114,44 +115,47 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
-    ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResult> => {
-        const raw = (payload ?? {}) as { force?: unknown };
-        void (typeof raw.force === 'boolean' ? raw.force : undefined);
+    ipc.handle(
+        IPC_CHANNELS.auth.signOut,
+        async (_event, payload: unknown): Promise<SignOutResult> => {
+            const raw = (payload ?? {}) as { force?: unknown };
+            void (typeof raw.force === 'boolean' ? raw.force : undefined);
 
-        if (pendingSyncCount() > 0) {
-            await Promise.all([
-                retryControlQueuePending(),
-                retryQueuedUploads(),
-                retryQueuedActivityUploads()
-            ]);
+            if (pendingSyncCount() > 0) {
+                await Promise.all([
+                    retryControlQueuePending(),
+                    retryQueuedUploads(),
+                    retryQueuedActivityUploads()
+                ]);
+            }
+
+            const remaining = pendingSyncCount();
+
+            if (remaining > 0) {
+                return {
+                    ok: false,
+                    error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
+                };
+            }
+
+            const existing = readSession();
+
+            stopCaptureTimer();
+            stopActivityReportTimer();
+            abandonTracking();
+            stopIdleWatch();
+            clearSession();
+            emitTrackingStateChanged(getWindow(), null);
+
+            if (existing) {
+                void revokeSession(existing.token);
+            }
+
+            return { ok: true };
         }
+    );
 
-        const remaining = pendingSyncCount();
-
-        if (remaining > 0) {
-            return {
-                ok: false,
-                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
-            };
-        }
-
-        const existing = readSession();
-
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        abandonTracking();
-        stopIdleWatch();
-        clearSession();
-        emitTrackingStateChanged(getWindow(), null);
-
-        if (existing) {
-            void revokeSession(existing.token);
-        }
-
-        return { ok: true };
-    });
-
-    ipc.handle('auth:get-session', async (): Promise<GetSessionResult> => {
+    ipc.handle(IPC_CHANNELS.auth.getSession, async (): Promise<GetSessionResult> => {
         const stored = readSession();
         if (!stored) {
             return { signedIn: false, reason: null };

@@ -2,14 +2,10 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { withSession } from './with-session';
+import { organizationSlugSchema } from './schemas';
+import { IPC_CHANNELS } from '@/contracts/channels';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-
-const organizationSlugSchema = z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 const listTimeEntriesPayloadSchema = z.object({ organizationSlug: organizationSlugSchema });
 
@@ -23,7 +19,7 @@ export function registerTimeEntriesHandlers(
     getWindow: () => BrowserWindow | null
 ): void {
     ipc.handle(
-        'time-entries:list',
+        IPC_CHANNELS.timeEntries.list,
         async (_event, payload: unknown): Promise<ListTimeEntriesResult> => {
             const parsed = listTimeEntriesPayloadSchema.safeParse(payload);
 
@@ -42,11 +38,14 @@ export function registerTimeEntriesHandlers(
         }
     );
 
-    ipc.handle('time-entries:open-project', async (_event, payload: unknown): Promise<void> => {
-        const parsed = openProjectPayloadSchema.safeParse(payload);
+    ipc.handle(
+        IPC_CHANNELS.timeEntries.openProject,
+        async (_event, payload: unknown): Promise<void> => {
+            const parsed = openProjectPayloadSchema.safeParse(payload);
 
-        if (!parsed.success) return;
+            if (!parsed.success) return;
 
-        await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
-    });
+            await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
+        }
+    );
 }

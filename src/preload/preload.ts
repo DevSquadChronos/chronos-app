@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
+import { IPC_CHANNELS } from '@/contracts/channels';
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
@@ -30,102 +31,108 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
-        ipcRenderer.invoke('app:info'),
+        ipcRenderer.invoke(IPC_CHANNELS.app.info),
 
     auth: {
         signInWithPassword: (email: string, password: string): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-password', { email, password }),
+            ipcRenderer.invoke(IPC_CHANNELS.auth.signInWithPassword, { email, password }),
 
         signInWithGoogle: (): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-google'),
+            ipcRenderer.invoke(IPC_CHANNELS.auth.signInWithGoogle),
 
         signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
-            ipcRenderer.invoke('auth:sign-out', opts ?? {}),
+            ipcRenderer.invoke(IPC_CHANNELS.auth.signOut, opts ?? {}),
 
-        getSession: (): Promise<GetSessionResult> => ipcRenderer.invoke('auth:get-session'),
+        getSession: (): Promise<GetSessionResult> =>
+            ipcRenderer.invoke(IPC_CHANNELS.auth.getSession),
 
         onSessionInvalidated: (
             callback: (payload: SessionInvalidatedPayload) => void
-        ): (() => void) => subscribe('auth:on-session-invalidated', callback)
+        ): (() => void) => subscribe(IPC_CHANNELS.auth.onSessionInvalidated, callback)
     },
 
     organizations: {
-        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+        list: (): Promise<ListOrganizationsResult> =>
+            ipcRenderer.invoke(IPC_CHANNELS.organizations.list)
     },
 
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
-            ipcRenderer.invoke('tasks:list', { organizationSlug })
+            ipcRenderer.invoke(IPC_CHANNELS.tasks.list, { organizationSlug })
     },
 
     timeSummary: {
         get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
-            ipcRenderer.invoke('time-summary:get', { organizationSlug })
+            ipcRenderer.invoke(IPC_CHANNELS.timeSummary.get, { organizationSlug })
     },
 
     timeEntries: {
         list: (organizationSlug: string): Promise<ListTimeEntriesResult> =>
-            ipcRenderer.invoke('time-entries:list', { organizationSlug }),
+            ipcRenderer.invoke(IPC_CHANNELS.timeEntries.list, { organizationSlug }),
 
         openProject: (organizationSlug: string, projectId: number): Promise<void> =>
-            ipcRenderer.invoke('time-entries:open-project', { organizationSlug, projectId })
+            ipcRenderer.invoke(IPC_CHANNELS.timeEntries.openProject, {
+                organizationSlug,
+                projectId
+            })
     },
 
     tracking: {
-        getState: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:get-state'),
+        getState: (): Promise<TrackingResult> => ipcRenderer.invoke(IPC_CHANNELS.tracking.getState),
 
         start: (input: StartTrackingInput): Promise<TrackingResult> =>
-            ipcRenderer.invoke('tracking:start', input),
+            ipcRenderer.invoke(IPC_CHANNELS.tracking.start, input),
 
-        pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
+        pause: (): Promise<TrackingResult> => ipcRenderer.invoke(IPC_CHANNELS.tracking.pause),
 
-        resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
+        resume: (): Promise<TrackingResult> => ipcRenderer.invoke(IPC_CHANNELS.tracking.resume),
 
         switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
-            ipcRenderer.invoke('tracking:switch', input),
+            ipcRenderer.invoke(IPC_CHANNELS.tracking.switchTask, input),
 
         onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) =>
-            subscribe('tracking:on-state-changed', callback)
+            subscribe(IPC_CHANNELS.tracking.onStateChanged, callback)
     },
 
     idle: {
-        getPrompt: (): Promise<GetIdlePromptResult> => ipcRenderer.invoke('idle:get-prompt'),
+        getPrompt: (): Promise<GetIdlePromptResult> =>
+            ipcRenderer.invoke(IPC_CHANNELS.idle.getPrompt),
 
         working: (episodeId: string): Promise<IdleResult> =>
-            ipcRenderer.invoke('idle:working', { episodeId }),
+            ipcRenderer.invoke(IPC_CHANNELS.idle.working, { episodeId }),
 
         notWorking: (episodeId: string): Promise<IdleResult> =>
-            ipcRenderer.invoke('idle:not-working', { episodeId }),
+            ipcRenderer.invoke(IPC_CHANNELS.idle.notWorking, { episodeId }),
 
         onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
-            subscribe('idle:on-prompt-changed', callback)
+            subscribe(IPC_CHANNELS.idle.onPromptChanged, callback)
     },
 
     screenshot: {
         onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void): (() => void) =>
-            subscribe('screenshot:on-capture-warning', callback)
+            subscribe(IPC_CHANNELS.screenshot.onCaptureWarning, callback)
     },
 
     permissions: {
         getScreenRecordingStatus: (): Promise<ScreenRecordingStatus> =>
-            ipcRenderer.invoke('permissions:get-screen-recording-status'),
+            ipcRenderer.invoke(IPC_CHANNELS.permissions.getScreenRecordingStatus),
 
         openScreenRecordingSettings: (): Promise<void> =>
-            ipcRenderer.invoke('permissions:open-screen-recording-settings')
+            ipcRenderer.invoke(IPC_CHANNELS.permissions.openScreenRecordingSettings)
     },
 
     sync: {
-        getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
+        getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke(IPC_CHANNELS.sync.getStatus),
 
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
-            subscribe('sync:on-state-changed', callback)
+            subscribe(IPC_CHANNELS.sync.onStateChanged, callback)
     },
 
     webApp: {
         openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-time-edit', input),
+            ipcRenderer.invoke(IPC_CHANNELS.webApp.openTimeEdit, input),
 
         openTaskCreate: (input: WebAppOpenTaskCreateInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-task-create', input)
+            ipcRenderer.invoke(IPC_CHANNELS.webApp.openTaskCreate, input)
     }
 });
