@@ -2,6 +2,8 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { listOrganizationTasks } from '@/main/services/workspace';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
+import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
@@ -22,6 +24,38 @@ function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
         ...task,
         lastTrackedAt: lastTrackedAtByTaskId.get(task.id) ?? null
     }));
+}
+
+function withUnsyncedToday(tasks: WorkspaceTask[], organizationSlug: string): WorkspaceTask[] {
+    const stored = readSession();
+
+    if (!stored) return tasks;
+
+    let unsyncedMsByTaskId: Map<number, number>;
+
+    try {
+        unsyncedMsByTaskId = new Map();
+
+        for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
+            unsyncedMsByTaskId.set(
+                session.taskId,
+                (unsyncedMsByTaskId.get(session.taskId) ?? 0) + session.durationMs
+            );
+        }
+    } catch {
+        return tasks;
+    }
+
+    return tasks.map((task) => {
+        const unsyncedMs = unsyncedMsByTaskId.get(task.id);
+
+        if (!unsyncedMs) return task;
+
+        return {
+            ...task,
+            trackedSecondsToday: task.trackedSecondsToday + Math.round(unsyncedMs / 1000)
+        };
+    });
 }
 
 const organizationSlugSchema = z
@@ -48,7 +82,7 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         );
 
         return result.ok
-            ? { ok: true, tasks: withRecency(result.value) }
+            ? { ok: true, tasks: withUnsyncedToday(withRecency(result.value), organizationSlug) }
             : { ok: false, error: result.error };
     });
 }

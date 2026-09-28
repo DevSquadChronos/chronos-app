@@ -167,7 +167,7 @@ export default function TimelineTable() {
                                         {untracked ? 'Not Working' : (row.taskTitle ?? '—')}
                                     </TableCell>
                                     <TableCell>
-                                        {!untracked && (
+                                        {!untracked && row.projectId !== null && (
                                             <Button
                                                 variant="ghost"
                                                 size="icon-sm"

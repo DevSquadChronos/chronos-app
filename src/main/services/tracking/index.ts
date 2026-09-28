@@ -13,6 +13,7 @@ import {
     type TrackingSyncState
 } from '@/contracts/tracking';
 import { getDailyBaselineMs } from '@/main/services/tracking/daily-elapsed';
+import { startOfDay } from '@/helpers/periods';
 
 const CHECKPOINT_INTERVAL_MS = 15_000;
 
@@ -219,6 +220,25 @@ export function listPendingSessions(): TrackingSession[] {
             `SELECT * FROM tracking_sessions WHERE sync_state IN ('pending', 'failed') ORDER BY updated_at ASC`
         )
         .all() as unknown as TrackedSessionRow[];
+
+    return rows.map(rowToSession);
+}
+
+// Excludes the live session on purpose — it already has its own accurate in-memory
+// representation; this covers only time closed today that hasn't reached the backend yet.
+export function listClosedUnsyncedToday(
+    userId: string,
+    organizationSlug: string
+): TrackingSession[] {
+    const todayStart = startOfDay(new Date()).toISOString();
+    const rows = getDb()
+        .prepare(
+            `SELECT * FROM tracking_sessions
+             WHERE user_id = ? AND organization_slug = ? AND is_current = 0
+               AND sync_state IN ('pending', 'failed') AND started_at >= ?
+             ORDER BY started_at ASC`
+        )
+        .all(userId, organizationSlug, todayStart) as unknown as TrackedSessionRow[];
 
     return rows.map(rowToSession);
 }

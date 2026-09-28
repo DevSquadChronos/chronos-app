@@ -2,20 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 
-export default function useTasks(organizationSlug, organizationsStatus) {
+export default function useTasks(organizationSlug, organizationsStatus, reloadToken = 0) {
     const [tasks, setTasks] = useState([]);
     const [status, setStatus] = useState(LOAD_STATUS.LOADING);
     const [error, setError] = useState(null);
+    const [stale, setStale] = useState(false);
     const [retryToken, setRetryToken] = useState(0);
 
     const loadedOrganizationSlugRef = useRef(null);
+    const tasksRef = useRef([]);
 
     useEffect(() => {
         if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
 
         if (!organizationSlug) {
             loadedOrganizationSlugRef.current = null;
+            tasksRef.current = [];
             setTasks([]);
+            setStale(false);
             setStatus(
                 organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
             );
@@ -24,6 +28,8 @@ export default function useTasks(organizationSlug, organizationsStatus) {
 
         const isOrganizationChange = loadedOrganizationSlugRef.current !== organizationSlug;
         loadedOrganizationSlugRef.current = organizationSlug;
+
+        if (isOrganizationChange) tasksRef.current = [];
 
         let cancelled = false;
 
@@ -35,22 +41,29 @@ export default function useTasks(organizationSlug, organizationsStatus) {
             if (cancelled) return;
 
             if (!result?.ok) {
+                if (tasksRef.current.length > 0) {
+                    setStale(true);
+                    return;
+                }
+
                 setTasks([]);
                 setError(result?.error?.code ?? TASKS_ERROR_CODE.UNKNOWN_ERROR);
                 setStatus(LOAD_STATUS.ERROR);
                 return;
             }
 
+            tasksRef.current = result.tasks;
             setTasks(result.tasks);
+            setStale(false);
             setStatus(result.tasks.length === 0 ? LOAD_STATUS.EMPTY : LOAD_STATUS.READY);
         });
 
         return () => {
             cancelled = true;
         };
-    }, [organizationSlug, organizationsStatus, retryToken]);
+    }, [organizationSlug, organizationsStatus, reloadToken, retryToken]);
 
     const retry = useCallback(() => setRetryToken((token) => token + 1), []);
 
-    return { tasks, status, error, retry };
+    return { tasks, status, error, stale, retry };
 }

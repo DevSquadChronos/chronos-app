@@ -933,4 +933,41 @@ describe('tracking IPC', () => {
 
         rmSync(dbDir, { recursive: true, force: true });
     });
+
+    it('retries the still-running session from the live state, not a stale closed-period snapshot (DTT-179)', async () => {
+        // A session that fails its first sync while offline is queued for retry by client_session_id
+        // alone — it doesn't stop being the live, still-running session. `listPendingSessions()` rebuilds
+        // rows from the checkpointed DB snapshot, which always has every period closed (the checkpoint
+        // writer closes periods for storage) even though `status` still says 'running' — an inconsistent
+        // shape a backend can reject, which then tears down the still-running session. The retry must
+        // use the live object (matched by clientSessionId) instead of whatever row the queue handed it.
+        let capturedRetryHandler: ((session: unknown) => Promise<void>) | null = null;
+
+        vi.doMock('@/main/services/sync/control-queue', () => ({
+            setRetryHandler: (handler: (session: unknown) => Promise<void>) => {
+                capturedRetryHandler = handler;
+            }
+        }));
+
+        const liveSession = trackingSession({
+            status: 'running',
+            periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }]
+        });
+        const staleClosedRowReconstruction = trackingSession({
+            status: 'running',
+            periods: [
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:15.000Z' }
+            ]
+        });
+
+        getTracking.mockReturnValue(liveSession);
+        upsertTrackingSession.mockResolvedValue({ ok: true, value: 4110 });
+
+        await register(createWindow());
+        expect(capturedRetryHandler).toBeTypeOf('function');
+
+        await capturedRetryHandler!(staleClosedRowReconstruction);
+
+        expect(upsertTrackingSession).toHaveBeenCalledWith('token-123', liveSession);
+    });
 });
