@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import GoogleIcon from '@/icons/google.tsx';
-import PasswordInput from '@/components/password-input.tsx';
-import SignInBrandHeader from '@/components/auth/SignInBrandHeader';
-import SignInFooter from '@/components/auth/SignInFooter';
-import SignInSidebar from '@/components/auth/SignInSidebar';
+import { Button } from '@/renderer/components/ui/button';
+import { Input } from '@/renderer/components/ui/input';
+import { Label } from '@/renderer/components/ui/label';
+import { Spinner } from '@/renderer/components/ui/spinner';
+import GoogleIcon from '@/renderer/icons/google.tsx';
+import PasswordInput from '@/renderer/components/ui/input/password';
+import SignInBrandHeader from '@/renderer/components/auth/SignInBrandHeader';
+import SignInFooter from '@/renderer/components/auth/SignInFooter';
+import SignInSidebar from '@/renderer/components/auth/SignInSidebar';
 
 const ERROR_COPY = {
     invalid_credentials: 'Incorrect email or password.',
@@ -22,7 +22,7 @@ function errorMessage(code) {
     return ERROR_COPY[code] ?? null;
 }
 
-export default function SignInScreen({ initialMessage = null, onSignedIn }) {
+export default function SignIn({ initialMessage = null, onSignedIn }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [pending, setPending] = useState(null);

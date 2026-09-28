@@ -1,4 +1,4 @@
-import AppLogo from '@/components/app-logo';
+import AppLogo from '@/renderer/components/ui/app-logo';
 
 export default function SignInSidebar() {
     return (

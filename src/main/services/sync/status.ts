@@ -1,4 +1,4 @@
-import { SYNC_QUEUE_STATE, type SyncQueueState, type SyncStatus } from '../../../contracts/sync';
+import { SYNC_QUEUE_STATE, type SyncQueueState, type SyncStatus } from '@/contracts/sync';
 import { getControlQueueState } from './control-queue';
 import { getMediaQueueState } from './media-queue';
 import { isOnline } from './heartbeat';

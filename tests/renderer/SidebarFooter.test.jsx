@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import SidebarFooter from '@/components/sidebar/SidebarFooter';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
+import { useAuth } from '@/renderer/contexts/AuthProvider';
+import { WithAuth, WithColorScheme } from './test-utils/providers';
 
-function mockApi() {
+const THEME_STORAGE_KEY = 'chronos-dark-mode';
+
+function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } = {}) {
     window.api = {
         auth: {
+            getSession: vi.fn().mockResolvedValue({ signedIn: true, name, email, avatar }),
+            onSessionInvalidated: vi.fn(() => () => {}),
             signOut: vi.fn().mockResolvedValue({ ok: true })
         },
         tracking: {
@@ -14,8 +20,25 @@ function mockApi() {
     };
 }
 
-function renderFooter(props = {}) {
-    return render(<SidebarFooter email="jane.doe@example.com" onSignedOut={() => {}} {...props} />);
+function AuthStatusProbe() {
+    const { status } = useAuth();
+
+    return <span data-testid="auth-status">{status}</span>;
+}
+
+async function renderFooter(props = {}) {
+    const result = render(
+        <WithAuth>
+            <WithColorScheme>
+                <AuthStatusProbe />
+                <SidebarFooter {...props} />
+            </WithColorScheme>
+        </WithAuth>
+    );
+
+    await act(async () => {});
+
+    return result;
 }
 
 async function openMenu() {
@@ -26,28 +49,24 @@ async function openMenu() {
 }
 
 describe('SidebarFooter', () => {
-    beforeEach(() => mockApi());
-
     afterEach(() => {
         cleanup();
         delete window.api;
+        localStorage.removeItem(THEME_STORAGE_KEY);
+        document.documentElement.classList.remove('dark');
     });
 
-    it('derives a display name from the email when no name is given', () => {
-        renderFooter();
+    it('shows the member name and email', async () => {
+        mockApi();
+        await renderFooter();
 
         expect(screen.getByText('Jane Doe')).toBeInTheDocument();
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('prefers an explicit name over one derived from the email', () => {
-        renderFooter({ name: 'Jane D.' });
-
-        expect(screen.getByText('Jane D.')).toBeInTheDocument();
-    });
-
     it('opens a menu with Settings, the theme toggle, and Log out', async () => {
-        renderFooter();
+        mockApi();
+        await renderFooter();
         await openMenu();
 
         expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument();
@@ -55,26 +74,30 @@ describe('SidebarFooter', () => {
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });
 
-    it('reports the toggle and keeps the menu open so the flipped label is visible', async () => {
-        const onToggleDark = vi.fn();
-        renderFooter({ onToggleDark });
+    it('toggles the theme and keeps the menu open so the flipped label is visible', async () => {
+        mockApi();
+        await renderFooter();
         await openMenu();
 
         fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
 
-        expect(onToggleDark).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
         expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
     it('labels the toggle by the current theme', async () => {
-        renderFooter({ dark: true });
+        localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+        mockApi();
+        await renderFooter();
         await openMenu();
 
         expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
     });
 
     it('opens the sign-out confirmation from the menu', async () => {
-        renderFooter();
+        mockApi();
+        await renderFooter();
         await openMenu();
 
         fireEvent.click(screen.getByRole('menuitem', { name: /log out/i }));
@@ -83,9 +106,9 @@ describe('SidebarFooter', () => {
         expect(screen.getByRole('heading', { name: 'Sign out?' })).toBeInTheDocument();
     });
 
-    it('reports the outcome once sign-out is confirmed', async () => {
-        const onSignedOut = vi.fn();
-        renderFooter({ onSignedOut });
+    it('marks the session signed out once sign-out is confirmed', async () => {
+        mockApi();
+        await renderFooter();
 
         fireEvent.keyDown(screen.getByRole('button', { name: /jane.doe@example.com/i }), {
             key: 'ArrowDown'
@@ -95,6 +118,7 @@ describe('SidebarFooter', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
-        await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(window.api.auth.signOut).toHaveBeenCalledTimes(1));
+        expect(screen.getByTestId('auth-status')).toHaveTextContent('signed-out');
     });
 });

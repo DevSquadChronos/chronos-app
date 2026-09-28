@@ -15,7 +15,7 @@ export interface PeriodWindow {
 
 export type PeriodWindows = Record<TimeSummaryPeriod, PeriodWindow>;
 
-function startOfDay(date: Date): Date {
+export function startOfDay(date: Date): Date {
     const start = new Date(date);
     start.setHours(0, 0, 0, 0);
 

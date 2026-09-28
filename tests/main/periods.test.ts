@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPeriodWindows } from '../../src/helpers/periods';
+import { buildPeriodWindows } from '@/helpers/periods';
 
 function localParts(iso: string) {
     const date = new Date(iso);

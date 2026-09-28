@@ -1,8 +1,5 @@
 import { shell, systemPreferences } from 'electron';
-import {
-    SCREEN_RECORDING_STATUS,
-    type ScreenRecordingStatus
-} from '../../../contracts/permissions';
+import { SCREEN_RECORDING_STATUS, type ScreenRecordingStatus } from '@/contracts/permissions';
 
 const SCREEN_RECORDING_SETTINGS_URL =
     'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';

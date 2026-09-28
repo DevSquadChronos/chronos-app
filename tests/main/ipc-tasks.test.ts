@@ -5,18 +5,18 @@ const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: (...args: unknown[]) => clearSession(...args),
     writeSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/workspace', () => ({
+vi.mock('@/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
 
-vi.mock('../../src/main/services/recent-tracked-tasks', () => ({
+vi.mock('@/main/services/recent-tracked-tasks', () => ({
     getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
 }));
 
@@ -30,7 +30,7 @@ function createWindow() {
 }
 
 async function register(win: ReturnType<typeof createWindow>) {
-    const { registerTaskHandlers } = await import('../../src/main/ipc/tasks');
+    const { registerTaskHandlers } = await import('@/main/ipc/tasks');
     const handlers: Record<string, Handler> = {};
 
     registerTaskHandlers(

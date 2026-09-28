@@ -60,23 +60,23 @@ vi.mock('electron', () => ({
     }
 }));
 
-vi.mock('../../src/main/services/tracking', () => ({
+vi.mock('@/main/services/tracking', () => ({
     getSnapshot: (...args: unknown[]) => getSnapshot(...args),
     getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
-vi.mock('../../src/main/ipc/tracking', () => ({
+vi.mock('@/main/ipc/tracking', () => ({
     pauseTrackedSession: (...args: unknown[]) => pauseTrackedSession(...args),
     resumeTrackedSession: (...args: unknown[]) => resumeTrackedSession(...args),
     applyTrackingSwitch: (...args: unknown[]) => applyTrackingSwitch(...args)
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
     clearSession: vi.fn()
 }));
 
-vi.mock('../../src/main/services/workspace', () => ({
+vi.mock('@/main/services/workspace', () => ({
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
 
@@ -95,7 +95,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 }
 
 async function openTrayMenu(): Promise<FakeTray> {
-    const { initTray } = await import('../../src/main/native/tray');
+    const { initTray } = await import('@/main/native/tray');
     initTray(
         () => null,
         () => {}
@@ -176,7 +176,7 @@ describe('tray quick controls', () => {
         const openWindow = vi.fn();
         getSnapshot.mockReturnValue(null);
 
-        const { initTray } = await import('../../src/main/native/tray');
+        const { initTray } = await import('@/main/native/tray');
         initTray(() => null, openWindow);
 
         await FakeTray.instances[0].listeners.click?.();

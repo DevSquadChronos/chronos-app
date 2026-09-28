@@ -1,13 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '../contracts/auth';
-import type { ListOrganizationsResult, ListTasksResult } from '../contracts/organizations';
-import type { GetTimeSummaryResult } from '../contracts/time-summary';
-import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '../contracts/tracking';
-import type { ScreenshotWarning } from '../contracts/screenshots';
-import type { ScreenRecordingStatus } from '../contracts/permissions';
-import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '../contracts/idle';
-import type { SyncStatus } from '../contracts/sync';
+import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
+import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
+import type { ScreenRecordingStatus } from '@/contracts/permissions';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
+import type { SyncStatus } from '@/contracts/sync';
+import type {
+    WebAppOpenResult,
+    WebAppOpenTaskCreateInput,
+    WebAppOpenTimeEditInput
+} from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -50,6 +56,14 @@ contextBridge.exposeInMainWorld('api', {
     timeSummary: {
         get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
             ipcRenderer.invoke('time-summary:get', { organizationSlug })
+    },
+
+    timeEntries: {
+        list: (organizationSlug: string): Promise<ListTimeEntriesResult> =>
+            ipcRenderer.invoke('time-entries:list', { organizationSlug }),
+
+        openProject: (organizationSlug: string, projectId: number): Promise<void> =>
+            ipcRenderer.invoke('time-entries:open-project', { organizationSlug, projectId })
     },
 
     tracking: {
@@ -100,5 +114,13 @@ contextBridge.exposeInMainWorld('api', {
 
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
             subscribe('sync:on-state-changed', callback)
+    },
+
+    webApp: {
+        openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-time-edit', input),
+
+        openTaskCreate: (input: WebAppOpenTaskCreateInput): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-task-create', input)
     }
 });

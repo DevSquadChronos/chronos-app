@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import { AUTH_ERROR_CODE } from '../../contracts/auth';
+import { AUTH_ERROR_CODE } from '@/contracts/auth';
 import { send } from './send';
 
 export function emitSessionInvalidated(win: BrowserWindow | null): void {

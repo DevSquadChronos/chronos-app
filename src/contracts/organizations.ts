@@ -25,16 +25,20 @@ export interface WorkspaceTaskProject {
     name: string;
 }
 
+export interface WorkspaceTaskRequester {
+    id: number;
+    name: string;
+    avatar: string | null;
+}
+
 export interface WorkspaceTask {
     id: number;
     title: string;
     project: WorkspaceTaskProject;
     trackedSecondsToday: number;
-}
-
-export interface WorkspaceTaskWithRecency extends WorkspaceTask {
     lastTrackedAt: string | null;
+    requestedBy: WorkspaceTaskRequester | null;
 }
 
 export type ListTasksResult =
-    { ok: true; tasks: WorkspaceTaskWithRecency[] } | { ok: false; error: TasksError };
+    { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };

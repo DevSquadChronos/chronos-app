@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { QueuedScreenshot } from '../../src/contracts/screenshots';
+import type { QueuedScreenshot } from '@/contracts/screenshots';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test';
 const QUEUE_PATH = join(USER_DATA_DIR, 'screenshots-queue.json');
@@ -32,46 +32,46 @@ const fakeWindow = {
     }
 };
 
-vi.mock('../../src/main/services/tracking', () => ({
+vi.mock('@/main/services/tracking', () => ({
     getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
-vi.mock('../../src/main/services/storage', () => ({
+vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args)
 }));
 
-vi.mock('../../src/main/services/activity', () => ({
+vi.mock('@/main/services/activity', () => ({
     startActivitySampling: () => startActivitySampling(),
     stopActivitySampling: () => stopActivitySampling(),
     takeIntervalActivity: () => takeIntervalActivity()
 }));
 
-vi.mock('../../src/main/services/idle', () => ({
+vi.mock('@/main/services/idle', () => ({
     setIdleThresholdMinutes: (...args: unknown[]) => setIdleThresholdMinutes(...args)
 }));
 
-vi.mock('../../src/main/services/screenshot/capture', () => ({
+vi.mock('@/main/services/screenshot/capture', () => ({
     captureAllDisplays: (...args: unknown[]) => captureAllDisplays(...args)
 }));
 
-vi.mock('../../src/main/services/screenshot/api', () => ({
+vi.mock('@/main/services/screenshot/api', () => ({
     fetchMonitoringSettings: (...args: unknown[]) => fetchMonitoringSettings(...args),
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
 }));
 
-vi.mock('../../src/main/ipc/tracking-events', () => ({
+vi.mock('@/main/ipc/tracking-events', () => ({
     emitScreenshotCaptureWarning: (...args: unknown[]) => emitScreenshotCaptureWarning(...args)
 }));
 
 async function loadService() {
     vi.resetModules();
-    const service = await import('../../src/main/services/screenshot');
+    const service = await import('@/main/services/screenshot');
     service.setMainWindowProvider(() => fakeWindow as never);
     return service;
 }
 
 async function loadMediaQueue() {
-    return import('../../src/main/services/sync/media-queue');
+    return import('@/main/services/sync/media-queue');
 }
 
 function fakeCapture(displayIndex: number, byte: number) {

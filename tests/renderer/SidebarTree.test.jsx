@@ -1,73 +1,101 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import SidebarTree from '@/components/sidebar/SidebarTree';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
+import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
+import { WithTimerWorkspace } from './test-utils/providers';
 
-const PROJECTS = [
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+const TASKS = [
     {
-        id: 7,
-        name: 'Mobile App',
-        tasks: [
-            { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } },
-            { id: 502, title: 'Push notifications', project: { id: 7, name: 'Mobile App' } }
-        ]
+        id: 501,
+        title: 'Offline sync',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0
     },
     {
-        id: 9,
-        name: 'Atlas Redesign',
-        tasks: [{ id: 503, title: 'Dark mode audit', project: { id: 9, name: 'Atlas Redesign' } }]
+        id: 502,
+        title: 'Push notifications',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0
+    },
+    {
+        id: 503,
+        title: 'Dark mode audit',
+        project: { id: 9, name: 'Atlas Redesign' },
+        trackedSecondsToday: 0
     }
 ];
 
-function renderTree(props = {}) {
-    return render(
-        <SidebarTree
-            status="ready"
-            projects={PROJECTS}
-            searchTerm=""
-            autoExpandProjectId={null}
-            selectedTaskId={null}
-            trackedTaskId={null}
-            dailyMs={{}}
-            onSelectTask={() => {}}
-            onRetry={() => {}}
-            {...props}
-        />
+function mockApi({ tasksResult, tasksList } = {}) {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: {
+            list: tasksList ?? vi.fn().mockResolvedValue(tasksResult ?? { ok: true, tasks: TASKS })
+        },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+async function renderTree() {
+    const result = render(
+        <WithTimerWorkspace>
+            <SidebarSearch />
+            <SidebarTree />
+        </WithTimerWorkspace>
     );
+
+    await act(async () => {});
+    await act(async () => {});
+
+    return result;
 }
 
 describe('SidebarTree', () => {
-    afterEach(cleanup);
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
 
-    it('lists every project, all collapsed by default', () => {
-        renderTree();
+    it('lists every project, all collapsed by default', async () => {
+        mockApi();
+        await renderTree();
 
         expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
-    it('heads the project list with a section label', () => {
-        renderTree();
+    it('heads the project list with a section label', async () => {
+        mockApi();
+        await renderTree();
 
         expect(screen.getByText(/^projects$/i)).toBeInTheDocument();
     });
 
-    it('hides the section label when there is nothing to list', () => {
-        renderTree({ status: 'empty', projects: [] });
+    it('hides the section label when there is nothing to list', async () => {
+        mockApi({ tasksResult: { ok: true, tasks: [] } });
+        await renderTree();
 
         expect(screen.queryByText(/^projects$/i)).not.toBeInTheDocument();
     });
 
-    it('expands a project in place when its row is clicked', () => {
-        renderTree();
+    it('expands a project in place when its row is clicked', async () => {
+        mockApi();
+        await renderTree();
 
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
 
         expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
     });
 
-    it('collapses the previously expanded project when a different one is toggled open', () => {
-        renderTree();
+    it('collapses the previously expanded project when a different one is toggled open', async () => {
+        mockApi();
+        await renderTree();
 
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
         fireEvent.click(screen.getByRole('button', { name: /Atlas Redesign/ }));
@@ -76,8 +104,9 @@ describe('SidebarTree', () => {
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
     });
 
-    it('collapses a project again on a second click', () => {
-        renderTree();
+    it('collapses a project again on a second click', async () => {
+        mockApi();
+        await renderTree();
 
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
@@ -85,66 +114,52 @@ describe('SidebarTree', () => {
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
-    it('auto-expands the project holding the current selection', () => {
-        renderTree({ autoExpandProjectId: 9, selectedTaskId: 503 });
-
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-    });
-
-    it('collapses a manually expanded project once auto-expand moves to another one', () => {
-        const { rerender } = renderTree({ autoExpandProjectId: 7 });
-
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-
-        rerender(
-            <SidebarTree
-                status="ready"
-                projects={PROJECTS}
-                searchTerm=""
-                autoExpandProjectId={9}
-                selectedTaskId={503}
-                trackedTaskId={null}
-                dailyMs={{}}
-                onSelectTask={() => {}}
-                onRetry={() => {}}
-            />
-        );
-
-        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-    });
-
-    it('reports the picked task', () => {
-        const onSelectTask = vi.fn();
-        renderTree({ onSelectTask });
+    it('marks the picked task as selected', async () => {
+        mockApi();
+        await renderTree();
 
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
 
-        expect(onSelectTask).toHaveBeenCalledWith(501);
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
     });
 
-    it('shows every matching project fully expanded while searching', () => {
-        renderTree({ searchTerm: 'mobile' });
+    it('shows every matching project fully expanded while searching', async () => {
+        mockApi();
+        await renderTree();
+
+        fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
+            target: { value: 'mobile' }
+        });
 
         expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Push notifications' })).toBeInTheDocument();
     });
 
-    it('reports when nothing matches the search', () => {
-        renderTree({ projects: [], searchTerm: 'nothing matches this' });
+    it('reports when nothing matches the search', async () => {
+        mockApi();
+        await renderTree();
+
+        fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
+            target: { value: 'nothing matches this' }
+        });
 
         expect(screen.getByText(/no results match/i)).toBeInTheDocument();
     });
 
-    it('renders a loading skeleton while the list is pending', () => {
-        renderTree({ status: 'loading', projects: [] });
+    it('renders a loading skeleton while the list is pending', async () => {
+        mockApi({ tasksList: vi.fn(() => new Promise(() => {})) });
+        await renderTree();
 
         expect(screen.getByRole('status', { name: /loading projects/i })).toBeInTheDocument();
     });
 
-    it('directs the member to their Product Manager or Owner when they are on no project', () => {
-        renderTree({ status: 'empty', projects: [] });
+    it('directs the member to their Product Manager or Owner when they are on no project', async () => {
+        mockApi({ tasksResult: { ok: true, tasks: [] } });
+        await renderTree();
 
         const empty = screen.getByText(/not on any project with tasks/i);
 
@@ -152,19 +167,20 @@ describe('SidebarTree', () => {
         expect(empty.textContent).toMatch(/owner/i);
     });
 
-    it('says access is gone when the organization is refused', () => {
-        renderTree({ status: 'error', errorCode: 'forbidden', projects: [] });
+    it('says access is gone when the organization is refused', async () => {
+        mockApi({ tasksResult: { ok: false, error: { code: 'forbidden' } } });
+        await renderTree();
 
         expect(screen.getByText(/no longer have access to this organization/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
     });
 
-    it('renders an error state with a retry control', () => {
-        const onRetry = vi.fn();
-        renderTree({ status: 'error', projects: [], onRetry });
+    it('renders an error state with a retry control', async () => {
+        mockApi({ tasksResult: { ok: false, error: { code: 'network_error' } } });
+        await renderTree();
 
         fireEvent.click(screen.getByRole('button', { name: /try again/i }));
 
-        expect(onRetry).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledTimes(2));
     });
 });

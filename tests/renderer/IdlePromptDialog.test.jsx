@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import IdlePromptDialog from '@/components/IdlePromptDialog';
+import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 
 const EPISODE_ID = '0d6d7f8e-1a2b-4c3d-9e0f-112233445566';
 

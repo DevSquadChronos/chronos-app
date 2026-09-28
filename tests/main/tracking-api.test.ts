@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { upsertTrackingSession } from '../../src/main/services/tracking/api';
-import type { TrackingSession } from '../../src/main/types/models';
+import { upsertTrackingSession } from '@/main/services/tracking/api';
+import type { TrackingSession } from '@/main/types/models';
 
 const fetchMock = vi.fn();
 
@@ -19,6 +19,7 @@ function sessionResponse(timeEntryId: number | null = 4110): unknown {
 function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
     return {
         clientSessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        memberId: 'member-1',
         organizationSlug: 'atlas-labs',
         taskId: 501,
         taskTitle: 'Offline sync',

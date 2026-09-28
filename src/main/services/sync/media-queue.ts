@@ -1,4 +1,4 @@
-import { SYNC_QUEUE_STATE, type SyncQueueState } from '../../../contracts/sync';
+import { SYNC_QUEUE_STATE, type SyncQueueState } from '@/contracts/sync';
 import { notifySyncStateChanged } from './events';
 
 let paused = false;

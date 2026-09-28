@@ -21,6 +21,13 @@ export function groupTasksByProject(tasks) {
     return groups;
 }
 
+export function getRecentlyTimedTasks(tasks, max = 5) {
+    return tasks
+        .filter((task) => task.lastTrackedAt)
+        .sort((a, b) => b.lastTrackedAt.localeCompare(a.lastTrackedAt))
+        .slice(0, max);
+}
+
 export function filterTasksForTree(tasks, search) {
     const term = search.trim().toLowerCase();
 

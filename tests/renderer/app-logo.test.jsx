@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import AppLogo from '@/components/app-logo';
+import AppLogo from '@/renderer/components/ui/app-logo';
 
 describe('AppLogo', () => {
     afterEach(cleanup);

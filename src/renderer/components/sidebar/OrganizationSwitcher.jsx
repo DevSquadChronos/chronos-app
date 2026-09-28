@@ -6,8 +6,8 @@ import {
     DropdownMenuLabel,
     DropdownMenuShortcut,
     DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
+} from '@/renderer/components/ui/dropdown-menu';
+import { cn } from '@/renderer/lib/utils';
 
 export default function OrganizationSwitcher({ organizations, activeOrganizationId, onSelect }) {
     const activeOrganization = organizations.find(

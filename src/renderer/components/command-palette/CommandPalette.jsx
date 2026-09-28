@@ -1,0 +1,120 @@
+import {
+    CommandDialog,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+    CommandShortcut
+} from '@/renderer/components/ui/command';
+import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+
+export default function CommandPalette() {
+    const { scheme, toggleScheme } = useColorScheme();
+    const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
+    const { tracking, pause, resume } = trackingSlice;
+    const { selectedTask } = taskSelection;
+    const {
+        toggleSidebar,
+        openProfileMenu,
+        focusSearch,
+        isCommandPaletteOpen,
+        setIsCommandPaletteOpen,
+        handleStartOrSwitchFocusedTask,
+        handleOpenTimeEdit,
+        handleOpenTaskCreate
+    } = useKeyboardShortcutsContext();
+
+    const actions = [
+        {
+            id: 'focus-search',
+            label: 'Focus search',
+            shortcutHint: '/',
+            onRun: focusSearch
+        },
+        {
+            id: 'start-tracking',
+            label: 'Start selected task',
+            shortcutHint: 'Enter',
+            disabled: !selectedTask || tracking?.task.id === selectedTask?.id,
+            onRun: handleStartOrSwitchFocusedTask
+        },
+        {
+            id: 'pause-tracking',
+            label: 'Pause current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.RUNNING,
+            onRun: pause
+        },
+        {
+            id: 'resume-tracking',
+            label: 'Resume current task',
+            shortcutHint: 'Space',
+            disabled: tracking?.status !== TRACKING_STATUS.PAUSED,
+            onRun: resume
+        },
+        {
+            id: 'edit-time',
+            label: "Edit selected task's time (web app)",
+            shortcutHint: 'e',
+            disabled: !selectedTask,
+            onRun: handleOpenTimeEdit
+        },
+        {
+            id: 'create-task',
+            label: 'Create new task (web app)',
+            shortcutHint: 'c',
+            disabled: !selectedTask,
+            onRun: handleOpenTaskCreate
+        },
+        {
+            id: 'toggle-theme',
+            label: scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+            onRun: toggleScheme
+        },
+        {
+            id: 'toggle-sidebar',
+            label: 'Toggle sidebar',
+            shortcutHint: '⌘/Ctrl+[',
+            onRun: toggleSidebar
+        },
+        {
+            id: 'open-profile-menu',
+            label: 'Open profile menu',
+            shortcutHint: 'p',
+            onRun: openProfileMenu
+        }
+    ];
+
+    return (
+        <CommandDialog open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen}>
+            <CommandInput placeholder="Search actions..." />
+            <CommandList>
+                <CommandEmpty>No matching action.</CommandEmpty>
+                <CommandGroup>
+                    {actions.map((action) => (
+                        <CommandItem
+                            key={action.id}
+                            value={action.id}
+                            disabled={action.disabled}
+                            onSelect={() => {
+                                if (action.disabled) return;
+
+                                setIsCommandPaletteOpen(false);
+                                action.onRun();
+                            }}
+                        >
+                            {action.label}
+                            {action.shortcutHint && (
+                                <CommandShortcut>{action.shortcutHint}</CommandShortcut>
+                            )}
+                        </CommandItem>
+                    ))}
+                </CommandGroup>
+            </CommandList>
+        </CommandDialog>
+    );
+}

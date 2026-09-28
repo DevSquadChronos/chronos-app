@@ -5,11 +5,11 @@ import {
     type TasksError,
     type TasksErrorCode,
     type WorkspaceTask
-} from '../../contracts/organizations';
-import type { Outcome } from '../types/global';
-import { HTTP_STATUS } from '../constants/http-status';
+} from '@/contracts/organizations';
+import type { Outcome } from '@/main/types/global';
+import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath, toOutcome } from './api';
-import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '../../helpers/periods';
+import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -32,12 +32,24 @@ const workspaceTaskSchema = z
         id: idSchema,
         title: nameSchema,
         project: z.object({ id: idSchema, name: nameSchema }),
-        tracked_seconds_today: z.number().int().min(0).catch(0)
+        tracked_seconds_today: z.number().int().min(0).catch(0),
+        requested_by: z
+            .object({ id: idSchema, name: nameSchema, avatar: z.string().nullable().catch(null) })
+            .nullable()
+            .catch(null)
     })
-    .transform(({ tracked_seconds_today: trackedSecondsToday, ...task }): WorkspaceTask => ({
-        ...task,
-        trackedSecondsToday
-    }));
+    .transform(
+        ({
+            tracked_seconds_today: trackedSecondsToday,
+            requested_by: requestedBy,
+            ...task
+        }): WorkspaceTask => ({
+            ...task,
+            trackedSecondsToday,
+            lastTrackedAt: null,
+            requestedBy
+        })
+    );
 
 const organizationsEnvelopeSchema = z
     .object({ organizations: z.unknown() })

@@ -1,22 +1,23 @@
-import { cn } from '@/lib/utils';
+import { cn } from '@/renderer/lib/utils';
+import { TIMER_STATUS } from '@/renderer/lib/status';
 
 const BADGES = {
-    idle: {
+    [TIMER_STATUS.IDLE]: {
         label: 'Not tracking',
         pill: 'bg-muted text-muted-foreground',
         dot: 'bg-muted-foreground'
     },
-    ready: {
+    [TIMER_STATUS.READY]: {
         label: 'Ready to track',
         pill: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
         dot: 'bg-emerald-500'
     },
-    running: {
+    [TIMER_STATUS.RUNNING]: {
         label: 'Tracking',
         pill: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
         dot: 'bg-emerald-500'
     },
-    paused: {
+    [TIMER_STATUS.PAUSED]: {
         label: 'Paused',
         pill: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
         dot: 'bg-amber-500'
@@ -24,7 +25,7 @@ const BADGES = {
 };
 
 export default function TimerStatusBadge({ status }) {
-    const badge = BADGES[status] ?? BADGES.idle;
+    const badge = BADGES[status] ?? BADGES[TIMER_STATUS.IDLE];
 
     return (
         <span

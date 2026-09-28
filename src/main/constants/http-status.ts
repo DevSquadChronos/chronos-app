@@ -1,4 +1,4 @@
-import { SYNC_FAILURE_KIND, type SyncFailureKind } from '../../contracts/sync';
+import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
 
 export const HTTP_STATUS = {
     UNAUTHORIZED: 401,

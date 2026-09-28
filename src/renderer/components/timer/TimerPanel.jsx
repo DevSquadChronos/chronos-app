@@ -1,11 +1,13 @@
-import TimerStatusBadge from '@/components/timer/TimerStatusBadge';
-import TimerDisplay from '@/components/timer/TimerDisplay';
-import TimerControl from '@/components/timer/TimerControl';
-import {
-    TRACKING_ERROR_CODE,
-    TRACKING_STATUS,
-    TRACKING_SYNC_STATE
-} from '../../../contracts/tracking';
+import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
+import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
+import TimerControl from '@/renderer/components/timer/TimerControl';
+import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import useScreenshotWarning from '@/renderer/hooks/use-screenshot-warning';
+import useSyncStatus from '@/renderer/hooks/use-sync-status';
+import { TIMER_STATUS } from '@/renderer/lib/status';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 
 const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
@@ -25,40 +27,48 @@ function syncStatusMessage(syncStatus) {
     return syncStatus.online ? SERVER_UNREACHABLE_MESSAGE : NO_INTERNET_MESSAGE;
 }
 
-function panelStatus(tracking, selectedTask) {
-    if (tracking?.status === TRACKING_STATUS.RUNNING) return 'running';
-    if (tracking?.status === TRACKING_STATUS.PAUSED) return 'paused';
+function trackingMessage(tracking) {
+    if (tracking?.syncState === TRACKING_SYNC_STATE.REJECTED) {
+        return 'The server refused this session. It will not be saved.';
+    }
 
-    return selectedTask ? 'ready' : 'idle';
+    if (tracking?.syncState === TRACKING_SYNC_STATE.FAILED) return 'Not saved to the server yet.';
+
+    return null;
 }
 
-export default function TimerPanel({
-    selectedTask = null,
-    tracking = null,
-    elapsedMs = 0,
-    error = null,
-    screenshotWarning = null,
-    syncStatus = null,
-    onStart,
-    onPause,
-    onResume
-}) {
+function panelMessage(error, tracking, screenshotWarning) {
+    if (error) return ERROR_MESSAGES[error] ?? 'We could not update the timer.';
+
+    return trackingMessage(tracking) ?? (screenshotWarning ? SCREENSHOT_WARNING_MESSAGE : null);
+}
+
+function panelStatus(tracking, selectedTask) {
+    if (tracking?.status === TRACKING_STATUS.RUNNING) return TIMER_STATUS.RUNNING;
+    if (tracking?.status === TRACKING_STATUS.PAUSED) return TIMER_STATUS.PAUSED;
+
+    return selectedTask ? TIMER_STATUS.READY : TIMER_STATUS.IDLE;
+}
+
+export default function TimerPanel() {
+    const { tracking: trackingSlice, taskSelection, taskList } = useTimerWorkspace();
+    const { tracking, elapsedMs, error, pause, resume } = trackingSlice;
+    const { selectedTask, trackedTaskId } = taskSelection;
+    const { handleStart } = useKeyboardShortcutsContext();
+    const screenshotWarning = useScreenshotWarning();
+    const syncStatus = useSyncStatus();
+
+    const panelTaskId = trackedTaskId ?? selectedTask?.id ?? null;
+    const requestedBy = taskList.tasks.find((task) => task.id === panelTaskId)?.requestedBy ?? null;
+
     const status = panelStatus(tracking, selectedTask);
+    const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
     const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'No task selected');
     const subtitle = tracking
         ? tracking.task.projectName
         : (selectedTask?.project.name ?? 'Pick a task to start the timer');
 
-    const message = error
-        ? (ERROR_MESSAGES[error] ?? 'We could not update the timer.')
-        : tracking?.syncState === TRACKING_SYNC_STATE.REJECTED
-          ? 'The server refused this session. It will not be saved.'
-          : tracking?.syncState === TRACKING_SYNC_STATE.FAILED
-            ? 'Not saved to the server yet.'
-            : screenshotWarning
-              ? SCREENSHOT_WARNING_MESSAGE
-              : null;
-
+    const message = panelMessage(error, tracking, screenshotWarning);
     const syncMessage = syncStatusMessage(syncStatus);
 
     return (
@@ -75,9 +85,19 @@ export default function TimerPanel({
                 </div>
             </div>
 
-            <TimerDisplay ms={elapsedMs} />
+            <TimerDisplay ms={displayMs} />
 
-            <TimerControl status={status} onStart={onStart} onPause={onPause} onResume={onResume} />
+            <TimerControl status={status} onStart={handleStart} onPause={pause} onResume={resume} />
+
+            {requestedBy && (
+                <div className="flex items-center gap-2">
+                    <UserAvatar user={requestedBy} size="sm" />
+                    <p className="text-sm text-muted-foreground">
+                        Requested by{' '}
+                        <span className="font-medium text-foreground">{requestedBy.name}</span>
+                    </p>
+                </div>
+            )}
 
             {(message || syncMessage) && (
                 <div className="flex flex-col items-center gap-1">

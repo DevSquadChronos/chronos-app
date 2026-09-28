@@ -4,9 +4,11 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
+import { registerWebAppHandlers } from './ipc/webapp';
 import { emitSyncStatusChanged } from './ipc/sync-events';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
@@ -61,7 +63,7 @@ function createWindow(): BrowserWindow {
         resizable: true,
         fullscreenable: true,
         titleBarStyle: isMac ? 'hiddenInset' : 'default',
-        trafficLightPosition: { x: 18, y: 4 },
+        trafficLightPosition: { x: 10, y: 8 },
         webPreferences: {
             preload: resolve(__dirname, 'preload.cjs'),
             contextIsolation: true,
@@ -118,9 +120,11 @@ app.whenReady().then(() => {
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
+    registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
+    registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
     loadQueueIndex();
     setMainWindowProvider(() => mainWindow);

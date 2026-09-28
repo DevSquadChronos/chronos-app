@@ -1,4 +1,4 @@
-import useBridgeState from '@/hooks/use-bridge-state';
+import useBridgeState from '@/renderer/hooks/use-bridge-state';
 
 export default function useScreenshotWarning() {
     return useBridgeState({

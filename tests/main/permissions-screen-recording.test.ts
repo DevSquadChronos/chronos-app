@@ -18,7 +18,7 @@ function setPlatform(platform: string): void {
 
 async function loadService() {
     vi.resetModules();
-    return import('../../src/main/services/permissions/screen-recording');
+    return import('@/main/services/permissions/screen-recording');
 }
 
 describe('screen recording permission service', () => {

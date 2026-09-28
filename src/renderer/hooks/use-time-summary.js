@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LOAD_STATUS } from '@/lib/status';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 
 export default function useTimeSummary(organizationSlug, reloadToken = 0) {
     const [summary, setSummary] = useState(null);

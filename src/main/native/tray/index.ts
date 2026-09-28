@@ -1,13 +1,22 @@
 import { Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { getSnapshot, getTracking } from '../../services/tracking';
-import { applyTrackingSwitch, pauseTrackedSession, resumeTrackedSession } from '../../ipc/tracking';
-import { setTrayTrackingStateListener } from '../../ipc/tracking-events';
-import type { TrackingSnapshot } from '../../../contracts/tracking';
-import type { WorkspaceTask } from '../../../contracts/organizations';
+import { getSnapshot, getTracking } from '@/main/services/tracking';
+import {
+    applyTrackingSwitch,
+    pauseTrackedSession,
+    resumeTrackedSession
+} from '@/main/ipc/tracking';
+import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
+import type { TrackingSnapshot } from '@/contracts/tracking';
+import type { WorkspaceTask } from '@/contracts/organizations';
 import { ICON_STATE, getIcons } from './icons';
 import type { IconState } from './icons';
-import { hasDailyBase, noteSessionChange, resetDailyElapsed, seedDailyMs } from './elapsed';
+import {
+    hasDailyBase,
+    noteSessionChange,
+    resetDailyElapsed,
+    seedDailyMs
+} from '@/main/services/tracking/daily-elapsed';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
 import { buildTrayMenu } from './menu';
@@ -15,7 +24,7 @@ import { buildTrayMenu } from './menu';
 const TICK_MS = 1000;
 
 let tray: Tray | null = null;
-let ticker: ReturnType<typeof setInterval> | null = null;
+let ticker: ReturnType<typeof setTimeout> | null = null;
 let boundGetWindow: (() => BrowserWindow | null) | null = null;
 let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
@@ -28,14 +37,18 @@ function getWindow(): BrowserWindow | null {
 function stopTicker(): void {
     if (!ticker) return;
 
-    clearInterval(ticker);
+    clearTimeout(ticker);
     ticker = null;
 }
 
-function startTicker(): void {
+function startTicker(runningSince: number): void {
     if (ticker) return;
 
-    ticker = setInterval(refreshDisplay, TICK_MS);
+    const delay = TICK_MS - ((Date.now() - runningSince) % TICK_MS);
+    ticker = setTimeout(() => {
+        ticker = null;
+        refreshDisplay();
+    }, delay);
 }
 
 function forgetUserState(): void {
@@ -58,7 +71,7 @@ function ensureDailyBase(snapshot: TrackingSnapshot): void {
             }
 
             seedDailyMs(result.value, snapshot);
-            refreshDisplay();
+            emitTrackingStateChanged(getWindow(), getSnapshot());
         })
         .finally(() => {
             seedRequest = null;
@@ -76,8 +89,8 @@ function refreshDisplay(): void {
     tray.setImage(getIcons()[state]);
     tray.setTitle(buildTitle(snapshot));
 
-    if (state === ICON_STATE.running) {
-        startTicker();
+    if (state === ICON_STATE.running && snapshot && snapshot.runningSince !== null) {
+        startTicker(snapshot.runningSince);
     } else {
         stopTicker();
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
@@ -28,7 +28,7 @@ function getInitialDark() {
     return prefersDark();
 }
 
-export default function useDarkMode() {
+export function useColorSchemeState() {
     const [dark, setDark] = useState(getInitialDark);
 
     useEffect(() => {
@@ -52,7 +52,7 @@ export default function useDarkMode() {
         return () => media.removeEventListener('change', handleChange);
     }, []);
 
-    const toggleDark = useCallback(() => {
+    const toggleScheme = useCallback(() => {
         setDark((value) => {
             const next = !value;
             try {
@@ -62,5 +62,13 @@ export default function useDarkMode() {
         });
     }, []);
 
-    return { dark, toggleDark };
+    const scheme = dark ? 'dark' : 'light';
+
+    return { scheme, toggleScheme };
 }
+
+export const ColorSchemeContext = createContext(null);
+
+export const ColorSchemeProvider = ColorSchemeContext.Provider;
+
+export const useColorScheme = () => useContext(ColorSchemeContext);
