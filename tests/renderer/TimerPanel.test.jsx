@@ -51,6 +51,7 @@ function mockApi({ tracking = null, syncStatus = DEFAULT_SYNC_STATUS, tasks = []
         },
         sync: {
             getStatus: vi.fn().mockResolvedValue(syncStatus),
+            recheck: vi.fn().mockResolvedValue(undefined),
             onStateChanged: vi.fn(() => () => {})
         }
     };
@@ -188,6 +189,22 @@ describe('TimerPanel', () => {
         });
 
         expect(screen.getByRole('status')).toHaveTextContent(/can't reach the server/i);
+    });
+
+    it('forces an immediate connectivity recheck when the OS reports the network dropped (DTT-179)', async () => {
+        await renderPanel({ tracking: trackingSnapshot() });
+
+        window.dispatchEvent(new Event('offline'));
+
+        expect(window.api.sync.recheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('forces an immediate connectivity recheck when the OS reports the network came back (DTT-179)', async () => {
+        await renderPanel({ tracking: trackingSnapshot() });
+
+        window.dispatchEvent(new Event('online'));
+
+        expect(window.api.sync.recheck).toHaveBeenCalledTimes(1);
     });
 
     it('hides the offline indicator once every queue is caught up', async () => {

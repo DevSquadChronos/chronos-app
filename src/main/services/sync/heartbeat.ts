@@ -31,7 +31,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
     });
 }
 
-async function checkConnectivity(): Promise<void> {
+export async function checkConnectivity(): Promise<void> {
     let reachable: boolean;
 
     try {

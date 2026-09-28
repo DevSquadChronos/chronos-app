@@ -65,6 +65,7 @@ export interface ScreenshotApi {
 
 export interface SyncApi {
     getStatus: () => Promise<SyncStatus>;
+    recheck: () => Promise<void>;
     onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
 }
 

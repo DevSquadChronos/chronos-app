@@ -117,6 +117,8 @@ contextBridge.exposeInMainWorld('api', {
     sync: {
         getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
 
+        recheck: (): Promise<void> => ipcRenderer.invoke('sync:recheck'),
+
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
             subscribe('sync:on-state-changed', callback)
     },
