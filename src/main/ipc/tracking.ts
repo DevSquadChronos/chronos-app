@@ -250,7 +250,10 @@ export function registerTrackingHandlers(
         const stored = readSession();
         if (!stored) return;
 
-        await syncTracking(session, stored.token, getWindow);
+        const live = getTracking();
+        const target = live?.clientSessionId === session.clientSessionId ? live : session;
+
+        await syncTracking(target, stored.token, getWindow);
     });
 
     ipc.handle('tracking:get-state', async (): Promise<TrackingResult> => {
