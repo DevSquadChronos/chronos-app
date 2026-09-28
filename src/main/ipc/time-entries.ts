@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { withSession } from './with-session';
 import { organizationSlugSchema } from './schemas';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 
@@ -19,7 +18,7 @@ export function registerTimeEntriesHandlers(
     getWindow: () => BrowserWindow | null
 ): void {
     ipc.handle(
-        IPC_CHANNELS.timeEntries.list,
+        'time-entries:list',
         async (_event, payload: unknown): Promise<ListTimeEntriesResult> => {
             const parsed = listTimeEntriesPayloadSchema.safeParse(payload);
 
@@ -38,14 +37,11 @@ export function registerTimeEntriesHandlers(
         }
     );
 
-    ipc.handle(
-        IPC_CHANNELS.timeEntries.openProject,
-        async (_event, payload: unknown): Promise<void> => {
-            const parsed = openProjectPayloadSchema.safeParse(payload);
+    ipc.handle('time-entries:open-project', async (_event, payload: unknown): Promise<void> => {
+        const parsed = openProjectPayloadSchema.safeParse(payload);
 
-            if (!parsed.success) return;
+        if (!parsed.success) return;
 
-            await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
-        }
-    );
+        await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
+    });
 }

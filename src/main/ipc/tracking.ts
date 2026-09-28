@@ -29,7 +29,6 @@ import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { organizationSlugSchema } from './schemas';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import type { Outcome } from '@/main/types/global';
 import type { TrackingSession } from '@/main/types/models';
 import {
@@ -251,61 +250,55 @@ export function registerTrackingHandlers(
         await syncTracking(session, stored.token, getWindow);
     });
 
-    ipc.handle(IPC_CHANNELS.tracking.getState, async (): Promise<TrackingResult> => {
+    ipc.handle('tracking:get-state', async (): Promise<TrackingResult> => {
         return { ok: true, tracking: getSnapshot() };
     });
 
-    ipc.handle(
-        IPC_CHANNELS.tracking.start,
-        async (_event, payload: unknown): Promise<TrackingResult> => {
-            const parsed = startTrackingPayloadSchema.safeParse(payload);
+    ipc.handle('tracking:start', async (_event, payload: unknown): Promise<TrackingResult> => {
+        const parsed = startTrackingPayloadSchema.safeParse(payload);
 
-            if (!parsed.success) {
-                return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
-            }
-
-            const stored = readSession();
-
-            if (!stored) {
-                return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
-            }
-
-            const result = applyTrackingTransition(
-                () => startTracking(parsed.data, stored.userId),
-                getWindow
-            );
-            if (result.ok) {
-                startTracked();
-                recordTaskTracked(parsed.data.taskId);
-            }
-            return result;
+        if (!parsed.success) {
+            return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         }
-    );
 
-    ipc.handle(
-        IPC_CHANNELS.tracking.switchTask,
-        async (_event, payload: unknown): Promise<TrackingResult> => {
-            const parsed = startTrackingPayloadSchema.safeParse(payload);
+        const stored = readSession();
 
-            if (!parsed.success) {
-                return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
-            }
-
-            const stored = readSession();
-
-            if (!stored) {
-                return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
-            }
-
-            return applyTrackingSwitch(parsed.data, stored.userId, getWindow);
+        if (!stored) {
+            return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
-    );
 
-    ipc.handle(IPC_CHANNELS.tracking.pause, async (): Promise<TrackingResult> => {
+        const result = applyTrackingTransition(
+            () => startTracking(parsed.data, stored.userId),
+            getWindow
+        );
+        if (result.ok) {
+            startTracked();
+            recordTaskTracked(parsed.data.taskId);
+        }
+        return result;
+    });
+
+    ipc.handle('tracking:switch', async (_event, payload: unknown): Promise<TrackingResult> => {
+        const parsed = startTrackingPayloadSchema.safeParse(payload);
+
+        if (!parsed.success) {
+            return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+
+        const stored = readSession();
+
+        if (!stored) {
+            return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+        }
+
+        return applyTrackingSwitch(parsed.data, stored.userId, getWindow);
+    });
+
+    ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {
         return pauseTrackedSession(getWindow);
     });
 
-    ipc.handle(IPC_CHANNELS.tracking.resume, async (): Promise<TrackingResult> => {
+    ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
         return resumeTrackedSession(getWindow);
     });
 }

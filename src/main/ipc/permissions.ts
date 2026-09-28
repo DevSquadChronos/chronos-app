@@ -1,5 +1,4 @@
 import type { IpcMain } from 'electron';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import {
     getScreenRecordingStatus,
@@ -7,11 +6,11 @@ import {
 } from '@/main/services/permissions/screen-recording';
 
 export function registerPermissionHandlers(ipc: IpcMain): void {
-    ipc.handle(IPC_CHANNELS.permissions.getScreenRecordingStatus, (): ScreenRecordingStatus =>
+    ipc.handle('permissions:get-screen-recording-status', (): ScreenRecordingStatus =>
         getScreenRecordingStatus()
     );
 
-    ipc.handle(IPC_CHANNELS.permissions.openScreenRecordingSettings, async (): Promise<void> => {
+    ipc.handle('permissions:open-screen-recording-settings', async (): Promise<void> => {
         await openScreenRecordingSettings();
     });
 }

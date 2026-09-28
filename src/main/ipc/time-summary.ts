@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { readTimeSummary } from '@/main/services/time-summary';
 import { withSession } from './with-session';
 import { organizationSlugSchema } from './schemas';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 
@@ -14,7 +13,7 @@ export function registerTimeSummaryHandlers(
     getWindow: () => BrowserWindow | null
 ): void {
     ipc.handle(
-        IPC_CHANNELS.timeSummary.get,
+        'time-summary:get',
         async (_event, payload: unknown): Promise<GetTimeSummaryResult> => {
             const parsed = getTimeSummaryPayloadSchema.safeParse(payload);
 

@@ -1,7 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
 import { getDb } from './services/db';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
@@ -114,7 +113,7 @@ function pullAppToFront(): void {
 app.whenReady().then(() => {
     getDb();
 
-    ipcMain.handle(IPC_CHANNELS.app.info, () => ({
+    ipcMain.handle('app:info', () => ({
         name: app.getName(),
         version: app.getVersion(),
         platform: process.platform

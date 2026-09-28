@@ -1,7 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
-import { IPC_CHANNELS } from '@/contracts/channels';
 import { send } from './send';
 
 type TrackingStateListener = (snapshot: TrackingSnapshot | null) => void;
@@ -16,7 +15,7 @@ export function emitTrackingStateChanged(
     win: BrowserWindow | null,
     snapshot: TrackingSnapshot | null
 ): void {
-    send(win, IPC_CHANNELS.tracking.onStateChanged, snapshot);
+    send(win, 'tracking:on-state-changed', snapshot);
     trayListener?.(snapshot);
 }
 
@@ -24,5 +23,5 @@ export function emitScreenshotCaptureWarning(
     win: BrowserWindow | null,
     warning: ScreenshotWarning | null
 ): void {
-    send(win, IPC_CHANNELS.screenshot.onCaptureWarning, warning);
+    send(win, 'screenshot:on-capture-warning', warning);
 }
