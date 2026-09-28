@@ -47,6 +47,8 @@ export default function useKeyboardShortcuts({
                 return;
             }
 
+            if (withModifier) return;
+
             if (key === 'Escape') {
                 if (isCommandPaletteOpen) {
                     onCommandPaletteOpenChange(false);
