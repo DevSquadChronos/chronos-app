@@ -10,6 +10,8 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type {
     WebAppOpenResult,
     WebAppOpenTaskCreateInput,
@@ -30,6 +32,15 @@ export interface OrganizationsApi {
 
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
+}
+
+export interface TimeSummaryApi {
+    get: (organizationSlug: string) => Promise<GetTimeSummaryResult>;
+}
+
+export interface TimeEntriesApi {
+    list: (organizationSlug: string) => Promise<ListTimeEntriesResult>;
+    openProject: (organizationSlug: string, projectId: number) => Promise<void>;
 }
 
 export interface TrackingApi {
@@ -72,6 +83,8 @@ export interface WindowApi {
     auth: AuthApi;
     organizations: OrganizationsApi;
     tasks: TasksApi;
+    timeSummary: TimeSummaryApi;
+    timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;
     screenshot: ScreenshotApi;
