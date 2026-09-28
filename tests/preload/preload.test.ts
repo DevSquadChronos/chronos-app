@@ -298,7 +298,7 @@ describe('preload', () => {
 
         const sync = (exposed.api as { sync: Record<string, unknown> }).sync;
 
-        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged']);
+        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged', 'recheck']);
         expect(sync.invoke).toBeUndefined();
         expect(sync.send).toBeUndefined();
         expect(sync.on).toBeUndefined();
