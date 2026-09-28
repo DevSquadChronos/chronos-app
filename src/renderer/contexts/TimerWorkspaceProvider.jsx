@@ -27,12 +27,15 @@ export function useTimerWorkspaceState() {
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
+        // Every distinct session identity (a fresh start/switch) bumps immediately — offline included,
+        // so a locally pending session shows up right away instead of waiting on a sync that may never
+        // come. The eventual SYNCED confirmation bumps again to pick up authoritative backend numbers.
         const checkpoint =
-            trackingState?.syncState === TRACKING_SYNC_STATE.SYNCED
-                ? `${trackingState.sessionId}:${trackingState.durationMs}:${trackingState.status}`
-                : trackingState
-                  ? syncedCheckpointRef.current
-                  : null;
+            trackingState === null
+                ? null
+                : trackingState.syncState === TRACKING_SYNC_STATE.SYNCED
+                  ? `${trackingState.sessionId}:synced:${trackingState.durationMs}:${trackingState.status}`
+                  : `${trackingState.sessionId}:pending`;
 
         if (syncedCheckpointRef.current === checkpoint) return;
 
@@ -47,8 +50,9 @@ export function useTimerWorkspaceState() {
         tasks,
         status: tasksStatus,
         error: tasksError,
+        stale: tasksStale,
         retry: retryTasks
-    } = useTasks(activeOrganizationSlug, organizationsStatus);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, summaryToken);
 
     useEffect(() => {
         setSearch('');
@@ -72,6 +76,7 @@ export function useTimerWorkspaceState() {
         tasks,
         status: tasksStatus,
         error: tasksError,
+        stale: tasksStale,
         projects,
         search,
         searchTerm,

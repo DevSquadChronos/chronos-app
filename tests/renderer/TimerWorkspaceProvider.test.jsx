@@ -98,4 +98,37 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
 
         expect(tokenAfterResume).toBeGreaterThan(tokenAfterPause);
     });
+
+    it('refetches the task list when tracking switches to a different task, offline included, so the sidebar reorders (DTT-179)', async () => {
+        await renderProbe({ tracking: null });
+
+        const callsAfterMount = window.api.tasks.list.mock.calls.length;
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({
+                    task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                    syncState: 'pending'
+                })
+            );
+        });
+
+        expect(window.api.tasks.list.mock.calls.length).toBeGreaterThan(callsAfterMount);
+    });
+
+    it('does not refetch the task list on a pause/resume of the same session', async () => {
+        await renderProbe({
+            tracking: trackingSnapshot({ status: 'running', syncState: 'pending' })
+        });
+
+        const callsAfterMount = window.api.tasks.list.mock.calls.length;
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({ status: 'paused', syncState: 'pending', runningSince: null })
+            );
+        });
+
+        expect(window.api.tasks.list.mock.calls.length).toBe(callsAfterMount);
+    });
 });
