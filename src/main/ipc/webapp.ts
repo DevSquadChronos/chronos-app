@@ -4,7 +4,12 @@ import { WEBAPP_ERROR_CODE, type WebAppError, type WebAppOpenResult } from '@/co
 import { openTaskCreatePage, openTimeEditPage } from '@/main/services/webapp';
 import type { Outcome } from '@/main/types/global';
 import { withSession } from './with-session';
-import { organizationSlugSchema } from './schemas';
+
+const organizationSlugSchema = z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 const openTimeEditPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema,

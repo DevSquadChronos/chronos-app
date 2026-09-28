@@ -28,7 +28,6 @@ import { pauseAllSync } from '@/main/services/sync/account';
 import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
-import { organizationSlugSchema } from './schemas';
 import type { Outcome } from '@/main/types/global';
 import type { TrackingSession } from '@/main/types/models';
 import {
@@ -44,7 +43,11 @@ import {
 const displayTextSchema = z.string().min(1).max(255);
 
 const startTrackingPayloadSchema = z.object({
-    organizationSlug: organizationSlugSchema,
+    organizationSlug: z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[a-z0-9][a-z0-9-]*$/),
     taskId: z.number().int().positive(),
     taskTitle: displayTextSchema,
     projectName: displayTextSchema

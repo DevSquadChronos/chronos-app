@@ -2,11 +2,16 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { readTimeSummary } from '@/main/services/time-summary';
 import { withSession } from './with-session';
-import { organizationSlugSchema } from './schemas';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 
-const getTimeSummaryPayloadSchema = z.object({ organizationSlug: organizationSlugSchema });
+const getTimeSummaryPayloadSchema = z.object({
+    organizationSlug: z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[a-z0-9][a-z0-9-]*$/)
+});
 
 export function registerTimeSummaryHandlers(
     ipc: IpcMain,

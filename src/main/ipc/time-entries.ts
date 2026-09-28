@@ -2,9 +2,14 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { withSession } from './with-session';
-import { organizationSlugSchema } from './schemas';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+
+const organizationSlugSchema = z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 const listTimeEntriesPayloadSchema = z.object({ organizationSlug: organizationSlugSchema });
 

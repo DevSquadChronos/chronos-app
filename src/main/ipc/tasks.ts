@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { listOrganizationTasks } from '@/main/services/workspace';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { withSession } from './with-session';
-import { organizationSlugSchema } from './schemas';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
@@ -24,6 +23,12 @@ function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
         lastTrackedAt: lastTrackedAtByTaskId.get(task.id) ?? null
     }));
 }
+
+const organizationSlugSchema = z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 const listTasksPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema
