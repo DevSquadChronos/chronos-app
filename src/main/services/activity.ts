@@ -1,4 +1,4 @@
-import { getIdleSignal } from '@/main/services/idle-sidecar';
+import { consumeActivitySampleSignal } from '@/main/services/idle-sidecar';
 
 const SAMPLE_INTERVAL_MS = 10_000;
 const ACTIVE_THRESHOLD_MS = SAMPLE_INTERVAL_MS;
@@ -33,7 +33,7 @@ function sample(): void {
     sampledSamples += elapsedSamples(now);
     lastSampleMono = now;
 
-    const { mouseIdleMs, keyboardIdleMs } = getIdleSignal();
+    const { mouseIdleMs, keyboardIdleMs } = consumeActivitySampleSignal();
 
     if (mouseIdleMs < ACTIVE_THRESHOLD_MS) mouseActiveSamples += 1;
     if (keyboardIdleMs < ACTIVE_THRESHOLD_MS) keyboardActiveSamples += 1;

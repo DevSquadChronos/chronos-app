@@ -9,7 +9,11 @@ import {
 } from '@/contracts/idle';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { emitIdlePrompt } from '@/main/ipc/idle-events';
-import { getIdleSignal, startIdleSidecar, stopIdleSidecar } from '@/main/services/idle-sidecar';
+import {
+    consumeIdleWatchSignal,
+    startIdleSidecar,
+    stopIdleSidecar
+} from '@/main/services/idle-sidecar';
 import { getSnapshot, getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
@@ -110,7 +114,7 @@ function poll(): void {
 
     if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
 
-    const { mouseIdleMs, keyboardIdleMs } = getIdleSignal();
+    const { mouseIdleMs, keyboardIdleMs } = consumeIdleWatchSignal();
 
     if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) return;
 

@@ -75,14 +75,14 @@ describe('idle sidecar service', () => {
         emitLine(child.stdout, { mouseIdleMs: 111, keyboardIdleMs: 222 });
         await flush();
 
-        expect(service.getIdleSignal()).toEqual({
+        expect(service.consumeIdleWatchSignal()).toEqual({
             mouseIdleMs: 111,
             keyboardIdleMs: 222,
             source: 'sidecar'
         });
     });
 
-    it('discards a malformed line and keeps the last known value', async () => {
+    it('discards a malformed line and keeps the accumulated minimum', async () => {
         const child = createFakeChild();
         spawnMock.mockReturnValue(child);
 
@@ -94,7 +94,7 @@ describe('idle sidecar service', () => {
         child.stdout.push(Buffer.from('not json\n'));
         await flush();
 
-        expect(service.getIdleSignal()).toEqual({
+        expect(service.consumeIdleWatchSignal()).toEqual({
             mouseIdleMs: 5,
             keyboardIdleMs: 9,
             source: 'sidecar'
@@ -108,7 +108,7 @@ describe('idle sidecar service', () => {
         const service = await loadService();
         service.startIdleSidecar();
 
-        expect(service.getIdleSignal()).toEqual({
+        expect(service.consumeIdleWatchSignal()).toEqual({
             mouseIdleMs: 42_000,
             keyboardIdleMs: 42_000,
             source: 'fallback'
@@ -123,7 +123,7 @@ describe('idle sidecar service', () => {
         const service = await loadService();
         service.startIdleSidecar();
 
-        expect(service.getIdleSignal()).toEqual({
+        expect(service.consumeIdleWatchSignal()).toEqual({
             mouseIdleMs: 42_000,
             keyboardIdleMs: 42_000,
             source: 'fallback'
@@ -147,7 +147,7 @@ describe('idle sidecar service', () => {
 
         child.emit('error', new Error('spawn failed'));
 
-        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(service.consumeIdleWatchSignal().source).toBe('fallback');
         expect(console.error).toHaveBeenCalledTimes(1);
     });
 
@@ -165,7 +165,7 @@ describe('idle sidecar service', () => {
         spawnMock.mockReturnValueOnce(secondChild);
 
         firstChild.emit('exit', 1, null);
-        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(service.consumeIdleWatchSignal().source).toBe('fallback');
         expect(spawnMock).toHaveBeenCalledTimes(1);
 
         await vi.advanceTimersByTimeAsync(999);
@@ -187,12 +187,12 @@ describe('idle sidecar service', () => {
         await vi.advanceTimersByTimeAsync(1_000);
 
         expect(spawnMock).toHaveBeenCalledTimes(2);
-        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(service.consumeIdleWatchSignal().source).toBe('fallback');
 
         emitLine(secondChild.stdout, { mouseIdleMs: 3, keyboardIdleMs: 4 });
         await flush();
 
-        expect(service.getIdleSignal()).toEqual({
+        expect(service.consumeIdleWatchSignal()).toEqual({
             mouseIdleMs: 3,
             keyboardIdleMs: 4,
             source: 'sidecar'
@@ -236,7 +236,7 @@ describe('idle sidecar service', () => {
         await vi.advanceTimersByTimeAsync(60_000);
 
         expect(spawnMock).toHaveBeenCalledTimes(4);
-        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(service.consumeIdleWatchSignal().source).toBe('fallback');
         expect(console.error).toHaveBeenCalledTimes(1);
     });
 
@@ -276,5 +276,89 @@ describe('idle sidecar service', () => {
         service.stopIdleSidecar();
 
         expect(child.kill).toHaveBeenCalledTimes(1);
+    });
+
+    describe('windowed minimum tracking', () => {
+        it('returns the minimum idle value seen since the last read, not the latest', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            emitLine(child.stdout, { mouseIdleMs: 1_000, keyboardIdleMs: 9_000 });
+            await flush();
+            emitLine(child.stdout, { mouseIdleMs: 5_000, keyboardIdleMs: 200 });
+            await flush();
+            emitLine(child.stdout, { mouseIdleMs: 10_000, keyboardIdleMs: 15_000 });
+            await flush();
+
+            expect(service.consumeIdleWatchSignal()).toEqual({
+                mouseIdleMs: 1_000,
+                keyboardIdleMs: 200,
+                source: 'sidecar'
+            });
+        });
+
+        it('resets the window once it has been read', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            emitLine(child.stdout, { mouseIdleMs: 1_000, keyboardIdleMs: 1_000 });
+            await flush();
+            service.consumeIdleWatchSignal();
+
+            emitLine(child.stdout, { mouseIdleMs: 7_000, keyboardIdleMs: 7_000 });
+            await flush();
+
+            expect(service.consumeIdleWatchSignal()).toEqual({
+                mouseIdleMs: 7_000,
+                keyboardIdleMs: 7_000,
+                source: 'sidecar'
+            });
+        });
+
+        it('falls back if read again before the sidecar emits a fresh line', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            emitLine(child.stdout, { mouseIdleMs: 1_000, keyboardIdleMs: 1_000 });
+            await flush();
+            service.consumeIdleWatchSignal();
+
+            expect(service.consumeIdleWatchSignal().source).toBe('fallback');
+        });
+
+        it('tracks the idle-watch and activity-sample windows independently', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            emitLine(child.stdout, { mouseIdleMs: 2_000, keyboardIdleMs: 2_000 });
+            await flush();
+
+            expect(service.consumeIdleWatchSignal()).toEqual({
+                mouseIdleMs: 2_000,
+                keyboardIdleMs: 2_000,
+                source: 'sidecar'
+            });
+
+            emitLine(child.stdout, { mouseIdleMs: 9_000, keyboardIdleMs: 9_000 });
+            await flush();
+
+            expect(service.consumeActivitySampleSignal()).toEqual({
+                mouseIdleMs: 2_000,
+                keyboardIdleMs: 2_000,
+                source: 'sidecar'
+            });
+        });
     });
 });

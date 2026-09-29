@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getIdleSignal = vi.fn();
+const consumeIdleWatchSignal = vi.fn();
 const startIdleSidecar = vi.fn();
 const stopIdleSidecar = vi.fn();
 const getTracking = vi.fn();
@@ -9,7 +9,7 @@ const getSnapshot = vi.fn();
 const requestAttention = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
-    getIdleSignal: () => getIdleSignal(),
+    consumeIdleWatchSignal: () => consumeIdleWatchSignal(),
     startIdleSidecar: () => startIdleSidecar(),
     stopIdleSidecar: () => stopIdleSidecar()
 }));
@@ -62,7 +62,7 @@ function idleFor(seconds: number, ticks = 1) {
 }
 
 function signalFor(mouseSeconds: number, keyboardSeconds: number, ticks = 1) {
-    getIdleSignal.mockReturnValue({
+    consumeIdleWatchSignal.mockReturnValue({
         mouseIdleMs: mouseSeconds * 1000,
         keyboardIdleMs: keyboardSeconds * 1000,
         source: 'sidecar'
@@ -74,7 +74,7 @@ describe('idle service', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
-        getIdleSignal.mockReset();
+        consumeIdleWatchSignal.mockReset();
         startIdleSidecar.mockReset();
         stopIdleSidecar.mockReset();
         getTracking.mockReset();

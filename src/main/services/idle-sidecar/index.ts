@@ -10,13 +10,19 @@ export interface IdleSignal {
     source: 'sidecar' | 'fallback';
 }
 
+interface MinWindow {
+    mouseIdleMs: number;
+    keyboardIdleMs: number;
+}
+
 type Sidecar = ChildProcessByStdio<null, Readable, Readable>;
 
 const MAX_RESPAWN_ATTEMPTS = 3;
 const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
 
 let child: Sidecar | null = null;
-let latest: { mouseIdleMs: number; keyboardIdleMs: number } | null = null;
+let idleWatchWindow: MinWindow | null = null;
+let activitySampleWindow: MinWindow | null = null;
 let sidecarFailed = false;
 let failureReported = false;
 let stopped = true;
@@ -52,6 +58,24 @@ function reportGivenUp(): void {
     );
 }
 
+function resetWindows(): void {
+    idleWatchWindow = null;
+    activitySampleWindow = null;
+}
+
+function trackMin(
+    window: MinWindow | null,
+    mouseIdleMs: number,
+    keyboardIdleMs: number
+): MinWindow {
+    if (!window) return { mouseIdleMs, keyboardIdleMs };
+
+    return {
+        mouseIdleMs: Math.min(window.mouseIdleMs, mouseIdleMs),
+        keyboardIdleMs: Math.min(window.keyboardIdleMs, keyboardIdleMs)
+    };
+}
+
 function handleLine(line: string): void {
     try {
         const parsed = JSON.parse(line) as { mouseIdleMs?: unknown; keyboardIdleMs?: unknown };
@@ -59,7 +83,12 @@ function handleLine(line: string): void {
         if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number')
             return;
 
-        latest = { mouseIdleMs: parsed.mouseIdleMs, keyboardIdleMs: parsed.keyboardIdleMs };
+        idleWatchWindow = trackMin(idleWatchWindow, parsed.mouseIdleMs, parsed.keyboardIdleMs);
+        activitySampleWindow = trackMin(
+            activitySampleWindow,
+            parsed.mouseIdleMs,
+            parsed.keyboardIdleMs
+        );
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
@@ -97,6 +126,7 @@ function spawnSidecar(): void {
         spawned = spawn(binaryPath(), [], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (error) {
         sidecarFailed = true;
+        resetWindows();
         reportFailure(error);
         scheduleRespawn();
         return;
@@ -111,6 +141,7 @@ function spawnSidecar(): void {
 
         child = null;
         sidecarFailed = true;
+        resetWindows();
         reportFailure(error);
         scheduleRespawn();
     });
@@ -120,6 +151,7 @@ function spawnSidecar(): void {
 
         child = null;
         sidecarFailed = true;
+        resetWindows();
         reportFailure(new Error('ChronosActivityTracker sidecar exited unexpectedly'));
         scheduleRespawn();
     });
@@ -132,7 +164,7 @@ export function startIdleSidecar(): void {
     sidecarFailed = false;
     failureReported = false;
     respawnAttempts = 0;
-    latest = null;
+    resetWindows();
 
     spawnSidecar();
 }
@@ -158,12 +190,32 @@ function readCombinedIdleMs(): number {
     }
 }
 
-export function getIdleSignal(): IdleSignal {
-    if (!sidecarFailed && latest) {
-        return { ...latest, source: 'sidecar' };
-    }
-
+function fallbackSignal(): IdleSignal {
     const combinedMs = readCombinedIdleMs();
 
     return { mouseIdleMs: combinedMs, keyboardIdleMs: combinedMs, source: 'fallback' };
+}
+
+export function consumeIdleWatchSignal(): IdleSignal {
+    if (!sidecarFailed && idleWatchWindow) {
+        const signal: IdleSignal = { ...idleWatchWindow, source: 'sidecar' };
+
+        idleWatchWindow = null;
+
+        return signal;
+    }
+
+    return fallbackSignal();
+}
+
+export function consumeActivitySampleSignal(): IdleSignal {
+    if (!sidecarFailed && activitySampleWindow) {
+        const signal: IdleSignal = { ...activitySampleWindow, source: 'sidecar' };
+
+        activitySampleWindow = null;
+
+        return signal;
+    }
+
+    return fallbackSignal();
 }

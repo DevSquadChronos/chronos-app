@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SAMPLE_INTERVAL_MS = 10_000;
 
-const getIdleSignal = vi.fn();
+const consumeActivitySampleSignal = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
-    getIdleSignal: () => getIdleSignal()
+    consumeActivitySampleSignal: () => consumeActivitySampleSignal()
 }));
 
 let clock = 0;
@@ -16,7 +16,7 @@ async function loadService() {
 }
 
 function tickSignal(mouseIdleSeconds: number, keyboardIdleSeconds: number, elapsedSamples = 1) {
-    getIdleSignal.mockReturnValue({
+    consumeActivitySampleSignal.mockReturnValue({
         mouseIdleMs: mouseIdleSeconds * 1000,
         keyboardIdleMs: keyboardIdleSeconds * 1000,
         source: 'sidecar'
@@ -31,7 +31,7 @@ function tick(idleSeconds: number, elapsedSamples = 1) {
 
 beforeEach(() => {
     clock = 0;
-    getIdleSignal.mockReset();
+    consumeActivitySampleSignal.mockReset();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
