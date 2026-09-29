@@ -100,7 +100,8 @@ function mockApi({
                 name: 'Member Example',
                 email: 'member@example.com'
             }),
-            onSessionInvalidated: vi.fn(() => () => {})
+            onSessionInvalidated: vi.fn(() => () => {}),
+            onSignedOut: vi.fn(() => () => {})
         },
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations })
