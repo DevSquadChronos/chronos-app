@@ -1,0 +1,280 @@
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const spawnMock = vi.fn();
+const getSystemIdleTime = vi.fn();
+
+vi.mock('node:child_process', () => ({
+    spawn: (...args: unknown[]) => spawnMock(...args)
+}));
+
+vi.mock('electron', () => ({
+    app: { isPackaged: false },
+    powerMonitor: { getSystemIdleTime: () => getSystemIdleTime() }
+}));
+
+type FakeChild = EventEmitter & { stdout: Readable; kill: ReturnType<typeof vi.fn> };
+
+function createFakeChild(): FakeChild {
+    const stdout = new Readable({ read() {} });
+    const child = new EventEmitter() as FakeChild;
+
+    child.stdout = stdout;
+    child.kill = vi.fn();
+
+    return child;
+}
+
+function emitLine(stdout: Readable, payload: unknown): void {
+    stdout.push(Buffer.from(`${JSON.stringify(payload)}\n`));
+}
+
+function flush(): Promise<void> {
+    return new Promise((resolve) => setImmediate(resolve));
+}
+
+async function loadService() {
+    vi.resetModules();
+
+    return import('@/main/services/idle-sidecar');
+}
+
+describe('idle sidecar service', () => {
+    beforeEach(() => {
+        spawnMock.mockReset();
+        getSystemIdleTime.mockReset();
+        getSystemIdleTime.mockReturnValue(42);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('spawns the sidecar binary exactly once per start', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(spawnMock.mock.calls[0][0]).toEqual(expect.any(String));
+    });
+
+    it('reports the sidecar reading once it emits a line', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        emitLine(child.stdout, { mouseIdleMs: 111, keyboardIdleMs: 222 });
+        await flush();
+
+        expect(service.getIdleSignal()).toEqual({
+            mouseIdleMs: 111,
+            keyboardIdleMs: 222,
+            source: 'sidecar'
+        });
+    });
+
+    it('discards a malformed line and keeps the last known value', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        emitLine(child.stdout, { mouseIdleMs: 5, keyboardIdleMs: 9 });
+        await flush();
+        child.stdout.push(Buffer.from('not json\n'));
+        await flush();
+
+        expect(service.getIdleSignal()).toEqual({
+            mouseIdleMs: 5,
+            keyboardIdleMs: 9,
+            source: 'sidecar'
+        });
+    });
+
+    it('falls back to the combined idle signal before the sidecar reports anything', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        expect(service.getIdleSignal()).toEqual({
+            mouseIdleMs: 42_000,
+            keyboardIdleMs: 42_000,
+            source: 'fallback'
+        });
+    });
+
+    it('falls back and logs once when spawn throws, then schedules a respawn attempt', async () => {
+        spawnMock.mockImplementation(() => {
+            throw new Error('binary not found');
+        });
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        expect(service.getIdleSignal()).toEqual({
+            mouseIdleMs: 42_000,
+            keyboardIdleMs: 42_000,
+            source: 'fallback'
+        });
+        expect(console.error).toHaveBeenCalledTimes(1);
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('falls back and logs once when the child emits an error', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        child.emit('error', new Error('spawn failed'));
+
+        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(console.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('respawns after an unexpected exit, backed off by 1s', async () => {
+        const firstChild = createFakeChild();
+        spawnMock.mockReturnValueOnce(firstChild);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        emitLine(firstChild.stdout, { mouseIdleMs: 1, keyboardIdleMs: 2 });
+        await flush();
+
+        const secondChild = createFakeChild();
+        spawnMock.mockReturnValueOnce(secondChild);
+
+        firstChild.emit('exit', 1, null);
+        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(999);
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('recovers and resets the retry count once the respawned sidecar reports again', async () => {
+        const firstChild = createFakeChild();
+        const secondChild = createFakeChild();
+        spawnMock.mockReturnValueOnce(firstChild).mockReturnValueOnce(secondChild);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        firstChild.emit('exit', 1, null);
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        expect(service.getIdleSignal().source).toBe('fallback');
+
+        emitLine(secondChild.stdout, { mouseIdleMs: 3, keyboardIdleMs: 4 });
+        await flush();
+
+        expect(service.getIdleSignal()).toEqual({
+            mouseIdleMs: 3,
+            keyboardIdleMs: 4,
+            source: 'sidecar'
+        });
+    });
+
+    it('backs off with increasing delay across consecutive failures, then gives up', async () => {
+        const children = [
+            createFakeChild(),
+            createFakeChild(),
+            createFakeChild(),
+            createFakeChild()
+        ];
+        spawnMock
+            .mockReturnValueOnce(children[0])
+            .mockReturnValueOnce(children[1])
+            .mockReturnValueOnce(children[2])
+            .mockReturnValueOnce(children[3]);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        children[0].emit('exit', 1, null);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+
+        children[1].emit('exit', 1, null);
+        await vi.advanceTimersByTimeAsync(1_999);
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(spawnMock).toHaveBeenCalledTimes(3);
+
+        children[2].emit('exit', 1, null);
+        await vi.advanceTimersByTimeAsync(3_999);
+        expect(spawnMock).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(spawnMock).toHaveBeenCalledTimes(4);
+
+        console.error.mockClear();
+        children[3].emit('exit', 1, null);
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(4);
+        expect(service.getIdleSignal().source).toBe('fallback');
+        expect(console.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not schedule a respawn once stopIdleSidecar has been called', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+        service.stopIdleSidecar();
+        child.emit('exit', null, 'SIGTERM');
+
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not report a failure when stopIdleSidecar triggers the exit', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+        service.stopIdleSidecar();
+        child.emit('exit', null, 'SIGTERM');
+
+        expect(child.kill).toHaveBeenCalledTimes(1);
+        expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it('kills the running child on stop', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+        service.stopIdleSidecar();
+
+        expect(child.kill).toHaveBeenCalledTimes(1);
+    });
+});

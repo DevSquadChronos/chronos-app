@@ -1,0 +1,18 @@
+[package]
+name = "chronos-idle-tracker"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "ChronosActivityTracker"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "CGEventSource",
+    "CGEventTypes",
+] }
+
+[profile.release]
+opt-level = "s"
+strip = true
