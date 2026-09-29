@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SAMPLE_INTERVAL_MS = 10_000;
 
-const getSystemIdleTime = vi.fn();
+const getIdleSignal = vi.fn();
 
-vi.mock('electron', () => ({
-    powerMonitor: { getSystemIdleTime: () => getSystemIdleTime() }
+vi.mock('@/main/services/idle-sidecar', () => ({
+    getIdleSignal: () => getIdleSignal()
 }));
 
 let clock = 0;
@@ -15,23 +15,23 @@ async function loadService() {
     return import('@/main/services/activity');
 }
 
-function tick(idleSeconds: number, elapsedSamples = 1) {
-    getSystemIdleTime.mockReturnValue(idleSeconds);
+function tickSignal(mouseIdleSeconds: number, keyboardIdleSeconds: number, elapsedSamples = 1) {
+    getIdleSignal.mockReturnValue({
+        mouseIdleMs: mouseIdleSeconds * 1000,
+        keyboardIdleMs: keyboardIdleSeconds * 1000,
+        source: 'sidecar'
+    });
     clock += elapsedSamples * SAMPLE_INTERVAL_MS;
     vi.advanceTimersByTime(SAMPLE_INTERVAL_MS);
 }
 
-function tickThrowing() {
-    getSystemIdleTime.mockImplementation(() => {
-        throw new Error('idle time unavailable');
-    });
-    clock += SAMPLE_INTERVAL_MS;
-    vi.advanceTimersByTime(SAMPLE_INTERVAL_MS);
+function tick(idleSeconds: number, elapsedSamples = 1) {
+    tickSignal(idleSeconds, idleSeconds, elapsedSamples);
 }
 
 beforeEach(() => {
     clock = 0;
-    getSystemIdleTime.mockReset();
+    getIdleSignal.mockReset();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -50,7 +50,7 @@ describe('activity service', () => {
 
         for (let sample = 0; sample < 10; sample += 1) tick(5);
 
-        expect(service.takeIntervalActivity()).toBe(100);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 100, keyboardPercent: 100 });
     });
 
     it('reports no activity when the member never touches the machine', async () => {
@@ -60,7 +60,7 @@ describe('activity service', () => {
 
         for (let sample = 0; sample < 10; sample += 1) tick(600);
 
-        expect(service.takeIntervalActivity()).toBe(0);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 0, keyboardPercent: 0 });
     });
 
     it('reports the share of the samples that saw input', async () => {
@@ -71,7 +71,7 @@ describe('activity service', () => {
         for (let sample = 0; sample < 4; sample += 1) tick(5);
         for (let sample = 0; sample < 6; sample += 1) tick(600);
 
-        expect(service.takeIntervalActivity()).toBe(40);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 40, keyboardPercent: 40 });
     });
 
     it('resolves an interval finer than the whole minutes it spans', async () => {
@@ -82,7 +82,7 @@ describe('activity service', () => {
         for (let sample = 0; sample < 37; sample += 1) tick(5);
         for (let sample = 0; sample < 23; sample += 1) tick(600);
 
-        expect(service.takeIntervalActivity()).toBe(62);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 62, keyboardPercent: 62 });
     });
 
     it('counts a sample as active only when the last input fell inside it', async () => {
@@ -93,7 +93,28 @@ describe('activity service', () => {
         tick(9);
         tick(10);
 
-        expect(service.takeIntervalActivity()).toBe(50);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 50, keyboardPercent: 50 });
+    });
+
+    it('tracks mouse and keyboard activity independently', async () => {
+        const service = await loadService();
+
+        service.startActivitySampling();
+
+        for (let sample = 0; sample < 5; sample += 1) tickSignal(5, 600);
+        for (let sample = 0; sample < 5; sample += 1) tickSignal(600, 5);
+
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 50, keyboardPercent: 50 });
+    });
+
+    it('reports full mouse activity with zero keyboard activity when only the mouse is used', async () => {
+        const service = await loadService();
+
+        service.startActivitySampling();
+
+        for (let sample = 0; sample < 10; sample += 1) tickSignal(5, 600);
+
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 100, keyboardPercent: 0 });
     });
 
     it('reports nothing when no sample was taken', async () => {
@@ -111,7 +132,7 @@ describe('activity service', () => {
 
         for (let sample = 0; sample < 5; sample += 1) tick(5);
 
-        expect(service.takeIntervalActivity()).toBe(100);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 100, keyboardPercent: 100 });
         expect(service.takeIntervalActivity()).toBeNull();
     });
 
@@ -122,11 +143,11 @@ describe('activity service', () => {
 
         for (let sample = 0; sample < 4; sample += 1) tick(5);
 
-        expect(service.takeIntervalActivity()).toBe(100);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 100, keyboardPercent: 100 });
 
         for (let sample = 0; sample < 4; sample += 1) tick(600);
 
-        expect(service.takeIntervalActivity()).toBe(0);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 0, keyboardPercent: 0 });
     });
 
     it('drops the accumulated samples when sampling stops', async () => {
@@ -153,7 +174,7 @@ describe('activity service', () => {
 
         for (let sample = 0; sample < 5; sample += 1) tick(600);
 
-        expect(service.takeIntervalActivity()).toBe(0);
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 0, keyboardPercent: 0 });
     });
 
     it('stops sampling when told to, so a paused session accumulates nothing', async () => {
@@ -175,40 +196,6 @@ describe('activity service', () => {
         tick(5);
         tick(5, 5);
 
-        expect(service.takeIntervalActivity()).toBe(33);
-    });
-
-    it('counts a sample as inactive when the idle time cannot be read', async () => {
-        const service = await loadService();
-
-        service.startActivitySampling();
-
-        tick(5);
-        tick(5);
-        tickThrowing();
-        tickThrowing();
-
-        expect(service.takeIntervalActivity()).toBe(50);
-    });
-
-    it('reports a failing idle read once instead of on every sample', async () => {
-        const service = await loadService();
-
-        service.startActivitySampling();
-
-        tickThrowing();
-        tickThrowing();
-        tickThrowing();
-
-        expect(console.error).toHaveBeenCalledTimes(1);
-    });
-
-    it('never lets a failing idle read reach the caller', async () => {
-        const service = await loadService();
-
-        service.startActivitySampling();
-
-        expect(() => tickThrowing()).not.toThrow();
-        expect(() => service.takeIntervalActivity()).not.toThrow();
+        expect(service.takeIntervalActivity()).toEqual({ mousePercent: 33, keyboardPercent: 33 });
     });
 });

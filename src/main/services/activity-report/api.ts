@@ -20,7 +20,8 @@ export async function uploadActivityReport(
         token,
         body: {
             captured_at: toBackendTimestamp(entry.capturedAt),
-            activity_percent: entry.activityPercent
+            mouse_activity_percent: entry.mouseActivityPercent,
+            keyboard_activity_percent: entry.keyboardActivityPercent
         }
     });
 
