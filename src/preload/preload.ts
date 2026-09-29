@@ -50,7 +50,10 @@ contextBridge.exposeInMainWorld('api', {
 
         onSessionInvalidated: (
             callback: (payload: SessionInvalidatedPayload) => void
-        ): (() => void) => subscribe('auth:on-session-invalidated', callback)
+        ): (() => void) => subscribe('auth:on-session-invalidated', callback),
+
+        onSignedOut: (callback: () => void): (() => void) =>
+            subscribe('auth:on-signed-out', callback)
     },
 
     organizations: {

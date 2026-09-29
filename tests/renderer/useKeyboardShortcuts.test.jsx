@@ -171,6 +171,16 @@ describe('useKeyboardShortcuts', () => {
         expect(onOpenProfileMenu).toHaveBeenCalled();
     });
 
+    it('does not fire the "c" shortcut when held with Cmd/Ctrl (e.g. Cmd+C to copy)', () => {
+        const onOpenTaskCreate = vi.fn();
+        render(<Harness onOpenTaskCreate={onOpenTaskCreate} />);
+
+        press('c', { metaKey: true });
+        press('c', { ctrlKey: true });
+
+        expect(onOpenTaskCreate).not.toHaveBeenCalled();
+    });
+
     it('opens the command palette on Cmd/Ctrl+K and closes it on a repeat press', () => {
         const onCommandPaletteOpenChange = vi.fn();
         const { rerender } = render(
