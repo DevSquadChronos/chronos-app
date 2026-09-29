@@ -1,4 +1,5 @@
 import { lookup } from 'node:dns/promises';
+import { networkInterfaces } from 'node:os';
 import { notifySyncStateChanged } from './events';
 
 const PROBE_HOSTNAME = 'dns.google';
@@ -9,6 +10,19 @@ let online = true;
 
 export function isOnline(): boolean {
     return online;
+}
+
+function setOnline(reachable: boolean): void {
+    if (reachable === online) return;
+
+    online = reachable;
+    notifySyncStateChanged();
+}
+
+function hasActiveNetworkInterface(): boolean {
+    return Object.values(networkInterfaces()).some((addresses) =>
+        addresses?.some((address) => !address.internal)
+    );
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -32,18 +46,16 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 }
 
 export async function checkConnectivity(): Promise<void> {
-    let reachable: boolean;
+    if (!hasActiveNetworkInterface()) {
+        setOnline(false);
+        return;
+    }
 
     try {
         await withTimeout(lookup(PROBE_HOSTNAME), CHECK_TIMEOUT_MS);
-        reachable = true;
+        setOnline(true);
     } catch {
-        reachable = false;
-    }
-
-    if (reachable !== online) {
-        online = reachable;
-        notifySyncStateChanged();
+        setOnline(false);
     }
 }
 

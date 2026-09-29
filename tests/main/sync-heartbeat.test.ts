@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const notifySyncStateChanged = vi.fn();
 const lookup = vi.fn();
+const networkInterfaces = vi.fn();
 
 vi.mock('@/main/services/sync/events', () => ({
     notifySyncStateChanged: (...args: unknown[]) => notifySyncStateChanged(...args)
@@ -10,6 +11,18 @@ vi.mock('@/main/services/sync/events', () => ({
 vi.mock('node:dns/promises', () => ({
     lookup: (...args: unknown[]) => lookup(...args)
 }));
+
+vi.mock('node:os', () => ({
+    networkInterfaces: (...args: unknown[]) => networkInterfaces(...args)
+}));
+
+const WIFI_UP = {
+    en0: [{ address: '192.168.1.23', internal: false }]
+};
+
+const NO_INTERFACES_UP = {
+    lo0: [{ address: '127.0.0.1', internal: true }]
+};
 
 async function loadHeartbeat() {
     vi.resetModules();
@@ -28,6 +41,8 @@ describe('sync heartbeat', () => {
         notifySyncStateChanged.mockReset();
         lookup.mockReset();
         lookup.mockResolvedValue({ address: '8.8.8.8', family: 4 });
+        networkInterfaces.mockReset();
+        networkInterfaces.mockReturnValue(WIFI_UP);
     });
 
     afterEach(() => {
@@ -163,6 +178,64 @@ describe('sync heartbeat', () => {
             await tick(INTERVAL_MS);
 
             expect(order).toEqual(['lookup', 'onTick']);
+        });
+    });
+
+    describe('fast offline detection (DTT-179)', () => {
+        it('flips offline instantly, skipping the DNS round trip, when no network interface is up', async () => {
+            networkInterfaces.mockReturnValue(NO_INTERFACES_UP);
+
+            const heartbeat = await loadHeartbeat();
+            await heartbeat.checkConnectivity();
+
+            expect(heartbeat.isOnline()).toBe(false);
+            expect(lookup).not.toHaveBeenCalled();
+            expect(notifySyncStateChanged).toHaveBeenCalledTimes(1);
+        });
+
+        it('still runs the DNS check when an interface is up, to catch no-real-internet', async () => {
+            networkInterfaces.mockReturnValue(WIFI_UP);
+            lookup.mockRejectedValue(new Error('ENOTFOUND'));
+
+            const heartbeat = await loadHeartbeat();
+            await heartbeat.checkConnectivity();
+
+            expect(lookup).toHaveBeenCalledTimes(1);
+            expect(heartbeat.isOnline()).toBe(false);
+        });
+
+        it('only counts non-internal interfaces — loopback alone still means offline', async () => {
+            networkInterfaces.mockReturnValue(NO_INTERFACES_UP);
+
+            const heartbeat = await loadHeartbeat();
+            await heartbeat.checkConnectivity();
+
+            expect(heartbeat.isOnline()).toBe(false);
+        });
+
+        it('does not notify again on a second check while still without an interface', async () => {
+            networkInterfaces.mockReturnValue(NO_INTERFACES_UP);
+
+            const heartbeat = await loadHeartbeat();
+            await heartbeat.checkConnectivity();
+            await heartbeat.checkConnectivity();
+
+            expect(notifySyncStateChanged).toHaveBeenCalledTimes(1);
+        });
+
+        it('flips back online through the DNS path once an interface returns', async () => {
+            networkInterfaces.mockReturnValue(NO_INTERFACES_UP);
+
+            const heartbeat = await loadHeartbeat();
+            await heartbeat.checkConnectivity();
+            expect(heartbeat.isOnline()).toBe(false);
+
+            networkInterfaces.mockReturnValue(WIFI_UP);
+            lookup.mockResolvedValue({ address: '8.8.8.8', family: 4 });
+            await heartbeat.checkConnectivity();
+
+            expect(heartbeat.isOnline()).toBe(true);
+            expect(notifySyncStateChanged).toHaveBeenCalledTimes(2);
         });
     });
 });

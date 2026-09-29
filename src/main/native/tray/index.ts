@@ -66,9 +66,6 @@ function forgetUserState(): void {
     resetDailyElapsed();
 }
 
-// A failed seed attempt isn't retried on every tick (that would hammer a backend that's
-// genuinely refusing it) — only once connectivity actually comes back. `hasDailyBase` still
-// short-circuits tasks that already seeded successfully, so this is safe to clear wholesale.
 function retrySeedingOnceOnline(): void {
     if (!isOnline()) return;
 

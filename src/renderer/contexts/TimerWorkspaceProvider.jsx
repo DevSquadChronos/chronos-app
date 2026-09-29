@@ -28,9 +28,6 @@ export function useTimerWorkspaceState() {
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
-        // Every distinct session identity (a fresh start/switch) bumps immediately — offline included,
-        // so a locally pending session shows up right away instead of waiting on a sync that may never
-        // come. The eventual SYNCED confirmation bumps again to pick up authoritative backend numbers.
         const checkpoint =
             trackingState === null
                 ? null
@@ -55,9 +52,6 @@ export function useTimerWorkspaceState() {
         retry: retryTasks
     } = useTasks(activeOrganizationSlug, organizationsStatus, summaryToken);
 
-    // Local recency/unsynced-today data, applied on top regardless of whether the task list
-    // itself is fresh or a stale offline fallback — this is what "started tasks" reorder into
-    // Recently Tracked and keep an accurate today total even without a live network round trip.
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, summaryToken);
     const tasks = useMemo(() => {
         if (Object.keys(localOverlayByTaskId).length === 0) return fetchedTasks;

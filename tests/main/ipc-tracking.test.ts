@@ -454,8 +454,6 @@ describe('tracking IPC', () => {
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
         expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
 
-        // Must flush the in-flight activity window before the session is abandoned —
-        // abandoning first would leave nothing for the flush to attribute it to.
         expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
             abandonTracking.mock.invocationCallOrder[0]
         );
@@ -885,9 +883,6 @@ describe('tracking IPC', () => {
     });
 
     it('marks the session pending on failure, and a later retry (heartbeat) succeeds with no further action (DTT-103)', async () => {
-        // The control queue is now backed by the real tracking_sessions table (that's the
-        // durability fix), so this integration test needs the real startTracking/setSyncState
-        // behind the mocks, writing to a db path scoped to this one test.
         const dbDir = '/tmp/dtt-app-test-dtt103';
         rmSync(dbDir, { recursive: true, force: true });
         mkdirSync(dbDir, { recursive: true });
@@ -935,12 +930,6 @@ describe('tracking IPC', () => {
     });
 
     it('retries the still-running session from the live state, not a stale closed-period snapshot (DTT-179)', async () => {
-        // A session that fails its first sync while offline is queued for retry by client_session_id
-        // alone — it doesn't stop being the live, still-running session. `listPendingSessions()` rebuilds
-        // rows from the checkpointed DB snapshot, which always has every period closed (the checkpoint
-        // writer closes periods for storage) even though `status` still says 'running' — an inconsistent
-        // shape a backend can reject, which then tears down the still-running session. The retry must
-        // use the live object (matched by clientSessionId) instead of whatever row the queue handed it.
         let capturedRetryHandler: ((session: unknown) => Promise<void>) | null = null;
 
         vi.doMock('@/main/services/sync/control-queue', () => ({
