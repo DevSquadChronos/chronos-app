@@ -63,9 +63,7 @@ function handleLine(line: string): void {
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
-    } catch {
-        // malformed/partial line — treat as a missed poll tick, keep the last known value
-    }
+    } catch {}
 }
 
 function clearRespawnTimer(): void {
