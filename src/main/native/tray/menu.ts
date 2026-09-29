@@ -100,19 +100,36 @@ async function buildTaskListItems(
     );
 }
 
-function openWindowItem(handlers: TrayMenuHandlers): MenuItemConstructorOptions[] {
-    return [{ type: 'separator' }, { label: 'Open Chronos', click: () => handlers.onOpenWindow() }];
+function trailingItems(
+    handlers: TrayMenuHandlers,
+    signedIn: boolean
+): MenuItemConstructorOptions[] {
+    return [
+        { type: 'separator' },
+        { label: 'Open Chronos', click: () => handlers.onOpenWindow() },
+        { type: 'separator' },
+        ...(signedIn
+            ? [
+                  {
+                      label: 'Sign out',
+                      click: () => handlers.onSignOut()
+                  } as MenuItemConstructorOptions
+              ]
+            : []),
+        { label: 'Quit', click: () => handlers.onQuit() }
+    ];
 }
 
 export async function buildTrayMenu(
     snapshot: TrackingSnapshot | null,
     getWindow: () => BrowserWindow | null,
-    handlers: TrayMenuHandlers
+    handlers: TrayMenuHandlers,
+    signedIn: boolean
 ): Promise<Menu> {
     if (!snapshot) {
         return Menu.buildFromTemplate([
             { label: 'No active session', enabled: false },
-            ...openWindowItem(handlers)
+            ...trailingItems(handlers, signedIn)
         ]);
     }
 
@@ -123,6 +140,6 @@ export async function buildTrayMenu(
         { label: pauseResumeLabel, click: () => handlers.onPauseResume(snapshot) },
         { type: 'separator' },
         ...taskItems,
-        ...openWindowItem(handlers)
+        ...trailingItems(handlers, signedIn)
     ]);
 }

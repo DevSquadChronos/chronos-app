@@ -59,7 +59,17 @@ vi.mock('electron', () => ({
     },
     nativeImage: {
         createFromPath: vi.fn((path: string) => ({ path, setTemplateImage: vi.fn() }))
-    }
+    },
+    dialog: { showMessageBox: vi.fn() },
+    app: { quit: vi.fn() }
+}));
+
+vi.mock('@/main/ipc/auth', () => ({
+    signOutCurrentSession: vi.fn()
+}));
+
+vi.mock('@/main/ipc/auth-events', () => ({
+    emitSignedOut: vi.fn()
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -118,7 +128,9 @@ async function openTrayMenu(): Promise<void> {
 }
 
 function taskListItems(): MenuItem[] {
-    return lastTemplate.slice(2, -2);
+    const trailingStart = lastTemplate.findIndex((item) => item.label === 'Open Chronos') - 1;
+
+    return lastTemplate.slice(2, trailingStart);
 }
 
 describe('tray task list', () => {

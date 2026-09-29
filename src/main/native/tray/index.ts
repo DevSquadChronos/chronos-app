@@ -1,4 +1,4 @@
-import { Tray } from 'electron';
+import { app, Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import {
@@ -7,6 +7,10 @@ import {
     resumeTrackedSession
 } from '@/main/ipc/tracking';
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
+import { signOutCurrentSession } from '@/main/ipc/auth';
+import { emitSignedOut } from '@/main/ipc/auth-events';
+import { readSession } from '@/main/services/storage';
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
 import { ICON_STATE, getIcons } from './icons';
@@ -21,6 +25,7 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
+import { confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
 
 const TICK_MS = 1000;
@@ -30,6 +35,7 @@ let ticker: ReturnType<typeof setTimeout> | null = null;
 let boundGetWindow: (() => BrowserWindow | null) | null = null;
 let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
+let confirmPending = false;
 let seedAttempted = new Set<number>();
 let unsubscribeFromSyncState: (() => void) | null = null;
 
@@ -150,14 +156,48 @@ function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void
     refreshDisplay();
 }
 
+async function handleSignOut(): Promise<void> {
+    if (confirmPending) return;
+
+    confirmPending = true;
+
+    try {
+        const snapshot = getSnapshot();
+
+        if (!(await confirmSignOut(snapshot))) return;
+
+        if (snapshot?.status === TRACKING_STATUS.RUNNING) {
+            const result = pauseTrackedSession(getWindow);
+
+            if (!result.ok) {
+                console.error('[tray] transition failed', result.error.code);
+                return;
+            }
+        }
+
+        signOutCurrentSession(getWindow);
+        emitSignedOut(getWindow());
+        refreshDisplay();
+    } finally {
+        confirmPending = false;
+    }
+}
+
 async function showMenu(): Promise<void> {
     if (!tray) return;
 
-    const menu = await buildTrayMenu(getSnapshot(), getWindow, {
-        onPauseResume: handlePauseResume,
-        onSwitchTask: handleSwitchTask,
-        onOpenWindow: () => boundOpenWindow?.()
-    });
+    const menu = await buildTrayMenu(
+        getSnapshot(),
+        getWindow,
+        {
+            onPauseResume: handlePauseResume,
+            onSwitchTask: handleSwitchTask,
+            onOpenWindow: () => boundOpenWindow?.(),
+            onSignOut: handleSignOut,
+            onQuit: () => app.quit()
+        },
+        readSession() !== null
+    );
 
     tray.popUpContextMenu(menu);
 }
@@ -190,5 +230,6 @@ export function destroyTray(): void {
     boundGetWindow = null;
     boundOpenWindow = null;
     seedRequest = null;
+    confirmPending = false;
     forgetUserState();
 }

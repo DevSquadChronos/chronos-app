@@ -18,6 +18,7 @@ describe('App', () => {
                     signInMethod: 'password'
                 }),
                 onSessionInvalidated: vi.fn().mockReturnValue(() => {}),
+                onSignedOut: vi.fn().mockReturnValue(() => {}),
                 signOut: vi.fn().mockResolvedValue({ ok: true })
             },
             organizations: {
