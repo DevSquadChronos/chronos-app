@@ -262,8 +262,6 @@ describe('auth IPC (DTT-103)', () => {
             expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
             expect(clearSession).toHaveBeenCalledTimes(1);
 
-            // Flush the in-flight activity window before abandoning — abandoning first
-            // would leave nothing for the flush to attribute the partial window to.
             expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
                 abandonTracking.mock.invocationCallOrder[0]
             );

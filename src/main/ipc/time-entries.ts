@@ -22,14 +22,6 @@ const openProjectPayloadSchema = z.object({
     projectId: z.number().int().positive()
 });
 
-// One row per period, not per session — a paused/resumed session tracks several distinct
-// periods today, each its own timeline entry once synced. `id` is synthesized (negative, so
-// it can never collide with a real backend id) since these haven't reached the backend yet.
-//
-// The live session is included too, with its still-open period intact, whenever it hasn't
-// synced yet — otherwise a task just started (or resumed) offline shows nothing "in progress"
-// until sync eventually lands. `listClosedUnsyncedToday` deliberately excludes it (that's the
-// live object's own job), so it's handled here from `getTracking()` directly.
 function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     const stored = readSession();
 
@@ -110,8 +102,6 @@ export function registerTimeEntriesHandlers(
                 return { ok: true, entries };
             }
 
-            // Offline: fall back to whatever is safely on disk instead of an error screen —
-            // still accurate, just not the backend's confirmation of it yet.
             if (result.error.code === TASKS_ERROR_CODE.NETWORK_ERROR) {
                 return { ok: true, entries: local };
             }

@@ -224,8 +224,6 @@ export function listPendingSessions(): TrackingSession[] {
     return rows.map(rowToSession);
 }
 
-// Excludes the live session on purpose — it already has its own accurate in-memory
-// representation; this covers only time closed today that hasn't reached the backend yet.
 export function listClosedUnsyncedToday(
     userId: string,
     organizationSlug: string

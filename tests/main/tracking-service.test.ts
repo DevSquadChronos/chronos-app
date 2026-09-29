@@ -28,8 +28,6 @@ async function loadService() {
 }
 
 async function readCurrentRow(): Promise<Record<string, unknown> | undefined> {
-    // No vi.resetModules() here — must resolve to the same db connection the
-    // already-loaded tracking service is writing through.
     const { getDb } = await import('@/main/services/db');
 
     return getDb().prepare('SELECT * FROM tracking_sessions WHERE is_current = 1').get() as
@@ -739,9 +737,6 @@ describe('tracking service', () => {
             service.startTracking(START, 'member-1');
 
             expect((await readCurrentRow())?.status).toBe('running');
-            // Stored status is only ever used for a sync retry payload — restore always
-            // forces PAUSED regardless of what's stored (runningSinceMono is process-only
-            // and can never be trusted across a restart).
             expect(service.restoreTracking('member-1')?.status).toBe('paused');
             expect(service.restoreTracking('member-1')?.runningSince).toBeNull();
         });
@@ -803,8 +798,6 @@ describe('tracking service', () => {
             service.startTracking(START, 'member-1');
             vi.advanceTimersByTime(30_000);
 
-            // Simulate a write racing a crash: SQLite's own statement-level atomicity
-            // guarantees the row is never half-updated — either the pre- or post-tick value.
             service.checkpointNow();
             const before = (await readCurrentRow())?.duration_ms;
 

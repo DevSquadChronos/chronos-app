@@ -284,7 +284,6 @@ describe('tray display', () => {
         );
 
         await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
-        // Let the failed attempt's .finally() clear the in-flight guard before retrying.
         await new Promise((resolve) => setTimeout(resolve, 10));
 
         const tray = FakeTray.instances[0];

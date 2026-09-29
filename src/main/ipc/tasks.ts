@@ -27,9 +27,6 @@ function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
     }));
 }
 
-// Purely local (a JSON file read plus a SQLite query, no backend call) — always resolves,
-// online or off, so the renderer can refresh "recently tracked" ordering and today's totals
-// without waiting on (or being blocked by) a `tasks:list` round trip.
 function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
     const entries = new Map<number, TaskLocalOverlayEntry>();
 
@@ -37,9 +34,7 @@ function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
         for (const [taskId, lastTrackedAt] of getLastTrackedAtByTaskId()) {
             entries.set(taskId, { taskId, lastTrackedAt, unsyncedTodaySeconds: 0 });
         }
-    } catch {
-        // fail soft — no recency overlay this round
-    }
+    } catch {}
 
     const stored = readSession();
 
@@ -55,9 +50,7 @@ function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
                 entry.unsyncedTodaySeconds += Math.round(session.durationMs / 1000);
                 entries.set(session.taskId, entry);
             }
-        } catch {
-            // fail soft — no unsynced-today overlay this round
-        }
+        } catch {}
     }
 
     return [...entries.values()];
