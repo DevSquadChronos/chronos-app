@@ -1,4 +1,4 @@
-import { powerMonitor, type BrowserWindow } from 'electron';
+import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { TRACKING_STATUS, type TrackingResult } from '@/contracts/tracking';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/contracts/idle';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { emitIdlePrompt } from '@/main/ipc/idle-events';
+import { getIdleSignal, startIdleSidecar, stopIdleSidecar } from '@/main/services/idle-sidecar';
 import { getSnapshot, getTracking } from './tracking';
 
 const IDLE_POLL_MS = 5_000;
@@ -29,7 +30,6 @@ let thresholdMs = DEFAULT_IDLE_REMINDER_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 let episode: IdleEpisode | null = null;
-let readFailureReported = false;
 
 export function setIdleTransitions(value: IdleTransitions): void {
     transitions = value;
@@ -77,23 +77,6 @@ function expireEpisode(): void {
     transitions?.stop();
 }
 
-function readIdleSeconds(): number | null {
-    try {
-        const seconds = powerMonitor.getSystemIdleTime();
-
-        readFailureReported = false;
-
-        return seconds;
-    } catch (error) {
-        if (!readFailureReported) {
-            readFailureReported = true;
-            console.error('[idle] failed to read system idle time', error);
-        }
-
-        return null;
-    }
-}
-
 function raiseEpisode(idleMs: number): void {
     const session = getTracking();
 
@@ -127,20 +110,17 @@ function poll(): void {
 
     if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
 
-    const idleSeconds = readIdleSeconds();
+    const { mouseIdleMs, keyboardIdleMs } = getIdleSignal();
 
-    if (idleSeconds === null) return;
+    if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) return;
 
-    const idleMs = idleSeconds * 1000;
-
-    if (idleMs < thresholdMs) return;
-
-    raiseEpisode(idleMs);
+    raiseEpisode(Math.min(mouseIdleMs, keyboardIdleMs));
 }
 
 export function startIdleWatch(): void {
     stopIdleWatch();
 
+    startIdleSidecar();
     pollTimer = setInterval(poll, IDLE_POLL_MS);
 }
 
@@ -150,8 +130,8 @@ export function stopIdleWatch(): void {
         pollTimer = null;
     }
 
+    stopIdleSidecar();
     clearIdleEpisode();
-    readFailureReported = false;
 }
 
 function failure(code: IdleError['code']): IdleResult {
