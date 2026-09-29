@@ -115,6 +115,7 @@ describe('auth IPC (DTT-103)', () => {
         exchangeGoogleCode.mockReset();
         writeSession.mockReset();
         readSession.mockReset();
+        clearSession.mockReset();
         restoreTracking.mockReset();
         resumeControlQueue.mockReset();
         resumeMediaQueue.mockReset();
@@ -240,6 +241,22 @@ describe('auth IPC (DTT-103)', () => {
 
             expect(trayListener).toHaveBeenCalledWith(null);
             expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        });
+
+        it('runs the same sequence when the tray signs out without the renderer', async () => {
+            const win = createWindow();
+            const { setTrayTrackingStateListener } = await import('@/main/ipc/tracking-events');
+            setTrayTrackingStateListener(trayListener);
+
+            const { signOutCurrentSession } = await import('@/main/ipc/auth');
+            signOutCurrentSession(() => win as never);
+
+            expect(abandonTracking).toHaveBeenCalledTimes(1);
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+            expect(revokeSession).toHaveBeenCalledWith('token-123');
+            expect(trayListener).toHaveBeenCalledWith(null);
         });
 
         it('stops watching even when nobody was signed in', async () => {

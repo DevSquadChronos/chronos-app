@@ -17,6 +17,7 @@ export interface AuthApi {
     signOut: (opts?: { force?: boolean }) => Promise<{ ok: true }>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
+    onSignedOut: (callback: () => void) => () => void;
 }
 
 export interface OrganizationsApi {
