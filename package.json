@@ -8,9 +8,11 @@
     "type": "module",
     "scripts": {
         "postinstall": "electron-builder install-app-deps",
-        "dev": "concurrently \"vite\" \"node build.js --dev && electron .\"",
+        "dev": "concurrently \"vite\" \"pnpm build:sidecar && node build.js --dev && electron .\"",
         "build": "vite build && node build.js --prod",
-        "build:mac": "pnpm build && electron-builder --mac --universal",
+        "build:sidecar": "bash sidecar/with-cargo.sh build --release --manifest-path sidecar/ChronosActivityTracker/Cargo.toml",
+        "build:sidecar:universal": "bash sidecar/build-universal.sh",
+        "build:mac": "pnpm build && pnpm build:sidecar:universal && electron-builder --mac --universal",
         "format": "prettier . --write",
         "test": "vitest run",
         "typecheck": "tsc --noEmit",
@@ -27,6 +29,12 @@
         "directories": {
             "output": "release"
         },
+        "extraResources": [
+            {
+                "from": "dist/sidecar",
+                "to": "sidecar"
+            }
+        ],
         "mac": {
             "icon": "./build/icon.icns",
             "target": [

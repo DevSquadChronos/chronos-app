@@ -60,8 +60,8 @@ function insertPendingReport(db: DatabaseSync, entry: QueuedActivityReport): voi
     db.prepare(
         `INSERT INTO activities (
             id, client_session_id, organization_slug, task_id, user_id,
-            captured_at, activity_percent, upload_attempts
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            captured_at, mouse_activity_percent, keyboard_activity_percent, upload_attempts
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
         entry.id,
         entry.clientSessionId,
@@ -69,7 +69,8 @@ function insertPendingReport(db: DatabaseSync, entry: QueuedActivityReport): voi
         entry.taskId,
         entry.userId,
         entry.capturedAt,
-        entry.activityPercent,
+        entry.mouseActivityPercent,
+        entry.keyboardActivityPercent,
         entry.uploadAttempts
     );
 }
@@ -101,7 +102,8 @@ function queuedEntry(overrides: Partial<QueuedActivityReport> = {}): QueuedActiv
         taskId: 501,
         userId: 'member-1',
         capturedAt: '2026-09-04T13:00:00.000Z',
-        activityPercent: 40,
+        mouseActivityPercent: 40,
+        keyboardActivityPercent: 40,
         uploadAttempts: 0,
         ...overrides
     };
@@ -146,7 +148,7 @@ describe('activity report service', () => {
 
         it('persists a report once per interval while a session is running', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue(35);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 35, keyboardPercent: 20 });
 
             const activityReport = await loadService();
 
@@ -154,12 +156,16 @@ describe('activity report service', () => {
             await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
 
             expect(activityReport.getQueue()).toEqual([
-                expect.objectContaining({ activityPercent: 35, uploadAttempts: 0 })
+                expect.objectContaining({
+                    mouseActivityPercent: 35,
+                    keyboardActivityPercent: 20,
+                    uploadAttempts: 0
+                })
             ]);
         });
 
         it('drains the sample window without persisting when no session is running', async () => {
-            takeIntervalActivity.mockReturnValue(20);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
 
             const activityReport = await loadService();
 
@@ -172,7 +178,7 @@ describe('activity report service', () => {
 
         it('drains the sample window without persisting while paused', async () => {
             getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
-            takeIntervalActivity.mockReturnValue(20);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
 
             const activityReport = await loadService();
 
@@ -184,7 +190,7 @@ describe('activity report service', () => {
 
         it('flushes the in-flight window and stops sampling when the timer stops', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue(15);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 15, keyboardPercent: 5 });
 
             const activityReport = await loadService();
 
@@ -192,14 +198,14 @@ describe('activity report service', () => {
             activityReport.stopActivityReportTimer();
 
             expect(activityReport.getQueue()).toEqual([
-                expect.objectContaining({ activityPercent: 15 })
+                expect.objectContaining({ mouseActivityPercent: 15, keyboardActivityPercent: 5 })
             ]);
             expect(stopActivitySampling).toHaveBeenCalled();
         });
 
         it('stops the recurring tick once the timer is stopped', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue(10);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
 
             const activityReport = await loadService();
 
@@ -218,14 +224,18 @@ describe('activity report service', () => {
         it('attributes the flush to the given session rather than the current one', async () => {
             const closed = trackingSession({ clientSessionId: 'closed-session', taskId: 501 });
             getTracking.mockReturnValue(trackingSession({ clientSessionId: 'opened-session' }));
-            takeIntervalActivity.mockReturnValue(25);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 25, keyboardPercent: 30 });
 
             const activityReport = await loadService();
 
             activityReport.reportNowFor(closed);
 
             expect(activityReport.getQueue()).toEqual([
-                expect.objectContaining({ clientSessionId: 'closed-session', activityPercent: 25 })
+                expect.objectContaining({
+                    clientSessionId: 'closed-session',
+                    mouseActivityPercent: 25,
+                    keyboardActivityPercent: 30
+                })
             ]);
         });
 
@@ -359,7 +369,7 @@ describe('activity report service', () => {
     describe('field shape', () => {
         it('persists nothing beyond the fields the queue declares', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue(10);
+            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
 
             const activityReport = await loadService();
 
@@ -367,10 +377,11 @@ describe('activity report service', () => {
             await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
 
             expect(Object.keys(activityReport.getQueue()[0]).sort()).toEqual([
-                'activityPercent',
                 'capturedAt',
                 'clientSessionId',
                 'id',
+                'keyboardActivityPercent',
+                'mouseActivityPercent',
                 'organizationSlug',
                 'taskId',
                 'uploadAttempts',

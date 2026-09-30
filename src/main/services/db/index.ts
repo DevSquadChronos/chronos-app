@@ -27,7 +27,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'task_id',
         'user_id',
         'captured_at',
-        'activity_percent',
+        'mouse_activity_percent',
+        'keyboard_activity_percent',
         'upload_attempts'
     ]
 };

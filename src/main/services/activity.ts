@@ -1,16 +1,22 @@
-import { powerMonitor } from 'electron';
+import { consumeActivitySampleSignal } from '@/main/services/idle-sidecar';
 
 const SAMPLE_INTERVAL_MS = 10_000;
-const ACTIVE_THRESHOLD_SECONDS = SAMPLE_INTERVAL_MS / 1000;
+const ACTIVE_THRESHOLD_MS = SAMPLE_INTERVAL_MS;
 
-let activeSamples = 0;
+export interface IntervalActivity {
+    mousePercent: number;
+    keyboardPercent: number;
+}
+
+let mouseActiveSamples = 0;
+let keyboardActiveSamples = 0;
 let sampledSamples = 0;
 let lastSampleMono: number | null = null;
 let sampleTimer: ReturnType<typeof setInterval> | null = null;
-let readFailureReported = false;
 
 function clearCounters(): void {
-    activeSamples = 0;
+    mouseActiveSamples = 0;
+    keyboardActiveSamples = 0;
     sampledSamples = 0;
     lastSampleMono = null;
 }
@@ -27,22 +33,10 @@ function sample(): void {
     sampledSamples += elapsedSamples(now);
     lastSampleMono = now;
 
-    let idleSeconds: number;
+    const { mouseIdleMs, keyboardIdleMs } = consumeActivitySampleSignal();
 
-    try {
-        idleSeconds = powerMonitor.getSystemIdleTime();
-    } catch (error) {
-        if (!readFailureReported) {
-            readFailureReported = true;
-            console.error('[activity] failed to read system idle time', error);
-        }
-
-        return;
-    }
-
-    readFailureReported = false;
-
-    if (idleSeconds < ACTIVE_THRESHOLD_SECONDS) activeSamples += 1;
+    if (mouseIdleMs < ACTIVE_THRESHOLD_MS) mouseActiveSamples += 1;
+    if (keyboardIdleMs < ACTIVE_THRESHOLD_MS) keyboardActiveSamples += 1;
 }
 
 export function startActivitySampling(): void {
@@ -59,17 +53,18 @@ export function stopActivitySampling(): void {
     }
 
     clearCounters();
-    readFailureReported = false;
 }
 
-export function takeIntervalActivity(): number | null {
+export function takeIntervalActivity(): IntervalActivity | null {
     if (sampledSamples === 0) return null;
 
-    const percent = Math.round((activeSamples / sampledSamples) * 100);
+    const mousePercent = Math.round((mouseActiveSamples / sampledSamples) * 100);
+    const keyboardPercent = Math.round((keyboardActiveSamples / sampledSamples) * 100);
 
-    activeSamples = 0;
+    mouseActiveSamples = 0;
+    keyboardActiveSamples = 0;
     sampledSamples = 0;
     lastSampleMono = performance.now();
 
-    return percent;
+    return { mousePercent, keyboardPercent };
 }
