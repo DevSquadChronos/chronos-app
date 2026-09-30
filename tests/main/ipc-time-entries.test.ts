@@ -6,6 +6,8 @@ const clearSession = vi.fn();
 const readTimeEntries = vi.fn();
 const openExternal = vi.fn();
 const openProjectPage = vi.fn();
+const listClosedUnsyncedToday = vi.fn();
+const getTracking = vi.fn();
 
 vi.mock('electron', () => ({
     shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
@@ -20,6 +22,11 @@ vi.mock('@/main/services/storage', () => ({
 vi.mock('@/main/services/time-entries', () => ({
     readTimeEntries: (...args: unknown[]) => readTimeEntries(...args),
     openProjectPage: (...args: unknown[]) => openProjectPage(...args)
+}));
+
+vi.mock('@/main/services/tracking', () => ({
+    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args),
+    getTracking: (...args: unknown[]) => getTracking(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -62,7 +69,11 @@ describe('time entries IPC', () => {
         readTimeEntries.mockReset();
         openProjectPage.mockReset();
         openExternal.mockReset();
-        readSession.mockReturnValue({ token: 'token-123' });
+        listClosedUnsyncedToday.mockReset();
+        getTracking.mockReset();
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        listClosedUnsyncedToday.mockReturnValue([]);
+        getTracking.mockReturnValue(null);
     });
 
     it('registers the time-entries:list channel', async () => {
@@ -148,18 +159,173 @@ describe('time entries IPC', () => {
         );
     });
 
-    it.each([
-        TASKS_ERROR_CODE.FORBIDDEN,
-        TASKS_ERROR_CODE.NETWORK_ERROR,
-        TASKS_ERROR_CODE.UNKNOWN_ERROR
-    ])('passes the %s failure through without clearing the session', async (code) => {
-        readTimeEntries.mockResolvedValue({ ok: false, error: { code } });
+    it.each([TASKS_ERROR_CODE.FORBIDDEN, TASKS_ERROR_CODE.UNKNOWN_ERROR])(
+        'passes the %s failure through without clearing the session',
+        async (code) => {
+            readTimeEntries.mockResolvedValue({ ok: false, error: { code } });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['time-entries:list'](
+                {},
+                { organizationSlug: 'atlas-labs' }
+            );
+
+            expect(result).toEqual({ ok: false, error: { code } });
+            expect(clearSession).not.toHaveBeenCalled();
+        }
+    );
+
+    it('shows local unsynced history instead of an error when offline (DTT-179)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: false,
+            error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
+        });
+        listClosedUnsyncedToday.mockReturnValue([
+            {
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-28T09:00:00.000Z', endedAt: '2026-09-28T09:05:00.000Z' }
+                ]
+            }
+        ]);
 
         const handlers = await register(createWindow());
-        const result = await handlers['time-entries:list']({}, { organizationSlug: 'atlas-labs' });
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
 
-        expect(result).toEqual({ ok: false, error: { code } });
+        expect(result.ok).toBe(true);
+        expect(result.entries).toEqual([
+            {
+                id: -1,
+                startedAt: '2026-09-28T09:00:00.000Z',
+                endedAt: '2026-09-28T09:05:00.000Z',
+                trackedSeconds: 300,
+                project: { id: null, name: 'Mobile App' },
+                task: { id: 501, title: 'Offline sync' }
+            }
+        ]);
         expect(clearSession).not.toHaveBeenCalled();
+    });
+
+    it('merges local unsynced entries alongside the backend ones, sorted by start time', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: ENTRIES });
+        listClosedUnsyncedToday.mockReturnValue([
+            {
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-22T11:10:00.000Z', endedAt: '2026-09-22T11:15:00.000Z' }
+                ]
+            }
+        ]);
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: { startedAt: string }[] };
+
+        expect(result.entries.map((entry) => entry.startedAt)).toEqual([
+            ENTRIES[0].startedAt,
+            '2026-09-22T11:10:00.000Z'
+        ]);
+    });
+
+    it('never surfaces a still-open period as a local entry', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+        listClosedUnsyncedToday.mockReturnValue([
+            {
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [{ startedAt: '2026-09-22T11:10:00.000Z', endedAt: null }]
+            }
+        ]);
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual([]);
+    });
+
+    it('shows the live session as in-progress once it exists, even before it syncs (DTT-179)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: false,
+            error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
+        });
+        getTracking.mockReturnValue({
+            organizationSlug: 'atlas-labs',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'pending',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual([
+            {
+                id: -1,
+                startedAt: '2026-09-28T09:00:00.000Z',
+                endedAt: null,
+                trackedSeconds: 0,
+                project: { id: null, name: 'Mobile App' },
+                task: { id: 501, title: 'Offline sync' }
+            }
+        ]);
+    });
+
+    it('trusts the backend once the live session has synced, instead of duplicating it', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: ENTRIES });
+        getTracking.mockReturnValue({
+            organizationSlug: 'atlas-labs',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'synced',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual(ENTRIES);
+    });
+
+    it('ignores the live session when it belongs to a different organization', async () => {
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+        getTracking.mockReturnValue({
+            organizationSlug: 'other-org',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            projectName: 'Mobile App',
+            syncState: 'pending',
+            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: unknown[] };
+
+        expect(result.entries).toEqual([]);
     });
 });
 

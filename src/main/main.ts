@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
+import { getDb } from './services/db';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
@@ -21,7 +22,8 @@ import {
     syncRestoredTracking
 } from './ipc/tracking';
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
-import { loadQueueIndex, retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import {
     setIdleAttentionHandler,
     setIdleTransitions,
@@ -109,6 +111,8 @@ function pullAppToFront(): void {
 }
 
 app.whenReady().then(() => {
+    getDb();
+
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
         version: app.getVersion(),
@@ -126,13 +130,16 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
-    loadQueueIndex();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({ stop: stopTrackingAfterIdle });
     startHeartbeat(async () => {
-        await Promise.all([retryControlQueuePending(), retryQueuedUploads()]);
+        await Promise.all([
+            retryControlQueuePending(),
+            retryQueuedUploads(),
+            retryQueuedActivityUploads()
+        ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);
     onSyncStateChanged(() => emitSyncStatusChanged(mainWindow, getSyncStatus()));
@@ -140,7 +147,7 @@ app.whenReady().then(() => {
     const storedSession = readSession();
 
     if (storedSession) {
-        restoreTracking(storedSession.memberId);
+        restoreTracking(storedSession.userId);
         syncRestoredTracking(() => mainWindow);
     }
 

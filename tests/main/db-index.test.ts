@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const DB_DIR = '/tmp/dtt-app-test-db';
+const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
+
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue(DB_DIR) }
+}));
+
+async function loadDb() {
+    vi.resetModules();
+    return import('@/main/services/db');
+}
+
+function removeDbFiles() {
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+}
+
+describe('db lifecycle', () => {
+    beforeEach(() => {
+        mkdirSync(DB_DIR, { recursive: true });
+        removeDbFiles();
+    });
+
+    afterEach(() => {
+        removeDbFiles();
+    });
+
+    it('creates the schema on first open', async () => {
+        const { getDb } = await loadDb();
+
+        const db = getDb();
+        const tables = db
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .all()
+            .map((row) => row.name);
+
+        expect(tables).toEqual(expect.arrayContaining(['tracking_sessions', 'screenshots']));
+    });
+
+    it('restricts the db file to owner-only permissions', async () => {
+        const { getDb } = await loadDb();
+
+        getDb();
+
+        expect(statSync(DB_PATH).mode & 0o777).toBe(0o600);
+    });
+
+    it('reapplying migrations against an existing db does not error', async () => {
+        const first = await loadDb();
+        first.getDb();
+
+        const second = await loadDb();
+
+        expect(() => second.getDb()).not.toThrow();
+    });
+
+    it('recovers from a corrupted db file instead of failing to launch', async () => {
+        writeFileSync(DB_PATH, 'not a sqlite file');
+
+        const { getDb } = await loadDb();
+
+        expect(() => getDb()).not.toThrow();
+
+        const db = getDb();
+        const tables = db
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .all()
+            .map((row) => row.name);
+
+        expect(tables).toEqual(expect.arrayContaining(['tracking_sessions', 'screenshots']));
+    });
+
+    it('returns the same connection on repeated calls within one process', async () => {
+        const { getDb } = await loadDb();
+
+        expect(getDb()).toBe(getDb());
+    });
+
+    it('starts empty — no rows carried over from nothing', async () => {
+        const { getDb } = await loadDb();
+
+        const db = getDb();
+        const count = db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get();
+
+        expect(count?.count).toBe(0);
+    });
+
+    describe('drifted queue table repair', () => {
+        it('drops and recreates a queue table left over with an old column shape (regression: CREATE TABLE IF NOT EXISTS is a no-op against it)', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE activities');
+            oldDb.exec(`CREATE TABLE activities (
+                id TEXT PRIMARY KEY,
+                client_session_id TEXT NOT NULL,
+                organization_slug TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                upload_attempts INTEGER NOT NULL DEFAULT 0
+            )`);
+            oldDb.exec(`INSERT INTO activities (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 0)`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(activities)').all() as {
+                    name: string;
+                }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(expect.arrayContaining(['activity_percent']));
+            expect(db.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(0);
+        });
+
+        it('leaves an up-to-date queue table and its rows untouched', async () => {
+            const first = await loadDb();
+            const db1 = first.getDb();
+
+            db1.exec(`INSERT INTO activities (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                activity_percent, upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 0)`);
+
+            const second = await loadDb();
+            const db2 = second.getDb();
+
+            expect(db2.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(1);
+        });
+
+        it('never touches tracking_sessions, even on a hypothetical drift', async () => {
+            const { getDb } = await loadDb();
+            const db = getDb();
+
+            db.exec(`INSERT INTO tracking_sessions (
+                client_session_id, organization_slug, user_id, task_id, task_title,
+                project_name, status, started_at, duration_ms, periods_json, sync_state,
+                is_current, updated_at
+            ) VALUES ('s1', 'atlas-labs', 'member-1', 501, 'Offline sync', 'Mobile App',
+                'running', '2026-09-04T13:00:00.000Z', 0, '[]', 'pending', 1,
+                '2026-09-04T13:00:00.000Z')`);
+
+            const second = await loadDb();
+            const reopened = second.getDb();
+
+            expect(
+                reopened.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get()?.count
+            ).toBe(1);
+        });
+    });
+});

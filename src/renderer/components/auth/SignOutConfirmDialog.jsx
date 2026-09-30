@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { Button } from '@/renderer/components/ui/button';
 import {
@@ -15,6 +16,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [pending, setPending] = useState(false);
     const [hasActiveEntry, setHasActiveEntry] = useState(false);
     const [isRunning, setIsRunning] = useState(false);
+    const [blockReason, setBlockReason] = useState(null);
 
     async function beginSignOut() {
         if (pending) return;
@@ -24,6 +26,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
 
         setHasActiveEntry(Boolean(tracking));
         setIsRunning(tracking?.status === TRACKING_STATUS.RUNNING);
+        setBlockReason(null);
         setOpen(true);
     }
 
@@ -35,13 +38,23 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
             if (isRunning) {
                 await window.api?.tracking.pause();
             }
-            await window.api?.auth.signOut({ force: hasActiveEntry });
+
+            const result = await window.api?.auth.signOut({ force: hasActiveEntry });
+
+            if (result && !result.ok) {
+                setBlockReason(result.error);
+                return;
+            }
+
             setOpen(false);
             onSignedOut?.();
         } finally {
             setPending(false);
         }
     }
+
+    const isOffline = blockReason?.code === SIGN_OUT_ERROR_CODE.OFFLINE;
+    const isBlocked = blockReason !== null;
 
     return (
         <>
@@ -57,14 +70,24 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            {isRunning ? 'Pause tracking and sign out?' : 'Sign out?'}
+                            {isOffline
+                                ? "You're offline"
+                                : isBlocked
+                                  ? "Can't sign out yet"
+                                  : isRunning
+                                    ? 'Pause tracking and sign out?'
+                                    : 'Sign out?'}
                         </DialogTitle>
                         <DialogDescription>
-                            {isRunning
-                                ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
-                                : hasActiveEntry
-                                  ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
-                                  : "You'll need to sign in again to continue tracking time."}
+                            {isOffline
+                                ? 'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+                                : isBlocked
+                                  ? `${blockReason.pendingCount} unsynced item${blockReason.pendingCount === 1 ? '' : 's'} couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.`
+                                  : isRunning
+                                    ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                    : hasActiveEntry
+                                      ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
+                                      : "You'll need to sign in again to continue tracking time."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -75,9 +98,11 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                         <Button variant="danger" disabled={pending} onClick={confirmSignOut}>
                             {pending
                                 ? 'Signing out…'
-                                : isRunning
-                                  ? 'Pause tracking and sign out'
-                                  : 'Sign out'}
+                                : isBlocked
+                                  ? 'Try again'
+                                  : isRunning
+                                    ? 'Pause tracking and sign out'
+                                    : 'Sign out'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

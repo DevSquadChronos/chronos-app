@@ -22,7 +22,7 @@ export interface TrackingSnapshot {
     task: { id: number; title: string; projectName: string };
     status: TrackingStatus;
     startedAt: string;
-    accumulatedMs: number;
+    durationMs: number;
     runningSince: number | null;
     syncState: TrackingSyncState;
     dailyBaselineMs: number;

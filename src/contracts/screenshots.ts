@@ -5,12 +5,11 @@ export interface QueuedScreenshot {
     clientSessionId: string;
     organizationSlug: string;
     taskId: number;
-    memberId: string;
+    userId: string;
     capturedAt: string;
     displayIndex: number;
     filePath: string;
     uploadAttempts: number;
-    activityPercent: number | null;
 }
 
 export type ScreenshotQueueIndex = QueuedScreenshot[];

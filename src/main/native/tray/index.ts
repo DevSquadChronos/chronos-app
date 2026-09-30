@@ -7,9 +7,10 @@ import {
     resumeTrackedSession
 } from '@/main/ipc/tracking';
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
-import { signOutCurrentSession } from '@/main/ipc/auth';
+import { attemptSignOut } from '@/main/ipc/auth';
 import { emitSignedOut } from '@/main/ipc/auth-events';
 import { readSession } from '@/main/services/storage';
+import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
@@ -21,9 +22,11 @@ import {
     resetDailyElapsed,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
-import { confirmSignOut } from './confirm';
+import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
 
 const TICK_MS = 1000;
@@ -35,6 +38,7 @@ let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
 let confirmPending = false;
 let seedAttempted = new Set<number>();
+let unsubscribeFromSyncState: (() => void) | null = null;
 
 function getWindow(): BrowserWindow | null {
     return boundGetWindow ? boundGetWindow() : null;
@@ -61,6 +65,13 @@ function forgetUserState(): void {
     seedAttempted = new Set();
     clearTaskCache();
     resetDailyElapsed();
+}
+
+function retrySeedingOnceOnline(): void {
+    if (!isOnline()) return;
+
+    seedAttempted = new Set();
+    refreshDisplay();
 }
 
 function ensureDailyBase(snapshot: TrackingSnapshot): void {
@@ -132,7 +143,7 @@ function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void
             taskTitle: task.title,
             projectName: task.project.name
         },
-        session.memberId,
+        session.userId,
         getWindow
     );
 
@@ -149,6 +160,11 @@ async function handleSignOut(): Promise<void> {
     confirmPending = true;
 
     try {
+        if (!isOnline()) {
+            await alertOfflineSignOutBlocked();
+            return;
+        }
+
         const snapshot = getSnapshot();
 
         if (!(await confirmSignOut(snapshot))) return;
@@ -162,7 +178,17 @@ async function handleSignOut(): Promise<void> {
             }
         }
 
-        signOutCurrentSession(getWindow);
+        const outcome = await attemptSignOut(getWindow);
+
+        if (!outcome.ok) {
+            if (outcome.error.code === SIGN_OUT_ERROR_CODE.OFFLINE) {
+                await alertOfflineSignOutBlocked();
+            } else {
+                await alertSignOutBlocked(outcome.error.pendingCount);
+            }
+            return;
+        }
+
         emitSignedOut(getWindow());
         refreshDisplay();
     } finally {
@@ -197,6 +223,7 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
     tray.on('click', showMenu);
 
     setTrayTrackingStateListener(refreshDisplay);
+    unsubscribeFromSyncState = onSyncStateChanged(retrySeedingOnceOnline);
     refreshDisplay();
 
     return tray;
@@ -205,6 +232,8 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
 export function destroyTray(): void {
     stopTicker();
     setTrayTrackingStateListener(null);
+    unsubscribeFromSyncState?.();
+    unsubscribeFromSyncState = null;
 
     if (tray) {
         tray.destroy();

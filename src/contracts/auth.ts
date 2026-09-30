@@ -30,3 +30,17 @@ export type GetSessionResult =
 export interface SessionInvalidatedPayload {
     reason: string;
 }
+
+export const SIGN_OUT_ERROR_CODE = {
+    SYNC_PENDING: 'sync_pending',
+    OFFLINE: 'offline'
+} as const;
+
+export type SignOutErrorCode = (typeof SIGN_OUT_ERROR_CODE)[keyof typeof SIGN_OUT_ERROR_CODE];
+
+export interface SignOutError {
+    code: SignOutErrorCode;
+    pendingCount: number;
+}
+
+export type SignOutResult = { ok: true } | { ok: false; error: SignOutError };

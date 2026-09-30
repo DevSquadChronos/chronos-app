@@ -46,7 +46,7 @@ const TASKS = [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile
 describe('webApp ipc handlers', () => {
     beforeEach(() => {
         process.env.DTT_ADMIN_API_URL = 'https://app.example.com';
-        readSession.mockReset().mockReturnValue({ token: 'tok', memberId: 1 });
+        readSession.mockReset().mockReturnValue({ token: 'tok', userId: 1 });
         clearSession.mockReset();
         listOrganizationTasks.mockReset().mockResolvedValue({ ok: true, value: TASKS });
         openExternal.mockReset().mockResolvedValue(undefined);

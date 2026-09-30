@@ -58,15 +58,17 @@ async function request<T>(
                   ? JSON.stringify(options.body)
                   : undefined
         });
-    } catch {
+    } catch (error) {
+        console.error('[api]', method, path, 'network error', error);
         return { kind: 'network-error' };
     }
 
     if (!response.ok) {
+        console.error('[api]', method, path, response.status, response.statusText);
         return { kind: 'http-error', status: response.status };
     }
 
-    if (response.status === 204) {
+    if (response.status === 204 || response.status === 201) {
         return { kind: 'success', data: undefined as T };
     }
 

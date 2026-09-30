@@ -2,10 +2,13 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { listOrganizationTasks } from '@/main/services/workspace';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
+import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
+    type TaskLocalOverlayEntry,
     type WorkspaceTask
 } from '@/contracts/organizations';
 
@@ -22,6 +25,35 @@ function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
         ...task,
         lastTrackedAt: lastTrackedAtByTaskId.get(task.id) ?? null
     }));
+}
+
+function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
+    const entries = new Map<number, TaskLocalOverlayEntry>();
+
+    try {
+        for (const [taskId, lastTrackedAt] of getLastTrackedAtByTaskId()) {
+            entries.set(taskId, { taskId, lastTrackedAt, unsyncedTodaySeconds: 0 });
+        }
+    } catch {}
+
+    const stored = readSession();
+
+    if (stored) {
+        try {
+            for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
+                const entry = entries.get(session.taskId) ?? {
+                    taskId: session.taskId,
+                    lastTrackedAt: null,
+                    unsyncedTodaySeconds: 0
+                };
+
+                entry.unsyncedTodaySeconds += Math.round(session.durationMs / 1000);
+                entries.set(session.taskId, entry);
+            }
+        } catch {}
+    }
+
+    return [...entries.values()];
 }
 
 const organizationSlugSchema = z
@@ -51,4 +83,13 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             ? { ok: true, tasks: withRecency(result.value) }
             : { ok: false, error: result.error };
     });
+
+    ipc.handle(
+        'tasks:local-overlay',
+        async (_event, payload: unknown): Promise<TaskLocalOverlayEntry[]> => {
+            const parsed = listTasksPayloadSchema.safeParse(payload);
+
+            return parsed.success ? localOverlay(parsed.data.organizationSlug) : [];
+        }
+    );
 }

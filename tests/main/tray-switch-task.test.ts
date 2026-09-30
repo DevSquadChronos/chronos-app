@@ -99,7 +99,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: Date.now(),
         syncState: 'pending',
         ...overrides
@@ -146,7 +146,7 @@ describe('tray task list', () => {
         readSession.mockReset();
         listOrganizationTasks.mockReset();
 
-        readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
     });
 
     it('is a single flat dropdown — no "Switch task" submenu level', async () => {
@@ -285,7 +285,7 @@ describe('tray task list', () => {
 
     it('switches to the selected task in a single click, scoped to the current org', async () => {
         getSnapshot.mockReturnValue(snapshot({ organizationSlug: 'atlas-labs' }));
-        getTracking.mockReturnValue({ memberId: 'member-1' });
+        getTracking.mockReturnValue({ userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [workspaceTask({ id: 777, title: 'Different task' })]
@@ -337,7 +337,7 @@ describe('tray task list', () => {
         getSnapshot.mockReturnValue(
             snapshot({ task: { id: 999, title: 'Elsewhere' }, organizationSlug: 'atlas-labs' })
         );
-        getTracking.mockReturnValue({ memberId: 'member-1' });
+        getTracking.mockReturnValue({ userId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [

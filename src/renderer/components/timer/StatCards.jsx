@@ -36,7 +36,7 @@ export default function StatCards() {
         Math.max(
             0,
             (summary?.todaySeconds ?? 0) * 1000 -
-                (tracksActiveOrganization ? tracking.accumulatedMs : 0)
+                (tracksActiveOrganization ? tracking.durationMs : 0)
         ) + (tracksActiveOrganization ? elapsedMs : 0);
 
     if (status === LOAD_STATUS.ERROR || (!summary && status !== LOAD_STATUS.LOADING)) {

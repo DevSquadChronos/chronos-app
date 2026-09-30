@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync } from 'node:fs';
 
+const DB_DIR = '/tmp/dtt-app-test-main';
 const handlers: Record<string, (...args: unknown[]) => unknown> = {};
 const appEvents: Record<string, (...args: unknown[]) => unknown> = {};
 
@@ -39,7 +41,7 @@ vi.mock('electron', () => ({
         whenReady: vi.fn().mockResolvedValue(undefined),
         getName: vi.fn().mockReturnValue('Chronos'),
         getVersion: vi.fn().mockReturnValue('0.1.0'),
-        getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test'),
+        getPath: vi.fn().mockReturnValue(DB_DIR),
         on: vi.fn((event: string, cb: (...args: unknown[]) => unknown) => {
             appEvents[event] = cb;
         }),
@@ -91,6 +93,14 @@ describe('main', () => {
         syncOnQuit.mockReset();
         initTray.mockReset();
         destroyTray.mockReset();
+
+        mkdirSync(DB_DIR, { recursive: true });
+    });
+
+    afterEach(() => {
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_DIR}/chronos.sqlite3${suffix}`, { force: true });
+        }
     });
 
     it('initializes the menu bar Tray once the app is ready', async () => {

@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-import type { GetSessionResult, SessionInvalidatedPayload, SignInResult } from '@/contracts/auth';
-import type { ListOrganizationsResult, ListTasksResult } from '@/contracts/organizations';
+import type {
+    GetSessionResult,
+    SessionInvalidatedPayload,
+    SignInResult,
+    SignOutResult
+} from '@/contracts/auth';
+import type {
+    ListOrganizationsResult,
+    ListTasksResult,
+    TaskLocalOverlayEntry
+} from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -34,7 +43,7 @@ contextBridge.exposeInMainWorld('api', {
         signInWithGoogle: (): Promise<SignInResult> =>
             ipcRenderer.invoke('auth:sign-in-with-google'),
 
-        signOut: (opts?: { force?: boolean }): Promise<{ ok: true }> =>
+        signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
             ipcRenderer.invoke('auth:sign-out', opts ?? {}),
 
         getSession: (): Promise<GetSessionResult> => ipcRenderer.invoke('auth:get-session'),
@@ -53,7 +62,10 @@ contextBridge.exposeInMainWorld('api', {
 
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
-            ipcRenderer.invoke('tasks:list', { organizationSlug })
+            ipcRenderer.invoke('tasks:list', { organizationSlug }),
+
+        localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
+            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug })
     },
 
     timeSummary: {
@@ -114,6 +126,8 @@ contextBridge.exposeInMainWorld('api', {
 
     sync: {
         getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
+
+        recheck: (): Promise<void> => ipcRenderer.invoke('sync:recheck'),
 
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
             subscribe('sync:on-state-changed', callback)

@@ -19,12 +19,11 @@ function entry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreenshot {
         clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
         organizationSlug: 'atlas-labs',
         taskId: 501,
-        memberId: 'member-1',
+        userId: 'member-1',
         capturedAt: '2026-09-04T13:00:00.000Z',
         displayIndex: 0,
         filePath: '/tmp/dtt-app-test/screenshots/0d6d7f8e.png',
         uploadAttempts: 0,
-        activityPercent: null,
         ...overrides
     };
 }
@@ -253,7 +252,7 @@ describe('screenshot api', () => {
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toBeNull();
         });
     });
-    describe('activity percentage (DTT-100)', () => {
+    describe('field shape', () => {
         function formOf(): FormData {
             return fetchMock.mock.calls[0][1].body as FormData;
         }
@@ -271,45 +270,10 @@ describe('screenshot api', () => {
             );
         });
 
-        it('sends the percentage when the interval was measured', async () => {
-            await uploadQueuedScreenshot(
-                'token-123',
-                entry({ activityPercent: 73 }),
-                Buffer.from([1])
-            );
-
-            expect(formOf().get('activity_percent')).toBe('73');
-        });
-
-        it('sends a measured zero rather than dropping it', async () => {
-            await uploadQueuedScreenshot(
-                'token-123',
-                entry({ activityPercent: 0 }),
-                Buffer.from([1])
-            );
-
-            expect(formOf().get('activity_percent')).toBe('0');
-        });
-
-        it('omits the field when the interval was never measured', async () => {
-            await uploadQueuedScreenshot(
-                'token-123',
-                entry({ activityPercent: null }),
-                Buffer.from([1])
-            );
-
-            expect(formOf().has('activity_percent')).toBe(false);
-        });
-
         it('sends nothing about the member beyond the fields the contract declares', async () => {
-            await uploadQueuedScreenshot(
-                'token-123',
-                entry({ activityPercent: 55 }),
-                Buffer.from([1])
-            );
+            await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]));
 
             expect([...formOf().keys()].sort()).toEqual([
-                'activity_percent',
                 'captured_at',
                 'client_id',
                 'display_index',

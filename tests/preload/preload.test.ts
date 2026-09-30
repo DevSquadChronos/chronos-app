@@ -298,7 +298,7 @@ describe('preload', () => {
 
         const sync = (exposed.api as { sync: Record<string, unknown> }).sync;
 
-        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged']);
+        expect(Object.keys(sync).sort()).toEqual(['getStatus', 'onStateChanged', 'recheck']);
         expect(sync.invoke).toBeUndefined();
         expect(sync.send).toBeUndefined();
         expect(sync.on).toBeUndefined();
@@ -336,10 +336,10 @@ describe('preload', () => {
 
         handler(
             { sender: 'ipc-event' },
-            { controlQueue: 'idle', mediaQueue: 'idle', offline: false }
+            { controlQueue: 'idle', mediaQueue: 'idle', online: true }
         );
 
-        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', offline: false }]);
+        expect(received).toEqual([{ controlQueue: 'idle', mediaQueue: 'idle', online: true }]);
 
         unsubscribe();
 

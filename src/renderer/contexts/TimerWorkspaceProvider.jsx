@@ -9,6 +9,7 @@ import {
 } from 'react';
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
+import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
 import {
     filterTasksForTree,
     getRecentlyTimedTasks,
@@ -28,11 +29,11 @@ export function useTimerWorkspaceState() {
 
     useEffect(() => {
         const checkpoint =
-            trackingState?.syncState === TRACKING_SYNC_STATE.SYNCED
-                ? `${trackingState.sessionId}:${trackingState.accumulatedMs}`
-                : trackingState
-                  ? syncedCheckpointRef.current
-                  : null;
+            trackingState === null
+                ? null
+                : trackingState.syncState === TRACKING_SYNC_STATE.SYNCED
+                  ? `${trackingState.sessionId}:synced:${trackingState.durationMs}:${trackingState.status}`
+                  : `${trackingState.sessionId}:pending`;
 
         if (syncedCheckpointRef.current === checkpoint) return;
 
@@ -44,11 +45,29 @@ export function useTimerWorkspaceState() {
 
     const [search, setSearch] = useState('');
     const {
-        tasks,
+        tasks: fetchedTasks,
         status: tasksStatus,
         error: tasksError,
+        stale: tasksStale,
         retry: retryTasks
-    } = useTasks(activeOrganizationSlug, organizationsStatus);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, summaryToken);
+
+    const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, summaryToken);
+    const tasks = useMemo(() => {
+        if (Object.keys(localOverlayByTaskId).length === 0) return fetchedTasks;
+
+        return fetchedTasks.map((task) => {
+            const overlay = localOverlayByTaskId[task.id];
+
+            if (!overlay) return task;
+
+            return {
+                ...task,
+                lastTrackedAt: overlay.lastTrackedAt ?? task.lastTrackedAt,
+                trackedSecondsToday: task.trackedSecondsToday + overlay.unsyncedTodaySeconds
+            };
+        });
+    }, [fetchedTasks, localOverlayByTaskId]);
 
     useEffect(() => {
         setSearch('');
@@ -72,6 +91,7 @@ export function useTimerWorkspaceState() {
         tasks,
         status: tasksStatus,
         error: tasksError,
+        stale: tasksStale,
         projects,
         search,
         searchTerm,

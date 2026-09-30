@@ -8,7 +8,7 @@ function elapsedFrom(snapshot) {
 
     const open = snapshot.runningSince ? Date.now() - snapshot.runningSince : 0;
 
-    return snapshot.accumulatedMs + Math.max(0, open);
+    return snapshot.durationMs + Math.max(0, open);
 }
 
 export default function useTracking() {

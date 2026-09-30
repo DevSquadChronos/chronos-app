@@ -20,7 +20,7 @@ function trackingSnapshot(overrides = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'paused',
         startedAt: '2026-01-01T00:00:00.000Z',
-        accumulatedMs: 3_600_000,
+        durationMs: 3_600_000,
         runningSince: null,
         syncState: 'synced',
         dailyBaselineMs: 0,

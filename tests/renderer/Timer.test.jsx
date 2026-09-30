@@ -70,7 +70,7 @@ function trackingSnapshot(overrides = {}) {
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
         startedAt: '2026-09-04T13:00:00.000Z',
-        accumulatedMs: 0,
+        durationMs: 0,
         runningSince: null,
         syncState: 'pending',
         dailyBaselineMs: 0,
@@ -942,7 +942,7 @@ describe('Timer elapsed display', () => {
             ok: true,
             tracking: trackingSnapshot({
                 status: 'paused',
-                accumulatedMs: 4000,
+                durationMs: 4000,
                 runningSince: null
             })
         });
@@ -1149,7 +1149,7 @@ describe('Timer summary cards', () => {
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
             ok: true,
-            tracking: trackingSnapshot({ accumulatedMs: 300_000, runningSince: Date.now() })
+            tracking: trackingSnapshot({ durationMs: 300_000, runningSince: Date.now() })
         });
 
         renderTimer();
@@ -1167,7 +1167,7 @@ describe('Timer summary cards', () => {
             ok: true,
             tracking: trackingSnapshot({
                 organizationSlug: 'atlas-labs',
-                accumulatedMs: 600_000,
+                durationMs: 600_000,
                 runningSince: Date.now()
             })
         });
@@ -1307,7 +1307,7 @@ describe('Timer summary freshness', () => {
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
             ok: true,
-            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+            tracking: trackingSnapshot({ durationMs: 8_000, syncState: 'synced' })
         });
         window.api.timeSummary.get = vi
             .fn()
@@ -1323,7 +1323,7 @@ describe('Timer summary freshness', () => {
         const readsAfterFirstSync = window.api.timeSummary.get.mock.calls.length;
 
         await act(async () => {
-            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+            onStateChanged(trackingSnapshot({ durationMs: 160_000, syncState: 'synced' }));
         });
 
         await vi.waitFor(() =>
@@ -1342,7 +1342,7 @@ describe('Timer summary freshness', () => {
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
             ok: true,
-            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+            tracking: trackingSnapshot({ durationMs: 8_000, syncState: 'synced' })
         });
 
         renderTimer();
@@ -1354,7 +1354,7 @@ describe('Timer summary freshness', () => {
         const readsAfterFirstSync = window.api.timeEntries.list.mock.calls.length;
 
         await act(async () => {
-            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+            onStateChanged(trackingSnapshot({ durationMs: 160_000, syncState: 'synced' }));
         });
 
         await vi.waitFor(() =>
@@ -1373,7 +1373,7 @@ describe('Timer summary freshness', () => {
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
             ok: true,
-            tracking: trackingSnapshot({ accumulatedMs: 8_000, syncState: 'synced' })
+            tracking: trackingSnapshot({ durationMs: 8_000, syncState: 'synced' })
         });
         let todaySeconds = 272;
 
@@ -1391,7 +1391,7 @@ describe('Timer summary freshness', () => {
         todaySeconds = 423;
 
         await act(async () => {
-            onStateChanged(trackingSnapshot({ accumulatedMs: 160_000, syncState: 'synced' }));
+            onStateChanged(trackingSnapshot({ durationMs: 160_000, syncState: 'synced' }));
         });
 
         await vi.waitFor(() => expect(todayCard()).toContain('7m'));

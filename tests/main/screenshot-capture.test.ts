@@ -8,8 +8,8 @@ vi.mock('electron', () => ({
     screen: { getAllDisplays: (...args: unknown[]) => getAllDisplays(...args) }
 }));
 
-function fakeSource(byte: number) {
-    return { thumbnail: { toPNG: () => Buffer.from([byte]) } };
+function fakeSource(byte: number, isEmpty = false) {
+    return { thumbnail: { toPNG: () => Buffer.from([byte]), isEmpty: () => isEmpty } };
 }
 
 describe('screenshot capture', () => {
@@ -62,6 +62,18 @@ describe('screenshot capture', () => {
         expect(getSources).toHaveBeenCalledWith(
             expect.objectContaining({ thumbnailSize: { width: 1, height: 1 } })
         );
+    });
+
+    it('drops a display whose captured thumbnail came back empty, keeping the rest', async () => {
+        getSources.mockResolvedValue([fakeSource(1), fakeSource(2, true), fakeSource(3)]);
+
+        const { captureAllDisplays } = await import('@/main/services/screenshot/capture');
+        const captures = await captureAllDisplays();
+
+        expect(captures).toEqual([
+            { displayIndex: 0, png: Buffer.from([1]) },
+            { displayIndex: 2, png: Buffer.from([3]) }
+        ]);
     });
 
     it('propagates a desktopCapturer failure to the caller', async () => {
