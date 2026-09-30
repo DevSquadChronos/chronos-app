@@ -19,7 +19,6 @@ import {
 import { uploadActivityReport } from './api';
 
 const REPORT_INTERVAL_MS = 60_000;
-const MAX_UPLOAD_ATTEMPTS = 10;
 
 interface PendingActivityRow {
     id: string;
@@ -134,12 +133,6 @@ export async function retryQueuedUploads(): Promise<void> {
             'errorKind:',
             result.errorKind
         );
-
-        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
-            console.error('[activity-report] discarding after max upload attempts', entry.id);
-            removeQueueEntry(entry.id);
-            continue;
-        }
 
         incrementUploadAttempts(entry.id, uploadAttempts);
     }
