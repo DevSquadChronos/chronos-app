@@ -73,6 +73,38 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     }
 }
 
+export async function attemptSignOut(
+    getWindow: () => BrowserWindow | null
+): Promise<SignOutResult> {
+    if (!isOnline()) {
+        return {
+            ok: false,
+            error: { code: SIGN_OUT_ERROR_CODE.OFFLINE, pendingCount: pendingSyncCount() }
+        };
+    }
+
+    if (pendingSyncCount() > 0) {
+        await Promise.all([
+            retryControlQueuePending(),
+            retryQueuedUploads(),
+            retryQueuedActivityUploads()
+        ]);
+    }
+
+    const remaining = pendingSyncCount();
+
+    if (remaining > 0) {
+        return {
+            ok: false,
+            error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
+        };
+    }
+
+    signOutCurrentSession(getWindow);
+
+    return { ok: true };
+}
+
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
     ipc.handle(
         'auth:sign-in-with-password',
@@ -130,38 +162,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
-    ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResult> => {
-        const raw = (payload ?? {}) as { force?: unknown };
-        void (typeof raw.force === 'boolean' ? raw.force : undefined);
-
-        if (!isOnline()) {
-            return {
-                ok: false,
-                error: { code: SIGN_OUT_ERROR_CODE.OFFLINE, pendingCount: pendingSyncCount() }
-            };
-        }
-
-        if (pendingSyncCount() > 0) {
-            await Promise.all([
-                retryControlQueuePending(),
-                retryQueuedUploads(),
-                retryQueuedActivityUploads()
-            ]);
-        }
-
-        const remaining = pendingSyncCount();
-
-        if (remaining > 0) {
-            return {
-                ok: false,
-                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
-            };
-        }
-
-        signOutCurrentSession(getWindow);
-
-        return { ok: true };
-    });
+    ipc.handle('auth:sign-out', async (): Promise<SignOutResult> => attemptSignOut(getWindow));
 
     ipc.handle('auth:get-session', async (): Promise<GetSessionResult> => {
         const stored = readSession();

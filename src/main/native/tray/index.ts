@@ -7,9 +7,10 @@ import {
     resumeTrackedSession
 } from '@/main/ipc/tracking';
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
-import { signOutCurrentSession } from '@/main/ipc/auth';
+import { attemptSignOut } from '@/main/ipc/auth';
 import { emitSignedOut } from '@/main/ipc/auth-events';
 import { readSession } from '@/main/services/storage';
+import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
@@ -25,7 +26,7 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
-import { alertOfflineSignOutBlocked, confirmSignOut } from './confirm';
+import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
 
 const TICK_MS = 1000;
@@ -177,7 +178,17 @@ async function handleSignOut(): Promise<void> {
             }
         }
 
-        signOutCurrentSession(getWindow);
+        const outcome = await attemptSignOut(getWindow);
+
+        if (!outcome.ok) {
+            if (outcome.error.code === SIGN_OUT_ERROR_CODE.OFFLINE) {
+                await alertOfflineSignOutBlocked();
+            } else {
+                await alertSignOutBlocked(outcome.error.pendingCount);
+            }
+            return;
+        }
+
         emitSignedOut(getWindow());
         refreshDisplay();
     } finally {

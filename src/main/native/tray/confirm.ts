@@ -50,3 +50,13 @@ export async function alertOfflineSignOutBlocked(): Promise<void> {
         detail: 'Reconnect to the internet before signing out so your tracked time can finish syncing.'
     });
 }
+
+export async function alertSignOutBlocked(pendingCount: number): Promise<void> {
+    await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['OK'],
+        defaultId: 0,
+        message: "Can't sign out yet",
+        detail: `${pendingCount} unsynced item${pendingCount === 1 ? '' : 's'} couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.`
+    });
+}

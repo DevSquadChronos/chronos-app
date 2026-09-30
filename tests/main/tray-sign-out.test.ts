@@ -9,7 +9,7 @@ const listOrganizationTasks = vi.fn();
 const readSession = vi.fn();
 const showMessageBox = vi.fn();
 const quit = vi.fn();
-const signOutCurrentSession = vi.fn();
+const attemptSignOut = vi.fn();
 const emitSignedOut = vi.fn();
 const isOnline = vi.fn();
 
@@ -86,7 +86,7 @@ vi.mock('@/main/services/workspace', () => ({
 }));
 
 vi.mock('@/main/ipc/auth', () => ({
-    signOutCurrentSession: (...args: unknown[]) => signOutCurrentSession(...args)
+    attemptSignOut: (...args: unknown[]) => attemptSignOut(...args)
 }));
 
 vi.mock('@/main/ipc/auth-events', () => ({
@@ -149,7 +149,7 @@ describe('tray sign out', () => {
         listOrganizationTasks.mockReset();
         showMessageBox.mockReset();
         quit.mockReset();
-        signOutCurrentSession.mockReset();
+        attemptSignOut.mockReset();
         emitSignedOut.mockReset();
         isOnline.mockReset();
 
@@ -158,6 +158,7 @@ describe('tray sign out', () => {
         pauseTrackedSession.mockReturnValue({ ok: true, tracking: null });
         showMessageBox.mockResolvedValue({ response: 1 });
         isOnline.mockReturnValue(true);
+        attemptSignOut.mockResolvedValue({ ok: true });
     });
 
     it('pauses a running session before signing out, so the tracked time is persisted first', async () => {
@@ -166,9 +167,9 @@ describe('tray sign out', () => {
         await clickSignOut();
 
         expect(pauseTrackedSession).toHaveBeenCalledTimes(1);
-        expect(signOutCurrentSession).toHaveBeenCalledTimes(1);
+        expect(attemptSignOut).toHaveBeenCalledTimes(1);
         expect(pauseTrackedSession.mock.invocationCallOrder[0]).toBeLessThan(
-            signOutCurrentSession.mock.invocationCallOrder[0]
+            attemptSignOut.mock.invocationCallOrder[0]
         );
     });
 
@@ -198,7 +199,7 @@ describe('tray sign out', () => {
         await clickSignOut();
 
         expect(pauseTrackedSession).not.toHaveBeenCalled();
-        expect(signOutCurrentSession).not.toHaveBeenCalled();
+        expect(attemptSignOut).not.toHaveBeenCalled();
         expect(emitSignedOut).not.toHaveBeenCalled();
     });
 
@@ -223,7 +224,7 @@ describe('tray sign out', () => {
         await second;
 
         expect(showMessageBox).toHaveBeenCalledTimes(1);
-        expect(signOutCurrentSession).toHaveBeenCalledTimes(1);
+        expect(attemptSignOut).toHaveBeenCalledTimes(1);
     });
 
     it('signs out a paused session without pausing it again', async () => {
@@ -232,7 +233,7 @@ describe('tray sign out', () => {
         await clickSignOut();
 
         expect(pauseTrackedSession).not.toHaveBeenCalled();
-        expect(signOutCurrentSession).toHaveBeenCalledTimes(1);
+        expect(attemptSignOut).toHaveBeenCalledTimes(1);
     });
 
     it('signs out when there is no active session at all', async () => {
@@ -241,7 +242,7 @@ describe('tray sign out', () => {
         await clickSignOut();
 
         expect(pauseTrackedSession).not.toHaveBeenCalled();
-        expect(signOutCurrentSession).toHaveBeenCalledTimes(1);
+        expect(attemptSignOut).toHaveBeenCalledTimes(1);
     });
 
     it('warns that the timer will be paused only when one is running', async () => {
@@ -290,7 +291,7 @@ describe('tray sign out', () => {
         expect(options.message).toBe("You're offline");
         expect(options.buttons).toEqual(['OK']);
         expect(pauseTrackedSession).not.toHaveBeenCalled();
-        expect(signOutCurrentSession).not.toHaveBeenCalled();
+        expect(attemptSignOut).not.toHaveBeenCalled();
         expect(emitSignedOut).not.toHaveBeenCalled();
     });
 
@@ -316,7 +317,37 @@ describe('tray sign out', () => {
         await second;
 
         expect(showMessageBox).toHaveBeenCalledTimes(1);
-        expect(signOutCurrentSession).not.toHaveBeenCalled();
+        expect(attemptSignOut).not.toHaveBeenCalled();
+    });
+
+    it('blocks sign-out and keeps the session alive when pending work will not sync', async () => {
+        getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
+        attemptSignOut.mockResolvedValue({
+            ok: false,
+            error: { code: 'sync_pending', pendingCount: 2 }
+        });
+
+        await clickSignOut();
+
+        expect(attemptSignOut).toHaveBeenCalledTimes(1);
+        expect(emitSignedOut).not.toHaveBeenCalled();
+        const options = showMessageBox.mock.calls[1][0] as { message: string; detail: string };
+        expect(options.message).toBe("Can't sign out yet");
+        expect(options.detail).toContain('2 unsynced items');
+    });
+
+    it('blocks sign-out when connectivity drops between confirming and draining the queue', async () => {
+        getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
+        attemptSignOut.mockResolvedValue({
+            ok: false,
+            error: { code: 'offline', pendingCount: 1 }
+        });
+
+        await clickSignOut();
+
+        expect(emitSignedOut).not.toHaveBeenCalled();
+        const options = showMessageBox.mock.calls[1][0] as { message: string };
+        expect(options.message).toBe("You're offline");
     });
 
     it('opens the confirmation without a parent window, so it works with the window closed', async () => {
