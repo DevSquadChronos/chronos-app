@@ -24,7 +24,6 @@ const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
-const MAX_UPLOAD_ATTEMPTS = 10;
 
 interface PendingScreenshotRow {
     id: string;
@@ -332,12 +331,6 @@ export async function retryQueuedUploads(): Promise<void> {
             'errorKind:',
             result.errorKind
         );
-
-        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
-            console.error('[screenshot] discarding after max upload attempts', entry.id);
-            removeQueueEntry(entry.id);
-            continue;
-        }
 
         incrementUploadAttempts(entry.id, uploadAttempts);
     }
