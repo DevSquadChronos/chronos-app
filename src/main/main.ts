@@ -24,6 +24,7 @@ import {
 import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
+import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
 import {
     setIdleAttentionHandler,
     setIdleTransitions,
@@ -138,7 +139,8 @@ app.whenReady().then(() => {
         await Promise.all([
             retryControlQueuePending(),
             retryQueuedUploads(),
-            retryQueuedActivityUploads()
+            retryQueuedActivityUploads(),
+            retryQueuedTimeReportUploads()
         ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);

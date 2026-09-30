@@ -22,6 +22,11 @@ import {
     startActivityReportTimer,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
+import {
+    reportNowFor as reportTimeNowFor,
+    startTimeReportTimer,
+    stopTimeReportTimer
+} from '@/main/services/time-report';
 import { startIdleWatch, stopIdleWatch } from '@/main/services/idle';
 import { setRetryHandler } from '@/main/services/sync/control-queue';
 import { pauseAllSync } from '@/main/services/sync/account';
@@ -93,6 +98,7 @@ async function syncTracking(
         clearSession();
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         abandonTracking();
         stopIdleWatch();
         emitTrackingStateChanged(getWindow(), null);
@@ -114,6 +120,7 @@ async function syncTracking(
     ) {
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         discardCurrentSession(failureTarget);
         stopIdleWatch();
         emitTrackingStateChanged(getWindow(), null);
@@ -173,6 +180,7 @@ export function applyTrackingTransition(
 function startTracked(): void {
     startCaptureTimer();
     startActivityReportTimer();
+    startTimeReportTimer();
     startIdleWatch();
 }
 
@@ -203,6 +211,7 @@ export function applyTrackingSwitch(
         startTracked();
     } else if (closed) {
         reportNowFor(closed);
+        reportTimeNowFor(closed);
     }
 
     if (closed) {
@@ -222,6 +231,7 @@ export function pauseTrackedSession(getWindow: () => BrowserWindow | null): Trac
     if (result.ok) {
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         stopIdleWatch();
     }
 
@@ -321,6 +331,7 @@ export function syncRestoredTracking(getWindow: () => BrowserWindow | null): voi
 export function syncOnQuit(): void {
     stopCaptureTimer();
     stopActivityReportTimer();
+    stopTimeReportTimer();
 
     const tracking = getTracking();
     const stored = readSession();
