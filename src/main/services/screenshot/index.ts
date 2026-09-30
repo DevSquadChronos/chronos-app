@@ -170,6 +170,12 @@ function removeQueueEntry(id: string): void {
     }
 }
 
+export function discardQueue(): void {
+    for (const entry of getQueue()) {
+        removeQueueEntry(entry.id);
+    }
+}
+
 function persistCapture(
     meta: Pick<
         QueuedScreenshot,

@@ -1,6 +1,6 @@
 import { SYNC_QUEUE_STATE, type SyncQueueState } from '@/contracts/sync';
 import type { TrackingSession } from '@/main/types/models';
-import { listPendingSessions } from '@/main/services/tracking';
+import { discardCurrentSession, listPendingSessions } from '@/main/services/tracking';
 import { notifySyncStateChanged } from './events';
 
 export type RetryHandler = (session: TrackingSession) => Promise<void>;
@@ -36,4 +36,14 @@ export async function retryPending(): Promise<void> {
     if (pending.length === 0) return;
 
     await Promise.all(pending.map((session) => retryHandler!(session)));
+}
+
+export function isControlQueuePaused(): boolean {
+    return paused;
+}
+
+export function discardPending(): void {
+    for (const session of listPendingSessions()) {
+        discardCurrentSession(session.clientSessionId);
+    }
 }

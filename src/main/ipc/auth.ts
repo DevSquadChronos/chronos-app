@@ -10,16 +10,24 @@ import {
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
 import { abandonTracking, listPendingSessions, restoreTracking } from '@/main/services/tracking';
 import {
+    discardQueue as discardScreenshotQueue,
     getQueue as getScreenshotQueue,
     retryQueuedUploads,
     stopCaptureTimer
 } from '@/main/services/screenshot';
 import {
+    discardQueue as discardActivityQueue,
     getQueue as getActivityQueue,
     retryQueuedUploads as retryQueuedActivityUploads,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
-import { retryPending as retryControlQueuePending } from '@/main/services/sync/control-queue';
+import {
+    discardPending as discardControlQueuePending,
+    isControlQueuePaused,
+    retryPending as retryControlQueuePending
+} from '@/main/services/sync/control-queue';
+import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
+import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
 import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
@@ -46,6 +54,16 @@ const googleAuthorizationCodeSchema = z.string().min(1);
 
 function pendingSyncCount(): number {
     return listPendingSessions().length + getScreenshotQueue().length + getActivityQueue().length;
+}
+
+function isSyncPausedForAccount(): boolean {
+    return isControlQueuePaused() || isMediaQueuePaused() || isActivityQueuePaused();
+}
+
+function discardAllPendingSync(): void {
+    discardControlQueuePending();
+    discardScreenshotQueue();
+    discardActivityQueue();
 }
 
 function unknownError(): AuthError {
@@ -94,10 +112,18 @@ export async function attemptSignOut(
     const remaining = pendingSyncCount();
 
     if (remaining > 0) {
-        return {
-            ok: false,
-            error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
-        };
+        if (!isSyncPausedForAccount()) {
+            return {
+                ok: false,
+                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
+            };
+        }
+
+        console.error(
+            '[auth] discarding pending sync data blocked by an account-level error',
+            remaining
+        );
+        discardAllPendingSync();
     }
 
     signOutCurrentSession(getWindow);

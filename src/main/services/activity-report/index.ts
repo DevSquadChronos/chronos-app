@@ -58,6 +58,10 @@ function removeQueueEntry(id: string): void {
     getDb().prepare('DELETE FROM activities WHERE id = ?').run(id);
 }
 
+export function discardQueue(): void {
+    getDb().prepare('DELETE FROM activities').run();
+}
+
 function incrementUploadAttempts(id: string, uploadAttempts: number): void {
     getDb()
         .prepare('UPDATE activities SET upload_attempts = ? WHERE id = ?')
