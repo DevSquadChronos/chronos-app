@@ -49,7 +49,7 @@ function elapsedUntil(target: TrackingSession, mono: number): number {
     return Math.round(Math.max(0, mono - target.runningSinceMono));
 }
 
-function elapsedOfOpenPeriod(target: TrackingSession): number {
+export function elapsedOfOpenPeriodMs(target: TrackingSession): number {
     return elapsedUntil(target, performance.now());
 }
 
@@ -152,7 +152,7 @@ function writeCheckpoint(target: TrackingSession | null = tracking): void {
 
     upsertRow(
         target,
-        target.durationMs + elapsedOfOpenPeriod(target),
+        target.durationMs + elapsedOfOpenPeriodMs(target),
         closedPeriodsAt(target, at),
         true
     );
