@@ -32,7 +32,8 @@ export interface SessionInvalidatedPayload {
 }
 
 export const SIGN_OUT_ERROR_CODE = {
-    SYNC_PENDING: 'sync_pending'
+    SYNC_PENDING: 'sync_pending',
+    OFFLINE: 'offline'
 } as const;
 
 export type SignOutErrorCode = (typeof SIGN_OUT_ERROR_CODE)[keyof typeof SIGN_OUT_ERROR_CODE];

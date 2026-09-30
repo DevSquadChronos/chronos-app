@@ -397,15 +397,17 @@ describe('screenshot service', () => {
             expect((await loadMediaQueue()).getMediaQueueState()).toBe('pending');
         });
 
-        it('discards an item once it exceeds the max upload attempts (DTT-103)', async () => {
+        it('keeps retrying a retryable failure indefinitely, past any attempt count (DTT-103)', async () => {
             const screenshot = await loadService();
             await seedQueuedRow({ uploadAttempts: 9 });
             uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'retryable' });
 
             await screenshot.retryQueuedUploads();
 
-            expect(screenshot.getQueue()).toHaveLength(0);
-            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+            expect(screenshot.getQueue()).toEqual([
+                expect.objectContaining({ id: 'shot-1', uploadAttempts: 10 })
+            ]);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(true);
         });
 
         it('discards an item immediately when the server rejects it as invalid (DTT-103)', async () => {
