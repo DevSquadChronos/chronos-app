@@ -23,6 +23,7 @@ const syncRestoredTracking = vi.fn();
 const stopIdleWatch = vi.fn();
 const stopCaptureTimer = vi.fn();
 const trayListener = vi.fn();
+const isOnline = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -77,6 +78,10 @@ vi.mock('@/main/services/sync/control-queue', () => ({
 
 vi.mock('@/main/services/sync/media-queue', () => ({
     resumeAccountSync: (...args: unknown[]) => resumeMediaQueue(...args)
+}));
+
+vi.mock('@/main/services/sync/heartbeat', () => ({
+    isOnline: (...args: unknown[]) => isOnline(...args)
 }));
 
 vi.mock('@/main/ipc/auth-events', () => ({
@@ -150,8 +155,10 @@ describe('auth IPC (DTT-103)', () => {
         stopCaptureTimer.mockReset();
         trayListener.mockReset();
         revokeSession.mockReset();
+        isOnline.mockReset();
 
         writeSession.mockReturnValue(true);
+        isOnline.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listPendingSessions.mockReturnValue([]);
         getScreenshotQueue.mockReturnValue([]);
@@ -364,6 +371,35 @@ describe('auth IPC (DTT-103)', () => {
             await handlers['auth:sign-out']({}, {});
 
             expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('blocks sign-out immediately when offline, without draining any queue', async () => {
+            isOnline.mockReturnValue(false);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'offline', pendingCount: 0 }
+            });
+
+            expect(retryControlQueuePending).not.toHaveBeenCalled();
+            expect(retryQueuedUploads).not.toHaveBeenCalled();
+            expect(retryQueuedActivityUploads).not.toHaveBeenCalled();
+            expect(abandonTracking).not.toHaveBeenCalled();
+            expect(clearSession).not.toHaveBeenCalled();
+        });
+
+        it('reports the pending count alongside the offline block', async () => {
+            isOnline.mockReturnValue(false);
+            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'offline', pendingCount: 1 }
+            });
         });
 
         it('skips the drain attempt entirely when nothing is pending', async () => {

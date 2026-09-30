@@ -11,6 +11,7 @@ const showMessageBox = vi.fn();
 const quit = vi.fn();
 const signOutCurrentSession = vi.fn();
 const emitSignedOut = vi.fn();
+const isOnline = vi.fn();
 
 interface MenuItem {
     label?: string;
@@ -92,6 +93,10 @@ vi.mock('@/main/ipc/auth-events', () => ({
     emitSignedOut: (...args: unknown[]) => emitSignedOut(...args)
 }));
 
+vi.mock('@/main/services/sync/heartbeat', () => ({
+    isOnline: (...args: unknown[]) => isOnline(...args)
+}));
+
 function snapshot(overrides: Record<string, unknown> = {}) {
     return {
         sessionId: 'session-1',
@@ -146,11 +151,13 @@ describe('tray sign out', () => {
         quit.mockReset();
         signOutCurrentSession.mockReset();
         emitSignedOut.mockReset();
+        isOnline.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', memberId: 'member-1' });
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
         pauseTrackedSession.mockReturnValue({ ok: true, tracking: null });
         showMessageBox.mockResolvedValue({ response: 1 });
+        isOnline.mockReturnValue(true);
     });
 
     it('pauses a running session before signing out, so the tracked time is persisted first', async () => {
@@ -270,6 +277,46 @@ describe('tray sign out', () => {
         };
         expect(options.buttons[options.cancelId]).toBe('Cancel');
         expect(options.defaultId).toBe(options.cancelId);
+    });
+
+    it('blocks sign-out entirely while offline, without asking to confirm', async () => {
+        isOnline.mockReturnValue(false);
+        getSnapshot.mockReturnValue(snapshot({ status: 'running' }));
+
+        await clickSignOut();
+
+        expect(showMessageBox).toHaveBeenCalledTimes(1);
+        const options = showMessageBox.mock.calls[0][0] as { message: string; buttons: string[] };
+        expect(options.message).toBe("You're offline");
+        expect(options.buttons).toEqual(['OK']);
+        expect(pauseTrackedSession).not.toHaveBeenCalled();
+        expect(signOutCurrentSession).not.toHaveBeenCalled();
+        expect(emitSignedOut).not.toHaveBeenCalled();
+    });
+
+    it('ignores a second Sign out while the offline notice is still open', async () => {
+        isOnline.mockReturnValue(false);
+        getSnapshot.mockReturnValue(snapshot({ status: 'running' }));
+
+        let release: ((value: { response: number }) => void) | null = null;
+        showMessageBox.mockReturnValue(
+            new Promise<{ response: number }>((resolve) => {
+                release = resolve;
+            })
+        );
+
+        await openTrayMenu();
+        const signOut = findItem('Sign out').click;
+
+        const first = signOut?.() as unknown as Promise<void>;
+        const second = signOut?.() as unknown as Promise<void>;
+
+        release?.({ response: 0 });
+        await first;
+        await second;
+
+        expect(showMessageBox).toHaveBeenCalledTimes(1);
+        expect(signOutCurrentSession).not.toHaveBeenCalled();
     });
 
     it('opens the confirmation without a parent window, so it works with the window closed', async () => {

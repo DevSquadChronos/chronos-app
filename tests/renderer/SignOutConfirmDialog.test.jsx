@@ -118,6 +118,27 @@ describe('SignOutConfirmDialog', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    it('blocks sign-out and warns when the app is offline', async () => {
+        const onSignedOut = vi.fn();
+        window.api.auth.signOut = vi
+            .fn()
+            .mockResolvedValue({ ok: false, error: { code: 'offline', pendingCount: 0 } });
+
+        render(<SignOutConfirmDialog onSignedOut={onSignedOut} />);
+        await openDialog();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        await waitFor(() =>
+            expect(screen.getByRole('heading', { name: "You're offline" })).toBeInTheDocument()
+        );
+        expect(
+            screen.getByText(/reconnect to the internet before signing out/i)
+        ).toBeInTheDocument();
+        expect(onSignedOut).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
     it('lets the member retry sign-out after connectivity returns', async () => {
         const onSignedOut = vi.fn();
         window.api.auth.signOut = vi

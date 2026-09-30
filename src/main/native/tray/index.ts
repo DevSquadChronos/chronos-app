@@ -25,7 +25,7 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle } from './title';
-import { confirmSignOut } from './confirm';
+import { alertOfflineSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
 
 const TICK_MS = 1000;
@@ -159,6 +159,11 @@ async function handleSignOut(): Promise<void> {
     confirmPending = true;
 
     try {
+        if (!isOnline()) {
+            await alertOfflineSignOutBlocked();
+            return;
+        }
+
         const snapshot = getSnapshot();
 
         if (!(await confirmSignOut(snapshot))) return;

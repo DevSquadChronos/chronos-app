@@ -40,3 +40,13 @@ export async function confirmSignOut(snapshot: TrackingSnapshot | null): Promise
 
     return response === 1;
 }
+
+export async function alertOfflineSignOutBlocked(): Promise<void> {
+    await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['OK'],
+        defaultId: 0,
+        message: "You're offline",
+        detail: 'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+    });
+}

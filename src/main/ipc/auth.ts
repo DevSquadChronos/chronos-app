@@ -20,6 +20,7 @@ import {
     stopActivityReportTimer
 } from '@/main/services/activity-report';
 import { retryPending as retryControlQueuePending } from '@/main/services/sync/control-queue';
+import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
@@ -132,6 +133,13 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
     ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResult> => {
         const raw = (payload ?? {}) as { force?: unknown };
         void (typeof raw.force === 'boolean' ? raw.force : undefined);
+
+        if (!isOnline()) {
+            return {
+                ok: false,
+                error: { code: SIGN_OUT_ERROR_CODE.OFFLINE, pendingCount: pendingSyncCount() }
+            };
+        }
 
         if (pendingSyncCount() > 0) {
             await Promise.all([
