@@ -40,7 +40,7 @@ describe('time report api', () => {
         vi.unstubAllGlobals();
     });
 
-    it('posts to the organization-scoped session time path with the bearer token', async () => {
+    it('patches the organization-scoped session time path with the bearer token', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}));
 
         await uploadTimeReport('token-123', entry());
@@ -49,7 +49,7 @@ describe('time report api', () => {
         expect(fetchMock.mock.calls[0][0]).toContain(
             '/api/organizations/atlas-labs/tracking/sessions/a1b2c3d4-1a2b-4c3d-9e0f-112233445566/time'
         );
-        expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+        expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
         expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
     });
 

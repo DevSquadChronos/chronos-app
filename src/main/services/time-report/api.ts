@@ -16,7 +16,7 @@ export async function uploadTimeReport(
         `/tracking/sessions/${encodeURIComponent(entry.clientSessionId)}/time`
     );
 
-    const result = await api.post(path, {
+    const result = await api.patch(path, {
         token,
         body: {
             captured_at: toBackendTimestamp(entry.capturedAt),
