@@ -24,7 +24,6 @@ const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
 const BLUR_RADIUS = 20;
 const MAX_CAPTURE_ATTEMPTS = 3;
-const MAX_UPLOAD_ATTEMPTS = 10;
 
 interface PendingScreenshotRow {
     id: string;
@@ -168,6 +167,12 @@ function removeQueueEntry(id: string): void {
         rmSync(row.file_path, { force: true });
     } catch (error) {
         console.error('[screenshot] failed to remove uploaded file', id, error);
+    }
+}
+
+export function discardQueue(): void {
+    for (const entry of getQueue()) {
+        removeQueueEntry(entry.id);
     }
 }
 
@@ -332,12 +337,6 @@ export async function retryQueuedUploads(): Promise<void> {
             'errorKind:',
             result.errorKind
         );
-
-        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
-            console.error('[screenshot] discarding after max upload attempts', entry.id);
-            removeQueueEntry(entry.id);
-            continue;
-        }
 
         incrementUploadAttempts(entry.id, uploadAttempts);
     }

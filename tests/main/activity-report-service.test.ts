@@ -319,14 +319,16 @@ describe('activity report service', () => {
             expect((await loadActivityQueue()).getActivityQueueState()).toBe('pending');
         });
 
-        it('discards an item once it exceeds the max upload attempts', async () => {
+        it('keeps retrying a retryable failure indefinitely, past any attempt count', async () => {
             const activityReport = await loadService();
             insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
             uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'retryable' });
 
             await activityReport.retryQueuedUploads();
 
-            expect(activityReport.getQueue()).toHaveLength(0);
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 10 })
+            ]);
         });
 
         it('discards an item immediately when the server rejects it as invalid', async () => {

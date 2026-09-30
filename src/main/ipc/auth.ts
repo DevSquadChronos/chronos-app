@@ -10,16 +10,25 @@ import {
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
 import { abandonTracking, listPendingSessions, restoreTracking } from '@/main/services/tracking';
 import {
+    discardQueue as discardScreenshotQueue,
     getQueue as getScreenshotQueue,
     retryQueuedUploads,
     stopCaptureTimer
 } from '@/main/services/screenshot';
 import {
+    discardQueue as discardActivityQueue,
     getQueue as getActivityQueue,
     retryQueuedUploads as retryQueuedActivityUploads,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
-import { retryPending as retryControlQueuePending } from '@/main/services/sync/control-queue';
+import {
+    discardPending as discardControlQueuePending,
+    isControlQueuePaused,
+    retryPending as retryControlQueuePending
+} from '@/main/services/sync/control-queue';
+import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
+import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
+import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
@@ -47,6 +56,16 @@ function pendingSyncCount(): number {
     return listPendingSessions().length + getScreenshotQueue().length + getActivityQueue().length;
 }
 
+function isSyncPausedForAccount(): boolean {
+    return isControlQueuePaused() || isMediaQueuePaused() || isActivityQueuePaused();
+}
+
+function discardAllPendingSync(): void {
+    discardControlQueuePending();
+    discardScreenshotQueue();
+    discardActivityQueue();
+}
+
 function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
@@ -70,6 +89,46 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     if (existing) {
         void revokeSession(existing.token);
     }
+}
+
+export async function attemptSignOut(
+    getWindow: () => BrowserWindow | null
+): Promise<SignOutResult> {
+    if (!isOnline()) {
+        return {
+            ok: false,
+            error: { code: SIGN_OUT_ERROR_CODE.OFFLINE, pendingCount: pendingSyncCount() }
+        };
+    }
+
+    if (pendingSyncCount() > 0) {
+        await Promise.all([
+            retryControlQueuePending(),
+            retryQueuedUploads(),
+            retryQueuedActivityUploads()
+        ]);
+    }
+
+    const remaining = pendingSyncCount();
+
+    if (remaining > 0) {
+        if (!isSyncPausedForAccount()) {
+            return {
+                ok: false,
+                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
+            };
+        }
+
+        console.error(
+            '[auth] discarding pending sync data blocked by an account-level error',
+            remaining
+        );
+        discardAllPendingSync();
+    }
+
+    signOutCurrentSession(getWindow);
+
+    return { ok: true };
 }
 
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
@@ -129,31 +188,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         return { ok: true, session: toSessionSummary(result.value) };
     });
 
-    ipc.handle('auth:sign-out', async (_event, payload: unknown): Promise<SignOutResult> => {
-        const raw = (payload ?? {}) as { force?: unknown };
-        void (typeof raw.force === 'boolean' ? raw.force : undefined);
-
-        if (pendingSyncCount() > 0) {
-            await Promise.all([
-                retryControlQueuePending(),
-                retryQueuedUploads(),
-                retryQueuedActivityUploads()
-            ]);
-        }
-
-        const remaining = pendingSyncCount();
-
-        if (remaining > 0) {
-            return {
-                ok: false,
-                error: { code: SIGN_OUT_ERROR_CODE.SYNC_PENDING, pendingCount: remaining }
-            };
-        }
-
-        signOutCurrentSession(getWindow);
-
-        return { ok: true };
-    });
+    ipc.handle('auth:sign-out', async (): Promise<SignOutResult> => attemptSignOut(getWindow));
 
     ipc.handle('auth:get-session', async (): Promise<GetSessionResult> => {
         const stored = readSession();
