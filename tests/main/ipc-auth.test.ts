@@ -30,6 +30,8 @@ const isActivityQueuePaused = vi.fn();
 const discardControlQueuePending = vi.fn();
 const discardScreenshotQueue = vi.fn();
 const discardActivityQueue = vi.fn();
+const reconcileLiveConnection = vi.fn();
+const stopLiveConnection = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -108,6 +110,11 @@ vi.mock('@/main/ipc/tracking', () => ({
     syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
 }));
 
+vi.mock('@/main/services/live-updates', () => ({
+    reconcileLiveConnection: (...args: unknown[]) => reconcileLiveConnection(...args),
+    stopLiveConnection: (...args: unknown[]) => stopLiveConnection(...args)
+}));
+
 vi.mock('@/main/services/api', () => ({
     apiBaseUrl: () => 'http://localhost:8000'
 }));
@@ -178,6 +185,8 @@ describe('auth IPC (DTT-103)', () => {
         discardControlQueuePending.mockReset();
         discardScreenshotQueue.mockReset();
         discardActivityQueue.mockReset();
+        reconcileLiveConnection.mockReset();
+        stopLiveConnection.mockReset();
 
         writeSession.mockReturnValue(true);
         isOnline.mockReturnValue(true);
@@ -222,6 +231,75 @@ describe('auth IPC (DTT-103)', () => {
         expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
         expect(restoreTracking).toHaveBeenCalledWith('member-1');
         expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('reconciles the live connection after a password sign-in, after tracking is restored', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            { email: 'member@example.com', password: 'secret' }
+        );
+
+        expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
+        expect(syncRestoredTracking.mock.invocationCallOrder[0]).toBeLessThan(
+            reconcileLiveConnection.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('reconciles the live connection after a Google sign-in', async () => {
+        startGoogleSignInFlow.mockResolvedValue({ code: 'auth-code', error: null });
+        exchangeGoogleCode.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-google']({});
+
+        expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not touch the live connection when the sign-in fails', async () => {
+        signInWithPassword.mockResolvedValue({
+            ok: false,
+            error: { code: 'invalid_credentials' }
+        });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            { email: 'member@example.com', password: 'secret' }
+        );
+
+        expect(reconcileLiveConnection).not.toHaveBeenCalled();
+    });
+
+    it('closes the live connection when the stored session has expired on get-session', async () => {
+        validateSession.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
+
+        const handlers = await register();
+        await handlers['auth:get-session']({});
+
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        expect(stopLiveConnection).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the live connection when get-session only fails on the network', async () => {
+        validateSession.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+
+        const handlers = await register();
+        await handlers['auth:get-session']({});
+
+        expect(stopLiveConnection).not.toHaveBeenCalled();
+    });
+
+    it('closes the live connection when resume revalidation finds an expired session', async () => {
+        validateSession.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
+
+        const { revalidateSessionOnResume } = await import('@/main/ipc/auth');
+        await revalidateSessionOnResume(createWindow() as never);
+
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        expect(stopLiveConnection).toHaveBeenCalledTimes(1);
     });
 
     it('does not resume anything when the password sign-in fails', async () => {
@@ -323,6 +401,21 @@ describe('auth IPC (DTT-103)', () => {
             expect(clearSession).toHaveBeenCalledTimes(1);
             expect(revokeSession).toHaveBeenCalledWith('token-123');
             expect(trayListener).toHaveBeenCalledWith(null);
+        });
+
+        it('closes the live connection as part of every sign-out', async () => {
+            const handlers = await register();
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(stopLiveConnection).toHaveBeenCalledTimes(1);
+        });
+
+        it('closes the live connection when the tray signs out without the renderer', async () => {
+            const { signOutCurrentSession } = await import('@/main/ipc/auth');
+            signOutCurrentSession(() => createWindow() as never);
+
+            expect(stopLiveConnection).toHaveBeenCalledTimes(1);
         });
 
         it('stops watching even when nobody was signed in', async () => {
