@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findRemovedPeriods } from '@/main/services/tracking/reconcile';
+import { findPeriodAdjustments, findRemovedPeriods } from '@/main/services/tracking/reconcile';
 import type { TimelineEntry } from '@/contracts/time-entries';
-import type { AcceptedPeriod } from '@/main/types/models';
+import type { AcceptedPeriod, RunningPeriod } from '@/main/types/models';
 
 const WINDOW = { from: '2026-10-02T03:00:00.000Z', to: '2026-10-03T03:00:00.000Z' };
 
@@ -121,5 +121,101 @@ describe('findRemovedPeriods', () => {
 
         expect(eligible).toHaveLength(2);
         expect(entries).toHaveLength(1);
+    });
+});
+
+describe('findPeriodAdjustments', () => {
+    const A = { startedAt: '2026-10-02T13:53:51.218Z', endedAt: '2026-10-02T13:55:49.376Z' };
+    const B = { startedAt: '2026-10-02T13:56:09.020Z', endedAt: '2026-10-02T13:56:17.180Z' };
+    const C = { startedAt: '2026-10-02T13:56:56.593Z', endedAt: '2026-10-02T13:56:58.737Z' };
+    const PERIODS: RunningPeriod[] = [A, B, C];
+    const ACCEPTED: AcceptedPeriod[] = [
+        { ...A, timeEntryId: 1 },
+        { ...B, timeEntryId: 2 },
+        { ...C, timeEntryId: 3 }
+    ];
+
+    function withSeconds(id: number, trackedSeconds: number): TimelineEntry {
+        return { ...entry(id), trackedSeconds };
+    }
+
+    it('finds no adjustment when the backend seconds are what the periods imply', () => {
+        const adjustments = findPeriodAdjustments({
+            periods: PERIODS,
+            accepted: ACCEPTED,
+            entries: [withSeconds(1, 118), withSeconds(2, 8), withSeconds(3, 2)]
+        });
+
+        expect(adjustments.size).toBe(0);
+    });
+
+    it('reports the seconds a deleted screenshot took off an entry', () => {
+        const adjustments = findPeriodAdjustments({
+            periods: PERIODS,
+            accepted: ACCEPTED,
+            entries: [withSeconds(1, 88), withSeconds(2, 8), withSeconds(3, 2)]
+        });
+
+        expect(adjustments).toEqual(new Map([[A.startedAt, 30_000]]));
+    });
+
+    it('reports a negative adjustment when the backend counts more than the period', () => {
+        const adjustments = findPeriodAdjustments({
+            periods: PERIODS,
+            accepted: ACCEPTED,
+            entries: [withSeconds(1, 150), withSeconds(2, 8), withSeconds(3, 2)]
+        });
+
+        expect(adjustments).toEqual(new Map([[A.startedAt, -32_000]]));
+    });
+
+    it('reports an entry that was zeroed', () => {
+        const adjustments = findPeriodAdjustments({
+            periods: PERIODS,
+            accepted: ACCEPTED,
+            entries: [withSeconds(1, 118), withSeconds(2, 0), withSeconds(3, 2)]
+        });
+
+        expect(adjustments).toEqual(new Map([[B.startedAt, 8_000]]));
+    });
+
+    it('rounds the way the backend does, so sub-second periods do not look adjusted', () => {
+        const half = [
+            { startedAt: '2026-10-02T13:00:00.000Z', endedAt: '2026-10-02T13:00:00.500Z' },
+            { startedAt: '2026-10-02T13:00:10.000Z', endedAt: '2026-10-02T13:00:10.500Z' }
+        ];
+
+        const adjustments = findPeriodAdjustments({
+            periods: half,
+            accepted: [
+                { ...half[0], timeEntryId: 1 },
+                { ...half[1], timeEntryId: 2 }
+            ],
+            entries: [withSeconds(1, 1), withSeconds(2, 0)]
+        });
+
+        expect(adjustments.size).toBe(0);
+    });
+
+    it('skips a period whose entry is not in the list', () => {
+        const adjustments = findPeriodAdjustments({
+            periods: PERIODS,
+            accepted: ACCEPTED,
+            entries: [withSeconds(1, 88)]
+        });
+
+        expect(adjustments).toEqual(new Map([[A.startedAt, 30_000]]));
+    });
+
+    it('does not count the open period or periods that were not acknowledged', () => {
+        const open: RunningPeriod = { startedAt: '2026-10-02T14:10:00.000Z', endedAt: null };
+
+        const adjustments = findPeriodAdjustments({
+            periods: [A, open],
+            accepted: [{ ...A, timeEntryId: 1 }],
+            entries: [withSeconds(1, 118), withSeconds(9, 999)]
+        });
+
+        expect(adjustments.size).toBe(0);
     });
 });
