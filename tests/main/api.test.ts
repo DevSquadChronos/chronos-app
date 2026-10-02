@@ -80,4 +80,18 @@ describe('api request', () => {
 
         expect(result).toEqual({ kind: 'network-error' });
     });
+
+    it('never sends an Origin or Referer, so the server keeps bearer requests stateless', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/broadcasting/auth', { token: 'token-123', body: { socket_id: '1.2' } });
+
+        const headers = Object.keys(fetchMock.mock.calls[0][1].headers).map((name) =>
+            name.toLowerCase()
+        );
+
+        expect(headers).not.toContain('origin');
+        expect(headers).not.toContain('referer');
+        expect(headers).toContain('authorization');
+    });
 });
