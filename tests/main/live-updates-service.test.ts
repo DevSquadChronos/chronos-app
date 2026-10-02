@@ -819,12 +819,12 @@ describe('live updates service: cleartext broadcast in production', () => {
     });
 });
 
-describe('live updates service: received events are logged', () => {
+describe('live updates service: received events are not logged', () => {
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
-    it('logs the action and organization of each valid event, never the session token', async () => {
+    it('does not log a valid event', async () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
         const { reconcileLiveConnection } = await loadService();
         reconcileLiveConnection();
@@ -832,16 +832,7 @@ describe('live updates service: received events are logged', () => {
         deliver({ action: 'updated', organization: 'acme', extra: 'ignored' });
         deliver({ action: 'deleted', organization: 'atlas-labs' });
 
-        expect(log).toHaveBeenCalledTimes(2);
-        expect(log).toHaveBeenNthCalledWith(1, '[live-updates] received time-entry.changed', {
-            action: 'updated',
-            organization: 'acme'
-        });
-        expect(log).toHaveBeenNthCalledWith(2, '[live-updates] received time-entry.changed', {
-            action: 'deleted',
-            organization: 'atlas-labs'
-        });
-        expect(JSON.stringify(log.mock.calls)).not.toContain('secret-token');
+        expect(log).not.toHaveBeenCalled();
     });
 
     it('does not log an event it ignores as malformed', async () => {

@@ -1315,15 +1315,13 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             expect(removePeriodsFromCurrentSession).not.toHaveBeenCalled();
         });
 
-        it('logs how many periods were removed without logging any entry', async () => {
+        it('does not log the removed periods', async () => {
             arrange();
             const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 
             await run();
 
-            expect(JSON.stringify(log.mock.calls)).toContain('1');
-            expect(JSON.stringify(log.mock.calls)).not.toContain('token-123');
-            expect(JSON.stringify(log.mock.calls)).not.toContain('Offline sync');
+            expect(log).not.toHaveBeenCalled();
         });
     });
 });

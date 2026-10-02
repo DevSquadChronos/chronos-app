@@ -244,9 +244,7 @@ function handleMessage(payload: unknown): void {
         return;
     }
 
-    const { action, organization } = message.data;
-
-    console.log('[live-updates] received time-entry.changed', { action, organization });
+    const { organization } = message.data;
 
     guard('notify refresh', () => handlers?.onChanged(organization));
 }

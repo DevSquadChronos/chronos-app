@@ -378,7 +378,6 @@ export async function reconcileTrackedPeriods(
 
         if (!outcome || outcome.removedMs === 0) return;
 
-        console.log('[tracking] reconcile removed periods', removed.length);
         emitTrackingStateChanged(getWindow(), toSnapshot(getTracking()));
 
         if (outcome.remainingPeriods === 0) {
