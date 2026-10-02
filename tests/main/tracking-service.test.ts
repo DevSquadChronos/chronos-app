@@ -1254,4 +1254,110 @@ describe('tracking service: periods the backend accepted (DTT-164)', () => {
             expect(service.removePeriodsFromCurrentSession('any', new Set([FIRST]))).toBeNull();
         });
     });
+
+    describe('backend adjustments (DTT-164)', () => {
+        it('lowers the duration shown by the seconds the backend took off a period', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+
+            const changed = service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+
+            expect(changed).toBe(true);
+            expect(service.getSnapshot()?.durationMs).toBe(80_000);
+        });
+
+        it('keeps the real session duration and periods untouched', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+
+            service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+
+            expect(service.getTracking()?.durationMs).toBe(110_000);
+            expect(service.getTracking()?.periods).toHaveLength(3);
+            expect((await readCurrentRow())?.duration_ms).toBe(110_000);
+        });
+
+        it('raises the duration when the backend counts more than the period', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+
+            service.setPeriodAdjustments(id, new Map([[SECOND, -20_000]]));
+
+            expect(service.getSnapshot()?.durationMs).toBe(130_000);
+        });
+
+        it('replaces the previous adjustments instead of adding to them', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+
+            service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+            service.setPeriodAdjustments(id, new Map([[FIRST, 10_000]]));
+
+            expect(service.getSnapshot()?.durationMs).toBe(100_000);
+        });
+
+        it('reports no change when the adjustments are the same as before', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+            service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+
+            expect(service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]))).toBe(false);
+        });
+
+        it('clears the adjustments when the backend no longer reports any', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+            service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+
+            expect(service.setPeriodAdjustments(id, new Map())).toBe(true);
+            expect(service.getSnapshot()?.durationMs).toBe(110_000);
+        });
+
+        it('never shows a negative duration', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+
+            service.setPeriodAdjustments(id, new Map([[FIRST, 500_000]]));
+
+            expect(service.getSnapshot()?.durationMs).toBe(0);
+        });
+
+        it('ignores adjustments for periods that were not acknowledged', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST));
+
+            const changed = service.setPeriodAdjustments(id, new Map([[SECOND, 8_000]]));
+
+            expect(changed).toBe(false);
+            expect(service.getSnapshot()?.durationMs).toBe(110_000);
+        });
+
+        it('ignores a session that is not the one being tracked', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST));
+
+            expect(service.setPeriodAdjustments('another', new Map([[FIRST, 1_000]]))).toBe(false);
+        });
+
+        it('drops the adjustment of a period that is removed', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST, SECOND, THIRD));
+            service.setPeriodAdjustments(id, new Map([[SECOND, 8_000]]));
+
+            service.removePeriodsFromCurrentSession(id, new Set([SECOND]));
+
+            expect(service.getSnapshot()?.durationMs).toBe(80_000);
+        });
+
+        it('forgets the adjustments with the session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, acceptedOf(FIRST));
+            service.setPeriodAdjustments(id, new Map([[FIRST, 30_000]]));
+
+            service.abandonTracking();
+            service.startTracking(START, 'member-1');
+
+            expect(service.getSnapshot()?.durationMs).toBe(0);
+        });
+    });
 });
