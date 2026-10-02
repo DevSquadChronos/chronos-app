@@ -9,6 +9,7 @@ import {
     markPeriodsAccepted,
     pauseTracking,
     removePeriodsFromCurrentSession,
+    setPeriodAdjustments,
     resumeTracking,
     setSyncState,
     setTimeEntryId,
@@ -17,7 +18,7 @@ import {
     toSnapshot
 } from '@/main/services/tracking';
 import { upsertTrackingSession } from '@/main/services/tracking/api';
-import { findRemovedPeriods } from '@/main/services/tracking/reconcile';
+import { findPeriodAdjustments, findRemovedPeriods } from '@/main/services/tracking/reconcile';
 import { readTimeEntries } from '@/main/services/time-entries';
 import { ENTRIES_READ_LIMIT } from '@/main/constants/reconcile';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
@@ -379,19 +380,24 @@ export async function reconcileTrackedPeriods(
             entries: result.value,
             window
         });
+        const removedStarts = new Set(removed.map((period) => period.startedAt));
+        const adjustments = findPeriodAdjustments({
+            periods: getTracking()?.periods ?? [],
+            accepted: accepted.periods.filter((period) => !removedStarts.has(period.startedAt)),
+            entries: result.value
+        });
+        const outcome =
+            removed.length > 0
+                ? removePeriodsFromCurrentSession(session.clientSessionId, removedStarts)
+                : null;
+        const removedTime = outcome !== null && outcome.removedMs > 0;
+        const adjusted = setPeriodAdjustments(session.clientSessionId, adjustments);
 
-        if (removed.length === 0) return;
-
-        const outcome = removePeriodsFromCurrentSession(
-            session.clientSessionId,
-            new Set(removed.map((period) => period.startedAt))
-        );
-
-        if (!outcome || outcome.removedMs === 0) return;
+        if (!removedTime && !adjusted) return;
 
         emitTrackingStateChanged(getWindow(), toSnapshot(getTracking()));
 
-        if (outcome.remainingPeriods === 0) {
+        if (outcome?.remainingPeriods === 0) {
             discardCurrentSession(session.clientSessionId);
             emitTrackingStateChanged(getWindow(), null);
         }

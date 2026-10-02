@@ -27,6 +27,7 @@ const recordTaskTracked = vi.fn();
 const markPeriodsAccepted = vi.fn();
 const getAcceptedClosedPeriods = vi.fn();
 const removePeriodsFromCurrentSession = vi.fn();
+const setPeriodAdjustments = vi.fn();
 const readTimeEntries = vi.fn();
 
 vi.mock('electron', () => ({
@@ -58,7 +59,8 @@ vi.mock('@/main/services/tracking', async () => {
         markPeriodsAccepted: (...args: unknown[]) => markPeriodsAccepted(...args),
         getAcceptedClosedPeriods: (...args: unknown[]) => getAcceptedClosedPeriods(...args),
         removePeriodsFromCurrentSession: (...args: unknown[]) =>
-            removePeriodsFromCurrentSession(...args)
+            removePeriodsFromCurrentSession(...args),
+        setPeriodAdjustments: (...args: unknown[]) => setPeriodAdjustments(...args)
     };
 });
 
@@ -1032,6 +1034,7 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             markPeriodsAccepted,
             getAcceptedClosedPeriods,
             removePeriodsFromCurrentSession,
+            setPeriodAdjustments,
             readTimeEntries
         ]) {
             mock.mockReset();
@@ -1045,6 +1048,7 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             ok: true,
             value: { timeEntryId: null, periods: [] }
         });
+        setPeriodAdjustments.mockReturnValue(false);
     });
 
     const FIRST = { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' };
@@ -1166,12 +1170,12 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             endedAt: '2026-09-04T13:02:05.000Z'
         };
 
-        function entry(startedAt: string, id = 1) {
+        function entry(startedAt: string, id = 1, trackedSeconds = 30) {
             return {
                 id,
                 startedAt,
                 endedAt: null,
-                trackedSeconds: 30,
+                trackedSeconds,
                 project: { id: 2, name: 'Mobile App' },
                 task: { id: 501, title: 'Offline sync' }
             };
@@ -1341,6 +1345,68 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             await run();
 
             expect(removePeriodsFromCurrentSession).not.toHaveBeenCalled();
+        });
+
+        it('adopts the seconds the backend counts for an accepted period and pushes the snapshot', async () => {
+            const session = arrange({
+                entries: [
+                    entry(FIRST.startedAt, 1, 30),
+                    entry(SECOND.startedAt, 2, 30),
+                    entry(THIRD.startedAt, 3, 20)
+                ]
+            });
+            setPeriodAdjustments.mockReturnValue(true);
+
+            const win = await run();
+
+            expect(setPeriodAdjustments).toHaveBeenCalledWith(
+                session.clientSessionId,
+                new Map([[FIRST.startedAt, 30_000]])
+            );
+            expect(removePeriodsFromCurrentSession).not.toHaveBeenCalled();
+            expect(win.webContents.send).toHaveBeenCalledTimes(1);
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.objectContaining({ sessionId: session.clientSessionId })
+            );
+        });
+
+        it('pushes nothing when the adjustments did not change', async () => {
+            arrange({
+                entries: [
+                    entry(FIRST.startedAt, 1, 30),
+                    entry(SECOND.startedAt, 2, 30),
+                    entry(THIRD.startedAt, 3, 20)
+                ]
+            });
+            setPeriodAdjustments.mockReturnValue(false);
+
+            const win = await run();
+
+            expect(win.webContents.send).not.toHaveBeenCalled();
+        });
+
+        it('leaves out the periods that are being removed when it works out adjustments', async () => {
+            const session = arrange();
+
+            await run();
+
+            expect(setPeriodAdjustments).toHaveBeenCalledWith(
+                session.clientSessionId,
+                new Map([
+                    [FIRST.startedAt, 30_000],
+                    [THIRD.startedAt, -10_000]
+                ])
+            );
+        });
+
+        it('makes no adjustment when the entries cannot be read', async () => {
+            arrange();
+            readTimeEntries.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+
+            await run();
+
+            expect(setPeriodAdjustments).not.toHaveBeenCalled();
         });
 
         it('keeps a period whose entry still exists after an admin moved its start', async () => {

@@ -77,12 +77,16 @@ function removeDbFiles() {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
 }
 
-function entry(startedAt: string) {
+function entry(period: { startedAt: string; endedAt: string | null }, trackedSeconds?: number) {
+    const seconds = Math.round(
+        (Date.parse(period.endedAt as string) - Date.parse(period.startedAt)) / 1000
+    );
+
     return {
-        id: entryIdFor(startedAt),
-        startedAt,
+        id: entryIdFor(period.startedAt),
+        startedAt: period.startedAt,
         endedAt: null,
-        trackedSeconds: 30,
+        trackedSeconds: trackedSeconds ?? seconds,
         project: { id: 2, name: 'Mobile App' },
         task: { id: 501, title: 'Offline sync' }
     };
@@ -152,7 +156,7 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
 
         readTimeEntries.mockResolvedValue({
             ok: true,
-            value: [entry(first.startedAt), entry(third.startedAt)]
+            value: [entry(first), entry(third)]
         });
 
         await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
@@ -244,14 +248,66 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         readTimeEntries.mockResolvedValue({
             ok: true,
             value: [
-                entry(first.startedAt),
-                { ...entry(second.startedAt), startedAt: '2026-09-04T09:00:00.000Z' },
-                entry(third.startedAt)
+                entry(first),
+                { ...entry(second), startedAt: '2026-09-04T09:00:00.000Z' },
+                entry(third)
             ]
         });
 
         await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
 
         expect(tracking.getTracking()?.periods).toHaveLength(3);
+    });
+
+    it('shows the backend seconds after a screenshot was deleted, without touching the periods sent', async () => {
+        const { ipc, handlers, win } = await trackThreePeriods();
+        const tracking = await import('@/main/services/tracking');
+        const [first, second, third] = tracking.getTracking()!.periods;
+
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [entry(first, 30), entry(second), entry(third)]
+        });
+
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        expect(tracking.getSnapshot()?.durationMs).toBe(80_000);
+        expect(tracking.getTracking()?.durationMs).toBe(110_000);
+        expect(win.webContents.send).toHaveBeenLastCalledWith(
+            'tracking:on-state-changed',
+            expect.objectContaining({ durationMs: 80_000 })
+        );
+
+        upserts.length = 0;
+        await vi.advanceTimersByTimeAsync(5_000);
+        await handlers['tracking:resume']({});
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(upserts[0].periods).toEqual([
+            { startedAt: first.startedAt, endedAt: first.endedAt },
+            { startedAt: second.startedAt, endedAt: second.endedAt },
+            { startedAt: third.startedAt, endedAt: third.endedAt },
+            expect.objectContaining({ endedAt: null })
+        ]);
+    });
+
+    it('goes back to the full duration once the backend counts the whole period again', async () => {
+        const { ipc, win } = await trackThreePeriods();
+        const tracking = await import('@/main/services/tracking');
+        const [first, second, third] = tracking.getTracking()!.periods;
+
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [entry(first, 30), entry(second), entry(third)]
+        });
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [entry(first), entry(second), entry(third)]
+        });
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        expect(tracking.getSnapshot()?.durationMs).toBe(110_000);
     });
 });
