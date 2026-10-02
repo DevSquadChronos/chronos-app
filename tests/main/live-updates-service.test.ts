@@ -133,7 +133,7 @@ function deliver(payload: unknown): void {
     echo().listeners['.time-entry.changed'](payload);
 }
 
-function authorize(channelName = 'private-App.Models.User.7') {
+function authorize(channelName = 'private-users.7') {
     const callback = vi.fn();
     pusher().options.channelAuthorization?.customHandler(
         { socketId: '1.2', channelName },
@@ -196,7 +196,7 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         expect(FakeEcho.instances).toHaveLength(1);
         expect(echo().config.broadcaster).toBe('reverb');
         expect(echo().config.client).toBe(pusher());
-        expect(echo().channels).toEqual(['App.Models.User.7']);
+        expect(echo().channels).toEqual(['users.7']);
         expect(Object.keys(echo().listeners)).toEqual(['.time-entry.changed']);
     });
 
@@ -233,7 +233,7 @@ describe('live updates service: admin edits reach the app (US1)', () => {
 
         expect(apiPost).toHaveBeenCalledWith('/broadcasting/auth', {
             token: 'secret-token',
-            body: { socket_id: '1.2', channel_name: 'private-App.Models.User.7' }
+            body: { socket_id: '1.2', channel_name: 'private-users.7' }
         });
         expect(callback).toHaveBeenCalledWith(null, { auth: 'key:signature' });
     });
@@ -342,7 +342,7 @@ describe('live updates service: connection follows sign-in and connectivity (US2
         reconcileLiveConnection();
 
         expect(previous.disconnect).toHaveBeenCalledTimes(1);
-        expect(echo().channels).toEqual(['App.Models.User.9']);
+        expect(echo().channels).toEqual(['users.9']);
     });
 
     it('treats a 401 from channel authorization as an invalid session and never retries', async () => {
@@ -443,7 +443,7 @@ describe('live updates service: tracking never depends on the connection (US4)',
         FakeEcho.throwOnPrivate = false;
         reconcileLiveConnection();
 
-        expect(echo().channels).toEqual(['App.Models.User.7']);
+        expect(echo().channels).toEqual(['users.7']);
     });
 
     it('keeps delivering messages when the refresh callback throws', async () => {

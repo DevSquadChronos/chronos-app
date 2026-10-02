@@ -213,7 +213,7 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
             guard('state change', () => onStateChange(pusher, current))
         );
 
-        echo.private(`App.Models.User.${userId}`)
+        echo.private(`users.${userId}`)
             .listen(TIME_ENTRY_CHANGED_EVENT, (payload: unknown) =>
                 guard('handle message', () => {
                     if (connection?.echo === echo) handleMessage(payload);
