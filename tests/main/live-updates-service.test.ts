@@ -231,7 +231,7 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         const callback = authorize();
         await settle();
 
-        expect(apiPost).toHaveBeenCalledWith('/api/broadcasting/auth', {
+        expect(apiPost).toHaveBeenCalledWith('/broadcasting/auth', {
             token: 'secret-token',
             body: { socket_id: '1.2', channel_name: 'private-App.Models.User.7' }
         });

@@ -10,7 +10,7 @@ import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/li
 import type { LiveUpdatesHandlers } from '@/main/types/live-updates';
 
 const TIME_ENTRY_CHANGED_EVENT = '.time-entry.changed';
-const BROADCAST_AUTH_PATH = '/api/broadcasting/auth';
+const BROADCAST_AUTH_PATH = '/broadcasting/auth';
 
 const messageSchema = z.object({
     action: z.enum(['created', 'updated', 'deleted']),
