@@ -43,16 +43,23 @@ export function getDailyBaselineMs(taskId: number): number {
     return dailyMs.get(taskId) ?? 0;
 }
 
+function baselineMs(task: WorkspaceTask, snapshot: TrackingSnapshot): number {
+    const trackedMs = task.trackedSecondsToday * 1000;
+
+    return task.id === snapshot.task.id ? Math.max(0, trackedMs - snapshot.durationMs) : trackedMs;
+}
+
 export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
     for (const task of tasks) {
         if (dailyMs.has(task.id)) continue;
 
-        const trackedMs = task.trackedSecondsToday * 1000;
+        dailyMs.set(task.id, baselineMs(task, snapshot));
+    }
+}
 
-        dailyMs.set(
-            task.id,
-            task.id === snapshot.task.id ? Math.max(0, trackedMs - snapshot.durationMs) : trackedMs
-        );
+export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
+    for (const task of tasks) {
+        dailyMs.set(task.id, baselineMs(task, snapshot));
     }
 }
 
