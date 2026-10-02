@@ -169,7 +169,7 @@ describe('tracking api', () => {
 
         await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
             ok: true,
-            value: 4110
+            value: { timeEntryId: 4110, periods: [] }
         });
     });
 
@@ -178,7 +178,91 @@ describe('tracking api', () => {
 
         await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
             ok: true,
-            value: null
+            value: { timeEntryId: null, periods: [] }
+        });
+    });
+
+    it('returns the time entry of every period the backend projected', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({
+                session: {
+                    time_entry_id: null,
+                    periods: [
+                        { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 11 },
+                        { started_at: '2026-09-04T13:40:00.000Z', time_entry_id: 12 }
+                    ]
+                }
+            })
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: {
+                timeEntryId: null,
+                periods: [
+                    { startedAt: '2026-09-04T13:00:00.000Z', timeEntryId: 11 },
+                    { startedAt: '2026-09-04T13:40:00.000Z', timeEntryId: 12 }
+                ]
+            }
+        });
+    });
+
+    it('keeps a period whose entry the backend did not report as having no entry', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({
+                session: {
+                    time_entry_id: null,
+                    periods: [{ started_at: '2026-09-04T13:00:00.000Z', time_entry_id: null }]
+                }
+            })
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: {
+                timeEntryId: null,
+                periods: [{ startedAt: '2026-09-04T13:00:00.000Z', timeEntryId: null }]
+            }
+        });
+    });
+
+    it.each([
+        ['a period without a start', { time_entry_id: 11 }],
+        ['a period with a non-string start', { started_at: 5, time_entry_id: 11 }],
+        [
+            'a period with a non-numeric id',
+            { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 'x' }
+        ],
+        ['a period with a zero id', { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 0 }],
+        ['a period that is not an object', 'nope']
+    ])('drops %s and keeps the valid ones', async (_label, bad) => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({
+                session: {
+                    time_entry_id: null,
+                    periods: [bad, { started_at: '2026-09-04T13:40:00.000Z', time_entry_id: 12 }]
+                }
+            })
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: {
+                timeEntryId: null,
+                periods: [{ startedAt: '2026-09-04T13:40:00.000Z', timeEntryId: 12 }]
+            }
+        });
+    });
+
+    it.each([
+        ['an older backend with no periods field', { session: { time_entry_id: null } }],
+        ['periods that are not a list', { session: { time_entry_id: null, periods: 'nope' } }]
+    ])('reports no periods for %s', async (_label, body) => {
+        fetchMock.mockResolvedValue(jsonResponse(body));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: { timeEntryId: null, periods: [] }
         });
     });
 
@@ -197,7 +281,7 @@ describe('tracking api', () => {
 
             await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
                 ok: true,
-                value: null
+                value: { timeEntryId: null, periods: [] }
             });
         }
     );

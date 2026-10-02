@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
 import type { Outcome } from '@/main/types/global';
-import type { Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
+import type { AcceptedPeriod, Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -33,7 +33,7 @@ interface TrackedSessionRow {
 }
 
 let tracking: TrackingSession | null = null;
-let accepted: { sessionId: string; starts: Set<string> } | null = null;
+let accepted: { sessionId: string; entries: Map<string, number> } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -436,26 +436,36 @@ export function discardCurrentSession(clientSessionId: string): void {
     deleteRow(clientSessionId);
 }
 
-export function markPeriodsAccepted(clientSessionId: string, starts: string[]): void {
+export function markPeriodsAccepted(
+    clientSessionId: string,
+    periods: { startedAt: string; timeEntryId: number }[]
+): void {
     if (!tracking || tracking.clientSessionId !== clientSessionId) return;
 
     if (accepted?.sessionId !== clientSessionId) {
-        accepted = { sessionId: clientSessionId, starts: new Set() };
+        accepted = { sessionId: clientSessionId, entries: new Map() };
     }
 
-    for (const start of starts) accepted.starts.add(start);
+    for (const period of periods) accepted.entries.set(period.startedAt, period.timeEntryId);
 }
 
-export function getAcceptedClosedPeriods(): { sessionId: string; periods: RunningPeriod[] } | null {
+export function getAcceptedClosedPeriods(): {
+    sessionId: string;
+    periods: AcceptedPeriod[];
+} | null {
     if (!tracking || !accepted || accepted.sessionId !== tracking.clientSessionId) return null;
 
-    const known = accepted.starts;
+    const known = accepted.entries;
 
     return {
         sessionId: tracking.clientSessionId,
-        periods: tracking.periods
-            .filter((period) => period.endedAt !== null && known.has(period.startedAt))
-            .map((period) => ({ ...period }))
+        periods: tracking.periods.flatMap((period): AcceptedPeriod[] => {
+            const timeEntryId = known.get(period.startedAt);
+
+            return period.endedAt !== null && timeEntryId !== undefined
+                ? [{ ...period, timeEntryId }]
+                : [];
+        })
     };
 }
 
@@ -465,7 +475,8 @@ export function removePeriodsFromCurrentSession(
 ): { removedMs: number; remainingPeriods: number } | null {
     if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
 
-    const known = accepted?.sessionId === clientSessionId ? accepted.starts : new Set<string>();
+    const known =
+        accepted?.sessionId === clientSessionId ? accepted.entries : new Map<string, number>();
     const doomed = tracking.periods.filter(
         (period) =>
             period.endedAt !== null && starts.has(period.startedAt) && known.has(period.startedAt)

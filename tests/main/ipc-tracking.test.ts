@@ -178,7 +178,10 @@ describe('tracking IPC', () => {
         getTracking.mockReturnValue(null);
         setSyncState.mockReturnValue(null);
         setTimeEntryId.mockReturnValue(null);
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
+        upsertTrackingSession.mockResolvedValue({
+            ok: true,
+            value: { timeEntryId: null, periods: [] }
+        });
     });
 
     it('registers every tracking channel', async () => {
@@ -397,13 +400,16 @@ describe('tracking IPC', () => {
         expect(result.ok).toBe(true);
         expect(result.tracking.syncState).toBe('pending');
 
-        settle({ ok: true, value: 4110 });
+        settle({ ok: true, value: { timeEntryId: 4110, periods: [] } });
     });
 
     it('binds the time entry the backend opened before announcing the synced session', async () => {
         startTracking.mockReturnValue({ ok: true, value: trackingSession() });
         setSyncState.mockReturnValue(trackingSession({ syncState: 'synced', timeEntryId: 4110 }));
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: 4110 });
+        upsertTrackingSession.mockResolvedValue({
+            ok: true,
+            value: { timeEntryId: 4110, periods: [] }
+        });
 
         const win = createWindow();
         const handlers = await register(win);
@@ -423,7 +429,10 @@ describe('tracking IPC', () => {
             value: trackingSession({ status: 'paused', runningSince: null })
         });
         setSyncState.mockReturnValue(trackingSession({ status: 'paused', syncState: 'synced' }));
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
+        upsertTrackingSession.mockResolvedValue({
+            ok: true,
+            value: { timeEntryId: null, periods: [] }
+        });
 
         const win = createWindow();
         const handlers = await register(win);
@@ -725,8 +734,8 @@ describe('tracking IPC', () => {
             upsertTrackingSession.mockImplementation((_token: unknown, session: unknown) =>
                 Promise.resolve(
                     (session as { status: string }).status === 'paused'
-                        ? { ok: true, value: null }
-                        : { ok: true, value: 4211 }
+                        ? { ok: true, value: { timeEntryId: null, periods: [] } }
+                        : { ok: true, value: { timeEntryId: 4211, periods: [] } }
                 )
             );
 
@@ -770,7 +779,7 @@ describe('tracking IPC', () => {
                 Promise.resolve(
                     (session as { status: string }).status === 'paused'
                         ? { ok: false, error: { code: 'unknown_error' } }
-                        : { ok: true, value: 4211 }
+                        : { ok: true, value: { timeEntryId: 4211, periods: [] } }
                 )
             );
 
@@ -800,7 +809,7 @@ describe('tracking IPC', () => {
                 Promise.resolve(
                     (session as { status: string }).status === 'paused'
                         ? { ok: false, error: { code: 'unknown_error' } }
-                        : { ok: true, value: undefined }
+                        : { ok: true, value: { timeEntryId: null, periods: [] } }
                 )
             );
 
@@ -947,7 +956,7 @@ describe('tracking IPC', () => {
 
         upsertTrackingSession
             .mockResolvedValueOnce({ ok: false, error: { code: 'unknown_error' } })
-            .mockResolvedValueOnce({ ok: true, value: 4110 });
+            .mockResolvedValueOnce({ ok: true, value: { timeEntryId: 4110, periods: [] } });
 
         const win = createWindow();
         const handlers = await register(win);
@@ -994,7 +1003,10 @@ describe('tracking IPC', () => {
         });
 
         getTracking.mockReturnValue(liveSession);
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: 4110 });
+        upsertTrackingSession.mockResolvedValue({
+            ok: true,
+            value: { timeEntryId: 4110, periods: [] }
+        });
 
         await register(createWindow());
         expect(capturedRetryHandler).toBeTypeOf('function');
@@ -1029,14 +1041,27 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
         getTracking.mockReturnValue(null);
         setSyncState.mockReturnValue(null);
         setTimeEntryId.mockReturnValue(null);
-        upsertTrackingSession.mockResolvedValue({ ok: true, value: null });
+        upsertTrackingSession.mockResolvedValue({
+            ok: true,
+            value: { timeEntryId: null, periods: [] }
+        });
     });
 
     const FIRST = { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' };
     const OPEN = { startedAt: '2026-09-04T13:02:00.000Z', endedAt: null };
 
     describe('recording what the backend acknowledged', () => {
-        it('records the closed periods that were sent once the upsert succeeds', async () => {
+        it('records the entry of each closed period that was sent once the upsert succeeds', async () => {
+            upsertTrackingSession.mockResolvedValue({
+                ok: true,
+                value: {
+                    timeEntryId: 12,
+                    periods: [
+                        { startedAt: FIRST.startedAt, timeEntryId: 11 },
+                        { startedAt: OPEN.startedAt, timeEntryId: 12 }
+                    ]
+                }
+            });
             const session = trackingSession({ periods: [FIRST, OPEN] });
             startTracking.mockReturnValue({ ok: true, value: session });
 
@@ -1045,8 +1070,39 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
 
             await vi.waitFor(() =>
                 expect(markPeriodsAccepted).toHaveBeenCalledWith(session.clientSessionId, [
-                    FIRST.startedAt
+                    { startedAt: FIRST.startedAt, timeEntryId: 11 }
                 ])
+            );
+        });
+
+        it('records nothing for a period the backend gave no entry', async () => {
+            upsertTrackingSession.mockResolvedValue({
+                ok: true,
+                value: {
+                    timeEntryId: null,
+                    periods: [{ startedAt: FIRST.startedAt, timeEntryId: null }]
+                }
+            });
+            const session = trackingSession({ periods: [FIRST, OPEN] });
+            startTracking.mockReturnValue({ ok: true, value: session });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:start']({}, VALID_START);
+
+            await vi.waitFor(() =>
+                expect(markPeriodsAccepted).toHaveBeenCalledWith(session.clientSessionId, [])
+            );
+        });
+
+        it('records nothing when the backend does not report periods at all', async () => {
+            const session = trackingSession({ periods: [FIRST, OPEN] });
+            startTracking.mockReturnValue({ ok: true, value: session });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:start']({}, VALID_START);
+
+            await vi.waitFor(() =>
+                expect(markPeriodsAccepted).toHaveBeenCalledWith(session.clientSessionId, [])
             );
         });
 
@@ -1081,11 +1137,20 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             await handlers['tracking:start']({}, VALID_START);
 
             session.periods[1].endedAt = '2026-09-04T13:03:00.000Z';
-            finish({ ok: true, value: null });
+            finish({
+                ok: true,
+                value: {
+                    timeEntryId: null,
+                    periods: [
+                        { startedAt: FIRST.startedAt, timeEntryId: 11 },
+                        { startedAt: OPEN.startedAt, timeEntryId: 12 }
+                    ]
+                }
+            });
 
             await vi.waitFor(() =>
                 expect(markPeriodsAccepted).toHaveBeenCalledWith(session.clientSessionId, [
-                    FIRST.startedAt
+                    { startedAt: FIRST.startedAt, timeEntryId: 11 }
                 ])
             );
         });
@@ -1128,7 +1193,11 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             getTracking.mockReturnValue(session);
             getAcceptedClosedPeriods.mockReturnValue({
                 sessionId: session.clientSessionId,
-                periods: [FIRST, SECOND, THIRD]
+                periods: [
+                    { ...FIRST, timeEntryId: 1 },
+                    { ...SECOND, timeEntryId: 2 },
+                    { ...THIRD, timeEntryId: 3 }
+                ]
             });
             removePeriodsFromCurrentSession.mockReturnValue({
                 removedMs: 30_000,
@@ -1136,7 +1205,7 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             });
             readTimeEntries.mockResolvedValue({
                 ok: true,
-                value: overrides.entries ?? [entry(FIRST.startedAt), entry(THIRD.startedAt, 3)]
+                value: overrides.entries ?? [entry(FIRST.startedAt, 1), entry(THIRD.startedAt, 3)]
             });
 
             return session;
@@ -1225,7 +1294,10 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
             arrange();
             getAcceptedClosedPeriods.mockReturnValue({
                 sessionId: 'another-session',
-                periods: [FIRST, SECOND]
+                periods: [
+                    { ...FIRST, timeEntryId: 1 },
+                    { ...SECOND, timeEntryId: 2 }
+                ]
             });
 
             await run();
@@ -1264,6 +1336,20 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
                 getTracking.mockReturnValue(trackingSession({ clientSessionId: 'switched-to' }));
 
                 return { ok: true, value: [] };
+            });
+
+            await run();
+
+            expect(removePeriodsFromCurrentSession).not.toHaveBeenCalled();
+        });
+
+        it('keeps a period whose entry still exists after an admin moved its start', async () => {
+            arrange({
+                entries: [
+                    entry('2026-09-04T08:00:00.000Z', 1),
+                    entry('2026-09-04T08:30:00.000Z', 2),
+                    entry(THIRD.startedAt, 3)
+                ]
             });
 
             await run();

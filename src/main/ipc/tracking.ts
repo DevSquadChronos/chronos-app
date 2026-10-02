@@ -98,8 +98,19 @@ async function syncTracking(
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
-        markPeriodsAccepted(tracking.clientSessionId, sentStarts);
-        setTimeEntryId(tracking.clientSessionId, result.value);
+        const entryIds = new Map(
+            result.value.periods.map((period) => [Date.parse(period.startedAt), period.timeEntryId])
+        );
+
+        markPeriodsAccepted(
+            tracking.clientSessionId,
+            sentStarts.flatMap((startedAt) => {
+                const timeEntryId = entryIds.get(Date.parse(startedAt));
+
+                return timeEntryId ? [{ startedAt, timeEntryId }] : [];
+            })
+        );
+        setTimeEntryId(tracking.clientSessionId, result.value.timeEntryId);
         applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
 
         return TRACKING_SYNC_STATE.SYNCED;

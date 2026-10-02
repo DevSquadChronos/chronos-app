@@ -7,6 +7,14 @@ const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
 
 const upserts: { periods: { startedAt: string; endedAt: string | null }[] }[] = [];
 const readTimeEntries = vi.fn();
+const entryIds = new Map<string, number>();
+let reportPeriods = true;
+
+function entryIdFor(startedAt: string): number {
+    if (!entryIds.has(startedAt)) entryIds.set(startedAt, 100 + entryIds.size);
+
+    return entryIds.get(startedAt) as number;
+}
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(DB_DIR) },
@@ -26,7 +34,18 @@ vi.mock('@/main/services/tracking/api', () => ({
     ) => {
         upserts.push({ periods: tracking.periods.map((period) => ({ ...period })) });
 
-        return { ok: true, value: null };
+        return {
+            ok: true,
+            value: {
+                timeEntryId: null,
+                periods: reportPeriods
+                    ? tracking.periods.map((period) => ({
+                          startedAt: period.startedAt,
+                          timeEntryId: entryIdFor(period.startedAt)
+                      }))
+                    : []
+            }
+        };
     }
 }));
 
@@ -58,9 +77,9 @@ function removeDbFiles() {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
 }
 
-function entry(startedAt: string, id: number) {
+function entry(startedAt: string) {
     return {
-        id,
+        id: entryIdFor(startedAt),
         startedAt,
         endedAt: null,
         trackedSeconds: 30,
@@ -77,6 +96,8 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         mkdirSync(DB_DIR, { recursive: true });
         removeDbFiles();
         upserts.length = 0;
+        entryIds.clear();
+        reportPeriods = true;
         readTimeEntries.mockReset();
     });
 
@@ -131,7 +152,7 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
 
         readTimeEntries.mockResolvedValue({
             ok: true,
-            value: [entry(first.startedAt, 1), entry(third.startedAt, 3)]
+            value: [entry(first.startedAt), entry(third.startedAt)]
         });
 
         await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
@@ -200,5 +221,37 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
 
         expect(readTimeEntries).not.toHaveBeenCalled();
         expect(restored.getTracking()?.periods).toHaveLength(3);
+    });
+
+    it('removes nothing when the backend does not report entry ids for periods', async () => {
+        reportPeriods = false;
+        const { ipc, win } = await trackThreePeriods();
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        const tracking = await import('@/main/services/tracking');
+
+        expect(readTimeEntries).not.toHaveBeenCalled();
+        expect(tracking.getTracking()?.periods).toHaveLength(3);
+    });
+
+    it('keeps a period whose entry still exists even when its start was edited', async () => {
+        const { ipc, win } = await trackThreePeriods();
+        const tracking = await import('@/main/services/tracking');
+        const [first, second, third] = tracking.getTracking()!.periods;
+
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [
+                entry(first.startedAt),
+                { ...entry(second.startedAt), startedAt: '2026-09-04T09:00:00.000Z' },
+                entry(third.startedAt)
+            ]
+        });
+
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        expect(tracking.getTracking()?.periods).toHaveLength(3);
     });
 });
