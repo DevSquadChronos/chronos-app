@@ -10,7 +10,7 @@ import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/li
 import type { LiveUpdatesHandlers } from '@/main/types/live-updates';
 
 const TIME_ENTRY_CHANGED_EVENT = '.time-entry.changed';
-const BROADCAST_AUTH_PATH = '/broadcasting/auth';
+const BROADCAST_AUTH_PATH = '/api/broadcasting/auth';
 
 const messageSchema = z.object({
     action: z.enum(['created', 'updated', 'deleted']),
@@ -89,7 +89,11 @@ async function requestAuth(params: AuthParams): Promise<AuthOutcome> {
         body: { socket_id: params.socketId, channel_name: params.channelName }
     });
 
-    if (result.kind === 'success') return { auth: result.data.auth };
+    if (result.kind === 'success') {
+        const auth = result.data?.auth;
+
+        return typeof auth === 'string' && auth !== '' ? { auth } : { failure: 'failed' };
+    }
 
     const unauthorized =
         result.kind === 'http-error' &&

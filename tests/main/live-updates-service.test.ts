@@ -231,7 +231,7 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         const callback = authorize();
         await settle();
 
-        expect(apiPost).toHaveBeenCalledWith('/broadcasting/auth', {
+        expect(apiPost).toHaveBeenCalledWith('/api/broadcasting/auth', {
             token: 'secret-token',
             body: { socket_id: '1.2', channel_name: 'private-users.7' }
         });
@@ -617,7 +617,11 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
         ['throttled', { kind: 'http-error', status: 429 }],
         ['forbidden', { kind: 'http-error', status: 403 }],
         ['unavailable', { kind: 'http-error', status: 503 }],
-        ['unreachable', { kind: 'network-error' }]
+        ['unreachable', { kind: 'network-error' }],
+        ['redirected to the login page (302)', { kind: 'http-error', status: 302 }],
+        ['redirected to a page that is not JSON', { kind: 'http-error', status: 200 }],
+        ['answered without an auth signature', { kind: 'success', data: {} }],
+        ['answered with an empty body', { kind: 'success', data: undefined }]
     ])('backs off and reconnects when channel authorization is %s', async (_name, response) => {
         apiPost.mockResolvedValue(response);
         const { reconcileLiveConnection } = await loadService();
