@@ -3,9 +3,12 @@ import { z } from 'zod';
 import {
     abandonTracking,
     discardCurrentSession,
+    getAcceptedClosedPeriods,
     getSnapshot,
     getTracking,
+    markPeriodsAccepted,
     pauseTracking,
+    removePeriodsFromCurrentSession,
     resumeTracking,
     setSyncState,
     setTimeEntryId,
@@ -14,6 +17,10 @@ import {
     toSnapshot
 } from '@/main/services/tracking';
 import { upsertTrackingSession } from '@/main/services/tracking/api';
+import { findRemovedPeriods } from '@/main/services/tracking/reconcile';
+import { readTimeEntries } from '@/main/services/time-entries';
+import { ENTRIES_READ_LIMIT } from '@/main/constants/reconcile';
+import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
 import { clearSession, readSession } from '@/main/services/storage';
 import { recordTaskTracked } from '@/main/services/recent-tracked-tasks';
 import { startCaptureTimer, stopCaptureTimer } from '@/main/services/screenshot';
@@ -32,6 +39,7 @@ import { setRetryHandler } from '@/main/services/sync/control-queue';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { emitSessionInvalidated } from './auth-events';
+import { withSession } from './with-session';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '@/main/types/global';
 import type { TrackingSession } from '@/main/types/models';
@@ -84,9 +92,13 @@ async function syncTracking(
     getWindow: () => BrowserWindow | null,
     failureTarget: string = tracking.clientSessionId
 ): Promise<TrackingSyncState | null> {
+    const sentStarts = tracking.periods
+        .filter((period) => period.endedAt !== null)
+        .map((period) => period.startedAt);
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
+        markPeriodsAccepted(tracking.clientSessionId, sentStarts);
         setTimeEntryId(tracking.clientSessionId, result.value);
         applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
 
@@ -317,6 +329,68 @@ export function registerTrackingHandlers(
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
         return resumeTrackedSession(getWindow);
     });
+}
+
+export async function reconcileTrackedPeriods(
+    getWindow: () => BrowserWindow | null,
+    organizationSlug: string | null
+): Promise<void> {
+    try {
+        const session = getTracking();
+
+        if (
+            !session ||
+            (organizationSlug !== null && session.organizationSlug !== organizationSlug)
+        ) {
+            return;
+        }
+
+        const accepted = getAcceptedClosedPeriods();
+
+        if (
+            !accepted ||
+            accepted.sessionId !== session.clientSessionId ||
+            accepted.periods.length === 0
+        ) {
+            return;
+        }
+
+        const window = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+        const result = await withSession(getWindow, (token) =>
+            readTimeEntries(token, session.organizationSlug)
+        );
+
+        if (!result.ok || result.value.length >= ENTRIES_READ_LIMIT) return;
+        if (getTracking()?.clientSessionId !== session.clientSessionId) return;
+
+        const removed = findRemovedPeriods({
+            eligible: accepted.periods,
+            entries: result.value,
+            window
+        });
+
+        if (removed.length === 0) return;
+
+        const outcome = removePeriodsFromCurrentSession(
+            session.clientSessionId,
+            new Set(removed.map((period) => period.startedAt))
+        );
+
+        if (!outcome || outcome.removedMs === 0) return;
+
+        console.log('[tracking] reconcile removed periods', removed.length);
+        emitTrackingStateChanged(getWindow(), toSnapshot(getTracking()));
+
+        if (outcome.remainingPeriods === 0) {
+            discardCurrentSession(session.clientSessionId);
+            emitTrackingStateChanged(getWindow(), null);
+        }
+    } catch (error) {
+        console.error(
+            '[tracking] reconcile failed',
+            error instanceof Error ? error.message : 'unknown error'
+        );
+    }
 }
 
 export function syncRestoredTracking(getWindow: () => BrowserWindow | null): void {

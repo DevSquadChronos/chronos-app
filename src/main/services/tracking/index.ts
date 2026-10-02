@@ -33,6 +33,7 @@ interface TrackedSessionRow {
 }
 
 let tracking: TrackingSession | null = null;
+let accepted: { sessionId: string; starts: Set<string> } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -297,6 +298,8 @@ export function startTracking(
 
     const startedAt = new Date().toISOString();
 
+    accepted = null;
+
     tracking = {
         clientSessionId: randomUUID(),
         userId,
@@ -383,6 +386,8 @@ export function switchTracking(
 
     const closed = tracking;
 
+    accepted = null;
+
     upsertRow(closed, closed.durationMs, closed.periods, false);
 
     tracking = {
@@ -416,6 +421,7 @@ export function abandonTracking(): TrackingSession | null {
 
     const abandoned = tracking;
     tracking = null;
+    accepted = null;
 
     return abandoned;
 }
@@ -424,7 +430,63 @@ export function discardCurrentSession(clientSessionId: string): void {
     if (tracking && tracking.clientSessionId === clientSessionId) {
         stopCheckpointTimer();
         tracking = null;
+        accepted = null;
     }
 
     deleteRow(clientSessionId);
+}
+
+export function markPeriodsAccepted(clientSessionId: string, starts: string[]): void {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return;
+
+    if (accepted?.sessionId !== clientSessionId) {
+        accepted = { sessionId: clientSessionId, starts: new Set() };
+    }
+
+    for (const start of starts) accepted.starts.add(start);
+}
+
+export function getAcceptedClosedPeriods(): { sessionId: string; periods: RunningPeriod[] } | null {
+    if (!tracking || !accepted || accepted.sessionId !== tracking.clientSessionId) return null;
+
+    const known = accepted.starts;
+
+    return {
+        sessionId: tracking.clientSessionId,
+        periods: tracking.periods
+            .filter((period) => period.endedAt !== null && known.has(period.startedAt))
+            .map((period) => ({ ...period }))
+    };
+}
+
+export function removePeriodsFromCurrentSession(
+    clientSessionId: string,
+    starts: Set<string>
+): { removedMs: number; remainingPeriods: number } | null {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
+
+    const known = accepted?.sessionId === clientSessionId ? accepted.starts : new Set<string>();
+    const doomed = tracking.periods.filter(
+        (period) =>
+            period.endedAt !== null && starts.has(period.startedAt) && known.has(period.startedAt)
+    );
+
+    if (doomed.length === 0) {
+        return { removedMs: 0, remainingPeriods: tracking.periods.length };
+    }
+
+    const removedMs = doomed.reduce(
+        (total, period) =>
+            total + Date.parse(period.endedAt as string) - Date.parse(period.startedAt),
+        0
+    );
+
+    tracking.periods = tracking.periods.filter((period) => !doomed.includes(period));
+    tracking.durationMs = Math.max(0, tracking.durationMs - removedMs);
+
+    for (const period of doomed) known.delete(period.startedAt);
+
+    writeCheckpoint();
+
+    return { removedMs, remainingPeriods: tracking.periods.length };
 }

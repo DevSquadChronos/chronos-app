@@ -1014,3 +1014,230 @@ describe('tracking service', () => {
         });
     });
 });
+
+describe('tracking service: periods the backend accepted (DTT-164)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
+        mkdirSync(DB_DIR, { recursive: true });
+        removeDbFiles();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        removeDbFiles();
+    });
+
+    const FIRST = '2026-09-04T13:00:00.000Z';
+    const SECOND = '2026-09-04T13:01:10.000Z';
+    const THIRD = '2026-09-04T13:01:45.000Z';
+
+    async function pausedWithThreePeriods() {
+        const service = await loadService();
+        const session = expectOk<{ clientSessionId: string }>(
+            service.startTracking(START, 'member-1')
+        );
+
+        vi.advanceTimersByTime(60_000);
+        service.pauseTracking();
+        vi.advanceTimersByTime(10_000);
+        service.resumeTracking();
+        vi.advanceTimersByTime(30_000);
+        service.pauseTracking();
+        vi.advanceTimersByTime(5_000);
+        service.resumeTracking();
+        vi.advanceTimersByTime(20_000);
+        service.pauseTracking();
+
+        return { service, id: session.clientSessionId };
+    }
+
+    it('has no accepted periods until the backend acknowledged some', async () => {
+        const { service } = await pausedWithThreePeriods();
+
+        expect(service.getAcceptedClosedPeriods()).toBeNull();
+    });
+
+    it('returns only the closed periods that were recorded as accepted', async () => {
+        const { service, id } = await pausedWithThreePeriods();
+
+        service.markPeriodsAccepted(id, [FIRST, SECOND]);
+
+        expect(service.getAcceptedClosedPeriods()).toEqual({
+            sessionId: id,
+            periods: [
+                { startedAt: FIRST, endedAt: '2026-09-04T13:01:00.000Z' },
+                { startedAt: SECOND, endedAt: '2026-09-04T13:01:40.000Z' }
+            ]
+        });
+    });
+
+    it('accumulates acknowledgements across syncs', async () => {
+        const { service, id } = await pausedWithThreePeriods();
+
+        service.markPeriodsAccepted(id, [FIRST]);
+        service.markPeriodsAccepted(id, [SECOND]);
+
+        expect(service.getAcceptedClosedPeriods()?.periods.map((p) => p.startedAt)).toEqual([
+            FIRST,
+            SECOND
+        ]);
+    });
+
+    it('ignores an acknowledgement for a session that is not the one being tracked', async () => {
+        const { service } = await pausedWithThreePeriods();
+
+        service.markPeriodsAccepted('another-session', [FIRST]);
+
+        expect(service.getAcceptedClosedPeriods()).toBeNull();
+    });
+
+    it('never offers the running period, even if its start was recorded', async () => {
+        const { service, id } = await pausedWithThreePeriods();
+        vi.advanceTimersByTime(1_000);
+        service.resumeTracking();
+        const open = service.getTracking()?.periods.at(-1)?.startedAt as string;
+
+        service.markPeriodsAccepted(id, [FIRST, open]);
+
+        expect(service.getAcceptedClosedPeriods()?.periods.map((p) => p.startedAt)).toEqual([
+            FIRST
+        ]);
+    });
+
+    it.each([
+        [
+            'a new session starts',
+            (service: Awaited<ReturnType<typeof loadService>>) => {
+                service.abandonTracking();
+                service.startTracking(START, 'member-1');
+            }
+        ],
+        [
+            'the task is switched',
+            (service: Awaited<ReturnType<typeof loadService>>) => {
+                service.switchTracking({ ...START, taskId: 502 }, 'member-1');
+            }
+        ],
+        [
+            'the session is abandoned',
+            (service: Awaited<ReturnType<typeof loadService>>) => {
+                service.abandonTracking();
+            }
+        ]
+    ])('forgets the acknowledgements when %s', async (_name, act) => {
+        const { service, id } = await pausedWithThreePeriods();
+        service.markPeriodsAccepted(id, [FIRST, SECOND]);
+
+        act(service);
+
+        expect(service.getAcceptedClosedPeriods()).toBeNull();
+    });
+
+    it('forgets the acknowledgements when the session is discarded', async () => {
+        const { service, id } = await pausedWithThreePeriods();
+        service.markPeriodsAccepted(id, [FIRST]);
+
+        service.discardCurrentSession(id);
+
+        expect(service.getAcceptedClosedPeriods()).toBeNull();
+    });
+
+    describe('removing periods', () => {
+        it('drops the period, subtracts its length and keeps the others', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST, SECOND, THIRD]);
+
+            const result = service.removePeriodsFromCurrentSession(id, new Set([SECOND]));
+
+            expect(result).toEqual({ removedMs: 30_000, remainingPeriods: 2 });
+            expect(service.getTracking()?.periods.map((p) => p.startedAt)).toEqual([FIRST, THIRD]);
+            expect(service.getTracking()?.durationMs).toBe(80_000);
+        });
+
+        it('rewrites the stored session so a restart sees the same periods and duration', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST, SECOND, THIRD]);
+
+            service.removePeriodsFromCurrentSession(id, new Set([SECOND]));
+
+            const row = await readCurrentRow();
+
+            expect(row?.duration_ms).toBe(80_000);
+            expect(JSON.parse(row?.periods_json as string)).toEqual([
+                { startedAt: FIRST, endedAt: '2026-09-04T13:01:00.000Z' },
+                { startedAt: THIRD, endedAt: '2026-09-04T13:02:05.000Z' }
+            ]);
+        });
+
+        it('stops treating a removed period as accepted', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST, SECOND]);
+
+            service.removePeriodsFromCurrentSession(id, new Set([SECOND]));
+
+            expect(service.getAcceptedClosedPeriods()?.periods.map((p) => p.startedAt)).toEqual([
+                FIRST
+            ]);
+        });
+
+        it('leaves the sync state alone so the next transition sends the shorter session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.setSyncState(id, 'synced');
+            service.markPeriodsAccepted(id, [FIRST, SECOND]);
+
+            service.removePeriodsFromCurrentSession(id, new Set([SECOND]));
+
+            expect(service.getTracking()?.syncState).toBe('synced');
+        });
+
+        it('reports no periods left when every one was removed', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST, SECOND, THIRD]);
+
+            const result = service.removePeriodsFromCurrentSession(
+                id,
+                new Set([FIRST, SECOND, THIRD])
+            );
+
+            expect(result).toEqual({ removedMs: 110_000, remainingPeriods: 0 });
+            expect(service.getTracking()?.durationMs).toBe(0);
+        });
+
+        it('never removes the running period or leaves a negative duration', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            vi.advanceTimersByTime(1_000);
+            service.resumeTracking();
+            const open = service.getTracking()?.periods.at(-1)?.startedAt as string;
+            service.markPeriodsAccepted(id, [FIRST]);
+
+            const result = service.removePeriodsFromCurrentSession(id, new Set([open]));
+
+            expect(result).toEqual({ removedMs: 0, remainingPeriods: 4 });
+            expect(service.getTracking()?.periods.at(-1)?.endedAt).toBeNull();
+        });
+
+        it('removes only periods that were recorded as accepted', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST]);
+
+            const result = service.removePeriodsFromCurrentSession(id, new Set([FIRST, SECOND]));
+
+            expect(result).toEqual({ removedMs: 60_000, remainingPeriods: 2 });
+        });
+
+        it('does nothing for a session that is not the one being tracked', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.markPeriodsAccepted(id, [FIRST]);
+
+            expect(service.removePeriodsFromCurrentSession('another', new Set([FIRST]))).toBeNull();
+            expect(service.getTracking()?.periods).toHaveLength(3);
+        });
+
+        it('does nothing when nothing is being tracked', async () => {
+            const service = await loadService();
+
+            expect(service.removePeriodsFromCurrentSession('any', new Set([FIRST]))).toBeNull();
+        });
+    });
+});
