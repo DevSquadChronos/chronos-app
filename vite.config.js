@@ -22,7 +22,13 @@ export default defineConfig(({ mode }) => {
         build: {
             outDir: '../../dist/app/',
             assetsDir: '.',
-            emptyOutDir: true
+            emptyOutDir: true,
+            rollupOptions: {
+                input: {
+                    main: resolve(import.meta.dirname, 'src/renderer/index.html'),
+                    tray: resolve(import.meta.dirname, 'src/renderer/tray.html')
+                }
+            }
         }
     };
 });
