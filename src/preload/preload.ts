@@ -18,6 +18,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type {
     WebAppOpenResult,
@@ -137,6 +138,28 @@ contextBridge.exposeInMainWorld('api', {
     timeData: {
         onChanged: (callback: (change: TimeDataChange) => void): (() => void) =>
             subscribe('time-data:on-changed', callback)
+    },
+
+    tray: {
+        getMenuState: (): Promise<TrayMenuState> => ipcRenderer.invoke('tray:get-menu-state'),
+
+        onMenuState: (callback: (state: TrayMenuState) => void): (() => void) =>
+            subscribe('tray:on-menu-state', callback),
+
+        onShown: (callback: (info: TrayShownInfo) => void): (() => void) =>
+            subscribe('tray:on-shown', callback),
+
+        signOut: (): Promise<void> => ipcRenderer.invoke('tray:sign-out'),
+
+        quit: (): Promise<void> => ipcRenderer.invoke('tray:quit'),
+
+        setHeight: (height: number): Promise<void> =>
+            ipcRenderer.invoke('tray:set-height', { height }),
+
+        setFlyouts: (depth: number): Promise<void> =>
+            ipcRenderer.invoke('tray:set-flyouts', { depth }),
+
+        dismiss: (): Promise<void> => ipcRenderer.invoke('tray:dismiss')
     },
 
     webApp: {

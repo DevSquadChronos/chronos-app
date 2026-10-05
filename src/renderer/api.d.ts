@@ -15,6 +15,7 @@ import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
 import type { TimeDataChange } from '@/contracts/time-data';
+import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type {
@@ -85,6 +86,17 @@ export interface PermissionsApi {
     openScreenRecordingSettings: () => Promise<void>;
 }
 
+export interface TrayApi {
+    getMenuState: () => Promise<TrayMenuState>;
+    onMenuState: (callback: (state: TrayMenuState) => void) => () => void;
+    onShown: (callback: (info: TrayShownInfo) => void) => () => void;
+    setFlyouts: (depth: number) => Promise<void>;
+    signOut: () => Promise<void>;
+    quit: () => Promise<void>;
+    setHeight: (height: number) => Promise<void>;
+    dismiss: () => Promise<void>;
+}
+
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
     openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
@@ -103,6 +115,7 @@ export interface WindowApi {
     sync: SyncApi;
     timeData: TimeDataApi;
     permissions: PermissionsApi;
+    tray: TrayApi;
     webApp: WebAppApi;
 }
 
