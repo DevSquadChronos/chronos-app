@@ -1,35 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-
-const THEME_STORAGE_KEY = 'chronos-dark-mode';
-
-function readStoredTheme() {
-    try {
-        return localStorage.getItem(THEME_STORAGE_KEY);
-    } catch {
-        return null;
-    }
-}
-
-function prefersDark() {
-    try {
-        return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-    } catch {
-        return false;
-    }
-}
-
-function getInitialDark() {
-    const stored = readStoredTheme();
-
-    if (stored === 'dark') return true;
-
-    if (stored === 'light') return false;
-
-    return prefersDark();
-}
+import { THEME_STORAGE_KEY, readStoredTheme, resolveDark } from '@/renderer/lib/color-scheme';
 
 export function useColorSchemeState() {
-    const [dark, setDark] = useState(getInitialDark);
+    const [dark, setDark] = useState(resolveDark);
 
     useEffect(() => {
         document.documentElement.classList.toggle('dark', dark);
