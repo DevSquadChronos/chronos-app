@@ -26,7 +26,7 @@ import {
 import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
-import { buildTitle } from './title';
+import { buildTitle, withLogoGap } from './title';
 import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
 import { buildTrayMenuState } from './menu-state';
@@ -154,7 +154,9 @@ function refreshDisplay(): void {
     const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
 
     tray.setImage(isMac ? getLogoIcon() : getIcons()[state]);
-    tray.setTitle(buildTitle(snapshot));
+    const title = buildTitle(snapshot);
+
+    tray.setTitle(isMac ? withLogoGap(title) : title);
 
     if (state === ICON_STATE.running && snapshot && snapshot.runningSince !== null) {
         startTicker(snapshot.runningSince);

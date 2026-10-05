@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOGO_GAP } from '@/main/native/tray/title';
 
 const originalPlatform = process.platform;
 
@@ -314,11 +315,11 @@ describe('tray index on macOS (DTT-191)', () => {
 
     it.each([
         ['idle', null, /^$/],
-        ['running', snapshot(), /^Offline sync · \d{2}:\d{2}$/],
+        ['running', snapshot(), new RegExp(`^${LOGO_GAP}Offline sync · \\d{2}:\\d{2}$`)],
         [
             'paused',
             snapshot({ status: 'paused', runningSince: null }),
-            /^Offline sync · \d{2}:\d{2} \(paused\)$/
+            new RegExp(`^${LOGO_GAP}Offline sync · \\d{2}:\\d{2} \\(paused\\)$`)
         ]
     ])(
         'shows the logo icon with the running-time title while %s',
@@ -345,7 +346,7 @@ describe('tray index on macOS (DTT-191)', () => {
         await vi.advanceTimersByTimeAsync(3_000);
 
         expect(noteSessionChange.mock.calls.length).toBeGreaterThanOrEqual(3);
-        expect(trayTitles.at(-1)).toBe('Offline sync · 00:03');
+        expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:03`);
         expect(new Set(trayTitles).size).toBeGreaterThanOrEqual(3);
     });
 
@@ -423,6 +424,14 @@ describe('tray index on other platforms (DTT-191)', () => {
 
         expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
         expect(trayTitles.at(-1)).toContain('Offline sync');
+    });
+
+    it('keeps the title without a logo gap on other platforms', async () => {
+        getSnapshot.mockReturnValue(snapshot());
+
+        await setup('linux');
+
+        expect(trayTitles.at(-1)).toMatch(/^Offline sync · \d{2}:\d{2}$/);
     });
 
     it('does not follow the appearance on other platforms', async () => {
