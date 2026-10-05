@@ -1,4 +1,4 @@
-import { app, ipcMain, Tray } from 'electron';
+import { app, ipcMain, nativeTheme, Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import {
@@ -295,6 +295,7 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
     tray.setToolTip('Chronos');
 
     if (isMac) {
+        nativeTheme.on('updated', refreshDisplay);
         createPopup();
         registerTrayHandlers(ipcMain, {
             getPopupWebContents,
@@ -324,6 +325,7 @@ export function destroyTray(): void {
     stopTicker();
 
     if (isMac) {
+        nativeTheme.removeListener('updated', refreshDisplay);
         destroyPopup();
         unregisterTrayHandlers(ipcMain);
     }

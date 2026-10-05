@@ -24,6 +24,7 @@ const quit = vi.fn();
 const listOrganizationTasks = vi.fn();
 const noteSessionChange = vi.fn();
 const trayImages: Array<{ path: string }> = [];
+const themeListeners: Record<string, () => void> = {};
 const trayTitles: string[] = [];
 
 const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
@@ -59,6 +60,15 @@ class FakeTray {
 vi.mock('electron', () => ({
     app: { quit: (...args: unknown[]) => quit(...args) },
     ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+    nativeTheme: {
+        shouldUseDarkColors: true,
+        on: vi.fn((event: string, listener: () => void) => {
+            themeListeners[event] = listener;
+        }),
+        removeListener: vi.fn((event: string) => {
+            delete themeListeners[event];
+        })
+    },
     Tray: FakeTray,
     Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) },
     nativeImage: {
@@ -181,6 +191,7 @@ describe('tray index on macOS (DTT-191)', () => {
         }
         trayImages.length = 0;
         trayTitles.length = 0;
+        for (const key of Object.keys(themeListeners)) delete themeListeners[key];
         getSnapshot.mockReturnValue(snapshot());
         readSession.mockReturnValue({ token: 't', userId: 'u' });
         buildTrayMenuState.mockResolvedValue(menuState);
@@ -317,7 +328,7 @@ describe('tray index on macOS (DTT-191)', () => {
             await setup('darwin');
 
             expect(trayImages.length).toBeGreaterThan(0);
-            for (const image of trayImages) expect(image.path).toMatch(/logo\.png$/);
+            for (const image of trayImages) expect(image.path).toMatch(/logo-for-dark-bar\.png$/);
             expect(trayTitles.at(-1)).toMatch(title);
         }
     );
@@ -329,12 +340,32 @@ describe('tray index on macOS (DTT-191)', () => {
         await setup('darwin');
         noteSessionChange.mockClear();
         trayTitles.length = 0;
+        for (const key of Object.keys(themeListeners)) delete themeListeners[key];
 
         await vi.advanceTimersByTimeAsync(3_000);
 
         expect(noteSessionChange.mock.calls.length).toBeGreaterThanOrEqual(3);
         expect(trayTitles.at(-1)).toBe('Offline sync · 00:03');
         expect(new Set(trayTitles).size).toBeGreaterThanOrEqual(3);
+    });
+
+    it('redraws the logo when the menu bar appearance changes', async () => {
+        await setup('darwin');
+        trayImages.length = 0;
+
+        themeListeners['updated']();
+
+        expect(trayImages).toHaveLength(1);
+    });
+
+    it('stops listening for appearance changes on destroy', async () => {
+        const { destroyTray } = await setup('darwin');
+
+        expect(themeListeners['updated']).toBeTypeOf('function');
+
+        destroyTray();
+
+        expect(themeListeners['updated']).toBeUndefined();
     });
 
     it('destroys the popup and unregisters the handlers on destroy', async () => {
@@ -367,6 +398,7 @@ describe('tray index on other platforms (DTT-191)', () => {
         readSession.mockReturnValue(null);
         trayImages.length = 0;
         trayTitles.length = 0;
+        for (const key of Object.keys(themeListeners)) delete themeListeners[key];
     });
 
     afterEach(() => {
@@ -391,6 +423,12 @@ describe('tray index on other platforms (DTT-191)', () => {
 
         expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
         expect(trayTitles.at(-1)).toContain('Offline sync');
+    });
+
+    it('does not follow the appearance on other platforms', async () => {
+        await setup('linux');
+
+        expect(themeListeners['updated']).toBeUndefined();
     });
 
     it('does not touch the popup on destroy', async () => {
