@@ -174,10 +174,8 @@ app.whenReady().then(() => {
     mainWindow = createWindow();
     initTray(() => mainWindow, showMainWindow);
 
-    app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
-            mainWindow = createWindow();
-        }
+    app.on('activate', (_event, hasVisibleWindows) => {
+        if (!hasVisibleWindows) showMainWindow();
     });
 });
 
