@@ -504,8 +504,8 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('A task title so long it would… · 00:00');
-        expect(tray.title.length).toBeLessThan(45);
+        expect(tray.title).toBe('A task title so lon… · 00:00');
+        expect(tray.title.length).toBeLessThan(35);
     });
 
     it('continues from where it left off after switching away and back to the same task', async () => {
