@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const originalPlatform = process.platform;
 
 const getSnapshot = vi.fn();
 const getTracking = vi.fn();
@@ -87,7 +89,12 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 }
 
 describe('tray display', () => {
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
     beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
         vi.resetModules();
         vi.useRealTimers();
         FakeTray.instances = [];

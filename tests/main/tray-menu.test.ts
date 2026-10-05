@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const originalPlatform = process.platform;
 
 const getSnapshot = vi.fn();
 const getTracking = vi.fn();
@@ -132,7 +134,12 @@ function findItem(label: string): MenuItem {
 }
 
 describe('tray quick controls', () => {
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
     beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
         vi.resetModules();
         lastTemplate = [];
         FakeTray.instances = [];
