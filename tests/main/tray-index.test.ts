@@ -138,14 +138,11 @@ function snapshot(overrides: Record<string, unknown> = {}) {
     };
 }
 
-async function setup(platform: 'darwin' | 'linux') {
+async function setup(platform: 'darwin' | 'linux', openWindow: () => void = () => {}) {
     Object.defineProperty(process, 'platform', { value: platform });
 
     const module = await import('@/main/native/tray');
-    module.initTray(
-        () => null,
-        () => {}
-    );
+    module.initTray(() => null, openWindow);
 
     return { ...module, tray: FakeTray.instances[0] };
 }
@@ -224,6 +221,17 @@ describe('tray index on macOS (DTT-191)', () => {
 
         expect(showPopup).toHaveBeenCalledWith(trayBounds, menuState);
         expect(popUpContextMenu).not.toHaveBeenCalled();
+    });
+
+    it('opens the app instead of the popup when there is no login session', async () => {
+        const openWindow = vi.fn();
+        readSession.mockReturnValue(null);
+        const { tray } = await setup('darwin', openWindow);
+
+        await tray.listeners.click();
+
+        expect(openWindow).toHaveBeenCalledTimes(1);
+        expect(showPopup).not.toHaveBeenCalled();
     });
 
     it('builds the state from the live snapshot and session', async () => {

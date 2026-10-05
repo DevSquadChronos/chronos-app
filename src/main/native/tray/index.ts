@@ -285,6 +285,11 @@ async function togglePopup(): Promise<void> {
         return;
     }
 
+    if (readSession() === null) {
+        boundOpenWindow?.();
+        return;
+    }
+
     if (dismissedByBlurRecently()) return;
 
     showPopup(tray.getBounds(), await currentMenuState());
