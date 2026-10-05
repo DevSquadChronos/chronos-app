@@ -371,12 +371,13 @@ describe('TrayMenu views', () => {
         });
     });
 
-    it('shows the idle view without a header card', () => {
+    it('shows only the footer when idle', () => {
         renderMenu(
             makeState({ status: 'idle', session: null, recent: [], organizationSlug: null })
         );
 
-        expect(screen.getByText('No active session')).toBeInTheDocument();
+        expect(screen.queryByText('No active session')).not.toBeInTheDocument();
+        expect(screen.queryByRole('separator')).not.toBeInTheDocument();
         expect(screen.queryByRole('timer')).not.toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: /Pause|Resume/ })).not.toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: 'Quit' })).toBeInTheDocument();

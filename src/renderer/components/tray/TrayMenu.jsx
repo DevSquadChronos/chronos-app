@@ -142,32 +142,28 @@ export default function TrayMenu({ state, actions, flyoutSide = 'right' }) {
                     />
                 )}
                 <div className="flex flex-col gap-4 px-3 py-4">
-                    {state.status === TRAY_STATUS.IDLE ? (
-                        <TrayMenuItem aria-disabled="true" className="text-muted-foreground">
-                            No active session
-                        </TrayMenuItem>
-                    ) : (
-                        <>
-                            <TrayRecentList
-                                recent={state.recent}
-                                tasksUnavailable={state.tasksUnavailable}
-                                onSelect={actions.switchTask}
-                            />
-                            {canPickTask && (
-                                <TrayFlyoutTrigger
-                                    kind="all"
-                                    side={flyoutSide}
-                                    expanded={open.all !== null}
-                                    onClick={openAll}
-                                    onPointerEnter={openAll}
-                                    className="font-medium text-slate-900 dark:text-slate-100"
-                                >
-                                    <span className="min-w-0 flex-1 truncate">All tasks</span>
-                                </TrayFlyoutTrigger>
-                            )}
-                        </>
+                    <TrayRecentList
+                        recent={state.recent}
+                        tasksUnavailable={state.tasksUnavailable}
+                        onSelect={actions.switchTask}
+                    />
+                    {canPickTask && (
+                        <TrayFlyoutTrigger
+                            kind="all"
+                            side={flyoutSide}
+                            expanded={open.all !== null}
+                            onClick={openAll}
+                            onPointerEnter={openAll}
+                            className="font-medium text-slate-900 dark:text-slate-100"
+                        >
+                            <span className="min-w-0 flex-1 truncate">All tasks</span>
+                        </TrayFlyoutTrigger>
                     )}
-                    <TrayFooter signedIn={state.signedIn} actions={actions} />
+                    <TrayFooter
+                        signedIn={state.signedIn}
+                        separated={state.status !== TRAY_STATUS.IDLE}
+                        actions={actions}
+                    />
                 </div>
             </div>
             {open.all && (
