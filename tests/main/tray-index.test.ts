@@ -308,7 +308,7 @@ describe('tray index on macOS (DTT-191)', () => {
         [
             'paused',
             snapshot({ status: 'paused', runningSince: null }),
-            new RegExp(`^${LOGO_GAP}Offline sync · \\d{2}:\\d{2} \\(paused\\)$`)
+            new RegExp(`^${LOGO_GAP}Offline sync · \\d{2}:\\d{2}\\u2002\\u23F8\\uFE0E$`)
         ]
     ])(
         'shows the logo icon with the running-time title while %s',

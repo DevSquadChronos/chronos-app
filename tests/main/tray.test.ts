@@ -182,7 +182,7 @@ describe('tray display', () => {
         const tray = FakeTray.instances[0];
 
         expect((tray.image as { path: string }).path).toContain('pausedTemplate.png');
-        expect(tray.title).toBe('Offline sync · 01:05 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:05\u2002\u23F8\uFE0E');
     });
 
     it('stops the elapsed-time ticker on destroy', async () => {
@@ -231,9 +231,9 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:18\u2002\u23F8\uFE0E');
 
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
     });
 
     describe('refreshing the day total after a live time change (DTT-164)', () => {
@@ -265,7 +265,9 @@ describe('tray display', () => {
 
             const fakeTray = FakeTray.instances[0];
 
-            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)'));
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E')
+            );
             win.webContents.send.mockClear();
             listOrganizationTasks.mockClear();
 
@@ -281,7 +283,9 @@ describe('tray display', () => {
 
             tray.refreshDailyBaseline('atlas-labs');
 
-            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 02:30 (paused)'));
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 02:30\u2002\u23F8\uFE0E')
+            );
             expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
             expect(win.webContents.send).toHaveBeenCalledWith(
                 'tracking:on-state-changed',
@@ -298,7 +302,9 @@ describe('tray display', () => {
 
             tray.refreshDailyBaseline(null);
 
-            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 02:30 (paused)'));
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 02:30\u2002\u23F8\uFE0E')
+            );
         });
 
         it('skips the cached task list so an edit made seconds ago is not hidden', async () => {
@@ -316,7 +322,7 @@ describe('tray display', () => {
             await Promise.resolve();
 
             expect(listOrganizationTasks).not.toHaveBeenCalled();
-            expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)');
+            expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E');
             expect(win.webContents.send).not.toHaveBeenCalled();
         });
 
@@ -346,7 +352,7 @@ describe('tray display', () => {
             await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
             await Promise.resolve();
 
-            expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)');
+            expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E');
             expect(win.webContents.send).not.toHaveBeenCalled();
             vi.restoreAllMocks();
         });
@@ -410,12 +416,12 @@ describe('tray display', () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
 
         const tray = FakeTray.instances[0];
-        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:18\u2002\u23F8\uFE0E');
 
         notifySyncStateChanged();
 
         await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
 
         errorSpy.mockRestore();
     });
@@ -447,7 +453,7 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
 
         // Signing out abandons the session: the menu bar must go back to idle.
         getSnapshot.mockReturnValue(null);
@@ -480,7 +486,7 @@ describe('tray display', () => {
 
         await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
 
-        expect(tray.title).toBe('Offline sync · 00:00 (paused)');
+        expect(tray.title).toBe('Offline sync · 00:00\u2002\u23F8\uFE0E');
     });
 
     it('truncates a task title that is too long for the menu bar', async () => {
@@ -529,7 +535,7 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('Offline sync · 00:05 (paused)');
+        expect(tray.title).toBe('Offline sync · 00:05\u2002\u23F8\uFE0E');
 
         // Switch away to a different task — its own session starts fresh at 0.
         getSnapshot.mockReturnValue(
@@ -572,6 +578,6 @@ describe('tray display', () => {
             () => {}
         );
 
-        expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30 (paused)');
+        expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30\u2002\u23F8\uFE0E');
     });
 });
