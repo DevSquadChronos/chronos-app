@@ -22,7 +22,7 @@ export default function TrayFlyout({ label, column, top, limit, children }) {
             aria-label={label}
             data-menu-column={column}
             style={{ width: TRAY_FLYOUT_WIDTH, marginTop, maxHeight }}
-            className="shrink-0 overflow-y-auto rounded-lg border border-slate-200 bg-popover p-1.5 text-popover-foreground shadow-popup dark:border-border"
+            className="flex shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-popup"
         >
             {children}
         </div>

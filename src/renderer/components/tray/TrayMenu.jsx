@@ -12,7 +12,6 @@ import TrayRecentList from './TrayRecentList';
 
 const ENABLED_ITEMS = '[role="menuitem"]:not([aria-disabled="true"])';
 const CLOSED = { all: null, project: null };
-const FLYOUT_ROW = 'h-6 rounded-[4px] py-0 text-sm leading-5 text-slate-600 dark:text-slate-300';
 
 function offsetTop(element, container) {
     return element.getBoundingClientRect().top - container.getBoundingClientRect().top;
@@ -133,7 +132,7 @@ export default function TrayMenu({ state, actions, flyoutSide = 'right' }) {
                 data-menu-column="0"
                 tabIndex={-1}
                 onPointerOver={closeOnOtherRows}
-                className="flex w-80 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-popover text-popover-foreground shadow-popup outline-none dark:border-border"
+                className="flex w-80 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-popup outline-none"
             >
                 {state.session && (
                     <TrayHeader
@@ -161,10 +160,7 @@ export default function TrayMenu({ state, actions, flyoutSide = 'right' }) {
                                     expanded={open.all !== null}
                                     onClick={openAll}
                                     onPointerEnter={openAll}
-                                    className={cn(
-                                        FLYOUT_ROW,
-                                        'font-medium text-foreground aria-expanded:bg-accent'
-                                    )}
+                                    className="font-medium text-slate-900 dark:text-slate-100"
                                 >
                                     <span className="min-w-0 flex-1 truncate">All tasks</span>
                                 </TrayFlyoutTrigger>
@@ -185,7 +181,7 @@ export default function TrayMenu({ state, actions, flyoutSide = 'right' }) {
                             expanded={selectedProject?.id === project.id}
                             onClick={(event) => openProject(project, event)}
                             onPointerEnter={(event) => openProject(project, event)}
-                            className={cn(FLYOUT_ROW, 'aria-expanded:bg-accent')}
+                            className="font-medium text-slate-900 dark:text-slate-100"
                         >
                             <span className="min-w-0 flex-1 truncate">{project.name}</span>
                         </TrayFlyoutTrigger>
@@ -214,10 +210,6 @@ export default function TrayMenu({ state, actions, flyoutSide = 'right' }) {
                                               projectName: selectedProject.name
                                           })
                             }
-                            className={cn(
-                                FLYOUT_ROW,
-                                task.tracked && 'font-medium text-foreground'
-                            )}
                         >
                             <span className="min-w-0 flex-1 truncate">{task.title}</span>
                             {task.tracked && (
