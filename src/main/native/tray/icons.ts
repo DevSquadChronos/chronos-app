@@ -1,4 +1,4 @@
-import { nativeImage, nativeTheme } from 'electron';
+import { nativeImage } from 'electron';
 import type { NativeImage } from 'electron';
 import { resolve } from 'path';
 
@@ -11,17 +11,10 @@ function loadIcon(state: IconState): NativeImage {
     return image;
 }
 
-const logoByFile = new Map<string, NativeImage>();
+let logo: NativeImage | null = null;
 
 export function getLogoIcon(): NativeImage {
-    const bar = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
-    const file = `logo-for-${bar}-bar.png`;
-    let logo = logoByFile.get(file);
-
-    if (!logo) {
-        logo = nativeImage.createFromPath(resolve(__dirname, 'tray', file));
-        logoByFile.set(file, logo);
-    }
+    logo ??= nativeImage.createFromPath(resolve(__dirname, 'tray', 'logo.png'));
 
     return logo;
 }
