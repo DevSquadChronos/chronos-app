@@ -64,7 +64,7 @@ export default function TrayHeader({ status, session, onPauseResume }) {
                     tabIndex={-1}
                     size="icon-sm"
                     aria-label={running ? 'Pause tracking' : 'Resume tracking'}
-                    className={running ? 'bg-warning-solid' : 'bg-mint-600'}
+                    variant={running ? 'danger' : 'default'}
                     onClick={onPauseResume}
                 >
                     <img src={running ? pauseIcon : playIcon} alt="" />
