@@ -345,4 +345,18 @@ describe('preload', () => {
 
         expect(ipcRenderer.removeListener).toHaveBeenCalledWith('sync:on-state-changed', handler);
     });
+
+    it('exposes window.api.organizations.setActive wired to the organizations:set-active channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const api = exposed.api as {
+            organizations: { setActive: (slug: string | null) => Promise<unknown> };
+        };
+        await api.organizations.setActive('atlas-labs');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('organizations:set-active', {
+            organizationSlug: 'atlas-labs'
+        });
+    });
 });

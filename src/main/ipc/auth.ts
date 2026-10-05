@@ -32,6 +32,19 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
+import {
+    reconcileUsbMonitoring,
+    setActiveOrganization,
+    stopUsbMonitoring
+} from '@/main/services/usb';
+import { forgetKnownOrganizations } from '@/main/services/workspace';
+import {
+    countPendingEvents as countPendingUsbEvents,
+    discardAll as discardUsbQueue,
+    flushUsbQueue
+} from '@/main/services/usb/queue';
+import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
+import { clearUsbSettings } from '@/main/services/usb/settings';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
@@ -53,17 +66,28 @@ const signInWithPasswordSchema = z.object({
 const googleAuthorizationCodeSchema = z.string().min(1);
 
 function pendingSyncCount(): number {
-    return listPendingSessions().length + getScreenshotQueue().length + getActivityQueue().length;
+    return (
+        listPendingSessions().length +
+        getScreenshotQueue().length +
+        getActivityQueue().length +
+        countPendingUsbEvents()
+    );
 }
 
 function isSyncPausedForAccount(): boolean {
-    return isControlQueuePaused() || isMediaQueuePaused() || isActivityQueuePaused();
+    return (
+        isControlQueuePaused() ||
+        isMediaQueuePaused() ||
+        isActivityQueuePaused() ||
+        isUsbQueuePaused()
+    );
 }
 
 function discardAllPendingSync(): void {
     discardControlQueuePending();
     discardScreenshotQueue();
     discardActivityQueue();
+    discardUsbQueue();
 }
 
 function unknownError(): AuthError {
@@ -74,6 +98,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     resumeAllSync();
     restoreTracking(userId);
     syncRestoredTracking(getWindow);
+    void reconcileUsbMonitoring();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -83,6 +108,10 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopActivityReportTimer();
     abandonTracking();
     stopIdleWatch();
+    stopUsbMonitoring();
+    setActiveOrganization(null);
+    forgetKnownOrganizations();
+    clearUsbSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
 
@@ -105,7 +134,8 @@ export async function attemptSignOut(
         await Promise.all([
             retryControlQueuePending(),
             retryQueuedUploads(),
-            retryQueuedActivityUploads()
+            retryQueuedActivityUploads(),
+            flushUsbQueue()
         ]);
     }
 

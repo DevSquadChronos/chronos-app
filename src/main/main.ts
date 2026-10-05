@@ -32,6 +32,8 @@ import {
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 import { destroyTray, initTray } from './native/tray';
+import { refreshAndReconcileUsb, stopUsbMonitoring } from './services/usb';
+import { flushUsbQueue } from './services/usb/queue';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -135,10 +137,14 @@ app.whenReady().then(() => {
     setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({ stop: stopTrackingAfterIdle });
     startHeartbeat(async () => {
+        await refreshAndReconcileUsb().catch((error: unknown) => {
+            console.error('[usb] setting refresh failed', error);
+        });
         await Promise.all([
             retryControlQueuePending(),
             retryQueuedUploads(),
-            retryQueuedActivityUploads()
+            retryQueuedActivityUploads(),
+            flushUsbQueue()
         ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);
@@ -163,6 +169,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
     destroyTray();
+    stopUsbMonitoring();
     pauseTracking();
     checkpointNow();
     syncOnQuit();

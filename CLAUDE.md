@@ -106,7 +106,14 @@ forward serializable args, return unsubscribe. Ship main + preload + renderer + 
 together. Guard navigation / `shell.openExternal`.
 
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
-`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`.
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
+USB events belong to — no USB data ever crosses into the renderer).
+
+USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
+second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
+JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
+Its `403` drops USB data only — it never pauses the other queues.
 
 ## Renderer conventions
 

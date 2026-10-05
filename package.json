@@ -37,6 +37,9 @@
         ],
         "mac": {
             "icon": "./build/icon.icns",
+            "extendInfo": {
+                "NSRemovableVolumesUsageDescription": "Chronos lists file names on drives connected to this Mac for your organization's security audit. File contents are never read."
+            },
             "target": [
                 {
                     "target": "dmg",

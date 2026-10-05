@@ -10,11 +10,43 @@ const checkpointNow = vi.fn();
 const syncOnQuit = vi.fn();
 const initTray = vi.fn();
 const destroyTray = vi.fn();
+const startHeartbeat = vi.fn();
+const flushUsbQueue = vi.fn();
+const stopUsbMonitoring = vi.fn();
+const refreshAndReconcileUsb = vi.fn();
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args)
 }));
+
+vi.mock('@/main/services/sync/heartbeat', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/sync/heartbeat')>(
+        '../../src/main/services/sync/heartbeat'
+    );
+
+    return { ...actual, startHeartbeat: (...args: unknown[]) => startHeartbeat(...args) };
+});
+
+vi.mock('@/main/services/usb/queue', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/usb/queue')>(
+        '../../src/main/services/usb/queue'
+    );
+
+    return { ...actual, flushUsbQueue: (...args: unknown[]) => flushUsbQueue(...args) };
+});
+
+vi.mock('@/main/services/usb', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/usb')>(
+        '../../src/main/services/usb'
+    );
+
+    return {
+        ...actual,
+        stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
+        refreshAndReconcileUsb: (...args: unknown[]) => refreshAndReconcileUsb(...args)
+    };
+});
 
 vi.mock('@/main/services/tracking', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/tracking')>(
@@ -93,6 +125,10 @@ describe('main', () => {
         syncOnQuit.mockReset();
         initTray.mockReset();
         destroyTray.mockReset();
+        startHeartbeat.mockReset();
+        flushUsbQueue.mockReset().mockResolvedValue(undefined);
+        stopUsbMonitoring.mockReset();
+        refreshAndReconcileUsb.mockReset().mockResolvedValue(undefined);
 
         mkdirSync(DB_DIR, { recursive: true });
     });
@@ -155,5 +191,40 @@ describe('main', () => {
         expect(checkpointNow.mock.invocationCallOrder[0]).toBeLessThan(
             syncOnQuit.mock.invocationCallOrder[0]
         );
+    });
+
+    it('flushes the USB queue on every heartbeat tick', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
+        await onTick();
+
+        expect(flushUsbQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes the USB setting before flushing on each tick', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
+        await onTick();
+
+        expect(refreshAndReconcileUsb).toHaveBeenCalledTimes(1);
+        expect(refreshAndReconcileUsb.mock.invocationCallOrder[0]).toBeLessThan(
+            flushUsbQueue.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('stops USB monitoring on quit', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(stopUsbMonitoring).toHaveBeenCalledTimes(1);
     });
 });

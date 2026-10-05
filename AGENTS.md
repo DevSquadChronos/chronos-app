@@ -120,7 +120,14 @@ Rules:
 - Ship main + preload + renderer + `contracts/` entry in the same change
 - Guard `will-navigate` / `setWindowOpenHandler`; validate before `shell.openExternal`
 
-Current surface: `app:info` → `window.api.getAppInfo()`.
+Current surface: `app:info` → `window.api.getAppInfo()`; `organizations:set-active` →
+`window.api.organizations.setActive()` (tells main which org USB events belong to — no USB
+data ever crosses into the renderer).
+
+USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
+second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
+JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
+Its `403` drops USB data only — it never pauses the other queues.
 
 ## Renderer conventions
 

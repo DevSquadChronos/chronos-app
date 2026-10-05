@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '@/main/services/api';
+import { api, toBackendTimestamp } from '@/main/services/api';
 
 const fetchMock = vi.fn();
 
@@ -79,5 +79,15 @@ describe('api request', () => {
         const result = await api.get('/whatever');
 
         expect(result).toEqual({ kind: 'network-error' });
+    });
+});
+
+describe('toBackendTimestamp', () => {
+    it('drops milliseconds and spells UTC as an offset', () => {
+        expect(toBackendTimestamp('2026-10-05T17:03:12.123Z')).toBe('2026-10-05T17:03:12+00:00');
+    });
+
+    it('spells UTC as an offset when there are no milliseconds', () => {
+        expect(toBackendTimestamp('2026-10-05T17:03:12Z')).toBe('2026-10-05T17:03:12+00:00');
     });
 });
