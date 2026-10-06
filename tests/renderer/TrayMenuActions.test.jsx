@@ -115,32 +115,33 @@ describe('TrayApp actions', () => {
         vi.restoreAllMocks();
     });
 
-    it('pauses a running session from the header button then dismisses', async () => {
+    it('pauses a running session from the header button and stays open', async () => {
         await renderTray(runningState());
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'Pause tracking' }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
-        expect(api.tracking.pause).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(api.tracking.pause).toHaveBeenCalledTimes(1));
         expect(api.tracking.resume).not.toHaveBeenCalled();
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
     });
 
-    it('resumes a paused session from the header button then dismisses', async () => {
+    it('resumes a paused session from the header button and stays open', async () => {
         await renderTray(makeState({ status: 'paused' }));
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'Resume tracking' }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
-        expect(api.tracking.resume).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(api.tracking.resume).toHaveBeenCalledTimes(1));
         expect(api.tracking.pause).not.toHaveBeenCalled();
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
     });
 
-    it('switches to a recent task with the full payload then dismisses', async () => {
+    it('switches to a recent task with the full payload and stays open', async () => {
         await renderTray();
 
         fireEvent.click(screen.getByRole('menuitem', { name: /Push tokens/ }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
+        await waitFor(() => expect(api.tracking.switchTask).toHaveBeenCalled());
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
         expect(api.tracking.switchTask).toHaveBeenCalledWith({
             organizationSlug: 'atlas',
             taskId: 3,
@@ -149,14 +150,15 @@ describe('TrayApp actions', () => {
         });
     });
 
-    it('switches to a task picked through All tasks and a project, then dismisses', async () => {
+    it('switches to a task picked through All tasks and a project, and stays open', async () => {
         await renderTray();
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'All tasks' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Mobile App' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Crash logs' }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
+        await waitFor(() => expect(api.tracking.switchTask).toHaveBeenCalled());
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
         expect(api.tracking.switchTask).toHaveBeenCalledWith({
             organizationSlug: 'atlas',
             taskId: 4,
@@ -189,24 +191,31 @@ describe('TrayApp actions', () => {
         expect(api.tray.dismiss).not.toHaveBeenCalled();
     });
 
-    it('logs a failed result without leaking the payload and still dismisses', async () => {
+    it('logs a failed result without leaking the payload and stays open', async () => {
         await renderTray(runningState());
         api.tracking.pause.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'Pause tracking' }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
-        expect(console.error).toHaveBeenCalledWith('[tray-popup] action failed', 'session_expired');
+        await waitFor(() =>
+            expect(console.error).toHaveBeenCalledWith(
+                '[tray-popup] action failed',
+                'session_expired'
+            )
+        );
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
     });
 
-    it('logs a rejected call and still dismisses', async () => {
+    it('logs a rejected call and stays open', async () => {
         await renderTray(runningState());
         api.tracking.pause.mockRejectedValue(new Error('boom'));
 
         fireEvent.click(screen.getByRole('menuitem', { name: 'Pause tracking' }));
 
-        await waitFor(() => expect(api.tray.dismiss).toHaveBeenCalled());
-        expect(console.error).toHaveBeenCalledWith('[tray-popup] action failed', 'boom');
+        await waitFor(() =>
+            expect(console.error).toHaveBeenCalledWith('[tray-popup] action failed', 'boom')
+        );
+        expect(api.tray.dismiss).not.toHaveBeenCalled();
     });
 
     it.each([
