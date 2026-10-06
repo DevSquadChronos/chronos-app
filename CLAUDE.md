@@ -24,7 +24,7 @@ Treat **Secure IPC Bridge** as non-negotiable.
 
 ## Commands
 
-- `pnpm dev` — Vite on `DEV_SERVER_PORT` + esbuild main/preload + `electron .`
+- `pnpm dev` — Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .`
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo

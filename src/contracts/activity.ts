@@ -7,7 +7,8 @@ export interface QueuedActivityReport {
     taskId: number;
     userId: string;
     capturedAt: string;
-    activityPercent: number;
+    mouseActivityPercent: number;
+    keyboardActivityPercent: number;
     uploadAttempts: number;
 }
 

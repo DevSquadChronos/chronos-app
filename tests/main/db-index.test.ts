@@ -118,7 +118,44 @@ describe('db lifecycle', () => {
                 }[]
             ).map((row) => row.name);
 
-            expect(columns).toEqual(expect.arrayContaining(['activity_percent']));
+            expect(columns).toEqual(
+                expect.arrayContaining(['mouse_activity_percent', 'keyboard_activity_percent'])
+            );
+            expect(db.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(0);
+        });
+
+        it('drops and recreates a queue table left over with the pre-DTT-185 single-percent column (regression: the combined activity_percent shape used to be current)', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE activities');
+            oldDb.exec(`CREATE TABLE activities (
+                id TEXT PRIMARY KEY,
+                client_session_id TEXT NOT NULL,
+                organization_slug TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                activity_percent INTEGER NOT NULL,
+                upload_attempts INTEGER NOT NULL DEFAULT 0
+            )`);
+            oldDb.exec(`INSERT INTO activities (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                activity_percent, upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 0)`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(activities)').all() as {
+                    name: string;
+                }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(
+                expect.arrayContaining(['mouse_activity_percent', 'keyboard_activity_percent'])
+            );
+            expect(columns).not.toContain('activity_percent');
             expect(db.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(0);
         });
 
@@ -128,8 +165,8 @@ describe('db lifecycle', () => {
 
             db1.exec(`INSERT INTO activities (
                 id, client_session_id, organization_slug, task_id, user_id, captured_at,
-                activity_percent, upload_attempts
-            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 0)`);
+                mouse_activity_percent, keyboard_activity_percent, upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 25, 0)`);
 
             const second = await loadDb();
             const db2 = second.getDb();

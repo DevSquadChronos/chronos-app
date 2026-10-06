@@ -27,7 +27,8 @@ interface PendingActivityRow {
     task_id: number;
     user_id: string;
     captured_at: string;
-    activity_percent: number;
+    mouse_activity_percent: number;
+    keyboard_activity_percent: number;
     upload_attempts: number;
 }
 
@@ -39,7 +40,8 @@ function rowToEntry(row: PendingActivityRow): QueuedActivityReport {
         taskId: row.task_id,
         userId: row.user_id,
         capturedAt: row.captured_at,
-        activityPercent: row.activity_percent,
+        mouseActivityPercent: row.mouse_activity_percent,
+        keyboardActivityPercent: row.keyboard_activity_percent,
         uploadAttempts: row.upload_attempts
     };
 }
@@ -76,7 +78,8 @@ function persistReport(
         | 'taskId'
         | 'userId'
         | 'capturedAt'
-        | 'activityPercent'
+        | 'mouseActivityPercent'
+        | 'keyboardActivityPercent'
     >
 ): void {
     try {
@@ -84,8 +87,8 @@ function persistReport(
             .prepare(
                 `INSERT INTO activities (
                     id, client_session_id, organization_slug, task_id, user_id,
-                    captured_at, activity_percent, upload_attempts
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0)`
+                    captured_at, mouse_activity_percent, keyboard_activity_percent, upload_attempts
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
             )
             .run(
                 randomUUID(),
@@ -94,7 +97,8 @@ function persistReport(
                 meta.taskId,
                 meta.userId,
                 meta.capturedAt,
-                meta.activityPercent
+                meta.mouseActivityPercent,
+                meta.keyboardActivityPercent
             );
     } catch (error) {
         console.error('[activity-report] failed to persist report', error);
@@ -143,9 +147,9 @@ export async function retryQueuedUploads(): Promise<void> {
 }
 
 function flushInterval(session: TrackingSession | null): void {
-    const activityPercent = takeIntervalActivity();
+    const interval = takeIntervalActivity();
 
-    if (!session || activityPercent === null) return;
+    if (!session || interval === null) return;
 
     persistReport({
         clientSessionId: session.clientSessionId,
@@ -153,7 +157,8 @@ function flushInterval(session: TrackingSession | null): void {
         taskId: session.taskId,
         userId: session.userId,
         capturedAt: new Date().toISOString(),
-        activityPercent
+        mouseActivityPercent: interval.mousePercent,
+        keyboardActivityPercent: interval.keyboardPercent
     });
 }
 

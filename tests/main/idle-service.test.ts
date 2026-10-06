@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getSystemIdleTime = vi.fn();
+const consumeIdleWatchSignal = vi.fn();
+const startIdleSidecar = vi.fn();
+const stopIdleSidecar = vi.fn();
 const getTracking = vi.fn();
 const stop = vi.fn();
 const getSnapshot = vi.fn();
 const requestAttention = vi.fn();
 
-vi.mock('electron', () => ({
-    powerMonitor: { getSystemIdleTime: () => getSystemIdleTime() }
+vi.mock('@/main/services/idle-sidecar', () => ({
+    consumeIdleWatchSignal: () => consumeIdleWatchSignal(),
+    startIdleSidecar: () => startIdleSidecar(),
+    stopIdleSidecar: () => stopIdleSidecar()
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -54,7 +58,15 @@ async function loadService(win: ReturnType<typeof createWindow>) {
 }
 
 function idleFor(seconds: number, ticks = 1) {
-    getSystemIdleTime.mockReturnValue(seconds);
+    signalFor(seconds, seconds, ticks);
+}
+
+function signalFor(mouseSeconds: number, keyboardSeconds: number, ticks = 1) {
+    consumeIdleWatchSignal.mockReturnValue({
+        mouseIdleMs: mouseSeconds * 1000,
+        keyboardIdleMs: keyboardSeconds * 1000,
+        source: 'sidecar'
+    });
     for (let tick = 0; tick < ticks; tick += 1) vi.advanceTimersByTime(POLL_MS);
 }
 
@@ -62,7 +74,9 @@ describe('idle service', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
-        getSystemIdleTime.mockReset();
+        consumeIdleWatchSignal.mockReset();
+        startIdleSidecar.mockReset();
+        stopIdleSidecar.mockReset();
         getTracking.mockReset();
         getSnapshot.mockReset();
         stop.mockReset();
@@ -247,23 +261,49 @@ describe('idle service', () => {
         }
     );
 
-    it('reports a failing idle read once and keeps watching', async () => {
+    it('starts and stops the idle sidecar alongside the watch', async () => {
         const win = createWindow();
         const service = await loadService(win);
 
-        getSystemIdleTime.mockImplementation(() => {
-            throw new Error('idle time unavailable');
-        });
+        service.startIdleWatch();
+        expect(startIdleSidecar).toHaveBeenCalledTimes(1);
+
+        stopIdleSidecar.mockClear();
+        service.stopIdleWatch();
+        expect(stopIdleSidecar).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not raise a prompt when only the mouse has been idle past the threshold', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
 
         service.startIdleWatch();
-        vi.advanceTimersByTime(POLL_MS * 3);
+        signalFor(400, 10);
 
-        expect(console.error).toHaveBeenCalledTimes(1);
         expect(service.getPendingPrompt()).toBeNull();
+    });
 
-        idleFor(300);
+    it('does not raise a prompt when only the keyboard has been idle past the threshold', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
 
-        expect(service.getPendingPrompt()).not.toBeNull();
+        service.startIdleWatch();
+        signalFor(10, 400);
+
+        expect(service.getPendingPrompt()).toBeNull();
+    });
+
+    it('raises a prompt using the smaller of the two idle values once both cross the threshold', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+
+        service.startIdleWatch();
+        signalFor(400, 310);
+
+        expect(service.getPendingPrompt()).toMatchObject({
+            idleMs: 310_000,
+            idleStartedAt: new Date(Date.now() - 310_000).toISOString()
+        });
     });
     describe('answering the prompt', () => {
         async function raisePrompt(win: ReturnType<typeof createWindow>) {
