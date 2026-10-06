@@ -8,7 +8,8 @@ export const ACTIVITIES_MIGRATION: readonly string[] = [
         captured_at TEXT NOT NULL,
         mouse_activity_percent INTEGER NOT NULL,
         keyboard_activity_percent INTEGER NOT NULL,
-        upload_attempts INTEGER NOT NULL DEFAULT 0
+        upload_attempts INTEGER NOT NULL DEFAULT 0,
+        integrity TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS idx_activities_org
         ON activities(organization_slug)`
