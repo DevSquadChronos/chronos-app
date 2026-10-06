@@ -35,20 +35,16 @@ export default function useTrayMenu() {
     }, []);
 
     const dismiss = () => run(() => window.api.tray.dismiss());
-    const runThenDismiss = async (command) => {
-        await run(command);
-        await dismiss();
-    };
 
     const actions = {
         pauseResume: () =>
-            runThenDismiss(() =>
+            run(() =>
                 state.status === TRAY_STATUS.RUNNING
                     ? window.api.tracking.pause()
                     : window.api.tracking.resume()
             ),
         switchTask: (task) =>
-            runThenDismiss(() =>
+            run(() =>
                 window.api.tracking.switchTask({
                     organizationSlug: state.organizationSlug,
                     taskId: task.id,
