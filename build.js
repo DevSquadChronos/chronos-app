@@ -17,6 +17,7 @@ const reverbAppKey = process.env.REVERB_APP_KEY || '';
 const reverbHost = process.env.REVERB_HOST || '';
 const reverbPort = process.env.REVERB_PORT || '';
 const reverbScheme = process.env.REVERB_SCHEME || 'https';
+const skipScreenRecordingCheck = process.env.SKIP_SCREEN_RECORDING_CHECK || 'false';
 
 const options = {
     platform: 'node',
@@ -35,7 +36,8 @@ const options = {
         'process.env.REVERB_APP_KEY': `"${reverbAppKey}"`,
         'process.env.REVERB_HOST': `"${reverbHost}"`,
         'process.env.REVERB_PORT': `"${reverbPort}"`,
-        'process.env.REVERB_SCHEME': `"${reverbScheme}"`
+        'process.env.REVERB_SCHEME': `"${reverbScheme}"`,
+        'process.env.SKIP_SCREEN_RECORDING_CHECK': `"${skipScreenRecordingCheck}"`
     }
 };
 
