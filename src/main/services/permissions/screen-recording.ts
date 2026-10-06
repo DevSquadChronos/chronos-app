@@ -6,6 +6,7 @@ const SCREEN_RECORDING_SETTINGS_URL =
 
 export function getScreenRecordingStatus(): ScreenRecordingStatus {
     if (process.platform !== 'darwin') return SCREEN_RECORDING_STATUS.GRANTED;
+    if (process.env.SKIP_SCREEN_RECORDING_CHECK === 'true') return SCREEN_RECORDING_STATUS.GRANTED;
 
     try {
         return systemPreferences.getMediaAccessStatus('screen') === 'denied'
