@@ -1,15 +1,18 @@
 import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
 
 export const HTTP_STATUS = {
+    BAD_REQUEST: 400,
     UNAUTHORIZED: 401,
     FORBIDDEN: 403,
     NOT_FOUND: 404,
+    CONFLICT: 409,
     UNPROCESSABLE_ENTITY: 422
 } as const;
 
 const ACCOUNT_STATUSES: readonly number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN];
 
 const REJECTING_STATUSES: readonly number[] = [
+    HTTP_STATUS.BAD_REQUEST,
     HTTP_STATUS.NOT_FOUND,
     HTTP_STATUS.UNPROCESSABLE_ENTITY
 ];

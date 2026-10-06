@@ -8,6 +8,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface ApiRequestOptions {
     body?: unknown;
     token?: string;
+    headers?: Record<string, string>;
 }
 
 export function apiBaseUrl(): string {
@@ -50,13 +51,16 @@ async function request<T>(
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
-                ...(options.token ? { Authorization: `Bearer ${options.token}` } : {})
+                ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+                ...options.headers
             },
             body: sendsForm
                 ? (options.body as FormData)
-                : options.body !== undefined
-                  ? JSON.stringify(options.body)
-                  : undefined
+                : typeof options.body === 'string'
+                  ? options.body
+                  : options.body !== undefined
+                    ? JSON.stringify(options.body)
+                    : undefined
         });
     } catch (error) {
         console.error('[api]', method, path, 'network error', error);

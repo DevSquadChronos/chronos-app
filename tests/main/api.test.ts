@@ -98,6 +98,30 @@ describe('api request', () => {
         expect(headers).toContain('authorization');
     });
 
+    it('merges extra headers into the request', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/whatever', {
+            token: 'token-123',
+            body: { a: 1 },
+            headers: { 'X-Signature': 'v1=abc' }
+        });
+
+        const headers = fetchMock.mock.calls[0][1].headers;
+
+        expect(headers['X-Signature']).toBe('v1=abc');
+        expect(headers.Authorization).toBe('Bearer token-123');
+        expect(headers['Content-Type']).toBe('application/json');
+    });
+
+    it('sends a string body unchanged instead of serializing it again', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/whatever', { body: '{"a":1}' });
+
+        expect(fetchMock.mock.calls[0][1].body).toBe('{"a":1}');
+    });
+
     it('reports a redirect that landed on an HTML page as an http-error, never as success', async () => {
         fetchMock.mockResolvedValue({
             ok: true,
