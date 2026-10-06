@@ -12,6 +12,29 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanVolume } from '@/main/services/usb/snapshot';
 
+const readdirOverride = vi.hoisted(() => ({ entries: null as unknown[] | null }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('node:fs/promises')>();
+
+    return {
+        ...actual,
+        readdir: (...args: Parameters<typeof actual.readdir>) =>
+            readdirOverride.entries
+                ? Promise.resolve(readdirOverride.entries)
+                : actual.readdir(...args)
+    };
+});
+
+function fakeFile(name: string) {
+    return {
+        name,
+        isDirectory: () => false,
+        isFile: () => true,
+        isSymbolicLink: () => false
+    };
+}
+
 let root: string;
 let volume: string;
 
@@ -34,6 +57,7 @@ describe('scanVolume', () => {
         volume = join(root, 'KINGSTON');
         mkdirSync(volume);
         errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        readdirOverride.entries = null;
     });
 
     afterEach(() => {
@@ -139,8 +163,7 @@ describe('scanVolume', () => {
     });
 
     it('skips names longer than 255 bytes and flags the snapshot as truncated', async () => {
-        write('ok.txt');
-        write(`${'é'.repeat(128)}.txt`);
+        readdirOverride.entries = [fakeFile('ok.txt'), fakeFile(`${'é'.repeat(128)}.txt`)];
 
         const snapshot = await scan();
 
