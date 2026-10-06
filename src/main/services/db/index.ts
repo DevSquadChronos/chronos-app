@@ -1,0 +1,126 @@
+import { app } from 'electron';
+import { DatabaseSync } from 'node:sqlite';
+import { chmodSync, existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { MIGRATIONS } from '@/main/database/migrations';
+
+const DB_FILE_NAME = 'chronos.sqlite3';
+const SIDECAR_SUFFIXES = ['-wal', '-shm'];
+const FILE_MODE = 0o600;
+
+const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
+    screenshots: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'display_index',
+        'file_path',
+        'upload_attempts'
+    ],
+    activities: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'mouse_activity_percent',
+        'keyboard_activity_percent',
+        'upload_attempts'
+    ]
+};
+
+let db: DatabaseSync | null = null;
+
+function dbPath(): string {
+    return join(app.getPath('userData'), DB_FILE_NAME);
+}
+
+function sidecarPaths(path: string): string[] {
+    return SIDECAR_SUFFIXES.map((suffix) => `${path}${suffix}`);
+}
+
+function restrictPermissions(path: string): void {
+    for (const candidate of [path, ...sidecarPaths(path)]) {
+        if (!existsSync(candidate)) continue;
+
+        try {
+            chmodSync(candidate, FILE_MODE);
+        } catch (error) {
+            console.error('[db] failed to restrict permissions on', candidate, error);
+        }
+    }
+}
+
+function deleteDbFiles(path: string): void {
+    for (const candidate of [path, ...sidecarPaths(path)]) {
+        try {
+            rmSync(candidate, { force: true });
+        } catch (error) {
+            console.error('[db] failed to remove', candidate, error);
+        }
+    }
+}
+
+function tableColumns(instance: DatabaseSync, table: string): string[] {
+    return (instance.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
+        (row) => row.name
+    );
+}
+
+function repairDriftedQueueTables(instance: DatabaseSync): void {
+    for (const [table, expectedColumns] of Object.entries(REPAIRABLE_QUEUE_TABLES)) {
+        const actualColumns = tableColumns(instance, table);
+
+        if (actualColumns.length === 0) continue;
+
+        const matches =
+            actualColumns.length === expectedColumns.length &&
+            expectedColumns.every((column) => actualColumns.includes(column));
+
+        if (matches) continue;
+
+        console.warn(
+            '[db] dropping',
+            table,
+            'to apply a schema change — local queue only, nothing lost but an unsynced retry'
+        );
+        instance.exec(`DROP TABLE ${table}`);
+    }
+}
+
+function open(path: string): DatabaseSync {
+    const instance = new DatabaseSync(path);
+
+    instance.exec('PRAGMA journal_mode = WAL');
+    instance.exec('PRAGMA synchronous = FULL');
+
+    repairDriftedQueueTables(instance);
+
+    for (const statement of MIGRATIONS) {
+        instance.exec(statement);
+    }
+
+    return instance;
+}
+
+export function getDb(): DatabaseSync {
+    if (db) return db;
+
+    const path = dbPath();
+
+    try {
+        db = open(path);
+    } catch (error) {
+        console.error('[db] failed to open or migrate, recreating empty', error);
+        deleteDbFiles(path);
+        db = open(path);
+    }
+
+    restrictPermissions(path);
+
+    return db;
+}

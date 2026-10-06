@@ -1,0 +1,467 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const signInWithPassword = vi.fn();
+const exchangeGoogleCode = vi.fn();
+const revokeSession = vi.fn();
+const validateSession = vi.fn();
+const writeSession = vi.fn();
+const readSession = vi.fn();
+const clearSession = vi.fn();
+const abandonTracking = vi.fn();
+const restoreTracking = vi.fn();
+const listPendingSessions = vi.fn();
+const startGoogleSignInFlow = vi.fn();
+const resumeControlQueue = vi.fn();
+const resumeMediaQueue = vi.fn();
+const retryControlQueuePending = vi.fn();
+const getScreenshotQueue = vi.fn();
+const retryQueuedUploads = vi.fn();
+const getActivityQueue = vi.fn();
+const retryQueuedActivityUploads = vi.fn();
+const stopActivityReportTimer = vi.fn();
+const syncRestoredTracking = vi.fn();
+const stopIdleWatch = vi.fn();
+const stopCaptureTimer = vi.fn();
+const trayListener = vi.fn();
+const isOnline = vi.fn();
+const isControlQueuePaused = vi.fn();
+const isMediaQueuePaused = vi.fn();
+const isActivityQueuePaused = vi.fn();
+const discardControlQueuePending = vi.fn();
+const discardScreenshotQueue = vi.fn();
+const discardActivityQueue = vi.fn();
+
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
+}));
+
+vi.mock('@/main/services/auth', () => ({
+    signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
+    exchangeGoogleCode: (...args: unknown[]) => exchangeGoogleCode(...args),
+    revokeSession: (...args: unknown[]) => revokeSession(...args),
+    validateSession: (...args: unknown[]) => validateSession(...args),
+    toSessionSummary: (session: unknown) =>
+        session ? { signedIn: true, ...(session as object) } : { signedIn: false }
+}));
+
+vi.mock('@/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args),
+    writeSession: (...args: unknown[]) => writeSession(...args),
+    clearSession: (...args: unknown[]) => clearSession(...args)
+}));
+
+vi.mock('@/main/services/tracking', () => ({
+    abandonTracking: (...args: unknown[]) => abandonTracking(...args),
+    restoreTracking: (...args: unknown[]) => restoreTracking(...args),
+    listPendingSessions: (...args: unknown[]) => listPendingSessions(...args)
+}));
+
+vi.mock('@/main/services/idle', () => ({
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+}));
+
+vi.mock('@/main/services/screenshot', () => ({
+    stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args),
+    getQueue: (...args: unknown[]) => getScreenshotQueue(...args),
+    retryQueuedUploads: (...args: unknown[]) => retryQueuedUploads(...args),
+    discardQueue: (...args: unknown[]) => discardScreenshotQueue(...args)
+}));
+
+vi.mock('@/main/services/activity-report', () => ({
+    stopActivityReportTimer: (...args: unknown[]) => stopActivityReportTimer(...args),
+    getQueue: (...args: unknown[]) => getActivityQueue(...args),
+    retryQueuedUploads: (...args: unknown[]) => retryQueuedActivityUploads(...args),
+    discardQueue: (...args: unknown[]) => discardActivityQueue(...args)
+}));
+
+vi.mock('@/main/services/google-oauth', () => ({
+    GOOGLE_CALLBACK_ERROR: { NO_ACCOUNT: 'no_account', CANCELLED: 'cancelled' },
+    startGoogleSignInFlow: (...args: unknown[]) => startGoogleSignInFlow(...args)
+}));
+
+vi.mock('@/main/services/sync/control-queue', () => ({
+    resumeAccountSync: (...args: unknown[]) => resumeControlQueue(...args),
+    retryPending: (...args: unknown[]) => retryControlQueuePending(...args),
+    isControlQueuePaused: (...args: unknown[]) => isControlQueuePaused(...args),
+    discardPending: (...args: unknown[]) => discardControlQueuePending(...args)
+}));
+
+vi.mock('@/main/services/sync/media-queue', () => ({
+    resumeAccountSync: (...args: unknown[]) => resumeMediaQueue(...args),
+    isMediaQueuePaused: (...args: unknown[]) => isMediaQueuePaused(...args)
+}));
+
+vi.mock('@/main/services/sync/activity-queue', () => ({
+    resumeAccountSync: vi.fn(),
+    isActivityQueuePaused: (...args: unknown[]) => isActivityQueuePaused(...args)
+}));
+
+vi.mock('@/main/services/sync/heartbeat', () => ({
+    isOnline: (...args: unknown[]) => isOnline(...args)
+}));
+
+vi.mock('@/main/ipc/auth-events', () => ({
+    emitSessionInvalidated: vi.fn()
+}));
+
+vi.mock('@/main/ipc/tracking', () => ({
+    syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
+}));
+
+vi.mock('@/main/services/api', () => ({
+    apiBaseUrl: () => 'http://localhost:8000'
+}));
+
+type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
+
+function createWindow() {
+    return {
+        isDestroyed: () => false,
+        webContents: { send: vi.fn() }
+    };
+}
+
+async function register(win: ReturnType<typeof createWindow> = createWindow()) {
+    const { setTrayTrackingStateListener } = await import('@/main/ipc/tracking-events');
+    setTrayTrackingStateListener(trayListener);
+
+    const { registerAuthHandlers } = await import('@/main/ipc/auth');
+    const handlers: Record<string, Handler> = {};
+
+    registerAuthHandlers(
+        { handle: (channel: string, handler: Handler) => (handlers[channel] = handler) } as never,
+        () => win as never
+    );
+
+    return handlers;
+}
+
+const SESSION = {
+    token: 'token-123',
+    userId: 'member-1',
+    email: 'member@example.com',
+    name: 'Member',
+    avatar: null,
+    signInMethod: 'password',
+    createdAt: '2026-09-04T13:00:00.000Z'
+};
+
+describe('auth IPC (DTT-103)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        signInWithPassword.mockReset();
+        exchangeGoogleCode.mockReset();
+        writeSession.mockReset();
+        readSession.mockReset();
+        clearSession.mockReset();
+        restoreTracking.mockReset();
+        listPendingSessions.mockReset();
+        resumeControlQueue.mockReset();
+        resumeMediaQueue.mockReset();
+        retryControlQueuePending.mockReset();
+        getScreenshotQueue.mockReset();
+        retryQueuedUploads.mockReset();
+        getActivityQueue.mockReset();
+        retryQueuedActivityUploads.mockReset();
+        stopActivityReportTimer.mockReset();
+        syncRestoredTracking.mockReset();
+        startGoogleSignInFlow.mockReset();
+        abandonTracking.mockReset();
+        stopIdleWatch.mockReset();
+        stopCaptureTimer.mockReset();
+        trayListener.mockReset();
+        revokeSession.mockReset();
+        isOnline.mockReset();
+        isControlQueuePaused.mockReset();
+        isMediaQueuePaused.mockReset();
+        isActivityQueuePaused.mockReset();
+        discardControlQueuePending.mockReset();
+        discardScreenshotQueue.mockReset();
+        discardActivityQueue.mockReset();
+
+        writeSession.mockReturnValue(true);
+        isOnline.mockReturnValue(true);
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        listPendingSessions.mockReturnValue([]);
+        getScreenshotQueue.mockReturnValue([]);
+        getActivityQueue.mockReturnValue([]);
+        retryControlQueuePending.mockResolvedValue(undefined);
+        retryQueuedUploads.mockResolvedValue(undefined);
+        retryQueuedActivityUploads.mockResolvedValue(undefined);
+        isControlQueuePaused.mockReturnValue(false);
+        isMediaQueuePaused.mockReturnValue(false);
+        isActivityQueuePaused.mockReturnValue(false);
+    });
+
+    it('resumes both sync queues and restores buffered tracking after a password sign-in', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
+        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes both sync queues and restores buffered tracking after a Google sign-in', async () => {
+        startGoogleSignInFlow.mockResolvedValue({ code: 'auth-code', error: null });
+        exchangeGoogleCode.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-google']({});
+
+        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
+        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not resume anything when the password sign-in fails', async () => {
+        signInWithPassword.mockResolvedValue({
+            ok: false,
+            error: { code: 'invalid_credentials' }
+        });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'wrong'
+            }
+        );
+
+        expect(restoreTracking).not.toHaveBeenCalled();
+        expect(resumeControlQueue).not.toHaveBeenCalled();
+        expect(resumeMediaQueue).not.toHaveBeenCalled();
+    });
+
+    it('does not resume anything when the session fails to persist locally', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+        writeSession.mockReturnValue(false);
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(restoreTracking).not.toHaveBeenCalled();
+    });
+
+    it('resumes sync on a fresh login without an app restart (closes the restoreTracking gap)', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(restoreTracking).toHaveBeenCalledTimes(2);
+    });
+
+    describe('auth:sign-out', () => {
+        it('takes the idle watch and the capture timer down with the session', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(abandonTracking).toHaveBeenCalledTimes(1);
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+
+            expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
+                abandonTracking.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('tells the menu bar that tracking ended', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(trayListener).toHaveBeenCalledWith(null);
+            expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        });
+
+        it('runs the same sequence when the tray signs out without the renderer', async () => {
+            const win = createWindow();
+            const { setTrayTrackingStateListener } = await import('@/main/ipc/tracking-events');
+            setTrayTrackingStateListener(trayListener);
+
+            const { signOutCurrentSession } = await import('@/main/ipc/auth');
+            signOutCurrentSession(() => win as never);
+
+            expect(abandonTracking).toHaveBeenCalledTimes(1);
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+            expect(revokeSession).toHaveBeenCalledWith('token-123');
+            expect(trayListener).toHaveBeenCalledWith(null);
+        });
+
+        it('stops watching even when nobody was signed in', async () => {
+            readSession.mockReturnValue(null);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+            expect(trayListener).toHaveBeenCalledWith(null);
+            expect(revokeSession).not.toHaveBeenCalled();
+        });
+
+        it('drains pending work before signing out, and completes once it clears (US5)', async () => {
+            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+            retryControlQueuePending.mockImplementation(async () => {
+                listPendingSessions.mockReturnValue([]);
+            });
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+
+            expect(retryControlQueuePending).toHaveBeenCalledTimes(1);
+            expect(retryQueuedUploads).toHaveBeenCalledTimes(1);
+            expect(retryQueuedActivityUploads).toHaveBeenCalledTimes(1);
+            expect(abandonTracking).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+        });
+
+        it('blocks sign-out and keeps the session alive when pending work will not sync (US5)', async () => {
+            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 1 }
+            });
+
+            expect(abandonTracking).not.toHaveBeenCalled();
+            expect(clearSession).not.toHaveBeenCalled();
+            expect(revokeSession).not.toHaveBeenCalled();
+        });
+
+        it('discards pending work and signs out anyway when sync is paused for an account-level reason', async () => {
+            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+            isActivityQueuePaused.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+
+            expect(discardActivityQueue).toHaveBeenCalledTimes(1);
+            expect(clearSession).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not discard anything when the block is not paused for account reasons', async () => {
+            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 1 }
+            });
+
+            expect(discardActivityQueue).not.toHaveBeenCalled();
+            expect(discardScreenshotQueue).not.toHaveBeenCalled();
+            expect(discardControlQueuePending).not.toHaveBeenCalled();
+        });
+
+        it('counts pending screenshots toward the block too (US5)', async () => {
+            getScreenshotQueue.mockReturnValue([{ id: 'shot-1' }, { id: 'shot-2' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 2 }
+            });
+        });
+
+        it('counts pending activity reports toward the block too (US5)', async () => {
+            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 1 }
+            });
+        });
+
+        it('stops the activity report timer alongside the capture timer', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+        });
+
+        it('blocks sign-out immediately when offline, without draining any queue', async () => {
+            isOnline.mockReturnValue(false);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'offline', pendingCount: 0 }
+            });
+
+            expect(retryControlQueuePending).not.toHaveBeenCalled();
+            expect(retryQueuedUploads).not.toHaveBeenCalled();
+            expect(retryQueuedActivityUploads).not.toHaveBeenCalled();
+            expect(abandonTracking).not.toHaveBeenCalled();
+            expect(clearSession).not.toHaveBeenCalled();
+        });
+
+        it('reports the pending count alongside the offline block', async () => {
+            isOnline.mockReturnValue(false);
+            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'offline', pendingCount: 1 }
+            });
+        });
+
+        it('skips the drain attempt entirely when nothing is pending', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(retryControlQueuePending).not.toHaveBeenCalled();
+            expect(retryQueuedUploads).not.toHaveBeenCalled();
+            expect(retryQueuedActivityUploads).not.toHaveBeenCalled();
+        });
+    });
+});

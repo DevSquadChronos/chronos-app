@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
         },
         resolve: {
             alias: {
-                '@': resolve(import.meta.dirname, 'src/renderer')
+                '@': resolve(import.meta.dirname, 'src')
             }
         },
         build: {

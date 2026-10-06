@@ -1,5 +1,6 @@
 import { buildSync } from 'esbuild';
-import { copyFileSync, mkdirSync } from 'fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'fs';
+import { resolve } from 'path';
 
 const dev = process.argv[2] === '--dev';
 
@@ -10,16 +11,23 @@ try {
 }
 
 const devServerPort = process.env.DEV_SERVER_PORT || '5174';
+const dttAdminApiUrl = process.env.DTT_ADMIN_API_URL || 'http://localhost:8000';
+const syncHeartbeatIntervalMs = process.env.SYNC_HEARTBEAT_INTERVAL_MS || '60000';
 
 const options = {
     platform: 'node',
     bundle: true,
     target: 'node24',
     external: ['electron'],
+    alias: {
+        '@': resolve(import.meta.dirname, 'src')
+    },
     define: {
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,
-        'process.env.DEV_SERVER_PORT': `"${devServerPort}"`
+        'process.env.DEV_SERVER_PORT': `"${devServerPort}"`,
+        'process.env.DTT_ADMIN_API_URL': `"${dttAdminApiUrl}"`,
+        'process.env.SYNC_HEARTBEAT_INTERVAL_MS': `"${syncHeartbeatIntervalMs}"`
     }
 };
 
@@ -40,3 +48,8 @@ buildSync({
 });
 
 copyFileSync('build/icon.png', 'dist/icon.png');
+
+mkdirSync('dist/tray', { recursive: true });
+for (const file of readdirSync('src/main/assets/tray')) {
+    copyFileSync(`src/main/assets/tray/${file}`, `dist/tray/${file}`);
+}

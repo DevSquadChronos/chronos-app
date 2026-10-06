@@ -1,0 +1,392 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import type { QueuedActivityReport } from '@/contracts/activity';
+
+const USER_DATA_DIR = '/tmp/dtt-app-test-activity-report';
+const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
+const REPORT_INTERVAL_MS = 60_000;
+
+const getTracking = vi.fn();
+const readSession = vi.fn();
+const pauseAllSync = vi.fn();
+const uploadActivityReport = vi.fn();
+const startActivitySampling = vi.fn();
+const stopActivitySampling = vi.fn();
+const takeIntervalActivity = vi.fn();
+
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
+}));
+
+vi.mock('@/main/services/tracking', () => ({
+    getTracking: (...args: unknown[]) => getTracking(...args)
+}));
+
+vi.mock('@/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args)
+}));
+
+vi.mock('@/main/services/sync/account', () => ({
+    pauseAllSync: (...args: unknown[]) => pauseAllSync(...args)
+}));
+
+vi.mock('@/main/services/activity', () => ({
+    startActivitySampling: (...args: unknown[]) => startActivitySampling(...args),
+    stopActivitySampling: (...args: unknown[]) => stopActivitySampling(...args),
+    takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args)
+}));
+
+vi.mock('@/main/services/activity-report/api', () => ({
+    uploadActivityReport: (...args: unknown[]) => uploadActivityReport(...args)
+}));
+
+async function loadService() {
+    vi.resetModules();
+    return import('@/main/services/activity-report');
+}
+
+async function getDb(): Promise<DatabaseSync> {
+    const db = await import('@/main/services/db');
+    return db.getDb();
+}
+
+async function loadActivityQueue() {
+    return import('@/main/services/sync/activity-queue');
+}
+
+function insertPendingReport(db: DatabaseSync, entry: QueuedActivityReport): void {
+    db.prepare(
+        `INSERT INTO activities (
+            id, client_session_id, organization_slug, task_id, user_id,
+            captured_at, mouse_activity_percent, keyboard_activity_percent, upload_attempts
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+        entry.id,
+        entry.clientSessionId,
+        entry.organizationSlug,
+        entry.taskId,
+        entry.userId,
+        entry.capturedAt,
+        entry.mouseActivityPercent,
+        entry.keyboardActivityPercent,
+        entry.uploadAttempts
+    );
+}
+
+function trackingSession(overrides: Record<string, unknown> = {}) {
+    return {
+        clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+        userId: 'member-1',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        taskTitle: 'Offline sync',
+        projectName: 'Mobile App',
+        status: 'running',
+        startedAt: '2026-09-04T13:00:00.000Z',
+        durationMs: 0,
+        runningSince: 1_757_000_000_000,
+        runningSinceMono: 1000,
+        periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }],
+        syncState: 'pending',
+        ...overrides
+    };
+}
+
+function queuedEntry(overrides: Partial<QueuedActivityReport> = {}): QueuedActivityReport {
+    return {
+        id: 'report-1',
+        clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        userId: 'member-1',
+        capturedAt: '2026-09-04T13:00:00.000Z',
+        mouseActivityPercent: 40,
+        keyboardActivityPercent: 40,
+        uploadAttempts: 0,
+        ...overrides
+    };
+}
+
+describe('activity report service', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
+
+        getTracking.mockReset();
+        readSession.mockReset();
+        pauseAllSync.mockReset();
+        uploadActivityReport.mockReset();
+        startActivitySampling.mockReset();
+        stopActivitySampling.mockReset();
+        takeIntervalActivity.mockReset();
+
+        getTracking.mockReturnValue(null);
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        uploadActivityReport.mockResolvedValue({ ok: true });
+        takeIntervalActivity.mockReturnValue(null);
+
+        mkdirSync(USER_DATA_DIR, { recursive: true });
+        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    });
+
+    describe('report timer', () => {
+        it('starts sampling and reports nothing until the first interval elapses', async () => {
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+
+            expect(startActivitySampling).toHaveBeenCalledTimes(1);
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('persists a report once per interval while a session is running', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            takeIntervalActivity.mockReturnValue({ mousePercent: 35, keyboardPercent: 20 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({
+                    mouseActivityPercent: 35,
+                    keyboardActivityPercent: 20,
+                    uploadAttempts: 0
+                })
+            ]);
+        });
+
+        it('drains the sample window without persisting when no session is running', async () => {
+            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+
+            expect(takeIntervalActivity).toHaveBeenCalled();
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('drains the sample window without persisting while paused', async () => {
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
+            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('flushes the in-flight window and stops sampling when the timer stops', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            takeIntervalActivity.mockReturnValue({ mousePercent: 15, keyboardPercent: 5 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            activityReport.stopActivityReportTimer();
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ mouseActivityPercent: 15, keyboardActivityPercent: 5 })
+            ]);
+            expect(stopActivitySampling).toHaveBeenCalled();
+        });
+
+        it('stops the recurring tick once the timer is stopped', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+            activityReport.stopActivityReportTimer();
+
+            takeIntervalActivity.mockClear();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS * 3);
+
+            expect(takeIntervalActivity).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('reportNowFor (task switch while running)', () => {
+        it('attributes the flush to the given session rather than the current one', async () => {
+            const closed = trackingSession({ clientSessionId: 'closed-session', taskId: 501 });
+            getTracking.mockReturnValue(trackingSession({ clientSessionId: 'opened-session' }));
+            takeIntervalActivity.mockReturnValue({ mousePercent: 25, keyboardPercent: 30 });
+
+            const activityReport = await loadService();
+
+            activityReport.reportNowFor(closed);
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({
+                    clientSessionId: 'closed-session',
+                    mouseActivityPercent: 25,
+                    keyboardActivityPercent: 30
+                })
+            ]);
+        });
+
+        it('does nothing when there is no accumulated activity to flush', async () => {
+            takeIntervalActivity.mockReturnValue(null);
+
+            const activityReport = await loadService();
+
+            activityReport.reportNowFor(trackingSession());
+
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+    });
+
+    describe('durable queue recovery', () => {
+        it('recovers a queue previously persisted to the db', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+
+            expect(activityReport.getQueue()).toEqual([queuedEntry()]);
+        });
+
+        it('survives a fresh module load — durable, not in-memory', async () => {
+            await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+
+            const second = await loadService();
+
+            expect(second.getQueue()).toEqual([queuedEntry()]);
+        });
+    });
+
+    describe('upload with retry', () => {
+        it('uploads a queued item and removes it on success', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: true });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(uploadActivityReport).toHaveBeenCalledWith(
+                'token-123',
+                expect.objectContaining({ id: 'report-1' })
+            );
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('keeps a failed upload queued and increments its attempt count', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 1 })
+            ]);
+
+            await activityReport.retryQueuedUploads();
+
+            expect(uploadActivityReport).toHaveBeenCalledTimes(2);
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 2 })
+            ]);
+        });
+
+        it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+
+            expect((await loadActivityQueue()).getActivityQueueState()).toBe('idle');
+        });
+
+        it('flags the sync indicator only once an upload has actually failed', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect((await loadActivityQueue()).getActivityQueueState()).toBe('pending');
+        });
+
+        it('keeps retrying a retryable failure indefinitely, past any attempt count', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'retryable' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 10 })
+            ]);
+        });
+
+        it('discards an item immediately when the server rejects it as invalid', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'rejected' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('stops the whole tick and leaves the item queued on an account-level error', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'account' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(pauseAllSync).toHaveBeenCalled();
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 0 })
+            ]);
+        });
+
+        it('does not attempt uploads when nobody is signed in', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            readSession.mockReturnValue(null);
+
+            await activityReport.retryQueuedUploads();
+
+            expect(uploadActivityReport).not.toHaveBeenCalled();
+            expect(activityReport.getQueue()).toHaveLength(1);
+        });
+    });
+
+    describe('field shape', () => {
+        it('persists nothing beyond the fields the queue declares', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
+
+            const activityReport = await loadService();
+
+            activityReport.startActivityReportTimer();
+            await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+
+            expect(Object.keys(activityReport.getQueue()[0]).sort()).toEqual([
+                'capturedAt',
+                'clientSessionId',
+                'id',
+                'keyboardActivityPercent',
+                'mouseActivityPercent',
+                'organizationSlug',
+                'taskId',
+                'uploadAttempts',
+                'userId'
+            ]);
+        });
+    });
+});

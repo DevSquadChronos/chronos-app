@@ -1,0 +1,248 @@
+import { app, Tray } from 'electron';
+import type { BrowserWindow } from 'electron';
+import { getSnapshot, getTracking } from '@/main/services/tracking';
+import {
+    applyTrackingSwitch,
+    pauseTrackedSession,
+    resumeTrackedSession
+} from '@/main/ipc/tracking';
+import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
+import { attemptSignOut } from '@/main/ipc/auth';
+import { emitSignedOut } from '@/main/ipc/auth-events';
+import { readSession } from '@/main/services/storage';
+import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import type { TrackingSnapshot } from '@/contracts/tracking';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import { ICON_STATE, getIcons } from './icons';
+import type { IconState } from './icons';
+import {
+    hasDailyBase,
+    noteSessionChange,
+    resetDailyElapsed,
+    seedDailyMs
+} from '@/main/services/tracking/daily-elapsed';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { onSyncStateChanged } from '@/main/services/sync/events';
+import { clearTaskCache, loadTasks } from './tasks';
+import { buildTitle } from './title';
+import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
+import { buildTrayMenu } from './menu';
+
+const TICK_MS = 1000;
+
+let tray: Tray | null = null;
+let ticker: ReturnType<typeof setTimeout> | null = null;
+let boundGetWindow: (() => BrowserWindow | null) | null = null;
+let boundOpenWindow: (() => void) | null = null;
+let seedRequest: Promise<void> | null = null;
+let confirmPending = false;
+let seedAttempted = new Set<number>();
+let unsubscribeFromSyncState: (() => void) | null = null;
+
+function getWindow(): BrowserWindow | null {
+    return boundGetWindow ? boundGetWindow() : null;
+}
+
+function stopTicker(): void {
+    if (!ticker) return;
+
+    clearTimeout(ticker);
+    ticker = null;
+}
+
+function startTicker(runningSince: number): void {
+    if (ticker) return;
+
+    const delay = TICK_MS - ((Date.now() - runningSince) % TICK_MS);
+    ticker = setTimeout(() => {
+        ticker = null;
+        refreshDisplay();
+    }, delay);
+}
+
+function forgetUserState(): void {
+    seedAttempted = new Set();
+    clearTaskCache();
+    resetDailyElapsed();
+}
+
+function retrySeedingOnceOnline(): void {
+    if (!isOnline()) return;
+
+    seedAttempted = new Set();
+    refreshDisplay();
+}
+
+function ensureDailyBase(snapshot: TrackingSnapshot): void {
+    const taskId = snapshot.task.id;
+
+    if (seedRequest || hasDailyBase(taskId) || seedAttempted.has(taskId)) return;
+
+    seedAttempted.add(taskId);
+    seedRequest = loadTasks(getWindow, snapshot.organizationSlug)
+        .then((result) => {
+            if (!result.ok) {
+                console.error('[tray] daily totals failed', result.error.code);
+                return;
+            }
+
+            seedDailyMs(result.value, snapshot);
+            emitTrackingStateChanged(getWindow(), getSnapshot());
+        })
+        .finally(() => {
+            seedRequest = null;
+        });
+}
+
+function refreshDisplay(): void {
+    if (!tray) return;
+
+    const snapshot = getSnapshot();
+    noteSessionChange(snapshot);
+
+    const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
+
+    tray.setImage(getIcons()[state]);
+    tray.setTitle(buildTitle(snapshot));
+
+    if (state === ICON_STATE.running && snapshot && snapshot.runningSince !== null) {
+        startTicker(snapshot.runningSince);
+    } else {
+        stopTicker();
+    }
+
+    if (snapshot) {
+        ensureDailyBase(snapshot);
+        return;
+    }
+
+    forgetUserState();
+}
+
+function handlePauseResume(snapshot: TrackingSnapshot): void {
+    const transition = snapshot.status === 'running' ? pauseTrackedSession : resumeTrackedSession;
+    const result = transition(getWindow);
+
+    if (!result.ok) {
+        console.error('[tray] transition failed', result.error.code);
+    }
+
+    refreshDisplay();
+}
+
+function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void {
+    const session = getTracking();
+
+    if (!session) return;
+
+    const result = applyTrackingSwitch(
+        {
+            organizationSlug: snapshot.organizationSlug,
+            taskId: task.id,
+            taskTitle: task.title,
+            projectName: task.project.name
+        },
+        session.userId,
+        getWindow
+    );
+
+    if (!result.ok) {
+        console.error('[tray] transition failed', result.error.code);
+    }
+
+    refreshDisplay();
+}
+
+async function handleSignOut(): Promise<void> {
+    if (confirmPending) return;
+
+    confirmPending = true;
+
+    try {
+        if (!isOnline()) {
+            await alertOfflineSignOutBlocked();
+            return;
+        }
+
+        const snapshot = getSnapshot();
+
+        if (!(await confirmSignOut(snapshot))) return;
+
+        if (snapshot?.status === TRACKING_STATUS.RUNNING) {
+            const result = pauseTrackedSession(getWindow);
+
+            if (!result.ok) {
+                console.error('[tray] transition failed', result.error.code);
+                return;
+            }
+        }
+
+        const outcome = await attemptSignOut(getWindow);
+
+        if (!outcome.ok) {
+            if (outcome.error.code === SIGN_OUT_ERROR_CODE.OFFLINE) {
+                await alertOfflineSignOutBlocked();
+            } else {
+                await alertSignOutBlocked(outcome.error.pendingCount);
+            }
+            return;
+        }
+
+        emitSignedOut(getWindow());
+        refreshDisplay();
+    } finally {
+        confirmPending = false;
+    }
+}
+
+async function showMenu(): Promise<void> {
+    if (!tray) return;
+
+    const menu = await buildTrayMenu(
+        getSnapshot(),
+        getWindow,
+        {
+            onPauseResume: handlePauseResume,
+            onSwitchTask: handleSwitchTask,
+            onOpenWindow: () => boundOpenWindow?.(),
+            onSignOut: handleSignOut,
+            onQuit: () => app.quit()
+        },
+        readSession() !== null
+    );
+
+    tray.popUpContextMenu(menu);
+}
+
+export function initTray(windowAccessor: () => BrowserWindow | null, openWindow: () => void): Tray {
+    boundGetWindow = windowAccessor;
+    boundOpenWindow = openWindow;
+    tray = new Tray(getIcons().idle);
+    tray.setToolTip('Chronos');
+    tray.on('click', showMenu);
+
+    setTrayTrackingStateListener(refreshDisplay);
+    unsubscribeFromSyncState = onSyncStateChanged(retrySeedingOnceOnline);
+    refreshDisplay();
+
+    return tray;
+}
+
+export function destroyTray(): void {
+    stopTicker();
+    setTrayTrackingStateListener(null);
+    unsubscribeFromSyncState?.();
+    unsubscribeFromSyncState = null;
+
+    if (tray) {
+        tray.destroy();
+        tray = null;
+    }
+
+    boundGetWindow = null;
+    boundOpenWindow = null;
+    seedRequest = null;
+    confirmPending = false;
+    forgetUserState();
+}

@@ -1,0 +1,176 @@
+import type { BrowserWindow } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { TRACKING_STATUS, type TrackingResult } from '@/contracts/tracking';
+import {
+    IDLE_ERROR_CODE,
+    type IdleError,
+    type IdlePrompt,
+    type IdleResult
+} from '@/contracts/idle';
+import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
+import { emitIdlePrompt } from '@/main/ipc/idle-events';
+import {
+    consumeIdleWatchSignal,
+    startIdleSidecar,
+    stopIdleSidecar
+} from '@/main/services/idle-sidecar';
+import { getSnapshot, getTracking } from './tracking';
+
+const IDLE_POLL_MS = 5_000;
+const IDLE_RESPONSE_WINDOW_MS = 60_000;
+
+interface IdleTransitions {
+    stop: () => TrackingResult;
+}
+
+interface IdleEpisode {
+    prompt: IdlePrompt;
+}
+
+let transitions: IdleTransitions | null = null;
+let getWindow: (() => BrowserWindow | null) | null = null;
+let requestAttention: (() => void) | null = null;
+let thresholdMs = DEFAULT_IDLE_REMINDER_MINUTES * 60_000;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+let episode: IdleEpisode | null = null;
+
+export function setIdleTransitions(value: IdleTransitions): void {
+    transitions = value;
+}
+
+export function setIdleWindowProvider(provider: () => BrowserWindow | null): void {
+    getWindow = provider;
+}
+
+export function setIdleAttentionHandler(handler: () => void): void {
+    requestAttention = handler;
+}
+
+export function setIdleThresholdMinutes(minutes: number): void {
+    if (!Number.isFinite(minutes) || minutes <= 0) return;
+
+    thresholdMs = minutes * 60_000;
+}
+
+export function getPendingPrompt(): IdlePrompt | null {
+    return episode?.prompt ?? null;
+}
+
+function emit(prompt: IdlePrompt | null): void {
+    emitIdlePrompt(getWindow?.() ?? null, prompt);
+}
+
+function stopExpiryTimer(): void {
+    if (expiryTimer === null) return;
+
+    clearTimeout(expiryTimer);
+    expiryTimer = null;
+}
+
+export function clearIdleEpisode(): void {
+    if (!episode) return;
+
+    stopExpiryTimer();
+    episode = null;
+    emit(null);
+}
+
+function expireEpisode(): void {
+    clearIdleEpisode();
+    transitions?.stop();
+}
+
+function raiseEpisode(idleMs: number): void {
+    const session = getTracking();
+
+    if (!session) return;
+
+    episode = {
+        prompt: {
+            episodeId: randomUUID(),
+            idleStartedAt: new Date(Date.now() - idleMs).toISOString(),
+            idleMs,
+            expiresAt: Date.now() + IDLE_RESPONSE_WINDOW_MS,
+            responseWindowMs: IDLE_RESPONSE_WINDOW_MS,
+            task: {
+                id: session.taskId,
+                title: session.taskTitle,
+                projectName: session.projectName
+            }
+        }
+    };
+
+    expiryTimer = setTimeout(expireEpisode, IDLE_RESPONSE_WINDOW_MS);
+
+    emit(episode.prompt);
+    requestAttention?.();
+}
+
+function poll(): void {
+    if (episode) return;
+
+    const session = getTracking();
+
+    if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
+
+    const { mouseIdleMs, keyboardIdleMs } = consumeIdleWatchSignal();
+
+    if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) return;
+
+    raiseEpisode(Math.min(mouseIdleMs, keyboardIdleMs));
+}
+
+export function startIdleWatch(): void {
+    stopIdleWatch();
+
+    startIdleSidecar();
+    pollTimer = setInterval(poll, IDLE_POLL_MS);
+}
+
+export function stopIdleWatch(): void {
+    if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
+
+    stopIdleSidecar();
+    clearIdleEpisode();
+}
+
+function failure(code: IdleError['code']): IdleResult {
+    return { ok: false, error: { code } };
+}
+
+function answer(
+    episodeId: string,
+    resolve: (apply: IdleTransitions) => TrackingResult
+): IdleResult {
+    if (!episode) return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
+    if (episode.prompt.episodeId !== episodeId) return failure(IDLE_ERROR_CODE.STALE_EPISODE);
+    if (!transitions) return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
+
+    const apply = transitions;
+
+    clearIdleEpisode();
+
+    const result = resolve(apply);
+
+    if (!result.ok) {
+        return failure(
+            result.error.code === IDLE_ERROR_CODE.SESSION_EXPIRED
+                ? IDLE_ERROR_CODE.SESSION_EXPIRED
+                : IDLE_ERROR_CODE.UNKNOWN_ERROR
+        );
+    }
+
+    return { ok: true, tracking: result.tracking };
+}
+
+export function markWorking(episodeId: string): IdleResult {
+    return answer(episodeId, () => ({ ok: true, tracking: getSnapshot() }));
+}
+
+export function markNotWorking(episodeId: string): IdleResult {
+    return answer(episodeId, (apply) => apply.stop());
+}

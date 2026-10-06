@@ -1,6 +1,8 @@
 node_modules/
 dist/
 release/
+sidecar/ChronosActivityTracker/target/
+/specs
 .env
 .env.*
 !.env.example

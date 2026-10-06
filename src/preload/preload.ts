@@ -1,6 +1,143 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { IpcRendererEvent } from 'electron';
+import type {
+    GetSessionResult,
+    SessionInvalidatedPayload,
+    SignInResult,
+    SignOutResult
+} from '@/contracts/auth';
+import type {
+    ListOrganizationsResult,
+    ListTasksResult,
+    TaskLocalOverlayEntry
+} from '@/contracts/organizations';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
+import type { ScreenRecordingStatus } from '@/contracts/permissions';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
+import type { SyncStatus } from '@/contracts/sync';
+import type {
+    WebAppOpenResult,
+    WebAppOpenTaskCreateInput,
+    WebAppOpenTimeEditInput
+} from '@/contracts/webapp';
+
+function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
+    const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
+
+    ipcRenderer.on(channel, handler);
+
+    return () => ipcRenderer.removeListener(channel, handler);
+}
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
-        ipcRenderer.invoke('app:info')
+        ipcRenderer.invoke('app:info'),
+
+    auth: {
+        signInWithPassword: (email: string, password: string): Promise<SignInResult> =>
+            ipcRenderer.invoke('auth:sign-in-with-password', { email, password }),
+
+        signInWithGoogle: (): Promise<SignInResult> =>
+            ipcRenderer.invoke('auth:sign-in-with-google'),
+
+        signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
+            ipcRenderer.invoke('auth:sign-out', opts ?? {}),
+
+        getSession: (): Promise<GetSessionResult> => ipcRenderer.invoke('auth:get-session'),
+
+        onSessionInvalidated: (
+            callback: (payload: SessionInvalidatedPayload) => void
+        ): (() => void) => subscribe('auth:on-session-invalidated', callback),
+
+        onSignedOut: (callback: () => void): (() => void) =>
+            subscribe('auth:on-signed-out', callback)
+    },
+
+    organizations: {
+        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+    },
+
+    tasks: {
+        list: (organizationSlug: string): Promise<ListTasksResult> =>
+            ipcRenderer.invoke('tasks:list', { organizationSlug }),
+
+        localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
+            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug })
+    },
+
+    timeSummary: {
+        get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
+            ipcRenderer.invoke('time-summary:get', { organizationSlug })
+    },
+
+    timeEntries: {
+        list: (organizationSlug: string): Promise<ListTimeEntriesResult> =>
+            ipcRenderer.invoke('time-entries:list', { organizationSlug }),
+
+        openProject: (organizationSlug: string, projectId: number): Promise<void> =>
+            ipcRenderer.invoke('time-entries:open-project', { organizationSlug, projectId })
+    },
+
+    tracking: {
+        getState: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:get-state'),
+
+        start: (input: StartTrackingInput): Promise<TrackingResult> =>
+            ipcRenderer.invoke('tracking:start', input),
+
+        pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
+
+        resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
+
+        switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
+            ipcRenderer.invoke('tracking:switch', input),
+
+        onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) =>
+            subscribe('tracking:on-state-changed', callback)
+    },
+
+    idle: {
+        getPrompt: (): Promise<GetIdlePromptResult> => ipcRenderer.invoke('idle:get-prompt'),
+
+        working: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:working', { episodeId }),
+
+        notWorking: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:not-working', { episodeId }),
+
+        onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
+            subscribe('idle:on-prompt-changed', callback)
+    },
+
+    screenshot: {
+        onCaptureWarning: (callback: (warning: ScreenshotWarning | null) => void): (() => void) =>
+            subscribe('screenshot:on-capture-warning', callback)
+    },
+
+    permissions: {
+        getScreenRecordingStatus: (): Promise<ScreenRecordingStatus> =>
+            ipcRenderer.invoke('permissions:get-screen-recording-status'),
+
+        openScreenRecordingSettings: (): Promise<void> =>
+            ipcRenderer.invoke('permissions:open-screen-recording-settings')
+    },
+
+    sync: {
+        getStatus: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:get-status'),
+
+        recheck: (): Promise<void> => ipcRenderer.invoke('sync:recheck'),
+
+        onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
+            subscribe('sync:on-state-changed', callback)
+    },
+
+    webApp: {
+        openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-time-edit', input),
+
+        openTaskCreate: (input: WebAppOpenTaskCreateInput): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-task-create', input)
+    }
 });

@@ -1,40 +1,82 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Moon, Sun } from 'lucide-react';
+import SignIn from '@/renderer/components/auth/SignIn';
+import AppShell from '@/renderer/components/layout/AppShell';
+import ScreenRecordingPermissionGate from '@/renderer/components/permissions/ScreenRecordingPermissionGate';
+import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
+import Timer from '@/renderer/components/timer/Timer';
+import { AuthProvider, useAuthState, useAuth } from '@/renderer/contexts/AuthProvider';
+import { ColorSchemeProvider, useColorSchemeState } from '@/renderer/contexts/ColorSchemeProvider';
+import {
+    OrganizationsProvider,
+    useOrganizationsState
+} from '@/renderer/contexts/OrganizationsProvider';
+import {
+    TimerWorkspaceProvider,
+    useTimerWorkspaceState
+} from '@/renderer/contexts/TimerWorkspaceProvider';
+import {
+    KeyboardShortcutsProvider,
+    useKeyboardShortcutsState
+} from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { AUTH_STATUS } from '@/renderer/lib/status';
 
 export default function App() {
-    const [dark, setDark] = useState(false);
-    const [appInfo, setAppInfo] = useState(null);
+    return (
+        <ColorSchemeProvider value={useColorSchemeState()}>
+            <AuthProvider value={useAuthState()}>
+                <AppContent />
+            </AuthProvider>
+        </ColorSchemeProvider>
+    );
+}
+
+function AppContent() {
+    const [platform, setPlatform] = useState(null);
+    const { status: authStatus, signInNotice, handleSignedIn } = useAuth();
 
     useEffect(() => {
-        document.documentElement.classList.toggle('dark', dark);
-    }, [dark]);
-
-    useEffect(() => {
-        window.api?.getAppInfo().then(setAppInfo);
+        window.api?.getAppInfo().then((info) => setPlatform(info?.platform ?? null));
     }, []);
 
+    if (authStatus === AUTH_STATUS.LOADING) {
+        return (
+            <main className="flex h-screen items-center justify-center bg-background text-foreground">
+                <p className="text-sm text-muted-foreground">Loading…</p>
+            </main>
+        );
+    }
+
+    if (authStatus === AUTH_STATUS.SIGNED_OUT) {
+        return <SignIn initialMessage={signInNotice} onSignedIn={handleSignedIn} />;
+    }
+
+    return <SignedInWorkspace platform={platform} />;
+}
+
+function SignedInWorkspace({ platform }) {
     return (
-        <main className="flex h-screen flex-col items-center justify-center gap-6 bg-background text-foreground">
-            <h1 className="text-4xl font-bold tracking-tight">Chronos</h1>
+        <OrganizationsProvider value={useOrganizationsState()}>
+            <TimerWorkspaceLayer platform={platform} />
+        </OrganizationsProvider>
+    );
+}
 
-            {appInfo && (
-                <p className="text-sm text-muted-foreground">
-                    v{appInfo.version} — {appInfo.platform}
-                </p>
-            )}
+function TimerWorkspaceLayer({ platform }) {
+    return (
+        <TimerWorkspaceProvider value={useTimerWorkspaceState()}>
+            <KeyboardShortcutsWorkspace platform={platform} />
+        </TimerWorkspaceProvider>
+    );
+}
 
-            {dark ? (
-                <Button variant="outline" onClick={() => setDark(false)}>
-                    <Sun className="mr-2 h-4 w-4" />
-                    Light Mode
-                </Button>
-            ) : (
-                <Button variant="outline" onClick={() => setDark(true)}>
-                    <Moon className="mr-2 h-4 w-4" />
-                    Dark Mode
-                </Button>
-            )}
-        </main>
+function KeyboardShortcutsWorkspace({ platform }) {
+    return (
+        <KeyboardShortcutsProvider value={useKeyboardShortcutsState()}>
+            <ScreenRecordingPermissionGate />
+            <IdlePromptDialog />
+            <AppShell withTitleBarSpacer={platform === 'darwin'}>
+                <Timer />
+            </AppShell>
+        </KeyboardShortcutsProvider>
     );
 }

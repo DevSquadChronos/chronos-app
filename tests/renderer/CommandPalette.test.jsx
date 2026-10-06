@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
+import { WithColorScheme, WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
+
+const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+
+function mockApi() {
+    window.api = {
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+        },
+        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
+        tracking: {
+            getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            start: vi.fn(),
+            onStateChanged: vi.fn(() => () => {})
+        }
+    };
+}
+
+async function renderPalette() {
+    const result = render(
+        <WithColorScheme>
+            <WithTimerWorkspace>
+                <WithKeyboardShortcuts>
+                    <CommandPalette />
+                </WithKeyboardShortcuts>
+            </WithTimerWorkspace>
+        </WithColorScheme>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+
+    return result;
+}
+
+function open() {
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+}
+
+describe('CommandPalette', () => {
+    beforeEach(() => mockApi());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.removeItem('chronos-dark-mode');
+        document.documentElement.classList.remove('dark');
+    });
+
+    it('does not render anything when closed', async () => {
+        await renderPalette();
+
+        expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+    });
+
+    it('lists the available actions once opened', async () => {
+        await renderPalette();
+        open();
+
+        expect(await screen.findByText('Focus search')).toBeInTheDocument();
+        expect(screen.getByText('Toggle sidebar')).toBeInTheDocument();
+        expect(screen.getByText('Open profile menu')).toBeInTheDocument();
+    });
+
+    it('runs the action and closes when an item is picked', async () => {
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Switch to dark mode'));
+
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+    });
+
+    it('does not run or close on a disabled action', async () => {
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Start selected task'));
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(screen.getByText('Focus search')).toBeInTheDocument();
+    });
+
+    it('wraps around when navigating past the top or bottom with the arrow keys', async () => {
+        await renderPalette();
+        open();
+
+        const input = await screen.findByPlaceholderText('Search actions...');
+
+        expect(screen.getByRole('option', { name: /Focus search/ })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+
+        expect(screen.getByRole('option', { name: /Open profile menu/ })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+        expect(screen.getByRole('option', { name: /Focus search/ })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+    });
+});

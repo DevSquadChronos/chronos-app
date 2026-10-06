@@ -1,19 +1,71 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { resolve } from 'path';
+import { getDb } from './services/db';
+import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
+import { registerOrganizationHandlers } from './ipc/organizations';
+import { registerPermissionHandlers } from './ipc/permissions';
+import { registerTaskHandlers } from './ipc/tasks';
+import { registerTimeEntriesHandlers } from './ipc/time-entries';
+import { registerTimeSummaryHandlers } from './ipc/time-summary';
+import { registerIdleHandlers } from './ipc/idle';
+import { registerSyncHandlers } from './ipc/sync';
+import { registerWebAppHandlers } from './ipc/webapp';
+import { emitSyncStatusChanged } from './ipc/sync-events';
+import { onSyncStateChanged } from './services/sync/events';
+import { getSyncStatus } from './services/sync/status';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { startHeartbeat } from './services/sync/heartbeat';
+import {
+    registerTrackingHandlers,
+    stopTrackingAfterIdle,
+    syncOnQuit,
+    syncRestoredTracking
+} from './ipc/tracking';
+import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
+import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
+import {
+    setIdleAttentionHandler,
+    setIdleTransitions,
+    setIdleWindowProvider
+} from './services/idle';
+import { readSession } from './services/storage';
+import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { destroyTray, initTray } from './native/tray';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
 const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
+const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || 60_000;
+
+let mainWindow: BrowserWindow | null = null;
+
+const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+    app.quit();
+} else {
+    app.on('second-instance', (_event, argv) => {
+        handleSecondInstanceArgv(argv);
+
+        if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+        }
+    });
+}
 
 function createWindow(): BrowserWindow {
     const win = new BrowserWindow({
-        width: 690,
-        height: 700,
+        width: 1200,
+        height: 660,
+        minWidth: 640,
+        minHeight: 480,
         show: false,
         resizable: true,
-        fullscreenable: false,
+        fullscreenable: true,
         titleBarStyle: isMac ? 'hiddenInset' : 'default',
-        trafficLightPosition: { x: 16, y: 16 },
+        trafficLightPosition: { x: 10, y: 8 },
         webPreferences: {
             preload: resolve(__dirname, 'preload.cjs'),
             contextIsolation: true,
@@ -22,7 +74,13 @@ function createWindow(): BrowserWindow {
         }
     });
 
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
     win.once('ready-to-show', () => win.show());
+
+    win.on('focus', () => {
+        void revalidateSessionOnResume(win);
+    });
 
     if (isDev) {
         win.loadURL(`http://localhost:${devServerPort}`);
@@ -34,20 +92,80 @@ function createWindow(): BrowserWindow {
     return win;
 }
 
+function showMainWindow(): void {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        mainWindow = createWindow();
+        return;
+    }
+
+    if (mainWindow.isMinimized()) mainWindow.restore();
+
+    mainWindow.show();
+    mainWindow.focus();
+}
+
+function pullAppToFront(): void {
+    showMainWindow();
+
+    if (isMac) app.focus({ steal: true });
+}
+
 app.whenReady().then(() => {
+    getDb();
+
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
         version: app.getVersion(),
         platform: process.platform
     }));
 
-    createWindow();
+    registerAuthHandlers(ipcMain, () => mainWindow);
+    registerOrganizationHandlers(ipcMain, () => mainWindow);
+    registerPermissionHandlers(ipcMain);
+    registerTaskHandlers(ipcMain, () => mainWindow);
+    registerTimeSummaryHandlers(ipcMain, () => mainWindow);
+    registerTimeEntriesHandlers(ipcMain, () => mainWindow);
+    registerTrackingHandlers(ipcMain, () => mainWindow);
+    registerIdleHandlers(ipcMain);
+    registerSyncHandlers(ipcMain);
+    registerWebAppHandlers(ipcMain, () => mainWindow);
+    registerGoogleCallbackProtocol();
+    setMainWindowProvider(() => mainWindow);
+    setIdleWindowProvider(() => mainWindow);
+    setIdleAttentionHandler(pullAppToFront);
+    setIdleTransitions({ stop: stopTrackingAfterIdle });
+    startHeartbeat(async () => {
+        await Promise.all([
+            retryControlQueuePending(),
+            retryQueuedUploads(),
+            retryQueuedActivityUploads()
+        ]);
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+    }, syncHeartbeatIntervalMs);
+    onSyncStateChanged(() => emitSyncStatusChanged(mainWindow, getSyncStatus()));
+
+    const storedSession = readSession();
+
+    if (storedSession) {
+        restoreTracking(storedSession.userId);
+        syncRestoredTracking(() => mainWindow);
+    }
+
+    mainWindow = createWindow();
+    initTray(() => mainWindow, showMainWindow);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
-            createWindow();
+            mainWindow = createWindow();
         }
     });
+});
+
+app.on('before-quit', () => {
+    destroyTray();
+    pauseTracking();
+    checkpointNow();
+    syncOnQuit();
 });
 
 app.on('window-all-closed', () => {
