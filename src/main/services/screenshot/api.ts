@@ -7,6 +7,7 @@ import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { api } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
@@ -61,20 +62,23 @@ export async function uploadQueuedScreenshot(
 ): Promise<UploadScreenshotResult> {
     const path = `/api/organizations/${encodeURIComponent(entry.organizationSlug)}/tracking/sessions/${encodeURIComponent(entry.clientSessionId)}/screenshots`;
 
+    const fields = {
+        captured_at: toBackendTimestamp(entry.capturedAt),
+        display_index: String(entry.displayIndex),
+        client_id: entry.id
+    };
     const form = new FormData();
     form.append(
         'image',
         new Blob([new Uint8Array(imageBytes)], { type: 'image/png' }),
         `${entry.id}.png`
     );
-    form.append('captured_at', toBackendTimestamp(entry.capturedAt));
-    form.append('display_index', String(entry.displayIndex));
-    form.append('client_id', entry.id);
 
-    const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
-        path,
-        { token, body: form }
-    );
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+
+    const result = await signedApi.post<
+        { monitoringSettings: MonitoringSettingsResponse } | undefined
+    >(path, { token, body: form, multipart: { fields, imageBytes } });
 
     if (result.kind === 'network-error') {
         return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };

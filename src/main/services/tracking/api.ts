@@ -9,7 +9,8 @@ import {
 } from '@/contracts/tracking';
 import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
-import { api, organizationPath, toOutcome } from '@/main/services/api';
+import { organizationPath, toOutcome } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 const entryIdSchema = z.number().int().positive();
 
@@ -97,7 +98,10 @@ export async function upsertTrackingSession(
 ): Promise<Outcome<UpsertResult, TrackingError>> {
     const path = organizationPath(tracking.organizationSlug, '/tracking/sessions');
 
-    const result = await api.post<unknown>(path, { token, body: toUpsertPayload(tracking) });
+    const result = await signedApi.post<unknown>(path, {
+        token,
+        body: toUpsertPayload(tracking)
+    });
 
     return toOutcome(result, {
         value: toUpsertResult,

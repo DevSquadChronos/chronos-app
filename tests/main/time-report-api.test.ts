@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uploadTimeReport } from '@/main/services/time-report/api';
 import type { QueuedTimeReport } from '@/contracts/time-report';
 
+vi.mock('@/main/services/signing/key', () => ({
+    getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } })
+}));
+
 const fetchMock = vi.fn();
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -68,6 +72,26 @@ describe('time report api', () => {
         fetchMock.mockResolvedValue(jsonResponse({}));
 
         await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({ ok: true });
+    });
+
+    it('signs the request', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}));
+
+        await uploadTimeReport('token-123', entry());
+
+        const headers = fetchMock.mock.calls[0][1].headers;
+
+        expect(headers['X-Signature']).toMatch(/^v1=[0-9a-f]{64}$/);
+        expect(headers['X-Signature-Key-Id']).toBe('key-1');
+    });
+
+    it('classifies a 400 signature rejection as rejected, so it is never retried', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 400));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'rejected'
+        });
     });
 
     it('classifies a network failure as retryable', async () => {

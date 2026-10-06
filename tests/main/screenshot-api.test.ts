@@ -3,6 +3,10 @@ import { vi } from 'vitest';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from '@/main/services/screenshot/api';
 import type { QueuedScreenshot } from '@/contracts/screenshots';
 
+vi.mock('@/main/services/signing/key', () => ({
+    getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } })
+}));
+
 const fetchMock = vi.fn();
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -173,6 +177,25 @@ describe('screenshot api', () => {
                 ).resolves.toEqual({ ok: false, errorKind: 'rejected' });
             }
         );
+
+        it('signs the upload', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ monitoringSettings: {} }));
+
+            await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]));
+
+            const headers = fetchMock.mock.calls[0][1].headers;
+
+            expect(headers['X-Signature']).toMatch(/^v1=[0-9a-f]{64}$/);
+            expect(headers['X-Signature-Key-Id']).toBe('key-1');
+        });
+
+        it('classifies a 400 signature rejection as rejected, so it is never retried', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 400));
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: false, errorKind: 'rejected' });
+        });
 
         it('classifies a server fault as retryable (DTT-103)', async () => {
             fetchMock.mockResolvedValue(jsonResponse({}, 500));

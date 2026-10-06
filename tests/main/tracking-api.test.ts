@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { upsertTrackingSession } from '@/main/services/tracking/api';
 import type { TrackingSession } from '@/main/types/models';
 
+vi.mock('@/main/services/signing/key', () => ({
+    getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } }),
+    refreshSigningKey: async () => ({ kind: 'network-error' })
+}));
+
 const fetchMock = vi.fn();
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -104,6 +109,35 @@ describe('tracking api', () => {
 
         expect(lastBody().duration_seconds).toBeUndefined();
         expect(lastBody().duration_ms).toBeUndefined();
+    });
+
+    it('signs the request', async () => {
+        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+
+        await upsertTrackingSession('token-123', session());
+
+        const headers = fetchMock.mock.calls[0][1].headers;
+
+        expect(headers['X-Signature']).toMatch(/^v1=[0-9a-f]{64}$/);
+        expect(headers['X-Signature-Key-Id']).toBe('key-1');
+    });
+
+    it('reports session_rejected on a 400 signature rejection, so it is never retried', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 400));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_rejected' }
+        });
+    });
+
+    it('keeps the session retryable on a 409 outdated key that survived a refresh', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 409));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
     });
 
     it('encodes the slug into the path', async () => {
