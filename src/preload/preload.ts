@@ -18,11 +18,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -138,9 +134,6 @@ contextBridge.exposeInMainWorld('api', {
 
     webApp: {
         openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-time-edit', input),
-
-        openTaskCreate: (input: WebAppOpenTaskCreateInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-task-create', input)
+            ipcRenderer.invoke('webApp:open-time-edit', input)
     }
 });

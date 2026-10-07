@@ -111,3 +111,59 @@ describe('CommandPalette', () => {
         );
     });
 });
+
+describe('web app shortcuts (DTT-187)', () => {
+    const TASK = {
+        id: 501,
+        title: 'Offline sync',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0,
+        lastTrackedAt: null,
+        requestedBy: null
+    };
+
+    beforeEach(() => {
+        mockApi();
+        window.api.tasks.list.mockResolvedValue({ ok: true, tasks: [TASK] });
+        window.api.webApp = { openTimeEdit: vi.fn().mockResolvedValue({ ok: true }) };
+        window.api.timeEntries = { openProject: vi.fn().mockResolvedValue(undefined) };
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    async function selectFirstTask() {
+        await renderPalette();
+
+        await act(async () => {
+            fireEvent.keyDown(window, { key: 'ArrowDown' });
+        });
+    }
+
+    it("opens the selected task's edit-time page with e", async () => {
+        await selectFirstTask();
+
+        await act(async () => {
+            fireEvent.keyDown(window, { key: 'e' });
+        });
+
+        expect(window.api.webApp.openTimeEdit).toHaveBeenCalledWith({
+            organizationSlug: 'acme',
+            taskId: 501
+        });
+        expect(window.api.timeEntries.openProject).not.toHaveBeenCalled();
+    });
+
+    it("opens the selected task's project page with c", async () => {
+        await selectFirstTask();
+
+        await act(async () => {
+            fireEvent.keyDown(window, { key: 'c' });
+        });
+
+        expect(window.api.timeEntries.openProject).toHaveBeenCalledWith('acme', 7);
+        expect(window.api.webApp.openTimeEdit).not.toHaveBeenCalled();
+    });
+});

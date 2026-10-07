@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
+const readTimeEntries = vi.fn();
 const openExternal = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('electron', () => ({
@@ -19,6 +20,21 @@ vi.mock('@/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
     listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
 }));
+
+vi.mock('@/main/services/time-entries', () => ({
+    readTimeEntries: (...args: unknown[]) => readTimeEntries(...args)
+}));
+
+function entry(id: number, taskId: number, startedAt: string) {
+    return {
+        id,
+        startedAt,
+        endedAt: null,
+        trackedSeconds: 60,
+        project: { id: 7, name: 'Mobile App' },
+        task: { id: taskId, title: 'Offline sync' }
+    };
+}
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
@@ -50,10 +66,19 @@ describe('webApp ipc handlers', () => {
         clearSession.mockReset();
         listOrganizationTasks.mockReset().mockResolvedValue({ ok: true, value: TASKS });
         openExternal.mockReset().mockResolvedValue(undefined);
+        readTimeEntries.mockReset().mockResolvedValue({ ok: true, value: [] });
     });
 
     describe('webApp:open-time-edit', () => {
-        it('opens the time-edit page for a task that belongs to the organization', async () => {
+        it("opens the edit-time page on the task's latest entry from today", async () => {
+            readTimeEntries.mockResolvedValue({
+                ok: true,
+                value: [
+                    entry(41, 501, '2026-10-07T09:00:00.000Z'),
+                    entry(43, 501, '2026-10-07T11:00:00.000Z'),
+                    entry(42, 502, '2026-10-07T12:00:00.000Z')
+                ]
+            });
             const handlers = await register(createWindow());
 
             const result = await handlers['webApp:open-time-edit'](null, {
@@ -61,7 +86,38 @@ describe('webApp ipc handlers', () => {
                 taskId: 501
             });
 
-            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme');
+            expect(readTimeEntries).toHaveBeenCalledWith('tok', 'acme');
+            expect(openExternal).toHaveBeenCalledWith(
+                'https://app.example.com/acme/time/edit?entry=43'
+            );
+            expect(result).toEqual({ ok: true });
+        });
+
+        it('opens the edit-time page without an entry when the task has none today', async () => {
+            readTimeEntries.mockResolvedValue({
+                ok: true,
+                value: [entry(42, 502, '2026-10-07T12:00:00.000Z')]
+            });
+            const handlers = await register(createWindow());
+
+            await handlers['webApp:open-time-edit'](null, {
+                organizationSlug: 'acme',
+                taskId: 501
+            });
+
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/time/edit');
+        });
+
+        it("still opens the edit-time page when today's entries cannot be read", async () => {
+            readTimeEntries.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+            const handlers = await register(createWindow());
+
+            const result = await handlers['webApp:open-time-edit'](null, {
+                organizationSlug: 'acme',
+                taskId: 501
+            });
+
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/time/edit');
             expect(result).toEqual({ ok: true });
         });
 
@@ -104,28 +160,9 @@ describe('webApp ipc handlers', () => {
         });
     });
 
-    describe('webApp:open-task-create', () => {
-        it('opens the task-creation page for an organization the member belongs to', async () => {
-            const handlers = await register(createWindow());
+    it('no longer exposes a task-create channel', async () => {
+        const handlers = await register(createWindow());
 
-            const result = await handlers['webApp:open-task-create'](null, {
-                organizationSlug: 'acme'
-            });
-
-            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme');
-            expect(result).toEqual({ ok: true });
-        });
-
-        it('rejects an organization the member does not belong to', async () => {
-            listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'forbidden' } });
-            const handlers = await register(createWindow());
-
-            const result = await handlers['webApp:open-task-create'](null, {
-                organizationSlug: 'not-mine'
-            });
-
-            expect(openExternal).not.toHaveBeenCalled();
-            expect(result).toEqual({ ok: false, error: { code: 'forbidden' } });
-        });
+        expect(handlers['webApp:open-task-create']).toBeUndefined();
     });
 });

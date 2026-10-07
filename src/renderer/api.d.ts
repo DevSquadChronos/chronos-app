@@ -16,11 +16,7 @@ import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/id
 import type { SyncStatus } from '@/contracts/sync';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
     signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
@@ -83,7 +79,6 @@ export interface PermissionsApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
-    openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {
