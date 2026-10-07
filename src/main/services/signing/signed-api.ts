@@ -8,26 +8,51 @@ import { digestJson, digestMultipart, signRequest, type SignedMethod } from './s
 export interface SignedRequestOptions {
     token: string;
     body: unknown;
-    multipart?: { fields: Record<string, string>; imageBytes: Uint8Array };
+}
+
+interface PreparedBody {
+    body: unknown;
+    bodyDigest: string;
+}
+
+async function multipartDigest(form: FormData): Promise<string> {
+    const fields: Record<string, string> = {};
+    const files: Record<string, Uint8Array> = {};
+
+    for (const [name, value] of form.entries()) {
+        if (typeof value === 'string') {
+            fields[name] = value;
+        } else {
+            files[name] = new Uint8Array(await value.arrayBuffer());
+        }
+    }
+
+    return digestMultipart(fields, files);
+}
+
+async function prepareBody(raw: unknown): Promise<PreparedBody> {
+    if (raw instanceof FormData) {
+        return { body: raw, bodyDigest: await multipartDigest(raw) };
+    }
+
+    const body = JSON.stringify(raw);
+
+    return { body, bodyDigest: digestJson(body) };
 }
 
 function sendWithKey<T>(
     method: SignedMethod,
     path: string,
-    options: SignedRequestOptions,
+    token: string,
+    prepared: PreparedBody,
     signingKey: SigningKey
 ): Promise<BackendResult<T>> {
-    const { multipart } = options;
-    const body = multipart ? options.body : JSON.stringify(options.body);
-    const bodyDigest = multipart
-        ? digestMultipart(multipart.fields, multipart.imageBytes)
-        : digestJson(body as string);
     const request = method === 'POST' ? api.post : api.patch;
 
     return request<T>(path, {
-        token: options.token,
-        body,
-        headers: signRequest(signingKey, method, path, bodyDigest)
+        token,
+        body: prepared.body,
+        headers: signRequest(signingKey, method, path, prepared.bodyDigest)
     });
 }
 
@@ -40,7 +65,8 @@ async function send<T>(
 
     if (keyResult.kind !== 'success') return keyResult;
 
-    const result = await sendWithKey<T>(method, path, options, keyResult.data);
+    const prepared = await prepareBody(options.body);
+    const result = await sendWithKey<T>(method, path, options.token, prepared, keyResult.data);
 
     if (result.kind !== 'http-error' || result.status !== HTTP_STATUS.CONFLICT) return result;
 
@@ -50,7 +76,7 @@ async function send<T>(
 
     if (refreshed.kind !== 'success') return refreshed;
 
-    return sendWithKey<T>(method, path, options, refreshed.data);
+    return sendWithKey<T>(method, path, options.token, prepared, refreshed.data);
 }
 
 export const signedApi = {

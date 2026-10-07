@@ -87,36 +87,71 @@ describe('signed api', () => {
         expect(getSigningKey).toHaveBeenCalledWith('token-123');
     });
 
-    it('signs multipart uploads over their fields and image content', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
-        const fields = {
-            captured_at: '2026-10-06T10:00:00+00:00',
-            client_id: 'abc123',
-            display_index: '0'
+    describe('multipart uploads', () => {
+        const VECTOR_KEY = {
+            keyId: 'key-1',
+            key: 'c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0zMmJ5dGVzIQ=='
         };
-        const image = new Uint8Array([1, 2, 3]);
-        const form = new FormData();
 
-        for (const [name, value] of Object.entries(fields)) form.append(name, value);
+        function screenshotForm(extra: Record<string, string> = {}): FormData {
+            const form = new FormData();
 
-        await signedApi.post(`${PATH}/s1/screenshots`, {
-            token: 'token-123',
-            body: form,
-            multipart: { fields, imageBytes: image }
+            form.append('image', new Blob([new Uint8Array([1, 2, 3])]), 'shot.png');
+            form.append('captured_at', '2026-10-06T10:00:00+00:00');
+            form.append('client_id', 'abc123');
+            form.append('display_index', '0');
+
+            for (const [name, value] of Object.entries(extra)) form.append(name, value);
+
+            return form;
+        }
+
+        async function signatureOf(form: FormData): Promise<string> {
+            fetchMock.mockResolvedValue(jsonResponse({}));
+            getSigningKey.mockResolvedValue({ kind: 'success', data: VECTOR_KEY });
+
+            await signedApi.post(`${PATH}/s1/screenshots`, { token: 'token-123', body: form });
+
+            return fetchMock.mock.calls.at(-1)?.[1].headers['X-Signature'];
+        }
+
+        it('signs the form fields and the image content, matching the pinned vector', async () => {
+            const form = screenshotForm();
+
+            const signature = await signatureOf(form);
+
+            expect(fetchMock.mock.calls[0][1].body).toBe(form);
+            expect(signature).toBe(
+                expectedSignature(
+                    'POST',
+                    `${PATH}/s1/screenshots`,
+                    'fdd9392b0d24c694eb461e0001234805a6471539b7d31e63598ce5938267921b',
+                    VECTOR_KEY
+                )
+            );
         });
 
-        const init = fetchMock.mock.calls[0][1];
-        const canonical = [
-            'captured_at=2026-10-06T10:00:00+00:00',
-            'client_id=abc123',
-            'display_index=0',
-            `image_sha256=${sha256(image)}`
-        ].join('\n');
+        it('signs an extra activity_percent field that is present in the form', async () => {
+            const signature = await signatureOf(screenshotForm({ activity_percent: '55' }));
 
-        expect(init.body).toBe(form);
-        expect(init.headers['X-Signature']).toBe(
-            expectedSignature('POST', `${PATH}/s1/screenshots`, sha256(canonical))
-        );
+            expect(signature).toBe(
+                'v1=67e4140b260a1ce03f2655d0f86faa33d60e936ec0d591257d3090ef29a69a96'
+            );
+        });
+
+        it('changes the signature for any field added to the form', async () => {
+            const plain = await signatureOf(screenshotForm());
+            const extended = await signatureOf(screenshotForm({ note: 'x' }));
+
+            expect(extended).not.toBe(plain);
+        });
+
+        it('signs the image bytes it actually sends', async () => {
+            const form = screenshotForm();
+            form.set('image', new Blob([new Uint8Array([1, 2, 4])]), 'shot.png');
+
+            expect(await signatureOf(form)).not.toBe(await signatureOf(screenshotForm()));
+        });
     });
 
     it('never sends a request when the key fetch hits the network error', async () => {
@@ -217,14 +252,12 @@ describe('signed api', () => {
                 .mockResolvedValueOnce(jsonResponse({}, 409))
                 .mockResolvedValueOnce(jsonResponse({}));
             refreshSigningKey.mockResolvedValue({ kind: 'success', data: ROTATED });
-            const fields = { captured_at: 'x', client_id: 'c', display_index: '0' };
             const form = new FormData();
 
-            await signedApi.post(`${PATH}/s1/screenshots`, {
-                token: 'token-123',
-                body: form,
-                multipart: { fields, imageBytes: new Uint8Array([9]) }
-            });
+            form.append('image', new Blob([new Uint8Array([9])]), 'shot.png');
+            form.append('captured_at', 'x');
+
+            await signedApi.post(`${PATH}/s1/screenshots`, { token: 'token-123', body: form });
 
             const second = fetchMock.mock.calls[1][1];
 

@@ -62,23 +62,19 @@ export async function uploadQueuedScreenshot(
 ): Promise<UploadScreenshotResult> {
     const path = `/api/organizations/${encodeURIComponent(entry.organizationSlug)}/tracking/sessions/${encodeURIComponent(entry.clientSessionId)}/screenshots`;
 
-    const fields = {
-        captured_at: toBackendTimestamp(entry.capturedAt),
-        display_index: String(entry.displayIndex),
-        client_id: entry.id
-    };
     const form = new FormData();
     form.append(
         'image',
         new Blob([new Uint8Array(imageBytes)], { type: 'image/png' }),
         `${entry.id}.png`
     );
-
-    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+    form.append('captured_at', toBackendTimestamp(entry.capturedAt));
+    form.append('display_index', String(entry.displayIndex));
+    form.append('client_id', entry.id);
 
     const result = await signedApi.post<
         { monitoringSettings: MonitoringSettingsResponse } | undefined
-    >(path, { token, body: form, multipart: { fields, imageBytes } });
+    >(path, { token, body: form });
 
     if (result.kind === 'network-error') {
         return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { digestJson, digestMultipart, signRequest } from '@/main/services/signing/sign';
 
@@ -56,10 +57,20 @@ describe('signing sign', () => {
             client_id: 'abc123',
             display_index: '0'
         };
+        const image = { image: new Uint8Array([1, 2, 3]) };
 
         it('matches the pinned canonical digest', () => {
-            expect(digestMultipart(fields, new Uint8Array([1, 2, 3]))).toBe(
+            expect(digestMultipart(fields, image)).toBe(
                 'fdd9392b0d24c694eb461e0001234805a6471539b7d31e63598ce5938267921b'
+            );
+        });
+
+        it('signs every text field, so an activity_percent field changes the digest', () => {
+            expect(digestMultipart({ ...fields, activity_percent: '55' }, image)).toBe(
+                '9b2fb1417b62c043a02266f3170aa039bc1a0901a6497641e048df8bf63c269e'
+            );
+            expect(digestMultipart({ ...fields, activity_percent: '55' }, image)).not.toBe(
+                digestMultipart(fields, image)
             );
         });
 
@@ -70,21 +81,36 @@ describe('signing sign', () => {
                 captured_at: '2026-10-06T10:00:00+00:00'
             };
 
-            expect(digestMultipart(reordered, new Uint8Array([1, 2, 3]))).toBe(
-                digestMultipart(fields, new Uint8Array([1, 2, 3]))
-            );
+            expect(digestMultipart(reordered, image)).toBe(digestMultipart(fields, image));
         });
 
         it('changes when an image byte changes', () => {
-            expect(digestMultipart(fields, new Uint8Array([1, 2, 4]))).not.toBe(
-                digestMultipart(fields, new Uint8Array([1, 2, 3]))
+            expect(digestMultipart(fields, { image: new Uint8Array([1, 2, 4]) })).not.toBe(
+                digestMultipart(fields, image)
             );
         });
 
         it('changes when a metadata field changes', () => {
-            expect(
-                digestMultipart({ ...fields, display_index: '1' }, new Uint8Array([1, 2, 3]))
-            ).not.toBe(digestMultipart(fields, new Uint8Array([1, 2, 3])));
+            expect(digestMultipart({ ...fields, display_index: '1' }, image)).not.toBe(
+                digestMultipart(fields, image)
+            );
+        });
+
+        it('adds one <field>_sha256 line per file, sorted by field name, after the text fields', () => {
+            const files = { thumbnail: new Uint8Array([9]), image: new Uint8Array([1, 2, 3]) };
+            const hex = (bytes: number[]) =>
+                createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+            const canonical = [
+                'captured_at=2026-10-06T10:00:00+00:00',
+                'client_id=abc123',
+                'display_index=0',
+                `image_sha256=${hex([1, 2, 3])}`,
+                `thumbnail_sha256=${hex([9])}`
+            ].join('\n');
+
+            expect(digestMultipart(fields, files)).toBe(
+                createHash('sha256').update(canonical).digest('hex')
+            );
         });
     });
 });
