@@ -118,9 +118,9 @@ report, screenshot upload) goes through `signedApi` (`src/main/services/signing/
 It adds `X-Signature` / `X-Signature-Key-Id` (HMAC-SHA256 with the per-user key from
 `GET /api/auth/signing-key`). The key lives only in main, encrypted in `signing-key.dat`
 (`safeStorage`; Linux `basic_text` counts as unavailable), and `clearSession()` removes it. A `409`
-triggers one key refresh and resend. A `400` signature rejection classifies as rejected: the item is
-discarded and never retried (same as `404`/`422`). Never use `401`/`403` for it (signs the user out) —
-see `specs/enhancement-DTT-192/contracts/signing-http.md`.
+triggers one key refresh and resend. `400`/`409` signature rejections classify as `SIGNATURE`: the item
+is kept and retried, never dropped (the time-report attempt cap skips them). Never use `401`/`403` for
+them (signs the user out) — see `specs/enhancement-DTT-192/contracts/signing-http.md`.
 
 Local row integrity: `tracking_sessions`, `tracked_time_reports`, `activities` and `screenshots`
 carry an `integrity` column — an HMAC (`src/main/services/integrity/`) over the synced fields only
