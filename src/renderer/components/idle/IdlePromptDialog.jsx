@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/renderer/components/ui/button';
-import CountdownRing from '@/renderer/components/idle/CountdownRing';
 import {
     Dialog,
     DialogContent,
@@ -12,30 +11,47 @@ import {
 import useIdlePrompt from '@/renderer/hooks/use-idle-prompt';
 import { formatElapsed } from '@/renderer/lib/utils';
 
+const TICK_MS = 1000;
+
 export default function IdlePromptDialog() {
-    const { prompt, deciding, working, notWorking } = useIdlePrompt();
+    const { prompt, deciding, working, notWorking, dismiss } = useIdlePrompt();
     const [now, setNow] = useState(() => Date.now());
+    const idleStartedAt = prompt?.idleStartedAt ?? null;
 
     useEffect(() => {
-        if (!prompt) return undefined;
+        if (idleStartedAt === null) return undefined;
+
+        const idleSince = Date.parse(idleStartedAt);
+        let timer;
+
+        function schedule() {
+            const delay = TICK_MS - ((Date.now() - idleSince) % TICK_MS);
+
+            timer = setTimeout(() => {
+                setNow(Date.now());
+                schedule();
+            }, delay);
+        }
 
         setNow(Date.now());
+        schedule();
 
-        const id = setInterval(() => setNow(Date.now()), 1000);
-
-        return () => clearInterval(id);
-    }, [prompt]);
+        return () => clearTimeout(timer);
+    }, [prompt?.episodeId, idleStartedAt]);
 
     if (!prompt) return null;
 
     const idleMs = Math.max(prompt.idleMs, now - Date.parse(prompt.idleStartedAt));
-    const remainingMs = Math.max(0, prompt.expiresAt - now);
 
     return (
-        <Dialog open onOpenChange={() => {}}>
+        <Dialog
+            open
+            onOpenChange={(open) => {
+                if (!open && !deciding) dismiss(prompt.episodeId);
+            }}
+        >
             <DialogContent
                 className="gap-6 p-8 sm:max-w-md"
-                showCloseButton={false}
                 onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     event.currentTarget.focus();
@@ -49,15 +65,13 @@ export default function IdlePromptDialog() {
                         Hi. It seems kind of quiet. Are you still working?
                     </DialogTitle>
                     <DialogDescription className="text-base">
-                        Still tracking {prompt.task.title} · {prompt.task.projectName}. You have
-                        been away for {formatElapsed(idleMs)}, and the timer stops when this runs
-                        out.
+                        Still tracking {prompt.task.title} · {prompt.task.projectName}.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex justify-center py-2">
-                    <CountdownRing remainingMs={remainingMs} windowMs={prompt.responseWindowMs} />
-                </div>
+                <p className="text-center text-lg font-medium tabular-nums">
+                    You&apos;ve been idle for {formatElapsed(idleMs)}
+                </p>
 
                 <DialogFooter className="gap-3">
                     <Button

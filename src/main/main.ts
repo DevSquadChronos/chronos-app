@@ -16,8 +16,9 @@ import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { startHeartbeat } from './services/sync/heartbeat';
 import {
+    excludeIdleSpanFrom,
+    pauseTrackedSessionAt,
     registerTrackingHandlers,
-    stopTrackingAfterIdle,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
@@ -25,9 +26,11 @@ import { checkpointNow, pauseTracking, restoreTracking } from './services/tracki
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import {
+    applyPersistedIdleEpisode,
     setIdleAttentionHandler,
     setIdleTransitions,
-    setIdleWindowProvider
+    setIdleWindowProvider,
+    takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
@@ -133,7 +136,7 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ stop: stopTrackingAfterIdle });
+    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
     startHeartbeat(async () => {
         await Promise.all([
             retryControlQueuePending(),
@@ -148,6 +151,7 @@ app.whenReady().then(() => {
 
     if (storedSession) {
         restoreTracking(storedSession.userId);
+        applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
     }
 
@@ -163,7 +167,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
     destroyTray();
-    pauseTracking();
+    pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();
 });

@@ -62,6 +62,7 @@ export interface IdleApi {
     getPrompt: () => Promise<GetIdlePromptResult>;
     working: (episodeId: string) => Promise<IdleResult>;
     notWorking: (episodeId: string) => Promise<IdleResult>;
+    dismiss: (episodeId: string) => Promise<IdleResult>;
     onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
 }
 

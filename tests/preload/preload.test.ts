@@ -228,6 +228,7 @@ describe('preload', () => {
         const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
 
         expect(Object.keys(idle).sort()).toEqual([
+            'dismiss',
             'getPrompt',
             'notWorking',
             'onPromptChanged',
@@ -250,7 +251,8 @@ describe('preload', () => {
 
     it.each([
         ['working', 'idle:working'],
-        ['notWorking', 'idle:not-working']
+        ['notWorking', 'idle:not-working'],
+        ['dismiss', 'idle:dismiss']
     ])('sends the episode id with idle.%s', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');

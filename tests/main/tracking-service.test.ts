@@ -374,6 +374,24 @@ describe('tracking service', () => {
             expect(opened.periods).toEqual([{ startedAt: boundary, endedAt: null }]);
         });
 
+        it('closes the running session at an earlier instant when given one', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(600_000);
+
+            const { closed, opened } = expectOk<Switched>(
+                service.switchTracking(SWITCH_TO, 'member-1', {
+                    iso: '2026-09-04T13:04:00.000Z',
+                    mono: performance.now() - 360_000
+                })
+            );
+
+            expect(closed?.durationMs).toBe(240_000);
+            expect(closed?.periods.at(-1)?.endedAt).toBe('2026-09-04T13:04:00.000Z');
+            expect(opened.startedAt).toBe('2026-09-04T13:10:00.000Z');
+        });
+
         it('keeps the closed session time and starts the opened one from zero', async () => {
             const service = await loadService();
 
@@ -883,6 +901,69 @@ describe('tracking service', () => {
 
             expect(session.durationMs).toBe(120_000);
             expect(session.periods).toHaveLength(2);
+        });
+    });
+
+    describe('trim restored session to an idle start', () => {
+        async function restoredAfter(runMs: number) {
+            const first = await loadService();
+            const started = expectOk<{ clientSessionId: string }>(
+                first.startTracking(START, 'member-1')
+            );
+            vi.advanceTimersByTime(runMs);
+            first.checkpointNow();
+
+            const second = await loadService();
+            second.restoreTracking('member-1');
+
+            return { service: second, clientSessionId: started.clientSessionId };
+        }
+
+        it('cuts the last period back to the idle start and drops that time', async () => {
+            const { service, clientSessionId } = await restoredAfter(600_000);
+
+            const session = service.trimRestoredSession(
+                clientSessionId,
+                '2026-09-04T13:04:00.000Z'
+            );
+
+            expect(session?.durationMs).toBe(240_000);
+            expect(session?.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:04:00.000Z' }
+            ]);
+            expect((await readCurrentRow())?.duration_ms).toBe(240_000);
+        });
+
+        it('never reaches before the last period start', async () => {
+            const { service, clientSessionId } = await restoredAfter(60_000);
+
+            const session = service.trimRestoredSession(
+                clientSessionId,
+                '2026-09-04T12:00:00.000Z'
+            );
+
+            expect(session?.durationMs).toBe(0);
+            expect(session?.periods).toEqual([
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:00.000Z' }
+            ]);
+        });
+
+        it('leaves the session alone when the idle start is after the checkpoint', async () => {
+            const { service, clientSessionId } = await restoredAfter(60_000);
+
+            const session = service.trimRestoredSession(
+                clientSessionId,
+                '2026-09-04T14:00:00.000Z'
+            );
+
+            expect(session?.durationMs).toBe(60_000);
+        });
+
+        it('ignores an idle start recorded for another session', async () => {
+            const { service } = await restoredAfter(60_000);
+
+            expect(service.trimRestoredSession('other', '2026-09-04T13:00:00.000Z')).toBeNull();
+            expect(service.getTracking()?.durationMs).toBe(60_000);
         });
     });
 

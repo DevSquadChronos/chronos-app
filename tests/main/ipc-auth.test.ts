@@ -9,6 +9,9 @@ const readSession = vi.fn();
 const clearSession = vi.fn();
 const abandonTracking = vi.fn();
 const restoreTracking = vi.fn();
+const pauseTracking = vi.fn();
+const takePendingIdleInstant = vi.fn();
+const applyPersistedIdleEpisode = vi.fn();
 const listPendingSessions = vi.fn();
 const startGoogleSignInFlow = vi.fn();
 const resumeControlQueue = vi.fn();
@@ -53,11 +56,14 @@ vi.mock('@/main/services/storage', () => ({
 vi.mock('@/main/services/tracking', () => ({
     abandonTracking: (...args: unknown[]) => abandonTracking(...args),
     restoreTracking: (...args: unknown[]) => restoreTracking(...args),
+    pauseTracking: (...args: unknown[]) => pauseTracking(...args),
     listPendingSessions: (...args: unknown[]) => listPendingSessions(...args)
 }));
 
 vi.mock('@/main/services/idle', () => ({
-    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args),
+    takePendingIdleInstant: (...args: unknown[]) => takePendingIdleInstant(...args),
+    applyPersistedIdleEpisode: (...args: unknown[]) => applyPersistedIdleEpisode(...args)
 }));
 
 vi.mock('@/main/services/screenshot', () => ({
@@ -155,6 +161,10 @@ describe('auth IPC (DTT-103)', () => {
         readSession.mockReset();
         clearSession.mockReset();
         restoreTracking.mockReset();
+        pauseTracking.mockReset();
+        takePendingIdleInstant.mockReset();
+        takePendingIdleInstant.mockReturnValue(null);
+        applyPersistedIdleEpisode.mockReset();
         listPendingSessions.mockReset();
         resumeControlQueue.mockReset();
         resumeMediaQueue.mockReset();
@@ -209,6 +219,12 @@ describe('auth IPC (DTT-103)', () => {
         expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
         expect(restoreTracking).toHaveBeenCalledWith('member-1');
         expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+        expect(applyPersistedIdleEpisode.mock.invocationCallOrder[0]).toBeGreaterThan(
+            restoreTracking.mock.invocationCallOrder[0]
+        );
+        expect(applyPersistedIdleEpisode.mock.invocationCallOrder[0]).toBeLessThan(
+            syncRestoredTracking.mock.invocationCallOrder[0]
+        );
     });
 
     it('resumes both sync queues and restores buffered tracking after a Google sign-in', async () => {
@@ -297,6 +313,29 @@ describe('auth IPC (DTT-103)', () => {
             expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
                 abandonTracking.mock.invocationCallOrder[0]
             );
+        });
+
+        it('pauses back at the idle start before abandoning when the idle prompt is open', async () => {
+            const idleStart = { iso: '2026-09-04T12:55:00.000Z', mono: 500 };
+
+            takePendingIdleInstant.mockReturnValue(idleStart);
+
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(pauseTracking).toHaveBeenCalledWith(idleStart);
+            expect(pauseTracking.mock.invocationCallOrder[0]).toBeLessThan(
+                abandonTracking.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('leaves the session as it is when no idle prompt is open', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(pauseTracking).not.toHaveBeenCalled();
         });
 
         it('tells the menu bar that tracking ended', async () => {

@@ -107,6 +107,9 @@ contextBridge.exposeInMainWorld('api', {
         notWorking: (episodeId: string): Promise<IdleResult> =>
             ipcRenderer.invoke('idle:not-working', { episodeId }),
 
+        dismiss: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:dismiss', { episodeId }),
+
         onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
             subscribe('idle:on-prompt-changed', callback)
     },
