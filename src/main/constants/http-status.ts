@@ -11,8 +11,9 @@ export const HTTP_STATUS = {
 
 const ACCOUNT_STATUSES: readonly number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN];
 
+const SIGNATURE_STATUSES: readonly number[] = [HTTP_STATUS.BAD_REQUEST, HTTP_STATUS.CONFLICT];
+
 const REJECTING_STATUSES: readonly number[] = [
-    HTTP_STATUS.BAD_REQUEST,
     HTTP_STATUS.NOT_FOUND,
     HTTP_STATUS.UNPROCESSABLE_ENTITY
 ];
@@ -20,6 +21,7 @@ const REJECTING_STATUSES: readonly number[] = [
 export function classifyHttpFailure(status: number): SyncFailureKind {
     if (ACCOUNT_STATUSES.includes(status)) return SYNC_FAILURE_KIND.ACCOUNT;
     if (REJECTING_STATUSES.includes(status)) return SYNC_FAILURE_KIND.REJECTED;
+    if (SIGNATURE_STATUSES.includes(status)) return SYNC_FAILURE_KIND.SIGNATURE;
 
     return SYNC_FAILURE_KIND.RETRYABLE;
 }

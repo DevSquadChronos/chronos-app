@@ -141,7 +141,10 @@ export async function retryQueuedUploads(): Promise<void> {
             result.errorKind
         );
 
-        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+        if (
+            uploadAttempts >= MAX_UPLOAD_ATTEMPTS &&
+            result.errorKind !== SYNC_FAILURE_KIND.SIGNATURE
+        ) {
             console.error('[time-report] discarding after max upload attempts', entry.id);
             removeQueueEntry(entry.id);
             continue;

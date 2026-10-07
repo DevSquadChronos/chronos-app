@@ -122,12 +122,12 @@ describe('tracking api', () => {
         expect(headers['X-Signature-Key-Id']).toBe('key-1');
     });
 
-    it('reports session_rejected on a 400 signature rejection, so it is never retried', async () => {
+    it('keeps the session retryable on a 400 signature rejection', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 400));
 
         await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
             ok: false,
-            error: { code: 'session_rejected' }
+            error: { code: 'unknown_error' }
         });
     });
 

@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 
 describe('classifyHttpFailure', () => {
-    it('treats a 400 signature rejection as rejected so the data is discarded, never retried', () => {
-        expect(classifyHttpFailure(400)).toBe('rejected');
-    });
-
-    it('keeps a 409 outdated-key response retryable', () => {
-        expect(classifyHttpFailure(409)).toBe('retryable');
-    });
+    it.each([400, 409])(
+        'treats a %i signature rejection as a signature failure, kept and retried',
+        (status) => {
+            expect(classifyHttpFailure(status)).toBe('signature');
+        }
+    );
 
     it.each([401, 403])('treats %i as an account-level failure', (status) => {
         expect(classifyHttpFailure(status)).toBe('account');

@@ -80,15 +80,23 @@ async function bodyDigest(req: IncomingMessage, raw: Buffer): Promise<string> {
         headers: { 'content-type': contentType },
         body: raw
     }).formData();
-    const image = new Uint8Array(await (form.get('image') as File).arrayBuffer());
+    const fields: string[] = [];
+    const files: string[] = [];
 
-    if (backend.tamperInTransit) image[0] ^= 1;
+    for (const [name, value] of form.entries()) {
+        if (typeof value === 'string') {
+            fields.push(`${name}=${value}`);
+            continue;
+        }
 
-    const fields = ['captured_at', 'client_id', 'display_index']
-        .sort()
-        .map((name) => `${name}=${String(form.get(name))}`);
+        const bytes = new Uint8Array(await value.arrayBuffer());
 
-    return sha256([...fields, `image_sha256=${sha256(image)}`].join('\n'));
+        if (backend.tamperInTransit) bytes[0] ^= 1;
+
+        files.push(`${name}_sha256=${sha256(bytes)}`);
+    }
+
+    return sha256([...fields.sort(), ...files.sort()].join('\n'));
 }
 
 function reject(
@@ -297,7 +305,7 @@ describe('signing against a contract-faithful backend', () => {
     });
 
     describe('payload altered in transit', () => {
-        it('rejects a tampered time report with 400 and the client discards it, never retrying', async () => {
+        it('rejects a tampered time report with 400, keeps it and retries on the next cycle', async () => {
             backend.tamperInTransit = true;
             const loaded = await load();
             insertTimeReport(loaded, 'r1');
@@ -305,13 +313,40 @@ describe('signing against a contract-faithful backend', () => {
             await loaded.timeReport.retryQueuedUploads();
             await loaded.timeReport.retryQueuedUploads();
 
-            expect(backend.rejections).toHaveLength(1);
-            expect(backend.rejections[0].code).toBe('signature_invalid');
+            expect(backend.rejections.map((entry) => entry.code)).toEqual([
+                'signature_invalid',
+                'signature_invalid'
+            ]);
             expect(backend.accepted).toEqual([]);
+            expect(count(loaded, 'tracked_time_reports')).toBe(1);
+        });
+
+        it('delivers the same time report once the interference stops', async () => {
+            backend.tamperInTransit = true;
+            const loaded = await load();
+            insertTimeReport(loaded, 'r1');
+
+            await loaded.timeReport.retryQueuedUploads();
+            backend.tamperInTransit = false;
+            await loaded.timeReport.retryQueuedUploads();
+
+            expect(backend.accepted).toHaveLength(1);
             expect(count(loaded, 'tracked_time_reports')).toBe(0);
         });
 
-        it('rejects a tampered screenshot and the client discards the row and its file', async () => {
+        it('never drops a time report that keeps getting 400, even past the attempt cap', async () => {
+            backend.tamperInTransit = true;
+            const loaded = await load();
+            insertTimeReport(loaded, 'r1');
+
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+                await loaded.timeReport.retryQueuedUploads();
+            }
+
+            expect(count(loaded, 'tracked_time_reports')).toBe(1);
+        });
+
+        it('rejects a tampered screenshot with 400 and keeps the row and its file', async () => {
             backend.tamperInTransit = true;
             const loaded = await load();
             insertScreenshot(loaded, 'shot-1');
@@ -319,10 +354,10 @@ describe('signing against a contract-faithful backend', () => {
             await loaded.screenshot.retryQueuedUploads();
 
             expect(backend.rejections.map((entry) => entry.code)).toEqual(['signature_invalid']);
-            expect(count(loaded, 'screenshots')).toBe(0);
+            expect(count(loaded, 'screenshots')).toBe(1);
         });
 
-        it('rejects a tampered session upsert as session_rejected', async () => {
+        it('keeps a session whose upsert gets 400 as retryable', async () => {
             backend.tamperInTransit = true;
             const loaded = await load();
 
@@ -345,7 +380,7 @@ describe('signing against a contract-faithful backend', () => {
                 timeEntryId: null
             });
 
-            expect(result).toEqual({ ok: false, error: { code: 'session_rejected' } });
+            expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
             expect(backend.rejections[0].code).toBe('signature_invalid');
         });
     });

@@ -85,12 +85,12 @@ describe('time report api', () => {
         expect(headers['X-Signature-Key-Id']).toBe('key-1');
     });
 
-    it('classifies a 400 signature rejection as rejected, so it is never retried', async () => {
+    it('classifies a 400 signature rejection as a signature failure, kept for retry', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 400));
 
         await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
             ok: false,
-            errorKind: 'rejected'
+            errorKind: 'signature'
         });
     });
 
