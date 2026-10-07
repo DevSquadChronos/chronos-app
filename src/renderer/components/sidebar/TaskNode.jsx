@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef } from 'react';
 import { cn, formatDurationShort, formatElapsed } from '@/renderer/lib/utils';
 
-const TaskNode = memo(function TaskNode({ task, selected, tracked, dailyMs, onSelect }) {
-    const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
+const TaskNode = memo(function TaskNode({ task, selected, tracked, running, dailyMs, onSelect }) {
+    const daily = running ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
     const buttonRef = useRef(null);
 
     useEffect(() => {

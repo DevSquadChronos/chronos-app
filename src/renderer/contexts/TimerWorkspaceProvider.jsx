@@ -15,7 +15,7 @@ import {
     getRecentlyTimedTasks,
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
-import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
 export function useTimerWorkspaceState() {
@@ -110,6 +110,8 @@ export function useTimerWorkspaceState() {
     }, [activeOrganizationSlug]);
 
     const trackedTaskId = trackingState?.task.id ?? null;
+    const runningTaskId =
+        trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
 
     const selectTask = useCallback(
@@ -201,6 +203,7 @@ export function useTimerWorkspaceState() {
         selectedItem,
         selectedTask,
         trackedTaskId,
+        runningTaskId,
         autoExpandProjectId,
         selectTask: selectTaskFromProjects,
         selectRecentlyTimedTask: selectTaskFromRecentlyTimed,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
+import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -158,7 +159,7 @@ describe('RecentlyTimedSection', () => {
         expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
     });
 
-    it('closes the open project group when a different one is opened', async () => {
+    it('keeps the open project group open when a different one is opened', async () => {
         mockApi({
             tasks: [
                 { ...TASKS[0], lastTrackedAt: '2026-09-22T09:00:00.000Z' },
@@ -179,6 +180,35 @@ describe('RecentlyTimedSection', () => {
         fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
 
         expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+    });
+
+    it('keeps its expanded state independent from the Projects section', async () => {
+        mockApi();
+        render(
+            <WithTimerWorkspace>
+                <div data-testid="recent">
+                    <RecentlyTimedSection />
+                </div>
+                <div data-testid="projects">
+                    <SidebarTree />
+                </div>
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        const recent = within(screen.getByTestId('recent'));
+        const projects = within(screen.getByTestId('projects'));
+
+        expect(recent.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(projects.queryByRole('button', { name: 'Retry queue' })).not.toBeInTheDocument();
+
+        fireEvent.click(projects.getByRole('button', { name: /Atlas Redesign/ }));
+        fireEvent.click(recent.getByRole('button', { name: /Mobile App/ }));
+
+        expect(projects.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(projects.queryByRole('button', { name: 'Retry queue' })).not.toBeInTheDocument();
+        expect(recent.queryByRole('button', { name: 'Retry queue' })).not.toBeInTheDocument();
     });
 });

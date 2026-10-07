@@ -12,6 +12,7 @@ export default function ProjectNode({
     onToggleExpand,
     selectedTaskId,
     trackedTaskId,
+    runningTaskId,
     dailyMs,
     onSelectTask
 }) {
@@ -48,6 +49,7 @@ export default function ProjectNode({
                             task={task}
                             selected={task.id === selectedTaskId}
                             tracked={task.id === trackedTaskId}
+                            running={task.id === runningTaskId}
                             dailyMs={dailyMs[task.id] ?? 0}
                             onSelect={onSelectTask}
                         />
