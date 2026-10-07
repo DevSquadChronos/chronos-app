@@ -41,6 +41,16 @@ export default function SidebarTree() {
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
 
     const [expandedProjectId, setExpandedProjectId] = useState(null);
+    const [collapsedWhileSearching, setCollapsedWhileSearching] = useState({
+        term: '',
+        projectIds: []
+    });
+    const collapsedProjectIds =
+        collapsedWhileSearching.term === searchTerm ? collapsedWhileSearching.projectIds : [];
+
+    useEffect(() => {
+        setCollapsedWhileSearching({ term: searchTerm, projectIds: [] });
+    }, [searchTerm]);
 
     useEffect(() => {
         if (sectionAutoExpandProjectId === null) return;
@@ -49,12 +59,22 @@ export default function SidebarTree() {
     }, [sectionAutoExpandProjectId]);
 
     function isProjectExpanded(project) {
-        if (searchTerm) return true;
+        if (searchTerm) return !collapsedProjectIds.includes(project.id);
 
         return project.id === expandedProjectId;
     }
 
     function toggleExpand(projectId) {
+        if (searchTerm) {
+            setCollapsedWhileSearching({
+                term: searchTerm,
+                projectIds: collapsedProjectIds.includes(projectId)
+                    ? collapsedProjectIds.filter((id) => id !== projectId)
+                    : [...collapsedProjectIds, projectId]
+            });
+            return;
+        }
+
         setExpandedProjectId((current) => (current === projectId ? null : projectId));
     }
 
