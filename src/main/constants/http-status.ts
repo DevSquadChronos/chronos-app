@@ -6,7 +6,8 @@ export const HTTP_STATUS = {
     FORBIDDEN: 403,
     NOT_FOUND: 404,
     CONFLICT: 409,
-    UNPROCESSABLE_ENTITY: 422
+    UNPROCESSABLE_ENTITY: 422,
+    TOO_MANY_REQUESTS: 429
 } as const;
 
 const ACCOUNT_STATUSES: readonly number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN];
@@ -22,6 +23,7 @@ export function classifyHttpFailure(status: number): SyncFailureKind {
     if (ACCOUNT_STATUSES.includes(status)) return SYNC_FAILURE_KIND.ACCOUNT;
     if (REJECTING_STATUSES.includes(status)) return SYNC_FAILURE_KIND.REJECTED;
     if (SIGNATURE_STATUSES.includes(status)) return SYNC_FAILURE_KIND.SIGNATURE;
+    if (status === HTTP_STATUS.TOO_MANY_REQUESTS) return SYNC_FAILURE_KIND.THROTTLED;
 
     return SYNC_FAILURE_KIND.RETRYABLE;
 }

@@ -16,6 +16,16 @@ function jsonResponse(body: unknown, status = 200): Response {
     } as Response;
 }
 
+function acceptedResponse(): Response {
+    return {
+        ok: true,
+        status: 202,
+        json: async () => {
+            throw new SyntaxError('Unexpected end of JSON input');
+        }
+    } as unknown as Response;
+}
+
 function entry(overrides: Partial<QueuedActivityReport> = {}): QueuedActivityReport {
     return {
         id: 'report-1',
@@ -42,7 +52,7 @@ describe('activity report api', () => {
     });
 
     it('posts the counters to the session activity path with the bearer token', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await uploadActivityReport('token-123', entry());
 
@@ -60,8 +70,23 @@ describe('activity report api', () => {
         });
     });
 
+    it('returns ok on a 202 with no body', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({ ok: true });
+    });
+
+    it('classifies a 429 as throttled', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 429));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'throttled'
+        });
+    });
+
     it('signs the request', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await uploadActivityReport('token-123', entry());
 
