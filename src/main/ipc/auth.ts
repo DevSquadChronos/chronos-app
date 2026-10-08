@@ -32,6 +32,20 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
+import {
+    reconcileUsbMonitoring,
+    setActiveOrganization,
+    stopUsbMonitoring
+} from '@/main/services/usb';
+import { forgetKnownOrganizations } from '@/main/services/workspace';
+import {
+    countPendingEvents as countPendingUsbEvents,
+    discardAll as discardUsbQueue,
+    flushUsbQueue
+} from '@/main/services/usb/queue';
+import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
+import { clearUsbSettings } from '@/main/services/usb/settings';
+import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
@@ -53,17 +67,28 @@ const signInWithPasswordSchema = z.object({
 const googleAuthorizationCodeSchema = z.string().min(1);
 
 function pendingSyncCount(): number {
-    return listPendingSessions().length + getScreenshotQueue().length + getActivityQueue().length;
+    return (
+        listPendingSessions().length +
+        getScreenshotQueue().length +
+        getActivityQueue().length +
+        countPendingUsbEvents()
+    );
 }
 
 function isSyncPausedForAccount(): boolean {
-    return isControlQueuePaused() || isMediaQueuePaused() || isActivityQueuePaused();
+    return (
+        isControlQueuePaused() ||
+        isMediaQueuePaused() ||
+        isActivityQueuePaused() ||
+        isUsbQueuePaused()
+    );
 }
 
 function discardAllPendingSync(): void {
     discardControlQueuePending();
     discardScreenshotQueue();
     discardActivityQueue();
+    discardUsbQueue();
 }
 
 function unknownError(): AuthError {
@@ -74,6 +99,8 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     resumeAllSync();
     restoreTracking(userId);
     syncRestoredTracking(getWindow);
+    void reconcileUsbMonitoring();
+    reconcileLiveConnection();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -83,8 +110,13 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopActivityReportTimer();
     abandonTracking();
     stopIdleWatch();
+    stopUsbMonitoring();
+    setActiveOrganization(null);
+    forgetKnownOrganizations();
+    clearUsbSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
+    stopLiveConnection();
 
     if (existing) {
         void revokeSession(existing.token);
@@ -105,7 +137,8 @@ export async function attemptSignOut(
         await Promise.all([
             retryControlQueuePending(),
             retryQueuedUploads(),
-            retryQueuedActivityUploads()
+            retryQueuedActivityUploads(),
+            flushUsbQueue()
         ]);
     }
 
@@ -199,6 +232,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const validation = await validateSession(stored.token);
         if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
             clearSession();
+            stopLiveConnection();
             return { signedIn: false, reason: AUTH_ERROR_CODE.SESSION_EXPIRED };
         }
 
@@ -223,5 +257,6 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
     if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(win);
+        stopLiveConnection();
     }
 }

@@ -11,16 +11,53 @@ import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { api, organizationPath, toOutcome } from '@/main/services/api';
 
+const entryIdSchema = z.number().int().positive();
+
 const sessionResponseSchema = z.object({
     session: z.object({
-        time_entry_id: z.number().int().positive().nullable()
+        time_entry_id: z.unknown().optional(),
+        periods: z.unknown().optional()
     })
 });
 
-function timeEntryIdOf(data: unknown): number | null {
+const periodResponseSchema = z.object({
+    started_at: z.string(),
+    time_entry_id: entryIdSchema.nullable()
+});
+
+export interface UpsertedPeriod {
+    startedAt: string;
+    timeEntryId: number | null;
+}
+
+export interface UpsertResult {
+    timeEntryId: number | null;
+    periods: UpsertedPeriod[];
+}
+
+function toUpsertedPeriods(periods: unknown): UpsertedPeriod[] {
+    if (!Array.isArray(periods)) return [];
+
+    return periods.flatMap((item): UpsertedPeriod[] => {
+        const parsed = periodResponseSchema.safeParse(item);
+
+        return parsed.success
+            ? [{ startedAt: parsed.data.started_at, timeEntryId: parsed.data.time_entry_id }]
+            : [];
+    });
+}
+
+function toUpsertResult(data: unknown): UpsertResult {
     const parsed = sessionResponseSchema.safeParse(data);
 
-    return parsed.success ? parsed.data.session.time_entry_id : null;
+    if (!parsed.success) return { timeEntryId: null, periods: [] };
+
+    const timeEntryId = entryIdSchema.nullable().safeParse(parsed.data.session.time_entry_id);
+
+    return {
+        timeEntryId: timeEntryId.success ? timeEntryId.data : null,
+        periods: toUpsertedPeriods(parsed.data.session.periods)
+    };
 }
 
 const ERROR_CODE_BY_FAILURE: Record<SyncFailureKind, TrackingErrorCode> = {
@@ -57,13 +94,13 @@ function toUpsertPayload(tracking: TrackingSession): UpsertPayload {
 export async function upsertTrackingSession(
     token: string,
     tracking: TrackingSession
-): Promise<Outcome<number | null, TrackingError>> {
+): Promise<Outcome<UpsertResult, TrackingError>> {
     const path = organizationPath(tracking.organizationSlug, '/tracking/sessions');
 
     const result = await api.post<unknown>(path, { token, body: toUpsertPayload(tracking) });
 
     return toOutcome(result, {
-        value: timeEntryIdOf,
+        value: toUpsertResult,
         networkError: TRACKING_ERROR_CODE.UNKNOWN_ERROR,
         httpError: errorCode
     });

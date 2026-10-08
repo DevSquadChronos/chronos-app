@@ -21,6 +21,8 @@ function trackingSnapshot(overrides = {}) {
 }
 
 let trackingStateCallback;
+let timeDataCallback;
+const unsubscribeTimeData = vi.fn();
 
 function mockApi({ tracking = null, tasksList, localOverlay } = {}) {
     window.api = {
@@ -39,6 +41,12 @@ function mockApi({ tracking = null, tasksList, localOverlay } = {}) {
             })
         },
         screenshot: { onCaptureWarning: vi.fn(() => () => {}) },
+        timeData: {
+            onChanged: vi.fn((callback) => {
+                timeDataCallback = callback;
+                return unsubscribeTimeData;
+            })
+        },
         sync: {
             getStatus: vi.fn().mockResolvedValue({
                 controlQueue: 'idle',
@@ -81,6 +89,8 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         cleanup();
         delete window.api;
         trackingStateCallback = undefined;
+        timeDataCallback = undefined;
+        unsubscribeTimeData.mockClear();
     });
 
     it("bumps summaryToken on resume even though durationMs is unchanged, so Today's timeline refetches", async () => {
@@ -180,5 +190,62 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
 
         expect(tasksAfterSwitch[0].lastTrackedAt).toBe('2026-09-28T09:00:00.000Z');
         expect(tasksAfterSwitch[0].trackedSecondsToday).toBe(42);
+    });
+});
+
+describe('TimerWorkspaceProvider live time data (DTT-164)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        trackingStateCallback = undefined;
+        timeDataCallback = undefined;
+        unsubscribeTimeData.mockClear();
+    });
+
+    function summaryToken() {
+        return Number(screen.getByTestId('summary-token').textContent);
+    }
+
+    it('reloads once when a change arrives for the active organization', async () => {
+        await renderProbe();
+        const before = summaryToken();
+        const callsBefore = window.api.tasks.list.mock.calls.length;
+
+        await act(async () => {
+            timeDataCallback({ organizationSlug: 'acme' });
+        });
+
+        expect(summaryToken()).toBe(before + 1);
+        expect(window.api.tasks.list.mock.calls.length).toBe(callsBefore + 1);
+    });
+
+    it('reloads once when the change is not tied to an organization', async () => {
+        await renderProbe();
+        const before = summaryToken();
+
+        await act(async () => {
+            timeDataCallback({ organizationSlug: null });
+        });
+
+        expect(summaryToken()).toBe(before + 1);
+    });
+
+    it('ignores a change for an organization that is not shown', async () => {
+        await renderProbe();
+        const before = summaryToken();
+
+        await act(async () => {
+            timeDataCallback({ organizationSlug: 'other-org' });
+        });
+
+        expect(summaryToken()).toBe(before);
+    });
+
+    it('unsubscribes when the provider unmounts', async () => {
+        await renderProbe();
+
+        cleanup();
+
+        expect(unsubscribeTimeData).toHaveBeenCalled();
     });
 });

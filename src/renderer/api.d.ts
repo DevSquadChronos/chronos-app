@@ -7,6 +7,7 @@ import type {
 import type {
     ListOrganizationsResult,
     ListTasksResult,
+    SetActiveOrganizationResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -14,6 +15,8 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { TimeDataChange } from '@/contracts/time-data';
+import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type {
@@ -33,6 +36,7 @@ export interface AuthApi {
 
 export interface OrganizationsApi {
     list: () => Promise<ListOrganizationsResult>;
+    setActive: (organizationSlug: string | null) => Promise<SetActiveOrganizationResult>;
 }
 
 export interface TasksApi {
@@ -75,9 +79,24 @@ export interface SyncApi {
     onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
 }
 
+export interface TimeDataApi {
+    onChanged: (callback: (change: TimeDataChange) => void) => () => void;
+}
+
 export interface PermissionsApi {
     getScreenRecordingStatus: () => Promise<ScreenRecordingStatus>;
     openScreenRecordingSettings: () => Promise<void>;
+}
+
+export interface TrayApi {
+    getMenuState: () => Promise<TrayMenuState>;
+    onMenuState: (callback: (state: TrayMenuState) => void) => () => void;
+    onShown: (callback: (info: TrayShownInfo) => void) => () => void;
+    setFlyouts: (depth: number) => Promise<void>;
+    signOut: () => Promise<void>;
+    quit: () => Promise<void>;
+    setHeight: (height: number) => Promise<void>;
+    dismiss: () => Promise<void>;
 }
 
 export interface WebAppApi {
@@ -96,7 +115,9 @@ export interface WindowApi {
     idle: IdleApi;
     screenshot: ScreenshotApi;
     sync: SyncApi;
+    timeData: TimeDataApi;
     permissions: PermissionsApi;
+    tray: TrayApi;
     webApp: WebAppApi;
 }
 

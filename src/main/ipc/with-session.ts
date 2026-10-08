@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { clearSession, readSession } from '@/main/services/storage';
+import { stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
 import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
 import type { Outcome } from '@/main/types/global';
@@ -19,6 +20,7 @@ export async function withSession<T>(
     if (!result.ok && result.error.code === TASKS_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(getWindow());
+        stopLiveConnection();
     }
 
     return result;

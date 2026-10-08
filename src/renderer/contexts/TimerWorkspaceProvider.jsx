@@ -41,6 +41,16 @@ export function useTimerWorkspaceState() {
         setSummaryToken((token) => token + 1);
     }, [trackingState]);
 
+    useEffect(
+        () =>
+            window.api?.timeData?.onChanged(({ organizationSlug }) => {
+                if (organizationSlug === null || organizationSlug === activeOrganizationSlug) {
+                    setSummaryToken((token) => token + 1);
+                }
+            }),
+        [activeOrganizationSlug]
+    );
+
     const trackingWithSummaryToken = { ...tracking, summaryToken };
 
     const [search, setSearch] = useState('');
