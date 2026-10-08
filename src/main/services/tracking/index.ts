@@ -40,6 +40,7 @@ let accepted: {
     entries: Map<string, number>;
     adjustments: Map<string, number>;
 } | null = null;
+let upsertAccepted: { sessionId: string; at: number } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -476,6 +477,22 @@ export function markPeriodsAccepted(
     }
 
     for (const period of periods) accepted.entries.set(period.startedAt, period.timeEntryId);
+}
+
+export function isSessionSynced(clientSessionId: string): boolean {
+    const row = getDb()
+        .prepare('SELECT sync_state FROM tracking_sessions WHERE client_session_id = ?')
+        .get(clientSessionId) as Pick<TrackedSessionRow, 'sync_state'> | undefined;
+
+    return row === undefined || row.sync_state === TRACKING_SYNC_STATE.SYNCED;
+}
+
+export function markUpsertAccepted(clientSessionId: string): void {
+    upsertAccepted = { sessionId: clientSessionId, at: Date.now() };
+}
+
+export function getUpsertAcceptedAt(clientSessionId: string): number | null {
+    return upsertAccepted?.sessionId === clientSessionId ? upsertAccepted.at : null;
 }
 
 export function getAcceptedClosedPeriods(): {

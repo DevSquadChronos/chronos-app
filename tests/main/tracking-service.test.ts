@@ -1157,6 +1157,77 @@ describe('tracking service: periods the backend accepted (DTT-164)', () => {
         expect(service.getAcceptedClosedPeriods()).toBeNull();
     });
 
+    describe('isSessionSynced', () => {
+        it('is false while the session waits for the backend to accept it', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            expect(service.isSessionSynced(id)).toBe(false);
+        });
+
+        it('is true once the backend accepted the session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.setSyncState(id, 'synced');
+
+            expect(service.isSessionSynced(id)).toBe(true);
+        });
+
+        it.each(['pending', 'failed', 'rejected'] as const)(
+            'is false for a %s session',
+            async (syncState) => {
+                const { service, id } = await pausedWithThreePeriods();
+
+                service.setSyncState(id, syncState);
+
+                expect(service.isSessionSynced(id)).toBe(false);
+            }
+        );
+
+        it('is true for a session with no local row, such as one already synced and closed', async () => {
+            const { service } = await pausedWithThreePeriods();
+
+            expect(service.isSessionSynced('closed-and-synced')).toBe(true);
+        });
+
+        it('is false again once a new transition makes the session pending', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.setSyncState(id, 'synced');
+
+            service.resumeTracking();
+
+            expect(service.isSessionSynced(id)).toBe(false);
+        });
+    });
+
+    describe('upsert acceptance stamp', () => {
+        it('reports no stamp before the backend accepted anything', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            expect(service.getUpsertAcceptedAt(id)).toBeNull();
+        });
+
+        it('remembers when the backend last accepted the session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt(id)).toBe(Date.now());
+
+            vi.advanceTimersByTime(10_000);
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt(id)).toBe(Date.now());
+        });
+
+        it('reports no stamp for another session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt('another-session')).toBeNull();
+        });
+    });
+
     describe('removing periods', () => {
         it('drops the period, subtracts its length and keeps the others', async () => {
             const { service, id } = await pausedWithThreePeriods();
