@@ -110,11 +110,12 @@ together. Guard navigation / `shell.openExternal`.
 
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
-`time-data:on-changed` → `window.api.timeData.onChanged()`.
+`time-data:on-changed` → `window.api.timeData.onChanged()`;
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 ## Renderer conventions
 
-- Vite `root` is `src/renderer/` (`base: './'`)
+- Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
 - Alias `@` → `src/` (project-wide, not just renderer) synced in `vite.config.js`,
   `tsconfig.json`, `vitest.config.ts` (both projects), `build.js` (esbuild `alias` option),
   and `components.json` (whose `aliases.*` point at `@/renderer/...`)

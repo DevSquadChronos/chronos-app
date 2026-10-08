@@ -82,6 +82,7 @@ vi.mock('electron', () => ({
                 isMinimized: vi.fn().mockReturnValue(false),
                 isDestroyed: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
+                show: vi.fn(),
                 focus: vi.fn(),
                 loadURL: vi.fn(),
                 loadFile: vi.fn(),
@@ -154,6 +155,45 @@ describe('main', () => {
         expect(destroyTray.mock.invocationCallOrder[0]).toBeLessThan(
             pauseTracking.mock.invocationCallOrder[0]
         );
+    });
+
+    it('shows the main window when the Dock icon is clicked and no window is visible', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        appEvents['activate']({}, false);
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(mainWindow.focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the windows alone when the Dock icon is clicked while one is visible', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        appEvents['activate']({}, true);
+
+        expect(mainWindow.show).not.toHaveBeenCalled();
+    });
+
+    it('creates a new main window when the Dock icon is clicked after the old one was closed', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isDestroyed.mockReturnValue(true);
+        const created = vi.mocked(BrowserWindow).mock.calls.length;
+
+        appEvents['activate']({}, false);
+
+        expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {

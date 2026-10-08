@@ -1,4 +1,4 @@
-import { app, Tray } from 'electron';
+import { app, ipcMain, Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import {
@@ -14,7 +14,7 @@ import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
-import { ICON_STATE, getIcons } from './icons';
+import { ICON_STATE, getIcons, getLogoIcon } from './icons';
 import type { IconState } from './icons';
 import {
     hasDailyBase,
@@ -26,11 +26,27 @@ import {
 import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
-import { buildTitle } from './title';
+import { buildTitle, withLogoGap } from './title';
 import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
+import { buildTrayMenuState } from './menu-state';
+import {
+    createPopup,
+    destroyPopup,
+    dismissedByBlurRecently,
+    dismissPopup,
+    getPopupWebContents,
+    hidePopup,
+    isPopupVisible,
+    pushPopupState,
+    setPopupFlyouts,
+    setPopupHeight,
+    showPopup
+} from './popup';
+import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 
 const TICK_MS = 1000;
+const isMac: boolean = process.platform === 'darwin';
 
 let tray: Tray | null = null;
 let ticker: ReturnType<typeof setTimeout> | null = null;
@@ -137,8 +153,10 @@ function refreshDisplay(): void {
 
     const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
 
-    tray.setImage(getIcons()[state]);
-    tray.setTitle(buildTitle(snapshot));
+    tray.setImage(isMac ? getLogoIcon() : getIcons()[state]);
+    const title = buildTitle(snapshot);
+
+    tray.setTitle(isMac ? withLogoGap(title) : title);
 
     if (state === ICON_STATE.running && snapshot && snapshot.runningSince !== null) {
         startTicker(snapshot.runningSince);
@@ -249,14 +267,60 @@ async function showMenu(): Promise<void> {
     tray.popUpContextMenu(menu);
 }
 
+async function currentMenuState() {
+    return buildTrayMenuState(getSnapshot(), getWindow, readSession() !== null);
+}
+
+async function pushPopupIfVisible(): Promise<void> {
+    if (!isPopupVisible()) return;
+
+    pushPopupState(await currentMenuState());
+}
+
+async function togglePopup(): Promise<void> {
+    if (!tray) return;
+
+    if (isPopupVisible()) {
+        dismissPopup();
+        return;
+    }
+
+    if (readSession() === null) {
+        boundOpenWindow?.();
+        return;
+    }
+
+    if (dismissedByBlurRecently()) return;
+
+    showPopup(tray.getBounds(), await currentMenuState());
+}
+
 export function initTray(windowAccessor: () => BrowserWindow | null, openWindow: () => void): Tray {
     boundGetWindow = windowAccessor;
     boundOpenWindow = openWindow;
-    tray = new Tray(getIcons().idle);
+    tray = new Tray(isMac ? getLogoIcon() : getIcons().idle);
     tray.setToolTip('Chronos');
-    tray.on('click', showMenu);
 
-    setTrayTrackingStateListener(refreshDisplay);
+    if (isMac) {
+        createPopup();
+        registerTrayHandlers(ipcMain, {
+            getPopupWebContents,
+            buildState: currentMenuState,
+            setHeight: setPopupHeight,
+            setFlyouts: setPopupFlyouts,
+            dismissPopup,
+            hidePopup,
+            signOut: handleSignOut,
+            quit: () => app.quit()
+        });
+    }
+
+    tray.on('click', isMac ? togglePopup : showMenu);
+
+    setTrayTrackingStateListener(() => {
+        refreshDisplay();
+        void pushPopupIfVisible();
+    });
     unsubscribeFromSyncState = onSyncStateChanged(retrySeedingOnceOnline);
     refreshDisplay();
 
@@ -265,6 +329,12 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
 
 export function destroyTray(): void {
     stopTicker();
+
+    if (isMac) {
+        destroyPopup();
+        unregisterTrayHandlers(ipcMain);
+    }
+
     setTrayTrackingStateListener(null);
     unsubscribeFromSyncState?.();
     unsubscribeFromSyncState = null;
