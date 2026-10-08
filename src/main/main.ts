@@ -149,8 +149,8 @@ app.whenReady().then(() => {
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
+        await retryControlQueuePending();
         await Promise.all([
-            retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             retryQueuedTimeReportUploads()

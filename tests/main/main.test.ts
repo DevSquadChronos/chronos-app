@@ -15,6 +15,11 @@ const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const checkConnectivity = vi.fn();
+const retryControlQueue = vi.fn();
+const retryScreenshots = vi.fn();
+const retryActivityReports = vi.fn();
+const retryTimeReports = vi.fn();
+let heartbeatTick: (() => Promise<void>) | null = null;
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
@@ -33,7 +38,46 @@ vi.mock('@/main/services/sync/heartbeat', async () => {
         '../../src/main/services/sync/heartbeat'
     );
 
-    return { ...actual, checkConnectivity: (...args: unknown[]) => checkConnectivity(...args) };
+    return {
+        ...actual,
+        checkConnectivity: (...args: unknown[]) => checkConnectivity(...args),
+        startHeartbeat: (onTick: () => Promise<void>, intervalMs: number) => {
+            heartbeatTick = onTick;
+            actual.startHeartbeat(onTick, intervalMs);
+        }
+    };
+});
+
+vi.mock('@/main/services/sync/control-queue', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/sync/control-queue')>(
+        '../../src/main/services/sync/control-queue'
+    );
+
+    return { ...actual, retryPending: (...args: unknown[]) => retryControlQueue(...args) };
+});
+
+vi.mock('@/main/services/screenshot', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/screenshot')>(
+        '../../src/main/services/screenshot'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryScreenshots(...args) };
+});
+
+vi.mock('@/main/services/activity-report', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/activity-report')>(
+        '../../src/main/services/activity-report'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryActivityReports(...args) };
+});
+
+vi.mock('@/main/services/time-report', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/time-report')>(
+        '../../src/main/services/time-report'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryTimeReports(...args) };
 });
 
 vi.mock('@/main/services/tracking', async () => {
@@ -125,6 +169,16 @@ describe('main', () => {
         reconcileLiveConnection.mockReset();
         checkConnectivity.mockReset();
         checkConnectivity.mockResolvedValue(undefined);
+        heartbeatTick = null;
+        for (const retry of [
+            retryControlQueue,
+            retryScreenshots,
+            retryActivityReports,
+            retryTimeReports
+        ]) {
+            retry.mockReset();
+            retry.mockResolvedValue(undefined);
+        }
 
         mkdirSync(DB_DIR, { recursive: true });
     });
@@ -133,6 +187,32 @@ describe('main', () => {
         for (const suffix of ['', '-wal', '-shm']) {
             rmSync(`${DB_DIR}/chronos.sqlite3${suffix}`, { force: true });
         }
+    });
+
+    describe('sync heartbeat', () => {
+        async function boot() {
+            await import('@/main/main.ts');
+            await Promise.resolve();
+            await Promise.resolve();
+        }
+
+        it('retries the sessions before the data that depends on them', async () => {
+            const order: string[] = [];
+            retryControlQueue.mockImplementation(async () => {
+                order.push('sessions:start');
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                order.push('sessions:end');
+            });
+            retryScreenshots.mockImplementation(async () => void order.push('screenshots'));
+            retryActivityReports.mockImplementation(async () => void order.push('activity'));
+            retryTimeReports.mockImplementation(async () => void order.push('time'));
+
+            await boot();
+            await heartbeatTick!();
+
+            expect(order.slice(0, 2)).toEqual(['sessions:start', 'sessions:end']);
+            expect(order.slice(2).sort()).toEqual(['activity', 'screenshots', 'time']);
+        });
     });
 
     it('initializes the menu bar Tray once the app is ready', async () => {

@@ -446,6 +446,25 @@ describe('auth IPC (DTT-103)', () => {
             expect(clearSession).toHaveBeenCalledTimes(1);
         });
 
+        it('syncs the sessions before the data that depends on them when draining', async () => {
+            const order: string[] = [];
+            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+            retryControlQueuePending.mockImplementation(async () => {
+                order.push('sessions:start');
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                order.push('sessions:end');
+                listPendingSessions.mockReturnValue([]);
+            });
+            retryQueuedUploads.mockImplementation(async () => void order.push('screenshots'));
+            retryQueuedActivityUploads.mockImplementation(async () => void order.push('activity'));
+
+            const handlers = await register(createWindow());
+            await handlers['auth:sign-out']({}, {});
+
+            expect(order.slice(0, 2)).toEqual(['sessions:start', 'sessions:end']);
+            expect(order.slice(2).sort()).toEqual(['activity', 'screenshots']);
+        });
+
         it('blocks sign-out and keeps the session alive when pending work will not sync (US5)', async () => {
             listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
 
