@@ -30,6 +30,16 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'mouse_activity_percent',
         'keyboard_activity_percent',
         'upload_attempts'
+    ],
+    tracked_time_reports: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'elapsed_ms',
+        'upload_attempts'
     ]
 };
 

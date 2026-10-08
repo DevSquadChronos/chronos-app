@@ -20,6 +20,9 @@ const stopCaptureTimer = vi.fn();
 const startActivityReportTimer = vi.fn();
 const stopActivityReportTimer = vi.fn();
 const reportNowFor = vi.fn();
+const startTimeReportTimer = vi.fn();
+const stopTimeReportTimer = vi.fn();
+const reportTimeNowFor = vi.fn();
 const recordTaskTracked = vi.fn();
 
 vi.mock('electron', () => ({
@@ -69,6 +72,12 @@ vi.mock('@/main/services/activity-report', () => ({
     startActivityReportTimer: (...args: unknown[]) => startActivityReportTimer(...args),
     stopActivityReportTimer: (...args: unknown[]) => stopActivityReportTimer(...args),
     reportNowFor: (...args: unknown[]) => reportNowFor(...args)
+}));
+
+vi.mock('@/main/services/time-report', () => ({
+    startTimeReportTimer: (...args: unknown[]) => startTimeReportTimer(...args),
+    stopTimeReportTimer: (...args: unknown[]) => stopTimeReportTimer(...args),
+    reportNowFor: (...args: unknown[]) => reportTimeNowFor(...args)
 }));
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
@@ -144,6 +153,9 @@ describe('tracking IPC', () => {
         startActivityReportTimer.mockReset();
         stopActivityReportTimer.mockReset();
         reportNowFor.mockReset();
+        startTimeReportTimer.mockReset();
+        stopTimeReportTimer.mockReset();
+        reportTimeNowFor.mockReset();
         recordTaskTracked.mockReset();
 
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
@@ -235,6 +247,7 @@ describe('tracking IPC', () => {
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
         expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+        expect(stopTimeReportTimer).toHaveBeenCalledTimes(1);
         expect(startIdleWatch).not.toHaveBeenCalled();
     });
 
@@ -453,6 +466,7 @@ describe('tracking IPC', () => {
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
         expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+        expect(stopTimeReportTimer).toHaveBeenCalledTimes(1);
 
         expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
             abandonTracking.mock.invocationCallOrder[0]
@@ -493,6 +507,7 @@ describe('tracking IPC', () => {
             expect(startIdleWatch).toHaveBeenCalledTimes(1);
             expect(startCaptureTimer).toHaveBeenCalledTimes(1);
             expect(startActivityReportTimer).toHaveBeenCalledTimes(1);
+            expect(startTimeReportTimer).toHaveBeenCalledTimes(1);
         });
 
         it('leaves the running watch and the capture interval where they are', async () => {
@@ -504,6 +519,7 @@ describe('tracking IPC', () => {
             expect(startIdleWatch).not.toHaveBeenCalled();
             expect(startCaptureTimer).not.toHaveBeenCalled();
             expect(startActivityReportTimer).not.toHaveBeenCalled();
+            expect(startTimeReportTimer).not.toHaveBeenCalled();
         });
 
         it('flushes the closed task’s activity window instead of letting the new task absorb it', async () => {
@@ -516,6 +532,16 @@ describe('tracking IPC', () => {
             expect(reportNowFor).not.toHaveBeenCalledWith(OPENED);
         });
 
+        it('flushes the closed task’s pending tracked-time delta the same way', async () => {
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(reportTimeNowFor).toHaveBeenCalledWith(CLOSED);
+            expect(reportTimeNowFor).not.toHaveBeenCalledWith(OPENED);
+        });
+
         it('does not flush when picking the same task back up (nothing actually closed)', async () => {
             switchTracking.mockReturnValue({ ok: true, value: { closed: null, opened: OPENED } });
 
@@ -523,6 +549,7 @@ describe('tracking IPC', () => {
             await handlers['tracking:switch']({}, VALID_SWITCH);
 
             expect(reportNowFor).not.toHaveBeenCalled();
+            expect(reportTimeNowFor).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -834,6 +861,7 @@ describe('tracking IPC', () => {
 
         expect(stopCaptureTimer).toHaveBeenCalled();
         expect(stopActivityReportTimer).toHaveBeenCalled();
+        expect(stopTimeReportTimer).toHaveBeenCalled();
         expect(stopIdleWatch).toHaveBeenCalled();
         expect(win.webContents.send).toHaveBeenLastCalledWith('tracking:on-state-changed', null);
 

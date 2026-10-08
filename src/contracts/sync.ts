@@ -10,6 +10,7 @@ export interface SyncStatus {
     controlQueue: SyncQueueState;
     mediaQueue: SyncQueueState;
     activityQueue: SyncQueueState;
+    timeReportQueue: SyncQueueState;
     online: boolean;
     syncStuck: boolean;
 }
