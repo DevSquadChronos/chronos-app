@@ -130,6 +130,18 @@ through `sealRow` and any read that feeds sync MUST go through `intactRows` / `v
 fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
 Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
 
+Async tracking sync: the backend answers every tracked-data request with `202 Accepted` (queued, not
+yet recorded; `GET /time-entries` and `/time-summary` may lag ~30 s). `202` is success even with an
+empty body (`services/api.ts`). Never read server-computed fields from the upsert answer — sessions
+are keyed by `client_session_id`; reconcile learns each period's entry id from `GET /time-entries`
+(`matchPeriodEntries`) and waits `RECONCILE_SETTLE_MS` after the last accepted upsert. A time report
+is never resent after `202`; resend only after a network failure or `5xx`. `429` is `THROTTLED`: the
+item is kept and its session backs off exponentially (`services/sync/backoff.ts`), never counting
+toward the time-report discard cap. Per session the upsert goes first: dependents (time report,
+activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a rejected upsert purges
+its queued dependents. Release this app before or with the backend change (an old app resends time
+reports on `202`).
+
 ## Renderer conventions
 
 - Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
