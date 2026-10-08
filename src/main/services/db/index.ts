@@ -51,7 +51,17 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'delivered',
         'upload_attempts'
     ],
-    usb_volume_files: ['id', 'event_id', 'parent_path', 'name', 'is_directory', 'size_bytes']
+    usb_volume_files: ['id', 'event_id', 'parent_path', 'name', 'is_directory', 'size_bytes'],
+    tracked_time_reports: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'elapsed_ms',
+        'upload_attempts'
+    ]
 };
 
 let db: DatabaseSync | null = null;

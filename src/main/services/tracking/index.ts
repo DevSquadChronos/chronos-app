@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
 import type { Outcome } from '@/main/types/global';
-import type { Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
+import type { AcceptedPeriod, Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -33,6 +33,11 @@ interface TrackedSessionRow {
 }
 
 let tracking: TrackingSession | null = null;
+let accepted: {
+    sessionId: string;
+    entries: Map<string, number>;
+    adjustments: Map<string, number>;
+} | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -49,7 +54,7 @@ function elapsedUntil(target: TrackingSession, mono: number): number {
     return Math.round(Math.max(0, mono - target.runningSinceMono));
 }
 
-function elapsedOfOpenPeriod(target: TrackingSession): number {
+export function elapsedOfOpenPeriodMs(target: TrackingSession): number {
     return elapsedUntil(target, performance.now());
 }
 
@@ -152,7 +157,7 @@ function writeCheckpoint(target: TrackingSession | null = tracking): void {
 
     upsertRow(
         target,
-        target.durationMs + elapsedOfOpenPeriod(target),
+        target.durationMs + elapsedOfOpenPeriodMs(target),
         closedPeriodsAt(target, at),
         true
     );
@@ -194,6 +199,16 @@ export function getTracking(): TrackingSession | null {
     return tracking;
 }
 
+function adjustmentMsOf(value: TrackingSession): number {
+    if (accepted?.sessionId !== value.clientSessionId) return 0;
+
+    let total = 0;
+
+    for (const adjustment of accepted.adjustments.values()) total += adjustment;
+
+    return total;
+}
+
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
     if (!value) return null;
 
@@ -203,7 +218,7 @@ export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | nu
         task: { id: value.taskId, title: value.taskTitle, projectName: value.projectName },
         status: value.status,
         startedAt: value.startedAt,
-        durationMs: value.durationMs,
+        durationMs: Math.max(0, value.durationMs - adjustmentMsOf(value)),
         runningSince: value.runningSince,
         syncState: value.syncState,
         dailyBaselineMs: getDailyBaselineMs(value.taskId)
@@ -297,6 +312,8 @@ export function startTracking(
 
     const startedAt = new Date().toISOString();
 
+    accepted = null;
+
     tracking = {
         clientSessionId: randomUUID(),
         userId,
@@ -383,6 +400,8 @@ export function switchTracking(
 
     const closed = tracking;
 
+    accepted = null;
+
     upsertRow(closed, closed.durationMs, closed.periods, false);
 
     tracking = {
@@ -416,6 +435,7 @@ export function abandonTracking(): TrackingSession | null {
 
     const abandoned = tracking;
     tracking = null;
+    accepted = null;
 
     return abandoned;
 }
@@ -424,7 +444,99 @@ export function discardCurrentSession(clientSessionId: string): void {
     if (tracking && tracking.clientSessionId === clientSessionId) {
         stopCheckpointTimer();
         tracking = null;
+        accepted = null;
     }
 
     deleteRow(clientSessionId);
+}
+
+export function markPeriodsAccepted(
+    clientSessionId: string,
+    periods: { startedAt: string; timeEntryId: number }[]
+): void {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return;
+
+    if (accepted?.sessionId !== clientSessionId) {
+        accepted = { sessionId: clientSessionId, entries: new Map(), adjustments: new Map() };
+    }
+
+    for (const period of periods) accepted.entries.set(period.startedAt, period.timeEntryId);
+}
+
+export function getAcceptedClosedPeriods(): {
+    sessionId: string;
+    periods: AcceptedPeriod[];
+} | null {
+    if (!tracking || !accepted || accepted.sessionId !== tracking.clientSessionId) return null;
+
+    const known = accepted.entries;
+
+    return {
+        sessionId: tracking.clientSessionId,
+        periods: tracking.periods.flatMap((period): AcceptedPeriod[] => {
+            const timeEntryId = known.get(period.startedAt);
+
+            return period.endedAt !== null && timeEntryId !== undefined
+                ? [{ ...period, timeEntryId }]
+                : [];
+        })
+    };
+}
+
+export function removePeriodsFromCurrentSession(
+    clientSessionId: string,
+    starts: Set<string>
+): { removedMs: number; remainingPeriods: number } | null {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
+
+    const known =
+        accepted?.sessionId === clientSessionId ? accepted.entries : new Map<string, number>();
+    const doomed = tracking.periods.filter(
+        (period) =>
+            period.endedAt !== null && starts.has(period.startedAt) && known.has(period.startedAt)
+    );
+
+    if (doomed.length === 0) {
+        return { removedMs: 0, remainingPeriods: tracking.periods.length };
+    }
+
+    const removedMs = doomed.reduce(
+        (total, period) =>
+            total + Date.parse(period.endedAt as string) - Date.parse(period.startedAt),
+        0
+    );
+
+    tracking.periods = tracking.periods.filter((period) => !doomed.includes(period));
+    tracking.durationMs = Math.max(0, tracking.durationMs - removedMs);
+
+    for (const period of doomed) {
+        known.delete(period.startedAt);
+        accepted?.adjustments.delete(period.startedAt);
+    }
+
+    writeCheckpoint();
+
+    return { removedMs, remainingPeriods: tracking.periods.length };
+}
+
+export function setPeriodAdjustments(
+    clientSessionId: string,
+    adjustments: Map<string, number>
+): boolean {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return false;
+    if (accepted?.sessionId !== clientSessionId) return false;
+
+    const next = new Map<string, number>();
+
+    for (const [startedAt, ms] of adjustments) {
+        if (accepted.entries.has(startedAt) && ms !== 0) next.set(startedAt, ms);
+    }
+
+    const changed =
+        next.size !== accepted.adjustments.size ||
+        [...next].some(([startedAt, ms]) => accepted?.adjustments.get(startedAt) !== ms);
+
+    accepted.adjustments = next;
+
+    return changed;
 }

@@ -69,8 +69,9 @@ reformatted) and `pnpm-lock.yaml`.
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
-- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT` at bundle
-  time — `.env` edits need a rebuild
+- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
+  `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` at
+  bundle time — `.env` edits need a rebuild
 - Dev loads `http://localhost:${DEV_SERVER_PORT}`; prod loads `dist/app/index.html`
   relative to `__dirname`
 - Alias `@` → `src/` (project-wide) must stay synced in `vite.config.js`,
@@ -120,9 +121,12 @@ Rules:
 - Ship main + preload + renderer + `contracts/` entry in the same change
 - Guard `will-navigate` / `setWindowOpenHandler`; validate before `shell.openExternal`
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `organizations:set-active` →
-`window.api.organizations.setActive()` (tells main which org USB events belong to — no USB
-data ever crosses into the renderer).
+Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`time-data:on-changed` → `window.api.timeData.onChanged()`;
+`organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
+USB events belong to — no USB data ever crosses into the renderer);
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
@@ -131,7 +135,7 @@ Its `403` drops USB data only — it never pauses the other queues.
 
 ## Renderer conventions
 
-- Vite root is `src/renderer/` (`index.html` there, `base: './'`)
+- Vite root is `src/renderer/` (`index.html` there, `base: './'`); `tray.html` is the second entry for the macOS tray popup window (`src/renderer/components/tray/`)
 - shadcn/ui `new-york`, **JSX not TSX** — `pnpm dlx shadcn@latest add <name>`
 - Tailwind 4 via `@tailwindcss/vite`; theme in `src/renderer/styles/globals.css`
 - `cn()` from `src/renderer/lib/utils.js`

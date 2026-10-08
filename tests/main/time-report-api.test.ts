@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { uploadTimeReport } from '@/main/services/time-report/api';
+import type { QueuedTimeReport } from '@/contracts/time-report';
+
+const fetchMock = vi.fn();
+
+function jsonResponse(body: unknown, status = 200): Response {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => body
+    } as Response;
+}
+
+function entry(overrides: Partial<QueuedTimeReport> = {}): QueuedTimeReport {
+    return {
+        id: 'report-1',
+        clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+        organizationSlug: 'atlas-labs',
+        taskId: 501,
+        userId: 'member-1',
+        capturedAt: '2026-09-04T13:01:00.000Z',
+        elapsedMs: 60_000,
+        uploadAttempts: 0,
+        ...overrides
+    };
+}
+
+function lastBody(): Record<string, unknown> {
+    return JSON.parse(fetchMock.mock.calls[0][1].body) as Record<string, unknown>;
+}
+
+describe('time report api', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('patches the organization-scoped session time path with the bearer token', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}));
+
+        await uploadTimeReport('token-123', entry());
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toContain(
+            '/api/organizations/atlas-labs/tracking/sessions/a1b2c3d4-1a2b-4c3d-9e0f-112233445566/time'
+        );
+        expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
+        expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
+    });
+
+    it('sends captured_at and elapsed_ms, nothing else', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}));
+
+        await uploadTimeReport('token-123', entry());
+
+        expect(lastBody()).toEqual({
+            captured_at: '2026-09-04T13:01:00+00:00',
+            elapsed_ms: 60_000
+        });
+    });
+
+    it('returns ok on success', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({ ok: true });
+    });
+
+    it('classifies a network failure as retryable', async () => {
+        fetchMock.mockRejectedValue(new Error('offline'));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+
+    it.each([401, 403])('classifies %i as an account-level failure', async (status) => {
+        fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'account'
+        });
+    });
+
+    it.each([404, 422])('classifies %i as rejected', async (status) => {
+        fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'rejected'
+        });
+    });
+
+    it('classifies a server fault as retryable', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+});

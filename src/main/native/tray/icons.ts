@@ -11,6 +11,14 @@ function loadIcon(state: IconState): NativeImage {
     return image;
 }
 
+let logo: NativeImage | null = null;
+
+export function getLogoIcon(): NativeImage {
+    logo ??= nativeImage.createFromPath(resolve(__dirname, 'tray', 'logo.png'));
+
+    return logo;
+}
+
 let icons: Record<IconState, NativeImage> | null = null;
 
 export function getIcons(): Record<IconState, NativeImage> {

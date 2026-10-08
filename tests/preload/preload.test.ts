@@ -359,4 +359,167 @@ describe('preload', () => {
             organizationSlug: 'atlas-labs'
         });
     });
+
+    it('exposes the time data push as a named method only', async () => {
+        await import('@/preload/preload.ts');
+
+        const timeData = (exposed.api as { timeData: Record<string, unknown> }).timeData;
+
+        expect(Object.keys(timeData)).toEqual(['onChanged']);
+        expect(timeData.invoke).toBeUndefined();
+        expect(timeData.send).toBeUndefined();
+        expect(timeData.on).toBeUndefined();
+    });
+
+    it('strips the IPC event from pushed time data changes and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const timeData = (
+            exposed.api as {
+                timeData: { onChanged: (cb: (change: unknown) => void) => () => void };
+            }
+        ).timeData;
+
+        const unsubscribe = timeData.onChanged((change) => received.push(change));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, change: unknown) => void
+        ];
+
+        expect(channel).toBe('time-data:on-changed');
+
+        handler({ sender: 'ipc-event' }, { organizationSlug: 'atlas-labs' });
+
+        expect(received).toEqual([{ organizationSlug: 'atlas-labs' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('time-data:on-changed', handler);
+    });
+    it('exposes the tray bridge as named methods only', async () => {
+        await import('@/preload/preload.ts');
+
+        const tray = (exposed.api as { tray: Record<string, unknown> }).tray;
+
+        expect(Object.keys(tray).sort()).toEqual([
+            'dismiss',
+            'getMenuState',
+            'onMenuState',
+            'onShown',
+            'quit',
+            'setFlyouts',
+            'setHeight',
+            'signOut'
+        ]);
+        expect(tray.invoke).toBeUndefined();
+        expect(tray.send).toBeUndefined();
+        expect(tray.on).toBeUndefined();
+    });
+
+    it('wires tray.getMenuState to the tray:get-menu-state channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const tray = (exposed.api as { tray: { getMenuState: () => Promise<unknown> } }).tray;
+        await tray.getMenuState();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tray:get-menu-state');
+    });
+
+    it('wraps the height in an object for the tray:set-height channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const tray = (exposed.api as { tray: { setHeight: (height: number) => Promise<void> } })
+            .tray;
+        await tray.setHeight(320);
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tray:set-height', { height: 320 });
+    });
+
+    it('wires tray.setFlyouts to tray:set-flyouts with the depth', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const tray = (exposed.api as { tray: { setFlyouts: (depth: number) => Promise<void> } })
+            .tray;
+        await tray.setFlyouts(2);
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tray:set-flyouts', { depth: 2 });
+    });
+
+    it('strips the IPC event from pushed tray state and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const tray = (
+            exposed.api as { tray: { onMenuState: (cb: (state: unknown) => void) => () => void } }
+        ).tray;
+
+        const unsubscribe = tray.onMenuState((state) => received.push(state));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, state: unknown) => void
+        ];
+
+        expect(channel).toBe('tray:on-menu-state');
+
+        handler({ sender: 'ipc-event' }, { status: 'idle' });
+
+        expect(received).toEqual([{ status: 'idle' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('tray:on-menu-state', handler);
+    });
+
+    it('subscribes tray.onShown to the tray:on-shown channel and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const calls: number[] = [];
+        const received: unknown[] = [];
+        const tray = (
+            exposed.api as { tray: { onShown: (cb: (info: unknown) => void) => () => void } }
+        ).tray;
+
+        const unsubscribe = tray.onShown((info) => {
+            calls.push(1);
+            received.push(info);
+        });
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown) => void
+        ];
+
+        expect(channel).toBe('tray:on-shown');
+
+        handler({ sender: 'ipc-event' }, { flyoutSide: 'left' });
+
+        expect(calls).toEqual([1]);
+        expect(received).toEqual([{ flyoutSide: 'left' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('tray:on-shown', handler);
+    });
+    it.each([
+        ['signOut', 'tray:sign-out'],
+        ['quit', 'tray:quit'],
+        ['dismiss', 'tray:dismiss']
+    ])('wires tray.%s to the %s channel without a payload', async (method, channel) => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const tray = (exposed.api as { tray: Record<string, () => Promise<unknown>> }).tray;
+        await tray[method]();
+
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel);
+    });
 });

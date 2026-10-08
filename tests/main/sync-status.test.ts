@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getControlQueueState = vi.fn();
 const getMediaQueueState = vi.fn();
 const getActivityQueueState = vi.fn();
+const getTimeReportQueueState = vi.fn();
 const isOnline = vi.fn();
 
 vi.mock('@/main/services/sync/control-queue', () => ({
@@ -15,6 +16,10 @@ vi.mock('@/main/services/sync/media-queue', () => ({
 
 vi.mock('@/main/services/sync/activity-queue', () => ({
     getActivityQueueState: (...args: unknown[]) => getActivityQueueState(...args)
+}));
+
+vi.mock('@/main/services/sync/time-report-queue', () => ({
+    getTimeReportQueueState: (...args: unknown[]) => getTimeReportQueueState(...args)
 }));
 
 vi.mock('@/main/services/sync/heartbeat', () => ({
@@ -31,10 +36,12 @@ describe('sync status', () => {
         getControlQueueState.mockReset();
         getMediaQueueState.mockReset();
         getActivityQueueState.mockReset();
+        getTimeReportQueueState.mockReset();
         isOnline.mockReset();
         getControlQueueState.mockReturnValue('idle');
         getMediaQueueState.mockReturnValue('idle');
         getActivityQueueState.mockReturnValue('idle');
+        getTimeReportQueueState.mockReturnValue('idle');
         isOnline.mockReturnValue(true);
     });
 
@@ -45,6 +52,7 @@ describe('sync status', () => {
             controlQueue: 'idle',
             mediaQueue: 'idle',
             activityQueue: 'idle',
+            timeReportQueue: 'idle',
             online: true,
             syncStuck: false
         });
@@ -63,6 +71,7 @@ describe('sync status', () => {
             getControlQueueState.mockReturnValue('pending');
             getMediaQueueState.mockReturnValue('pending');
             getActivityQueueState.mockReturnValue('pending');
+            getTimeReportQueueState.mockReturnValue('pending');
 
             const status = await loadStatus();
 
@@ -95,10 +104,19 @@ describe('sync status', () => {
             expect(status.getSyncStatus().syncStuck).toBe(true);
         });
 
+        it('reports syncStuck true when the time report queue is retrying', async () => {
+            getTimeReportQueueState.mockReturnValue('pending');
+
+            const status = await loadStatus();
+
+            expect(status.getSyncStatus().syncStuck).toBe(true);
+        });
+
         it('does not count a paused queue as stuck (that is a separate reauth state)', async () => {
             getControlQueueState.mockReturnValue('paused');
             getMediaQueueState.mockReturnValue('paused');
             getActivityQueueState.mockReturnValue('paused');
+            getTimeReportQueueState.mockReturnValue('paused');
 
             const status = await loadStatus();
 

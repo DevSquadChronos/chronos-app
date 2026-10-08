@@ -8,6 +8,7 @@ const openExternal = vi.fn();
 const openProjectPage = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
 const getTracking = vi.fn();
+const stopLiveConnection = vi.fn();
 
 vi.mock('electron', () => ({
     shell: { openExternal: (...args: unknown[]) => openExternal(...args) }
@@ -27,6 +28,10 @@ vi.mock('@/main/services/time-entries', () => ({
 vi.mock('@/main/services/tracking', () => ({
     listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args),
     getTracking: (...args: unknown[]) => getTracking(...args)
+}));
+
+vi.mock('@/main/services/live-updates', () => ({
+    stopLiveConnection: (...args: unknown[]) => stopLiveConnection(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -66,6 +71,7 @@ describe('time entries IPC', () => {
         vi.resetModules();
         readSession.mockReset();
         clearSession.mockReset();
+        stopLiveConnection.mockReset();
         readTimeEntries.mockReset();
         openProjectPage.mockReset();
         openExternal.mockReset();
@@ -157,6 +163,18 @@ describe('time entries IPC', () => {
             'auth:on-session-invalidated',
             expect.anything()
         );
+    });
+
+    it('closes the live connection when the token has expired', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: false,
+            error: { code: TASKS_ERROR_CODE.SESSION_EXPIRED }
+        });
+
+        const handlers = await register(createWindow());
+        await handlers['time-entries:list']({}, { organizationSlug: 'atlas-labs' });
+
+        expect(stopLiveConnection).toHaveBeenCalledTimes(1);
     });
 
     it.each([TASKS_ERROR_CODE.FORBIDDEN, TASKS_ERROR_CODE.UNKNOWN_ERROR])(

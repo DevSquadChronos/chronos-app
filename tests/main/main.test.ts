@@ -14,10 +14,22 @@ const startHeartbeat = vi.fn();
 const flushUsbQueue = vi.fn();
 const stopUsbMonitoring = vi.fn();
 const refreshAndReconcileUsb = vi.fn();
+const refreshDailyBaseline = vi.fn();
+const reconcileTrackedPeriods = vi.fn();
+const configureLiveUpdates = vi.fn();
+const reconcileLiveConnection = vi.fn();
+const checkConnectivity = vi.fn();
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
-    destroyTray: (...args: unknown[]) => destroyTray(...args)
+    destroyTray: (...args: unknown[]) => destroyTray(...args),
+    refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args)
+}));
+
+vi.mock('@/main/services/live-updates', () => ({
+    configureLiveUpdates: (...args: unknown[]) => configureLiveUpdates(...args),
+    reconcileLiveConnection: (...args: unknown[]) => reconcileLiveConnection(...args),
+    stopLiveConnection: vi.fn()
 }));
 
 vi.mock('@/main/services/sync/heartbeat', async () => {
@@ -25,7 +37,11 @@ vi.mock('@/main/services/sync/heartbeat', async () => {
         '../../src/main/services/sync/heartbeat'
     );
 
-    return { ...actual, startHeartbeat: (...args: unknown[]) => startHeartbeat(...args) };
+    return {
+        ...actual,
+        startHeartbeat: (...args: unknown[]) => startHeartbeat(...args),
+        checkConnectivity: (...args: unknown[]) => checkConnectivity(...args)
+    };
 });
 
 vi.mock('@/main/services/usb/queue', async () => {
@@ -65,7 +81,11 @@ vi.mock('@/main/ipc/tracking', async () => {
         '../../src/main/ipc/tracking'
     );
 
-    return { ...actual, syncOnQuit: (...args: unknown[]) => syncOnQuit(...args) };
+    return {
+        ...actual,
+        syncOnQuit: (...args: unknown[]) => syncOnQuit(...args),
+        reconcileTrackedPeriods: (...args: unknown[]) => reconcileTrackedPeriods(...args)
+    };
 });
 
 vi.mock('electron', () => ({
@@ -90,6 +110,7 @@ vi.mock('electron', () => ({
                 isMinimized: vi.fn().mockReturnValue(false),
                 isDestroyed: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
+                show: vi.fn(),
                 focus: vi.fn(),
                 loadURL: vi.fn(),
                 loadFile: vi.fn(),
@@ -129,6 +150,13 @@ describe('main', () => {
         flushUsbQueue.mockReset().mockResolvedValue(undefined);
         stopUsbMonitoring.mockReset();
         refreshAndReconcileUsb.mockReset().mockResolvedValue(undefined);
+        refreshDailyBaseline.mockReset();
+        reconcileTrackedPeriods.mockReset();
+        reconcileTrackedPeriods.mockResolvedValue(undefined);
+        configureLiveUpdates.mockReset();
+        reconcileLiveConnection.mockReset();
+        checkConnectivity.mockReset();
+        checkConnectivity.mockResolvedValue(undefined);
 
         mkdirSync(DB_DIR, { recursive: true });
     });
@@ -159,6 +187,45 @@ describe('main', () => {
         expect(destroyTray.mock.invocationCallOrder[0]).toBeLessThan(
             pauseTracking.mock.invocationCallOrder[0]
         );
+    });
+
+    it('shows the main window when the Dock icon is clicked and no window is visible', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        appEvents['activate']({}, false);
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(mainWindow.focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the windows alone when the Dock icon is clicked while one is visible', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        appEvents['activate']({}, true);
+
+        expect(mainWindow.show).not.toHaveBeenCalled();
+    });
+
+    it('creates a new main window when the Dock icon is clicked after the old one was closed', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isDestroyed.mockReturnValue(true);
+        const created = vi.mocked(BrowserWindow).mock.calls.length;
+
+        appEvents['activate']({}, false);
+
+        expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {
@@ -226,5 +293,78 @@ describe('main', () => {
         appEvents['before-quit']();
 
         expect(stopUsbMonitoring).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the live updates service its window callbacks once the app is ready', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(configureLiveUpdates).toHaveBeenCalledTimes(1);
+        expect(configureLiveUpdates).toHaveBeenCalledWith({
+            onChanged: expect.any(Function),
+            onSessionInvalid: expect.any(Function)
+        });
+    });
+
+    it('checks connectivity before the first live connection attempt at launch', async () => {
+        await import('@/main/main.ts');
+        await vi.waitFor(() => expect(reconcileLiveConnection).toHaveBeenCalledTimes(1));
+
+        expect(checkConnectivity).toHaveBeenCalledTimes(1);
+        expect(checkConnectivity.mock.invocationCallOrder[0]).toBeLessThan(
+            reconcileLiveConnection.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('reconciles the live connection whenever the sync state changes', async () => {
+        await import('@/main/main.ts');
+        await vi.waitFor(() => expect(reconcileLiveConnection).toHaveBeenCalledTimes(1));
+
+        const { notifySyncStateChanged } = await import('@/main/services/sync/events');
+        notifySyncStateChanged();
+
+        expect(reconcileLiveConnection).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['atlas-labs', null])(
+        'refreshes the tracked day total when live updates report a change for %s',
+        async (organizationSlug) => {
+            await import('@/main/main.ts');
+            await Promise.resolve();
+            await Promise.resolve();
+
+            const { onChanged } = configureLiveUpdates.mock.calls[0][0] as {
+                onChanged: (slug: string | null) => void;
+            };
+            onChanged(organizationSlug);
+
+            await vi.waitFor(() => expect(refreshDailyBaseline).toHaveBeenCalledTimes(1));
+            expect(refreshDailyBaseline).toHaveBeenCalledWith(organizationSlug);
+        }
+    );
+
+    it('reconciles the tracked session before refreshing the day totals when time changes', async () => {
+        let finish: () => void = () => {};
+        reconcileTrackedPeriods.mockReturnValue(
+            new Promise<void>((resolve) => {
+                finish = resolve;
+            })
+        );
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const { onChanged } = configureLiveUpdates.mock.calls[0][0] as {
+            onChanged: (slug: string | null) => void;
+        };
+        onChanged('atlas-labs');
+
+        expect(reconcileTrackedPeriods).toHaveBeenCalledWith(expect.any(Function), 'atlas-labs');
+        expect(refreshDailyBaseline).not.toHaveBeenCalled();
+
+        finish();
+        await vi.waitFor(() => expect(refreshDailyBaseline).toHaveBeenCalledWith('atlas-labs'));
     });
 });

@@ -45,6 +45,7 @@ import {
 } from '@/main/services/usb/queue';
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
 import { clearUsbSettings } from '@/main/services/usb/settings';
+import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
@@ -99,6 +100,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     restoreTracking(userId);
     syncRestoredTracking(getWindow);
     void reconcileUsbMonitoring();
+    reconcileLiveConnection();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -114,6 +116,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     clearUsbSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
+    stopLiveConnection();
 
     if (existing) {
         void revokeSession(existing.token);
@@ -229,6 +232,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const validation = await validateSession(stored.token);
         if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
             clearSession();
+            stopLiveConnection();
             return { signedIn: false, reason: AUTH_ERROR_CODE.SESSION_EXPIRED };
         }
 
@@ -253,5 +257,6 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
     if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(win);
+        stopLiveConnection();
     }
 }

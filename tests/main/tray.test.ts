@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const originalPlatform = process.platform;
 
 const getSnapshot = vi.fn();
 const getTracking = vi.fn();
@@ -87,7 +89,12 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 }
 
 describe('tray display', () => {
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
     beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
         vi.resetModules();
         vi.useRealTimers();
         FakeTray.instances = [];
@@ -175,7 +182,7 @@ describe('tray display', () => {
         const tray = FakeTray.instances[0];
 
         expect((tray.image as { path: string }).path).toContain('pausedTemplate.png');
-        expect(tray.title).toBe('Offline sync · 01:05 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:05\u2002\u23F8\uFE0E');
     });
 
     it('stops the elapsed-time ticker on destroy', async () => {
@@ -224,9 +231,131 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:18\u2002\u23F8\uFE0E');
 
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
+    });
+
+    describe('refreshing the day total after a live time change (DTT-164)', () => {
+        const TASK = {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 2, name: 'Mobile App' }
+        };
+
+        function createWindow() {
+            return { isDestroyed: () => false, webContents: { send: vi.fn() } };
+        }
+
+        async function startPaused(win = createWindow()) {
+            readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 270 }]
+            });
+            getSnapshot.mockReturnValue(
+                snapshot({ status: 'paused', runningSince: null, durationMs: 78_000 })
+            );
+
+            const tray = await import('@/main/native/tray');
+            tray.initTray(
+                () => win as never,
+                () => {}
+            );
+
+            const fakeTray = FakeTray.instances[0];
+
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E')
+            );
+            win.webContents.send.mockClear();
+            listOrganizationTasks.mockClear();
+
+            return { tray, fakeTray, win };
+        }
+
+        it('recomputes the day total from fresh task data and pushes the new snapshot', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 150 }]
+            });
+
+            tray.refreshDailyBaseline('atlas-labs');
+
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 02:30\u2002\u23F8\uFE0E')
+            );
+            expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.anything()
+            );
+        });
+
+        it('refreshes for a change that is not tied to an organization', async () => {
+            const { tray, fakeTray } = await startPaused();
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 150 }]
+            });
+
+            tray.refreshDailyBaseline(null);
+
+            await vi.waitFor(() =>
+                expect(fakeTray.title).toBe('Offline sync · 02:30\u2002\u23F8\uFE0E')
+            );
+        });
+
+        it('skips the cached task list so an edit made seconds ago is not hidden', async () => {
+            const { tray } = await startPaused();
+
+            tray.refreshDailyBaseline('atlas-labs');
+
+            await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
+        });
+
+        it('ignores a change for an organization that is not being tracked', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+
+            tray.refreshDailyBaseline('other-org');
+            await Promise.resolve();
+
+            expect(listOrganizationTasks).not.toHaveBeenCalled();
+            expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E');
+            expect(win.webContents.send).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when nothing is being tracked', async () => {
+            getSnapshot.mockReturnValue(null);
+            const tray = await import('@/main/native/tray');
+            tray.initTray(
+                () => null,
+                () => {}
+            );
+
+            tray.refreshDailyBaseline('atlas-labs');
+            await Promise.resolve();
+
+            expect(listOrganizationTasks).not.toHaveBeenCalled();
+        });
+
+        it('keeps the previous day total when the fresh task list cannot be loaded', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+            listOrganizationTasks.mockResolvedValue({
+                ok: false,
+                error: { code: 'network_error' }
+            });
+
+            tray.refreshDailyBaseline('atlas-labs');
+            await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
+            await Promise.resolve();
+
+            expect(fakeTray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E');
+            expect(win.webContents.send).not.toHaveBeenCalled();
+            vi.restoreAllMocks();
+        });
     });
 
     it('does not retry the day total on every tick when the backend refuses it', async () => {
@@ -287,12 +416,12 @@ describe('tray display', () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
 
         const tray = FakeTray.instances[0];
-        expect(tray.title).toBe('Offline sync · 01:18 (paused)');
+        expect(tray.title).toBe('Offline sync · 01:18\u2002\u23F8\uFE0E');
 
         notifySyncStateChanged();
 
         await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
 
         errorSpy.mockRestore();
     });
@@ -324,7 +453,7 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
+        await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
 
         // Signing out abandons the session: the menu bar must go back to idle.
         getSnapshot.mockReturnValue(null);
@@ -357,7 +486,7 @@ describe('tray display', () => {
 
         await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(2));
 
-        expect(tray.title).toBe('Offline sync · 00:00 (paused)');
+        expect(tray.title).toBe('Offline sync · 00:00\u2002\u23F8\uFE0E');
     });
 
     it('truncates a task title that is too long for the menu bar', async () => {
@@ -381,8 +510,8 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('A task title so long it would… · 00:00');
-        expect(tray.title.length).toBeLessThan(45);
+        expect(tray.title).toBe('A task title so lon… · 00:00');
+        expect(tray.title.length).toBeLessThan(35);
     });
 
     it('continues from where it left off after switching away and back to the same task', async () => {
@@ -406,7 +535,7 @@ describe('tray display', () => {
 
         const tray = FakeTray.instances[0];
 
-        expect(tray.title).toBe('Offline sync · 00:05 (paused)');
+        expect(tray.title).toBe('Offline sync · 00:05\u2002\u23F8\uFE0E');
 
         // Switch away to a different task — its own session starts fresh at 0.
         getSnapshot.mockReturnValue(
@@ -449,6 +578,6 @@ describe('tray display', () => {
             () => {}
         );
 
-        expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30 (paused)');
+        expect(FakeTray.instances[0].title).toBe('Offline sync · 00:30\u2002\u23F8\uFE0E');
     });
 });
