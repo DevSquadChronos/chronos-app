@@ -18,6 +18,10 @@ const uploadQueuedScreenshot = vi.fn();
 const webContentsExecuteJavaScript = vi.fn();
 const emitScreenshotCaptureWarning = vi.fn();
 const setIdleThresholdMinutes = vi.fn();
+const isSessionSynced = vi.fn();
+const isBackedOff = vi.fn();
+const noteThrottled = vi.fn();
+const clearBackoff = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -31,7 +35,8 @@ const fakeWindow = {
 };
 
 vi.mock('@/main/services/tracking', () => ({
-    getTracking: (...args: unknown[]) => getTracking(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args),
+    isSessionSynced: (...args: unknown[]) => isSessionSynced(...args)
 }));
 
 vi.mock('@/main/services/storage', () => ({
@@ -44,6 +49,12 @@ vi.mock('@/main/services/idle', () => ({
 
 vi.mock('@/main/services/screenshot/capture', () => ({
     captureAllDisplays: (...args: unknown[]) => captureAllDisplays(...args)
+}));
+
+vi.mock('@/main/services/sync/backoff', () => ({
+    isBackedOff: (...args: unknown[]) => isBackedOff(...args),
+    noteThrottled: (...args: unknown[]) => noteThrottled(...args),
+    clearBackoff: (...args: unknown[]) => clearBackoff(...args)
 }));
 
 vi.mock('@/main/services/screenshot/api', () => ({
@@ -157,6 +168,12 @@ describe('screenshot service', () => {
         webContentsExecuteJavaScript.mockReset();
         emitScreenshotCaptureWarning.mockReset();
         setIdleThresholdMinutes.mockReset();
+        isSessionSynced.mockReset();
+        isSessionSynced.mockReturnValue(true);
+        isBackedOff.mockReset();
+        noteThrottled.mockReset();
+        clearBackoff.mockReset();
+        isBackedOff.mockReturnValue(false);
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getTracking.mockReturnValue(null);
@@ -375,6 +392,135 @@ describe('screenshot service', () => {
             expect(screenshot.getQueue()).toEqual([
                 expect.objectContaining({ id: 'shot-1', uploadAttempts: 2 })
             ]);
+        });
+
+        it('never resends a screenshot the backend accepted', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: true });
+
+            await screenshot.retryQueuedUploads();
+            await screenshot.retryQueuedUploads();
+
+            expect(uploadQueuedScreenshot).toHaveBeenCalledTimes(1);
+            expect(screenshot.getQueue()).toHaveLength(0);
+        });
+
+        it('keeps the entry and file when the capture is throttled, backing its session off without counting the attempt', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow({ uploadAttempts: 2 });
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false, errorKind: 'throttled' });
+
+            await screenshot.retryQueuedUploads();
+
+            expect(noteThrottled).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(screenshot.getQueue()).toEqual([
+                expect.objectContaining({ id: 'shot-1', uploadAttempts: 2 })
+            ]);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(true);
+        });
+
+        it('skips the screenshots of a session that is backed off, leaving them queued', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            isBackedOff.mockReturnValue(true);
+
+            await screenshot.retryQueuedUploads();
+
+            expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
+            expect(screenshot.getQueue()).toHaveLength(1);
+        });
+
+        it('clears the backoff of a session once one of its screenshots is accepted', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: true });
+
+            await screenshot.retryQueuedUploads();
+
+            expect(clearBackoff).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+        });
+
+        it('applies the monitoring settings of an accepted upload and still removes the entry', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            uploadQueuedScreenshot.mockResolvedValue({
+                ok: true,
+                settings: {
+                    screenshotCapture: false,
+                    screenshotIntervalMinutes: 7,
+                    blurScreenshots: true,
+                    idleReminderMinutes: 9
+                }
+            });
+
+            await screenshot.retryQueuedUploads();
+
+            expect(setIdleThresholdMinutes).toHaveBeenCalledWith(9);
+            expect(screenshot.getQueue()).toHaveLength(0);
+        });
+
+        it('leaves the settings alone when an accepted upload carries none', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            uploadQueuedScreenshot.mockResolvedValue({ ok: true });
+
+            await screenshot.retryQueuedUploads();
+
+            expect(setIdleThresholdMinutes).not.toHaveBeenCalled();
+            expect(screenshot.getQueue()).toHaveLength(0);
+        });
+
+        it('holds the screenshots of a session the backend has not accepted yet, leaving entry and file', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            isSessionSynced.mockReturnValue(false);
+
+            await screenshot.retryQueuedUploads();
+
+            expect(isSessionSynced).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
+            expect(screenshot.getQueue()).toHaveLength(1);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(true);
+        });
+
+        it('discards only the screenshots of the given session, files included', async () => {
+            const screenshot = await loadService();
+            const db = await getDb();
+            for (const id of ['shot-1', 'shot-2', 'shot-3']) {
+                writeFileSync(join(SCREENSHOTS_DIR, `${id}.png`), Buffer.from([9]));
+            }
+            insertPendingScreenshot(
+                db,
+                queuedEntry({
+                    id: 'shot-1',
+                    clientSessionId: 'session-a',
+                    filePath: join(SCREENSHOTS_DIR, 'shot-1.png')
+                })
+            );
+            insertPendingScreenshot(
+                db,
+                queuedEntry({
+                    id: 'shot-2',
+                    clientSessionId: 'session-b',
+                    filePath: join(SCREENSHOTS_DIR, 'shot-2.png')
+                })
+            );
+            insertPendingScreenshot(
+                db,
+                queuedEntry({
+                    id: 'shot-3',
+                    clientSessionId: 'session-a',
+                    filePath: join(SCREENSHOTS_DIR, 'shot-3.png')
+                })
+            );
+
+            screenshot.discardSessionEntries('session-a');
+
+            expect(screenshot.getQueue().map((entry) => entry.id)).toEqual(['shot-2']);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-2.png'))).toBe(true);
+            expect(existsSync(join(SCREENSHOTS_DIR, 'shot-3.png'))).toBe(false);
         });
 
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat (offline-first fix)', async () => {

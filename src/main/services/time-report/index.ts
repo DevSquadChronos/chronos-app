@@ -3,11 +3,12 @@ import type { QueuedTimeReport } from '@/contracts/time-report';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { elapsedOfOpenPeriodMs, getTracking } from '@/main/services/tracking';
+import { elapsedOfOpenPeriodMs, getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isTimeReportQueuePaused,
     setTimeReportQueuePendingProvider
@@ -54,6 +55,12 @@ setTimeReportQueuePendingProvider(() => getQueue().some((entry) => entry.uploadA
 
 function removeQueueEntry(id: string): void {
     getDb().prepare('DELETE FROM tracked_time_reports WHERE id = ?').run(id);
+}
+
+export function discardSessionEntries(clientSessionId: string): void {
+    getDb()
+        .prepare('DELETE FROM tracked_time_reports WHERE client_session_id = ?')
+        .run(clientSessionId);
 }
 
 function incrementUploadAttempts(id: string, uploadAttempts: number): void {
@@ -111,10 +118,15 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isTimeReportQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         const result = await uploadTimeReport(stored.token, entry);
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             continue;
         }
 
@@ -127,6 +139,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[time-report] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
+            continue;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
             continue;
         }
 

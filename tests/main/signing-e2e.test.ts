@@ -24,7 +24,8 @@ vi.mock('electron', () => ({
 
 vi.mock('@/main/services/tracking', () => ({
     getTracking: () => null,
-    elapsedOfOpenPeriodMs: () => 0
+    elapsedOfOpenPeriodMs: () => 0,
+    isSessionSynced: () => true
 }));
 
 vi.mock('@/main/services/storage', () => ({
@@ -139,11 +140,17 @@ async function handle(req: IncomingMessage, res: import('node:http').ServerRespo
     backend.accepted.push(`${req.method} ${path}`);
 
     if (path.endsWith('/screenshots')) {
-        res.writeHead(204).end();
+        res.writeHead(202, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ client_id: 'queue-entry', monitoringSettings: {} }));
         return;
     }
 
-    res.writeHead(200, { 'content-type': 'application/json' });
+    if (path.endsWith('/activity') || path.endsWith('/time')) {
+        res.writeHead(202).end();
+        return;
+    }
+
+    res.writeHead(202, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ session: {} }));
 }
 
@@ -376,8 +383,7 @@ describe('signing against a contract-faithful backend', () => {
                 periods: [
                     { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
                 ],
-                syncState: 'pending',
-                timeEntryId: null
+                syncState: 'pending'
             });
 
             expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
