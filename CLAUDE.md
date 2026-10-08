@@ -62,11 +62,14 @@ reformatted) and `pnpm-lock.yaml`.
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
-  `SYNC_HEARTBEAT_INTERVAL_MS` via `define` — `.env` edits need a rebuild (`pnpm dev` does it)
+  `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` via
+  `define` — `.env` edits need a rebuild (`pnpm dev` does it)
 - Config: `.env` (git-ignored; template `.env.example`). `DEV_SERVER_PORT` default `5174`,
   read by `vite.config.js` (`loadEnv`) and `build.js` (`process.loadEnvFile`).
   `SYNC_HEARTBEAT_INTERVAL_MS` default `60000` — how often the offline-buffer heartbeat
-  (`src/main/services/sync/heartbeat.ts`) retries pending tracked time and screenshots
+  (`src/main/services/sync/heartbeat.ts`) retries pending tracked time and screenshots.
+  `REVERB_*` (public app key, host, port, scheme) configure the live updates connection
+  (`src/main/services/live-updates/`); an empty key or host disables it
 - Dev loads `http://localhost:${devServerPort}`; prod loads `dist/app/index.html` from `__dirname`
 
 `src/main/` is organized by responsibility — never cram a feature into one file:
@@ -106,7 +109,8 @@ forward serializable args, return unsubscribe. Ship main + preload + renderer + 
 together. Guard navigation / `shell.openExternal`.
 
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
-`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`.
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`time-data:on-changed` → `window.api.timeData.onChanged()`.
 
 ## Renderer conventions
 

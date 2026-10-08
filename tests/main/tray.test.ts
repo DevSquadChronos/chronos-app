@@ -229,6 +229,122 @@ describe('tray display', () => {
         await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30 (paused)'));
     });
 
+    describe('refreshing the day total after a live time change (DTT-164)', () => {
+        const TASK = {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 2, name: 'Mobile App' }
+        };
+
+        function createWindow() {
+            return { isDestroyed: () => false, webContents: { send: vi.fn() } };
+        }
+
+        async function startPaused(win = createWindow()) {
+            readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 270 }]
+            });
+            getSnapshot.mockReturnValue(
+                snapshot({ status: 'paused', runningSince: null, durationMs: 78_000 })
+            );
+
+            const tray = await import('@/main/native/tray');
+            tray.initTray(
+                () => win as never,
+                () => {}
+            );
+
+            const fakeTray = FakeTray.instances[0];
+
+            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)'));
+            win.webContents.send.mockClear();
+            listOrganizationTasks.mockClear();
+
+            return { tray, fakeTray, win };
+        }
+
+        it('recomputes the day total from fresh task data and pushes the new snapshot', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 150 }]
+            });
+
+            tray.refreshDailyBaseline('atlas-labs');
+
+            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 02:30 (paused)'));
+            expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+            expect(win.webContents.send).toHaveBeenCalledWith(
+                'tracking:on-state-changed',
+                expect.anything()
+            );
+        });
+
+        it('refreshes for a change that is not tied to an organization', async () => {
+            const { tray, fakeTray } = await startPaused();
+            listOrganizationTasks.mockResolvedValue({
+                ok: true,
+                value: [{ ...TASK, trackedSecondsToday: 150 }]
+            });
+
+            tray.refreshDailyBaseline(null);
+
+            await vi.waitFor(() => expect(fakeTray.title).toBe('Offline sync · 02:30 (paused)'));
+        });
+
+        it('skips the cached task list so an edit made seconds ago is not hidden', async () => {
+            const { tray } = await startPaused();
+
+            tray.refreshDailyBaseline('atlas-labs');
+
+            await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
+        });
+
+        it('ignores a change for an organization that is not being tracked', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+
+            tray.refreshDailyBaseline('other-org');
+            await Promise.resolve();
+
+            expect(listOrganizationTasks).not.toHaveBeenCalled();
+            expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)');
+            expect(win.webContents.send).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when nothing is being tracked', async () => {
+            getSnapshot.mockReturnValue(null);
+            const tray = await import('@/main/native/tray');
+            tray.initTray(
+                () => null,
+                () => {}
+            );
+
+            tray.refreshDailyBaseline('atlas-labs');
+            await Promise.resolve();
+
+            expect(listOrganizationTasks).not.toHaveBeenCalled();
+        });
+
+        it('keeps the previous day total when the fresh task list cannot be loaded', async () => {
+            const { tray, fakeTray, win } = await startPaused();
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+            listOrganizationTasks.mockResolvedValue({
+                ok: false,
+                error: { code: 'network_error' }
+            });
+
+            tray.refreshDailyBaseline('atlas-labs');
+            await vi.waitFor(() => expect(listOrganizationTasks).toHaveBeenCalledTimes(1));
+            await Promise.resolve();
+
+            expect(fakeTray.title).toBe('Offline sync · 04:30 (paused)');
+            expect(win.webContents.send).not.toHaveBeenCalled();
+            vi.restoreAllMocks();
+        });
+    });
+
     it('does not retry the day total on every tick when the backend refuses it', async () => {
         vi.useFakeTimers();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });

@@ -32,6 +32,7 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
 import { resumeAllSync } from '@/main/services/sync/account';
+import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
@@ -74,6 +75,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     resumeAllSync();
     restoreTracking(userId);
     syncRestoredTracking(getWindow);
+    reconcileLiveConnection();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -85,6 +87,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopIdleWatch();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
+    stopLiveConnection();
 
     if (existing) {
         void revokeSession(existing.token);
@@ -199,6 +202,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const validation = await validateSession(stored.token);
         if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
             clearSession();
+            stopLiveConnection();
             return { signedIn: false, reason: AUTH_ERROR_CODE.SESSION_EXPIRED };
         }
 
@@ -223,5 +227,6 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
     if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(win);
+        stopLiveConnection();
     }
 }

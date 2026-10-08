@@ -345,4 +345,44 @@ describe('preload', () => {
 
         expect(ipcRenderer.removeListener).toHaveBeenCalledWith('sync:on-state-changed', handler);
     });
+
+    it('exposes the time data push as a named method only', async () => {
+        await import('@/preload/preload.ts');
+
+        const timeData = (exposed.api as { timeData: Record<string, unknown> }).timeData;
+
+        expect(Object.keys(timeData)).toEqual(['onChanged']);
+        expect(timeData.invoke).toBeUndefined();
+        expect(timeData.send).toBeUndefined();
+        expect(timeData.on).toBeUndefined();
+    });
+
+    it('strips the IPC event from pushed time data changes and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const timeData = (
+            exposed.api as {
+                timeData: { onChanged: (cb: (change: unknown) => void) => () => void };
+            }
+        ).timeData;
+
+        const unsubscribe = timeData.onChanged((change) => received.push(change));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, change: unknown) => void
+        ];
+
+        expect(channel).toBe('time-data:on-changed');
+
+        handler({ sender: 'ipc-event' }, { organizationSlug: 'atlas-labs' });
+
+        expect(received).toEqual([{ organizationSlug: 'atlas-labs' }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('time-data:on-changed', handler);
+    });
 });

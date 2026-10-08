@@ -11,11 +11,15 @@ import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
 import { registerWebAppHandlers } from './ipc/webapp';
 import { emitSyncStatusChanged } from './ipc/sync-events';
+import { emitTimeDataChanged } from './ipc/time-data-events';
+import { emitSessionInvalidated } from './ipc/auth-events';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
-import { startHeartbeat } from './services/sync/heartbeat';
+import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
+    reconcileTrackedPeriods,
     registerTrackingHandlers,
     stopTrackingAfterIdle,
     syncOnQuit,
@@ -32,7 +36,7 @@ import {
 } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
-import { destroyTray, initTray } from './native/tray';
+import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -135,6 +139,15 @@ app.whenReady().then(() => {
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({ stop: stopTrackingAfterIdle });
+    configureLiveUpdates({
+        onChanged: (organizationSlug) => {
+            emitTimeDataChanged(mainWindow, { organizationSlug });
+            void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
+                refreshDailyBaseline(organizationSlug)
+            );
+        },
+        onSessionInvalid: () => emitSessionInvalidated(mainWindow)
+    });
     startHeartbeat(async () => {
         await Promise.all([
             retryControlQueuePending(),
@@ -144,7 +157,10 @@ app.whenReady().then(() => {
         ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);
-    onSyncStateChanged(() => emitSyncStatusChanged(mainWindow, getSyncStatus()));
+    onSyncStateChanged(() => {
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+        reconcileLiveConnection();
+    });
 
     const storedSession = readSession();
 
@@ -152,6 +168,8 @@ app.whenReady().then(() => {
         restoreTracking(storedSession.userId);
         syncRestoredTracking(() => mainWindow);
     }
+
+    void checkConnectivity().then(reconcileLiveConnection);
 
     mainWindow = createWindow();
     initTray(() => mainWindow, showMainWindow);

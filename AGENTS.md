@@ -69,8 +69,9 @@ reformatted) and `pnpm-lock.yaml`.
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
-- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT` at bundle
-  time — `.env` edits need a rebuild
+- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
+  `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` at
+  bundle time — `.env` edits need a rebuild
 - Dev loads `http://localhost:${DEV_SERVER_PORT}`; prod loads `dist/app/index.html`
   relative to `__dirname`
 - Alias `@` → `src/` (project-wide) must stay synced in `vite.config.js`,
@@ -120,7 +121,9 @@ Rules:
 - Ship main + preload + renderer + `contracts/` entry in the same change
 - Guard `will-navigate` / `setWindowOpenHandler`; validate before `shell.openExternal`
 
-Current surface: `app:info` → `window.api.getAppInfo()`.
+Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`time-data:on-changed` → `window.api.timeData.onChanged()`.
 
 ## Renderer conventions
 

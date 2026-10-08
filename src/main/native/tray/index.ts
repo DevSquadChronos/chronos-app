@@ -19,6 +19,7 @@ import type { IconState } from './icons';
 import {
     hasDailyBase,
     noteSessionChange,
+    reseedDailyMs,
     resetDailyElapsed,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
@@ -92,6 +93,39 @@ function ensureDailyBase(snapshot: TrackingSnapshot): void {
         })
         .finally(() => {
             seedRequest = null;
+        });
+}
+
+export function refreshDailyBaseline(organizationSlug: string | null): void {
+    const snapshot = getSnapshot();
+
+    if (
+        !snapshot ||
+        (organizationSlug !== null && snapshot.organizationSlug !== organizationSlug)
+    ) {
+        return;
+    }
+
+    clearTaskCache();
+    loadTasks(getWindow, snapshot.organizationSlug)
+        .then((result) => {
+            const current = getSnapshot();
+
+            if (!result.ok) {
+                console.error('[tray] daily totals refresh failed', result.error.code);
+                return;
+            }
+
+            if (!current) return;
+
+            reseedDailyMs(result.value, current);
+            emitTrackingStateChanged(getWindow(), getSnapshot());
+        })
+        .catch((error: unknown) => {
+            console.error(
+                '[tray] daily totals refresh failed',
+                error instanceof Error ? error.message : 'unknown error'
+            );
         });
 }
 
