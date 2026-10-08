@@ -35,6 +35,12 @@ export function useOrganizationsState() {
         organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
 
+    useEffect(() => {
+        if (status !== LOAD_STATUS.READY) return;
+
+        void window.api?.organizations?.setActive?.(activeOrganizationSlug);
+    }, [status, activeOrganizationSlug]);
+
     return {
         organizations,
         status,

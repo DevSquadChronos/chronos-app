@@ -70,6 +70,16 @@ function parseValidEntries<Schema extends z.ZodType>(
     }, []);
 }
 
+let knownOrganizationSlugs = new Set<string>();
+
+export function isKnownOrganization(slug: string): boolean {
+    return knownOrganizationSlugs.has(slug);
+}
+
+export function forgetKnownOrganizations(): void {
+    knownOrganizationSlugs = new Set();
+}
+
 export function httpErrorCode(status: number): TasksErrorCode {
     if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
     if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
@@ -83,7 +93,7 @@ export async function listOrganizations(
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
     const result = await api.get<unknown>('/api/organizations', { token });
 
-    return toOutcome(result, {
+    const outcome = toOutcome(result, {
         value: (data) =>
             parseValidEntries(
                 organizationsEnvelopeSchema.parse(data).organizations,
@@ -92,6 +102,12 @@ export async function listOrganizations(
         networkError: TASKS_ERROR_CODE.NETWORK_ERROR,
         httpError: httpErrorCode
     });
+
+    if (outcome.ok) {
+        knownOrganizationSlugs = new Set(outcome.value.map((organization) => organization.slug));
+    }
+
+    return outcome;
 }
 
 export async function listOrganizationTasks(

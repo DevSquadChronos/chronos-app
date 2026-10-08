@@ -34,6 +34,27 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'upload_attempts',
         'integrity'
     ],
+    usb_events: [
+        'id',
+        'user_id',
+        'organization_slug',
+        'action',
+        'occurred_at',
+        'device_identifier',
+        'volume_name',
+        'volume_uuid',
+        'vendor',
+        'model',
+        'vendor_id',
+        'product_id',
+        'capacity_bytes',
+        'filesystem',
+        'file_snapshot_total',
+        'file_snapshot_truncated',
+        'delivered',
+        'upload_attempts'
+    ],
+    usb_volume_files: ['id', 'event_id', 'parent_path', 'name', 'is_directory', 'size_bytes'],
     tracked_time_reports: [
         'id',
         'client_session_id',

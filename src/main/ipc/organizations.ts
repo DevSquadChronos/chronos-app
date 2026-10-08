@@ -1,7 +1,18 @@
 import type { BrowserWindow, IpcMain } from 'electron';
-import { listOrganizations } from '@/main/services/workspace';
+import { z } from 'zod';
+import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
+import { readSession } from '@/main/services/storage';
+import { refreshAndReconcileUsb, setActiveOrganization } from '@/main/services/usb';
 import { withSession } from './with-session';
-import type { ListOrganizationsResult } from '@/contracts/organizations';
+import {
+    SET_ACTIVE_ORGANIZATION_ERROR_CODE,
+    type ListOrganizationsResult,
+    type SetActiveOrganizationResult
+} from '@/contracts/organizations';
+
+const setActiveOrganizationSchema = z.object({
+    organizationSlug: z.string().min(1).max(255).nullable()
+});
 
 export function registerOrganizationHandlers(
     ipc: IpcMain,
@@ -14,4 +25,31 @@ export function registerOrganizationHandlers(
             ? { ok: true, organizations: result.value }
             : { ok: false, error: result.error };
     });
+
+    ipc.handle(
+        'organizations:set-active',
+        async (_event, payload: unknown): Promise<SetActiveOrganizationResult> => {
+            if (!readSession()) {
+                return {
+                    ok: false,
+                    error: { code: SET_ACTIVE_ORGANIZATION_ERROR_CODE.SESSION_EXPIRED }
+                };
+            }
+
+            const parsed = setActiveOrganizationSchema.safeParse(payload);
+            const slug = parsed.success ? parsed.data.organizationSlug : undefined;
+
+            if (slug === undefined || (slug !== null && !isKnownOrganization(slug))) {
+                return {
+                    ok: false,
+                    error: { code: SET_ACTIVE_ORGANIZATION_ERROR_CODE.INVALID_ORGANIZATION }
+                };
+            }
+
+            setActiveOrganization(slug);
+            void refreshAndReconcileUsb();
+
+            return { ok: true };
+        }
+    );
 }

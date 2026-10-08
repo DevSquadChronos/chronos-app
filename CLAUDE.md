@@ -110,6 +110,8 @@ together. Guard navigation / `shell.openExternal`.
 
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
+USB events belong to — no USB data ever crosses into the renderer);
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
@@ -129,6 +131,11 @@ carry an `integrity` column — an HMAC (`src/main/services/integrity/`) over th
 through `sealRow` and any read that feeds sync MUST go through `intactRows` / `verifyRow`; a row that
 fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
 Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
+
+USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
+second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
+JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
+Its `403` drops USB data only — it never pauses the other queues.
 
 ## Renderer conventions
 
