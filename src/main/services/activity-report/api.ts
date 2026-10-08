@@ -1,11 +1,7 @@
 import type { QueuedActivityReport, UploadActivityReportResult } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
-import { api, organizationPath } from '@/main/services/api';
-
-function toBackendTimestamp(capturedAtIso: string): string {
-    return capturedAtIso.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
-}
+import { api, organizationPath, toBackendTimestamp } from '@/main/services/api';
 
 export async function uploadActivityReport(
     token: string,

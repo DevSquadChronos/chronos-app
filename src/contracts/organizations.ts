@@ -17,6 +17,17 @@ export type TasksErrorCode = (typeof TASKS_ERROR_CODE)[keyof typeof TASKS_ERROR_
 
 export interface TasksError extends BaseError<TasksErrorCode> {}
 
+export const SET_ACTIVE_ORGANIZATION_ERROR_CODE = {
+    INVALID_ORGANIZATION: 'invalid_organization',
+    SESSION_EXPIRED: BASE_ERROR_CODE.SESSION_EXPIRED
+} as const;
+
+export type SetActiveOrganizationErrorCode =
+    (typeof SET_ACTIVE_ORGANIZATION_ERROR_CODE)[keyof typeof SET_ACTIVE_ORGANIZATION_ERROR_CODE];
+
+export type SetActiveOrganizationResult =
+    { ok: true } | { ok: false; error: BaseError<SetActiveOrganizationErrorCode> };
+
 export type ListOrganizationsResult =
     { ok: true; organizations: OrganizationSummary[] } | { ok: false; error: TasksError };
 

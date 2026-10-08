@@ -7,6 +7,7 @@ import type {
 import type {
     ListOrganizationsResult,
     ListTasksResult,
+    SetActiveOrganizationResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -35,6 +36,7 @@ export interface AuthApi {
 
 export interface OrganizationsApi {
     list: () => Promise<ListOrganizationsResult>;
+    setActive: (organizationSlug: string | null) => Promise<SetActiveOrganizationResult>;
 }
 
 export interface TasksApi {
