@@ -86,8 +86,7 @@ function rowToSession(row: TrackedSessionRow): TrackingSession {
         runningSince: null,
         runningSinceMono: null,
         periods: JSON.parse(row.periods_json) as RunningPeriod[],
-        syncState: row.sync_state,
-        timeEntryId: null
+        syncState: row.sync_state
     };
 }
 
@@ -297,16 +296,6 @@ export function setSyncState(
     return tracking;
 }
 
-export function setTimeEntryId(
-    clientSessionId: string,
-    timeEntryId: number | null
-): TrackingSession | null {
-    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
-
-    tracking.timeEntryId = timeEntryId;
-    return tracking;
-}
-
 function closeOpenPeriod(target: TrackingSession, at: Instant): void {
     const open = target.periods.at(-1);
 
@@ -343,8 +332,7 @@ export function startTracking(
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
@@ -361,7 +349,6 @@ export function pauseTracking(at: Instant = instantNow()): Outcome<TrackingSessi
     closeOpenPeriod(tracking, at);
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -384,7 +371,6 @@ export function resumeTracking(
     tracking.runningSince = startedAtMs;
     tracking.runningSinceMono = at.mono + (startedAtMs - Date.parse(at.iso));
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();
@@ -412,7 +398,6 @@ export function switchTracking(
 
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     const closed = tracking;
 
@@ -433,8 +418,7 @@ export function switchTracking(
         runningSince: at,
         runningSinceMono: instant.mono,
         periods: [{ startedAt: boundary, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
