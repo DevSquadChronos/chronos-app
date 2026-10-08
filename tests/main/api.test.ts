@@ -49,6 +49,22 @@ describe('api request', () => {
         expect(result).toEqual({ kind: 'http-error', status: 200 });
     });
 
+    it('treats a 202 with an empty body as success', async () => {
+        fetchMock.mockResolvedValue(emptyBodyResponse(202));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: undefined });
+    });
+
+    it('treats a 202 with a JSON body as success and returns the body', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ client_id: 'abc' }, 202));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: { client_id: 'abc' } });
+    });
+
     it('treats a 201 as success without attempting to parse a body, like 204', async () => {
         fetchMock.mockResolvedValue({ ok: true, status: 201 } as unknown as Response);
 
