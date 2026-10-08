@@ -65,3 +65,28 @@ export function findPeriodAdjustments({
 
     return adjustments;
 }
+
+interface MatchPeriodEntriesInput {
+    periods: RunningPeriod[];
+    entries: TimelineEntry[];
+    taskId: number;
+}
+
+export function matchPeriodEntries({
+    periods,
+    entries,
+    taskId
+}: MatchPeriodEntriesInput): { startedAt: string; timeEntryId: number }[] {
+    const entryIdByStart = new Map(
+        entries
+            .filter((entry) => entry.task?.id === taskId)
+            .map((entry) => [Date.parse(entry.startedAt), entry.id])
+    );
+
+    return periods.flatMap((period) => {
+        const timeEntryId =
+            period.endedAt === null ? undefined : entryIdByStart.get(Date.parse(period.startedAt));
+
+        return timeEntryId === undefined ? [] : [{ startedAt: period.startedAt, timeEntryId }];
+    });
+}

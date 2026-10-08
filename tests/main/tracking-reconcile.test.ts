@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { findPeriodAdjustments, findRemovedPeriods } from '@/main/services/tracking/reconcile';
+import {
+    findPeriodAdjustments,
+    findRemovedPeriods,
+    matchPeriodEntries
+} from '@/main/services/tracking/reconcile';
 import type { TimelineEntry } from '@/contracts/time-entries';
 import type { AcceptedPeriod, RunningPeriod } from '@/main/types/models';
 
@@ -217,5 +221,80 @@ describe('findPeriodAdjustments', () => {
         });
 
         expect(adjustments.size).toBe(0);
+    });
+});
+
+describe('matchPeriodEntries', () => {
+    function closed(startedAt: string): RunningPeriod {
+        return { startedAt, endedAt: new Date(Date.parse(startedAt) + 60_000).toISOString() };
+    }
+
+    it('pairs each closed period with the entry that starts at the same instant', () => {
+        const matches = matchPeriodEntries({
+            periods: [closed(FIRST), closed(SECOND)],
+            entries: [entry(11, FIRST), entry(12, SECOND)],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([
+            { startedAt: FIRST, timeEntryId: 11 },
+            { startedAt: SECOND, timeEntryId: 12 }
+        ]);
+    });
+
+    it('compares instants, not their spelling', () => {
+        const matches = matchPeriodEntries({
+            periods: [closed('2026-10-02T13:53:51.000Z')],
+            entries: [entry(11, '2026-10-02T13:53:51Z')],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([{ startedAt: '2026-10-02T13:53:51.000Z', timeEntryId: 11 }]);
+    });
+
+    it('skips a period the backend has not recorded yet', () => {
+        const matches = matchPeriodEntries({
+            periods: [closed(FIRST), closed(SECOND)],
+            entries: [entry(11, FIRST)],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([{ startedAt: FIRST, timeEntryId: 11 }]);
+    });
+
+    it('never pairs the period that is still open', () => {
+        const matches = matchPeriodEntries({
+            periods: [{ startedAt: FIRST, endedAt: null }],
+            entries: [entry(11, FIRST)],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([]);
+    });
+
+    it('ignores an entry of another task that starts at the same instant', () => {
+        const matches = matchPeriodEntries({
+            periods: [closed(FIRST)],
+            entries: [{ ...entry(11, FIRST), task: { id: 999, title: 'Other' } }],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([]);
+    });
+
+    it('ignores an entry without a task', () => {
+        const matches = matchPeriodEntries({
+            periods: [closed(FIRST)],
+            entries: [{ ...entry(11, FIRST), task: null }],
+            taskId: 501
+        });
+
+        expect(matches).toEqual([]);
+    });
+
+    it('returns nothing when there are no entries', () => {
+        expect(matchPeriodEntries({ periods: [closed(FIRST)], entries: [], taskId: 501 })).toEqual(
+            []
+        );
     });
 });
