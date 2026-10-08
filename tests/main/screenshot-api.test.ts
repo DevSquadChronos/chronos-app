@@ -45,14 +45,17 @@ describe('screenshot api', () => {
     describe('uploadQueuedScreenshot', () => {
         it('posts multipart form data to the session-scoped path with the bearer token', async () => {
             fetchMock.mockResolvedValue(
-                jsonResponse({
-                    screenshot: { id: 'shot-1' },
-                    monitoringSettings: {
-                        screenshotCapture: true,
-                        screenshotInterval: 10,
-                        blurScreenshots: false
-                    }
-                })
+                jsonResponse(
+                    {
+                        client_id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+                        monitoringSettings: {
+                            screenshotCapture: true,
+                            screenshotInterval: 10,
+                            blurScreenshots: false
+                        }
+                    },
+                    202
+                )
             );
 
             await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1, 2, 3]));
@@ -94,18 +97,88 @@ describe('screenshot api', () => {
             expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
         });
 
-        it('treats a 204 as a discarded capture: successful, with no settings to apply', async () => {
+        it('treats a 202 as delivered and applies the returned monitoring settings', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse(
+                    {
+                        client_id: 'queue-entry-42',
+                        monitoringSettings: {
+                            screenshotCapture: true,
+                            screenshotInterval: 10,
+                            blurScreenshots: false,
+                            idleReminder: 7
+                        }
+                    },
+                    202
+                )
+            );
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({
+                ok: true,
+                settings: {
+                    screenshotCapture: true,
+                    screenshotIntervalMinutes: 10,
+                    blurScreenshots: false,
+                    idleReminderMinutes: 7
+                }
+            });
+        });
+
+        it('never reads a returned screenshot record', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse(
+                    {
+                        screenshot: { id: 'shot-1' },
+                        client_id: 'queue-entry-42',
+                        monitoringSettings: {
+                            screenshotCapture: true,
+                            screenshotInterval: 10,
+                            blurScreenshots: false
+                        }
+                    },
+                    202
+                )
+            );
+
+            const result = await uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]));
+
+            expect(result).not.toHaveProperty('screenshot');
+        });
+
+        it.each([
+            ['a 202 with no monitoring settings', { client_id: 'queue-entry-42' }],
+            ['a 202 with settings that are not an object', { monitoringSettings: 'nope' }],
+            ['a 202 with settings missing required fields', { monitoringSettings: {} }]
+        ])('treats %s as delivered, with no settings to apply', async (_label, body) => {
+            fetchMock.mockResolvedValue(jsonResponse(body, 202));
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: true });
+        });
+
+        it('treats a 202 with no body as delivered, with no settings to apply', async () => {
             fetchMock.mockResolvedValue({
                 ok: true,
-                status: 204,
+                status: 202,
                 json: async () => {
-                    throw new Error('no body');
+                    throw new SyntaxError('Unexpected end of JSON input');
                 }
             } as unknown as Response);
 
             await expect(
                 uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
             ).resolves.toEqual({ ok: true });
+        });
+
+        it('classifies a 429 as throttled', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 429));
+
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: false, errorKind: 'throttled' });
         });
 
         it('never sends a task id — the backend resolves the task from the session and captured_at', async () => {
@@ -133,14 +206,18 @@ describe('screenshot api', () => {
 
         it('reports success and carries the refreshed monitoring settings through', async () => {
             fetchMock.mockResolvedValue(
-                jsonResponse({
-                    monitoringSettings: {
-                        screenshotCapture: false,
-                        screenshotInterval: 5,
-                        blurScreenshots: true,
-                        idleReminder: 15
-                    }
-                })
+                jsonResponse(
+                    {
+                        client_id: 'queue-entry-42',
+                        monitoringSettings: {
+                            screenshotCapture: false,
+                            screenshotInterval: 5,
+                            blurScreenshots: true,
+                            idleReminder: 15
+                        }
+                    },
+                    202
+                )
             );
 
             await expect(
@@ -282,14 +359,17 @@ describe('screenshot api', () => {
 
         beforeEach(() => {
             fetchMock.mockResolvedValue(
-                jsonResponse({
-                    screenshot: { id: 'shot-1' },
-                    monitoringSettings: {
-                        screenshotCapture: true,
-                        screenshotInterval: 10,
-                        blurScreenshots: false
-                    }
-                })
+                jsonResponse(
+                    {
+                        client_id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+                        monitoringSettings: {
+                            screenshotCapture: true,
+                            screenshotInterval: 10,
+                            blurScreenshots: false
+                        }
+                    },
+                    202
+                )
             );
         });
 
