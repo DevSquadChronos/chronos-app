@@ -9,6 +9,7 @@ import type {
 import type {
     ListOrganizationsResult,
     ListTasksResult,
+    SetActiveOrganizationResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -59,7 +60,10 @@ contextBridge.exposeInMainWorld('api', {
     },
 
     organizations: {
-        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list'),
+
+        setActive: (organizationSlug: string | null): Promise<SetActiveOrganizationResult> =>
+            ipcRenderer.invoke('organizations:set-active', { organizationSlug })
     },
 
     tasks: {

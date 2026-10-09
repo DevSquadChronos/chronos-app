@@ -29,7 +29,7 @@ let stopped = true;
 let respawnAttempts = 0;
 let respawnTimer: ReturnType<typeof setTimeout> | null = null;
 
-function binaryPath(): string {
+export function sidecarBinaryPath(): string {
     if (app.isPackaged) {
         return join(process.resourcesPath, 'sidecar', 'ChronosActivityTracker');
     }
@@ -123,7 +123,7 @@ function spawnSidecar(): void {
     let spawned: Sidecar;
 
     try {
-        spawned = spawn(binaryPath(), [], { stdio: ['ignore', 'pipe', 'pipe'] });
+        spawned = spawn(sidecarBinaryPath(), [], { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (error) {
         sidecarFailed = true;
         resetWindows();

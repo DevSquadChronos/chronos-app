@@ -121,7 +121,8 @@ describe('screenshot api', () => {
                     screenshotCapture: true,
                     screenshotIntervalMinutes: 10,
                     blurScreenshots: false,
-                    idleReminderMinutes: 7
+                    idleReminderMinutes: 7,
+                    usbMonitoring: false
                 }
             });
         });
@@ -228,7 +229,8 @@ describe('screenshot api', () => {
                     screenshotCapture: false,
                     screenshotIntervalMinutes: 5,
                     blurScreenshots: true,
-                    idleReminderMinutes: 15
+                    idleReminderMinutes: 15,
+                    usbMonitoring: false
                 }
             });
         });
@@ -308,7 +310,8 @@ describe('screenshot api', () => {
                 screenshotCapture: true,
                 screenshotIntervalMinutes: 15,
                 blurScreenshots: false,
-                idleReminderMinutes: 3
+                idleReminderMinutes: 3,
+                usbMonitoring: false
             });
 
             expect(fetchMock.mock.calls[0][0]).toContain(
@@ -337,6 +340,41 @@ describe('screenshot api', () => {
 
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
                 { idleReminderMinutes: 5 }
+            );
+        });
+
+        it.each([true, false])('passes usbMonitoring %s through', async (usbMonitoring) => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false,
+                        idleReminder: 5,
+                        usbMonitoring
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
+                { usbMonitoring }
+            );
+        });
+
+        it('treats a missing usbMonitoring as off, since the server does not support USB yet', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false,
+                        idleReminder: 5
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
+                { usbMonitoring: false }
             );
         });
 

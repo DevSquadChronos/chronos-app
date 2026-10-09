@@ -42,6 +42,25 @@ describe('db lifecycle', () => {
         expect(tables).toEqual(expect.arrayContaining(['tracking_sessions', 'screenshots']));
     });
 
+    it('creates the usb queue tables and their indexes', async () => {
+        const { getDb } = await loadDb();
+
+        const db = getDb();
+        const names = db
+            .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")
+            .all()
+            .map((row) => row.name);
+
+        expect(names).toEqual(
+            expect.arrayContaining([
+                'usb_events',
+                'usb_volume_files',
+                'idx_usb_events_order',
+                'idx_usb_volume_files_event'
+            ])
+        );
+    });
+
     it('restricts the db file to owner-only permissions', async () => {
         const { getDb } = await loadDb();
 
@@ -267,6 +286,48 @@ describe('db lifecycle', () => {
             const db2 = second.getDb();
 
             expect(db2.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(1);
+        });
+
+        it('drops and recreates a drifted usb_events table', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE usb_events');
+            oldDb.exec(`CREATE TABLE usb_events (
+                id TEXT PRIMARY KEY,
+                action TEXT NOT NULL
+            )`);
+            oldDb.exec(`INSERT INTO usb_events (id, action) VALUES ('e1', 'connected')`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(usb_events)').all() as { name: string }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(expect.arrayContaining(['device_identifier', 'delivered']));
+            expect(db.prepare('SELECT COUNT(*) AS count FROM usb_events').get()?.count).toBe(0);
+        });
+
+        it('drops and recreates a drifted usb_volume_files table', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE usb_volume_files');
+            oldDb.exec(`CREATE TABLE usb_volume_files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT NOT NULL
+            )`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(usb_volume_files)').all() as { name: string }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(
+                expect.arrayContaining(['parent_path', 'name', 'is_directory', 'size_bytes'])
+            );
         });
 
         it('never touches tracking_sessions, even on a hypothetical drift', async () => {

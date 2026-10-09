@@ -30,6 +30,15 @@ const isActivityQueuePaused = vi.fn();
 const discardControlQueuePending = vi.fn();
 const discardScreenshotQueue = vi.fn();
 const discardActivityQueue = vi.fn();
+const countPendingUsbEvents = vi.fn();
+const flushUsbQueue = vi.fn();
+const discardUsbQueue = vi.fn();
+const isUsbQueuePaused = vi.fn();
+const stopUsbMonitoring = vi.fn();
+const reconcileUsbMonitoring = vi.fn();
+const setActiveOrganization = vi.fn();
+const forgetKnownOrganizations = vi.fn();
+const clearUsbSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
 
@@ -96,6 +105,31 @@ vi.mock('@/main/services/sync/media-queue', () => ({
 vi.mock('@/main/services/sync/activity-queue', () => ({
     resumeAccountSync: vi.fn(),
     isActivityQueuePaused: (...args: unknown[]) => isActivityQueuePaused(...args)
+}));
+
+vi.mock('@/main/services/sync/usb-queue', () => ({
+    resumeAccountSync: vi.fn(),
+    isUsbQueuePaused: (...args: unknown[]) => isUsbQueuePaused(...args)
+}));
+
+vi.mock('@/main/services/usb/queue', () => ({
+    countPendingEvents: (...args: unknown[]) => countPendingUsbEvents(...args),
+    flushUsbQueue: (...args: unknown[]) => flushUsbQueue(...args),
+    discardAll: (...args: unknown[]) => discardUsbQueue(...args)
+}));
+
+vi.mock('@/main/services/usb', () => ({
+    stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
+    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args),
+    setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args)
+}));
+
+vi.mock('@/main/services/usb/settings', () => ({
+    clearUsbSettings: (...args: unknown[]) => clearUsbSettings(...args)
+}));
+
+vi.mock('@/main/services/workspace', () => ({
+    forgetKnownOrganizations: (...args: unknown[]) => forgetKnownOrganizations(...args)
 }));
 
 vi.mock('@/main/services/sync/heartbeat', () => ({
@@ -185,6 +219,15 @@ describe('auth IPC (DTT-103)', () => {
         discardControlQueuePending.mockReset();
         discardScreenshotQueue.mockReset();
         discardActivityQueue.mockReset();
+        countPendingUsbEvents.mockReset().mockReturnValue(0);
+        flushUsbQueue.mockReset().mockResolvedValue(undefined);
+        discardUsbQueue.mockReset();
+        isUsbQueuePaused.mockReset().mockReturnValue(false);
+        stopUsbMonitoring.mockReset();
+        reconcileUsbMonitoring.mockReset().mockResolvedValue(undefined);
+        setActiveOrganization.mockReset();
+        forgetKnownOrganizations.mockReset();
+        clearUsbSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
 
@@ -575,5 +618,64 @@ describe('auth IPC (DTT-103)', () => {
             expect(retryQueuedUploads).not.toHaveBeenCalled();
             expect(retryQueuedActivityUploads).not.toHaveBeenCalled();
         });
+
+        it('stops USB monitoring and forgets the active organization with the session', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(stopUsbMonitoring).toHaveBeenCalledTimes(1);
+            expect(setActiveOrganization).toHaveBeenCalledWith(null);
+            expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
+            expect(clearUsbSettings).toHaveBeenCalledTimes(1);
+        });
+
+        it('counts pending USB events (not file rows) toward the block', async () => {
+            countPendingUsbEvents.mockReturnValue(2);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 2 }
+            });
+        });
+
+        it('drains the USB queue before deciding', async () => {
+            countPendingUsbEvents.mockReturnValue(1);
+            flushUsbQueue.mockImplementation(async () => {
+                countPendingUsbEvents.mockReturnValue(0);
+            });
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(flushUsbQueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('discards the USB queue when sync is paused for an account-level reason', async () => {
+            countPendingUsbEvents.mockReturnValue(1);
+            isUsbQueuePaused.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(discardUsbQueue).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('reconciles USB monitoring after a sign-in', async () => {
+        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+
+        const handlers = await register();
+        await handlers['auth:sign-in-with-password'](
+            {},
+            {
+                email: 'member@example.com',
+                password: 'secret'
+            }
+        );
+
+        expect(reconcileUsbMonitoring).toHaveBeenCalled();
     });
 });
