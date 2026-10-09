@@ -117,6 +117,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                     id="email"
                                     type="email"
                                     placeholder="you@company.com"
+                                    autoFocus
                                     autoComplete="email"
                                     required
                                     value={email}
@@ -132,7 +133,6 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                     id="password"
                                     name="password"
                                     placeholder="••••••••"
-                                    autoFocus
                                     autoComplete="current-password"
                                     required
                                     value={password}

@@ -37,14 +37,11 @@ describe('SignIn', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('moves focus to the email field on request', () => {
+    it('focuses the email field on mount', () => {
         mockApi({ ok: true, session: {} });
         render(<SignIn />);
 
-        const email = screen.getByLabelText('Email');
-        email.focus();
-
-        expect(email).toHaveFocus();
+        expect(screen.getByLabelText('Email')).toHaveFocus();
     });
 
     it('marks the email and password fields invalid on bad credentials', async () => {
