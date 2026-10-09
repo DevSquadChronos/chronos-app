@@ -152,12 +152,7 @@ export function useTimerWorkspaceState() {
     );
 
     const recentlyTimedIds = useMemo(
-        () =>
-            searchTerm
-                ? []
-                : groupTasksByProject(getRecentlyTimedTasks(tasks)).flatMap((project) =>
-                      project.tasks.map((task) => task.id)
-                  ),
+        () => (searchTerm ? [] : getRecentlyTimedTasks(tasks).map((task) => task.id)),
         [searchTerm, tasks]
     );
 

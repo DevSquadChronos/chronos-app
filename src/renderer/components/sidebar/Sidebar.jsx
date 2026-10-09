@@ -9,6 +9,7 @@ import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
 import OrganizationSwitcher from './OrganizationSwitcher';
 import RecentlyTimedSection from './RecentlyTimedSection';
+import TodaySection from './TodaySection';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
 import SidebarFooter from './SidebarFooter';
@@ -129,6 +130,8 @@ export default function Sidebar({ ref }) {
 
                 <ScrollArea className="min-h-0 flex-1">
                     <div className="flex flex-col gap-6">
+                        <TodaySection />
+
                         <RecentlyTimedSection />
 
                         <SidebarTree />

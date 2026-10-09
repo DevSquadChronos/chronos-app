@@ -5,6 +5,7 @@ import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import ProjectNode from './ProjectNode';
+import SectionHeading from './SectionHeading';
 
 function SidebarMessage({ children }) {
     return <p className="px-6 py-4 text-sm text-muted-foreground">{children}</p>;
@@ -94,9 +95,7 @@ export default function SidebarTree() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
-                Projects
-            </h2>
+            <SectionHeading title="Projects" meta={`· ${projects.length}`} />
 
             {projects.map((project) => (
                 <ProjectNode

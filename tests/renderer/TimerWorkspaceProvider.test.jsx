@@ -249,3 +249,77 @@ describe('TimerWorkspaceProvider live time data (DTT-164)', () => {
         expect(unsubscribeTimeData).toHaveBeenCalled();
     });
 });
+
+function NavigationProbe() {
+    const { taskSelection } = useTimerWorkspace();
+
+    return (
+        <>
+            <button type="button" onClick={() => taskSelection.navigateTask('down')}>
+                next
+            </button>
+            <span data-testid="selected">
+                {taskSelection.selectedItem
+                    ? `${taskSelection.selectedItem.section}:${taskSelection.selectedItem.taskId}`
+                    : ''}
+            </span>
+        </>
+    );
+}
+
+describe('TimerWorkspaceProvider keyboard navigation (DTT-160)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('walks Recently timed in recency order, regardless of project, before Projects', async () => {
+        const tasks = [
+            {
+                id: 1,
+                title: 'Older in Mobile',
+                project: { id: 7, name: 'Mobile App' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T08:00:00.000Z'
+            },
+            {
+                id: 2,
+                title: 'Middle in Atlas',
+                project: { id: 9, name: 'Atlas Redesign' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T09:00:00.000Z'
+            },
+            {
+                id: 3,
+                title: 'Newest in Mobile',
+                project: { id: 7, name: 'Mobile App' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T10:00:00.000Z'
+            }
+        ];
+        mockApi({ tasksList: vi.fn().mockResolvedValue({ ok: true, tasks }) });
+
+        render(
+            <WithTimerWorkspace>
+                <NavigationProbe />
+            </WithTimerWorkspace>
+        );
+
+        await act(async () => {});
+        await act(async () => {});
+
+        const visited = [];
+
+        for (let step = 0; step < 4; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(visited).toEqual([
+            'recently-timed:3',
+            'recently-timed:2',
+            'recently-timed:1',
+            'projects:1'
+        ]);
+    });
+});

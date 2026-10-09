@@ -1,40 +1,56 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
+import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+const NOW = new Date(2026, 9, 9, 14, 0);
+
+function at(day, hours, minutes = 0) {
+    return new Date(2026, 9, day, hours, minutes).toISOString();
+}
 
 const TASKS = [
     {
         id: 501,
-        title: 'Offline sync',
-        project: { id: 7, name: 'Mobile App' },
+        title: 'Notion sync spike',
+        project: { id: 7, name: 'Chronos' },
         trackedSecondsToday: 0,
-        lastTrackedAt: '2026-09-22T09:00:00.000Z'
+        lastTrackedAt: at(8, 17)
     },
     {
         id: 502,
-        title: 'Retry queue',
-        project: { id: 7, name: 'Mobile App' },
-        trackedSecondsToday: 0,
-        lastTrackedAt: '2026-09-22T11:00:00.000Z'
+        title: 'Design review sync',
+        project: { id: 9, name: 'Automatic Digital' },
+        trackedSecondsToday: 1080,
+        lastTrackedAt: at(9, 12, 10)
     },
     {
         id: 503,
-        title: 'Dark mode audit',
-        project: { id: 9, name: 'Atlas Redesign' },
+        title: 'QA pass on mobile app',
+        project: { id: 11, name: 'E3' },
+        trackedSecondsToday: 0,
+        lastTrackedAt: at(7, 9)
+    },
+    {
+        id: 504,
+        title: 'Sprint retro notes',
+        project: { id: 13, name: 'DevSquad' },
         trackedSecondsToday: 0,
         lastTrackedAt: null
     }
 ];
 
-function mockApi({ tasks = TASKS } = {}) {
+function mockApi({ tasks = TASKS, totals = [] } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
-        tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks }) },
+        tasks: {
+            list: vi.fn().mockResolvedValue({ ok: true, tasks }),
+            recentDayTotals: vi.fn().mockResolvedValue(totals)
+        },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onStateChanged: vi.fn(() => () => {})
@@ -45,87 +61,128 @@ function mockApi({ tasks = TASKS } = {}) {
 async function renderSection() {
     const result = render(
         <WithTimerWorkspace>
+            <SidebarSearch />
             <RecentlyTimedSection />
         </WithTimerWorkspace>
     );
 
     await act(async () => {});
     await act(async () => {});
+    await act(async () => {});
 
     return result;
 }
 
-function taskButtons() {
+function row(title) {
+    return screen.getByRole('button', { name: new RegExp(`^${title}`) });
+}
+
+function rowTitles() {
     return screen
         .getAllByRole('button')
-        .filter((button) => button.getAttribute('aria-expanded') === null);
+        .map((button) => button.getAttribute('title'))
+        .filter(Boolean);
 }
 
 describe('RecentlyTimedSection', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(NOW);
+    });
+
     afterEach(() => {
         cleanup();
+        vi.useRealTimers();
         delete window.api;
     });
 
-    it('lists only tasks that have been tracked, most recent first', async () => {
+    it('heads the section with Recently timed', async () => {
         mockApi();
         await renderSection();
 
-        expect(taskButtons().map((button) => button.textContent)).toEqual([
-            expect.stringContaining('Retry queue'),
-            expect.stringContaining('Offline sync')
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^recently timed$/i);
+    });
+
+    it('lists only tracked tasks as a flat list, most recent first', async () => {
+        mockApi();
+        await renderSection();
+
+        expect(rowTitles()).toEqual([
+            'Design review sync · Automatic Digital',
+            'Notion sync spike · Chronos',
+            'QA pass on mobile app · E3'
         ]);
-        expect(screen.queryByText(/Dark mode audit/)).not.toBeInTheDocument();
+        expect(screen.queryByText('Sprint retro notes')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument();
     });
 
-    it('groups entries under a project header instead of a per-task label', async () => {
-        mockApi();
-        await renderSection();
-
-        expect(screen.getByText('Mobile App')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).not.toContain(
-            'Mobile App'
-        );
-    });
-
-    it('shows a separate header per project when recent tasks span projects', async () => {
+    it('shows each task with its own project beneath, even when names repeat', async () => {
         mockApi({
             tasks: [
-                { ...TASKS[0], lastTrackedAt: '2026-09-22T09:00:00.000Z' },
+                { ...TASKS[0], id: 601, title: 'Planning the Day', lastTrackedAt: at(9, 9) },
                 {
-                    id: 503,
-                    title: 'Dark mode audit',
-                    project: { id: 9, name: 'Atlas Redesign' },
-                    trackedSecondsToday: 0,
-                    lastTrackedAt: '2026-09-22T10:00:00.000Z'
+                    ...TASKS[2],
+                    id: 602,
+                    title: 'Planning the Day',
+                    lastTrackedAt: at(9, 8)
                 }
             ]
         });
         await renderSection();
 
-        expect(screen.getByText('Mobile App')).toBeInTheDocument();
-        expect(screen.getByText('Atlas Redesign')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        const rows = screen.getAllByRole('button', { name: /^Planning the Day/ });
+
+        expect(rows).toHaveLength(2);
+        expect(within(rows[0]).getByText('Chronos')).toBeInTheDocument();
+        expect(within(rows[1]).getByText('E3')).toBeInTheDocument();
+    });
+
+    it("shows today's tracked total for a task tracked today", async () => {
+        mockApi();
+        await renderSection();
+
+        expect(within(row('Design review sync')).getByText('18m')).toBeInTheDocument();
+        expect(within(row('Design review sync')).getByText('Today')).toBeInTheDocument();
+    });
+
+    it('shows a dash for a task tracked today for under a minute', async () => {
+        mockApi({ tasks: [{ ...TASKS[1], trackedSecondsToday: 40 }] });
+        await renderSection();
+
+        expect(within(row('Design review sync')).getByText('—')).toBeInTheDocument();
+    });
+
+    it("shows the total of the task's last tracked day for an earlier day", async () => {
+        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
+        await renderSection();
+
+        expect(window.api.tasks.recentDayTotals).toHaveBeenCalledWith('acme');
+        expect(within(row('Notion sync spike')).getByText('1h 46m')).toBeInTheDocument();
+        expect(within(row('Notion sync spike')).getByText('Yesterday')).toBeInTheDocument();
+    });
+
+    it('shows a dash but keeps the day when the earlier total is unknown', async () => {
+        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
+        await renderSection();
+
+        expect(within(row('QA pass on mobile app')).getByText('—')).toBeInTheDocument();
+        expect(within(row('QA pass on mobile app')).getByText('2 days ago')).toBeInTheDocument();
+    });
+
+    it('does not ask for earlier totals when every recent task was tracked today', async () => {
+        mockApi({ tasks: [TASKS[1]] });
+        await renderSection();
+
+        expect(window.api.tasks.recentDayTotals).not.toHaveBeenCalled();
     });
 
     it('marks the picked task as selected', async () => {
         mockApi();
         await renderSection();
 
-        fireEvent.click(screen.getByRole('button', { name: /Retry queue/ }));
+        fireEvent.click(row('Notion sync spike'));
 
-        expect(screen.getByRole('button', { name: /Retry queue/ })).toHaveAttribute(
-            'aria-pressed',
-            'true'
-        );
-    });
-
-    it('renders nothing when no task has ever been tracked', async () => {
-        mockApi({ tasks: TASKS.map((task) => ({ ...task, lastTrackedAt: null })) });
-        const { container } = await renderSection();
-
-        expect(container).toBeEmptyDOMElement();
+        expect(row('Notion sync spike')).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('caps the list at a small fixed number of entries', async () => {
@@ -134,51 +191,30 @@ describe('RecentlyTimedSection', () => {
             title: `Task ${index + 1}`,
             project: { id: 1, name: 'Mobile App' },
             trackedSecondsToday: 0,
-            lastTrackedAt: new Date(2026, 8, 22, index).toISOString()
+            lastTrackedAt: at(9, index + 1)
         }));
         mockApi({ tasks: many });
 
         await renderSection();
 
-        expect(taskButtons()).toHaveLength(5);
+        expect(screen.getAllByRole('button', { name: /^Task \d/ })).toHaveLength(5);
     });
 
-    it('lets the member collapse a recent project group, like the projects section', async () => {
+    it('steps aside while the member is searching', async () => {
         mockApi();
         await renderSection();
 
-        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        fireEvent.change(screen.getByPlaceholderText('Search projects & tasks'), {
+            target: { value: 'sync' }
+        });
 
-        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
-
-        expect(screen.queryByRole('button', { name: 'Retry queue' })).not.toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
-
-        expect(screen.getByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: /recently timed/i })).not.toBeInTheDocument();
     });
 
-    it('closes the open project group when a different one is opened', async () => {
-        mockApi({
-            tasks: [
-                { ...TASKS[0], lastTrackedAt: '2026-09-22T09:00:00.000Z' },
-                {
-                    id: 503,
-                    title: 'Dark mode audit',
-                    project: { id: 9, name: 'Atlas Redesign' },
-                    trackedSecondsToday: 0,
-                    lastTrackedAt: '2026-09-22T10:00:00.000Z'
-                }
-            ]
-        });
+    it('renders nothing when no task has ever been tracked', async () => {
+        mockApi({ tasks: TASKS.map((task) => ({ ...task, lastTrackedAt: null })) });
         await renderSection();
 
-        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
-
-        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: /recently timed/i })).not.toBeInTheDocument();
     });
 });

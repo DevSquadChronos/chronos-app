@@ -136,13 +136,15 @@ function mockApi({
 }
 
 async function pickTask(projectName, taskTitle) {
-    const projectButton = await screen.findByRole('button', { name: new RegExp(projectName) });
+    const projectButton = await screen.findByRole('button', {
+        name: new RegExp(`^${projectName}`)
+    });
 
     if (projectButton.getAttribute('aria-expanded') !== 'true') {
         fireEvent.click(projectButton);
     }
 
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(taskTitle) }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${taskTitle}`) }));
 }
 
 describe('Timer organizations', () => {
@@ -164,7 +166,7 @@ describe('Timer organizations', () => {
     it('opens on the organization flagged as current', async () => {
         renderTimer();
 
-        expect(await screen.findByRole('button', { name: /OrbitWorks/ })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /^OrbitWorks/ })).toBeInTheDocument();
     });
 
     it('hides the organization switcher when the member belongs to only one', async () => {
@@ -174,7 +176,7 @@ describe('Timer organizations', () => {
 
         await screen.findByText(/not on any project with tasks/i);
 
-        expect(screen.queryByRole('button', { name: /OrbitWorks/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^OrbitWorks/ })).not.toBeInTheDocument();
     });
 
     it('falls back to the first organization when none is flagged current', async () => {
@@ -187,7 +189,7 @@ describe('Timer organizations', () => {
 
         renderTimer();
 
-        expect(await screen.findByRole('button', { name: /Atlas Labs/ })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /^Atlas Labs/ })).toBeInTheDocument();
     });
 });
 
@@ -214,8 +216,8 @@ describe('Timer project and task panels', () => {
     it('lists the projects collapsed, with no task visible until one is expanded', async () => {
         renderTimer();
 
-        expect(await screen.findByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /^Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
@@ -251,7 +253,7 @@ describe('Timer project and task panels', () => {
     it('expands and collapses projects as the arrow keys cross project boundaries', async () => {
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         expect(await screen.findByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
@@ -266,7 +268,7 @@ describe('Timer project and task panels', () => {
     it('moves real keyboard focus onto each task as the arrow keys navigate', async () => {
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         expect(screen.getByRole('button', { name: 'Offline sync' })).toHaveFocus();
@@ -278,7 +280,7 @@ describe('Timer project and task panels', () => {
     it('re-expands the previous project at its last task when arrowing back up into it', async () => {
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         fireEvent.keyDown(window, { key: 'ArrowDown' });
@@ -323,7 +325,7 @@ describe('Timer project and task panels', () => {
         // backoff). Wrapping back to index 0 must focus the Recently Timed
         // copy specifically, not the Projects one.
         const [recentlyTimedCopy, projectCopy] = screen.getAllByRole('button', {
-            name: 'Dark mode audit'
+            name: /^Dark mode audit/
         });
 
         expect(recentlyTimedCopy).toHaveFocus();
@@ -425,8 +427,8 @@ describe('Timer project and task panels', () => {
 
         fireEvent.change(search, { target: { value: 'mobile' } });
 
-        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Atlas Redesign/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Mobile App/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Atlas Redesign/ })).not.toBeInTheDocument();
     });
 
     it('lists only the tasks whose own title matches the search, auto-expanded under their project', async () => {
@@ -436,10 +438,10 @@ describe('Timer project and task panels', () => {
 
         fireEvent.change(search, { target: { value: 'retry' } });
 
-        expect(screen.getByRole('button', { name: /Retry queue/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Retry backoff/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Offline sync/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Dark mode audit/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Retry queue/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Retry backoff/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Offline sync/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Dark mode audit/ })).not.toBeInTheDocument();
     });
 
     it('reveals every task of a project matched only by its name', async () => {
@@ -464,8 +466,8 @@ describe('Timer project and task panels', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
 
-        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toBeInTheDocument();
     });
 
     it('picking a task from the results keeps its project expanded once the search is cleared', async () => {
@@ -474,13 +476,13 @@ describe('Timer project and task panels', () => {
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
         fireEvent.change(search, { target: { value: 'dark mode' } });
-        fireEvent.click(screen.getByRole('button', { name: /Dark mode audit/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Dark mode audit/ }));
 
         expect(startButton()).toBeEnabled();
 
         fireEvent.change(search, { target: { value: '' } });
 
-        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
             'aria-expanded',
             'true'
         );
@@ -496,7 +498,7 @@ describe('Timer project and task panels', () => {
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
         fireEvent.change(search, { target: { value: 'dark mode' } });
-        fireEvent.click(screen.getByRole('button', { name: /Dark mode audit/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Dark mode audit/ }));
 
         search.focus();
         fireEvent.change(search, { target: { value: '' } });
@@ -512,14 +514,14 @@ describe('Timer project and task panels', () => {
         fireEvent.change(search, { target: { value: 'retry' } });
         fireEvent.change(search, { target: { value: '' } });
 
-        expect(screen.getByRole('button', { name: /Mobile App/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Atlas Redesign/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Mobile App/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toBeInTheDocument();
     });
 
     it('leaves the search field on Escape and resumes arrow-key navigation', async () => {
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
         const search = screen.getByPlaceholderText(/search projects & tasks/i);
         fireEvent.keyDown(window, { key: '/' });
         expect(search).toHaveFocus();
@@ -561,10 +563,10 @@ describe('Timer project and task panels', () => {
 
         expect(window.api.tasks.list).toHaveBeenCalledWith('orbit-works');
 
-        fireEvent.keyDown(screen.getByRole('button', { name: /OrbitWorks/ }), {
+        fireEvent.keyDown(screen.getByRole('button', { name: /^OrbitWorks/ }), {
             key: 'ArrowDown'
         });
-        fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: /^Atlas Labs/ }));
 
         await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs'));
         expect(startButton()).toBeDisabled();
@@ -573,7 +575,7 @@ describe('Timer project and task panels', () => {
     it('toggles the theme from the command palette', async () => {
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
         fireEvent.click(await screen.findByText('Switch to dark mode'));
@@ -619,7 +621,7 @@ describe('Timer project and task panels', () => {
     it('does not also navigate the task list when "p" opens the profile menu', async () => {
         renderTimer();
 
-        const mobileApp = await screen.findByRole('button', { name: /Mobile App/ });
+        const mobileApp = await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'p' });
 
@@ -677,6 +679,41 @@ describe('Timer tracking', () => {
         });
     });
 
+    it('starts tracking without any planning, leaving Today empty', async () => {
+        renderTimer();
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+
+        await screen.findByRole('button', { name: /^pause$/i });
+
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('Pin an item to plan it')).toBeInTheDocument();
+    });
+
+    it('never picks or switches a task through the placeholder planning controls', async () => {
+        mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
+        renderTimer();
+
+        await screen.findByRole('button', { name: /^pause$/i });
+        fireEvent.click(await screen.findByRole('button', { name: /^Mobile App/ }));
+
+        const newTask = screen.getByRole('button', { name: /new task/i });
+        const pin = screen.getByRole('button', { name: 'Pin to today: Retry queue' });
+
+        expect(newTask).toBeDisabled();
+        expect(pin).toBeDisabled();
+
+        fireEvent.click(newTask);
+        fireEvent.click(pin);
+
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: /^Retry queue/ })).toHaveAttribute(
+            'aria-pressed',
+            'false'
+        );
+    });
+
     it('offers no way to end the session once it is open', async () => {
         renderTimer();
 
@@ -701,10 +738,10 @@ describe('Timer tracking', () => {
 
         renderTimer();
 
-        fireEvent.keyDown(await screen.findByRole('button', { name: /OrbitWorks/ }), {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /^OrbitWorks/ }), {
             key: 'ArrowDown'
         });
-        fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: /^Atlas Labs/ }));
 
         expect(await screen.findByRole('button', { name: /^pause$/i })).toBeInTheDocument();
         expect(
@@ -774,7 +811,7 @@ describe('Timer task switching', () => {
 
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         fireEvent.keyDown(window, { key: 'ArrowDown' });
@@ -894,7 +931,7 @@ describe('Timer elapsed display', () => {
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
-        const trackedRow = () => screen.getByRole('button', { name: /Offline sync/ }).textContent;
+        const trackedRow = () => screen.getByRole('button', { name: /^Offline sync/ }).textContent;
 
         expect(trackedRow()).toContain('00:00:00');
 
@@ -918,7 +955,7 @@ describe('Timer elapsed display', () => {
         fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
-        const untrackedRow = () => screen.getByRole('button', { name: /Retry queue/ }).textContent;
+        const untrackedRow = () => screen.getByRole('button', { name: /^Retry queue/ }).textContent;
         const rowBefore = untrackedRow();
         const rendersBefore = formatDurationShort.mock.calls.length;
 
@@ -984,7 +1021,7 @@ describe('Timer recently timed', () => {
         renderTimer();
 
         expect(await screen.findByText(/recently timed/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Dark mode audit/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Dark mode audit/ })).toBeInTheDocument();
     });
 
     it('selects into the task picked from recently timed without expanding its copy in the project tree', async () => {
@@ -993,14 +1030,14 @@ describe('Timer recently timed', () => {
         renderTimer();
 
         await screen.findByText(/recently timed/i);
-        fireEvent.click(screen.getAllByRole('button', { name: /Dark mode audit/ })[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: /^Dark mode audit/ })[0]);
 
         expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
 
-        const atlasRedesignButtons = screen.getAllByRole('button', { name: /^Atlas Redesign/ });
-
-        expect(atlasRedesignButtons[0]).toHaveAttribute('aria-expanded', 'true');
-        expect(atlasRedesignButtons.at(-1)).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
+            'aria-expanded',
+            'false'
+        );
     });
 
     it('scrolls only the clicked copy of a task shared with the project tree', async () => {
@@ -1018,7 +1055,7 @@ describe('Timer recently timed', () => {
         fireEvent.click(atlasRedesignButtons.at(-1));
 
         const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
-            name: 'Dark mode audit'
+            name: /^Dark mode audit/
         });
         const recentlyTimedScroll = vi.fn();
         const projectScroll = vi.fn();
@@ -1044,7 +1081,7 @@ describe('Timer recently timed', () => {
         fireEvent.click(atlasRedesignButtons.at(-1));
 
         const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
-            name: 'Dark mode audit'
+            name: /^Dark mode audit/
         });
         const recentlyTimedScroll = vi.fn();
         const projectScroll = vi.fn();
@@ -1072,7 +1109,7 @@ describe('Timer recently timed', () => {
         fireEvent.click(atlasRedesignButtons.at(-1));
 
         const [recentlyTimedButton, projectButton] = screen.getAllByRole('button', {
-            name: 'Dark mode audit'
+            name: /^Dark mode audit/
         });
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
@@ -1088,7 +1125,7 @@ describe('Timer recently timed', () => {
 
         renderTimer();
 
-        await screen.findByRole('button', { name: /Mobile App/ });
+        await screen.findByRole('button', { name: /^Mobile App/ });
 
         expect(screen.queryByText(/recently timed/i)).not.toBeInTheDocument();
     });
@@ -1187,10 +1224,10 @@ describe('Timer summary cards', () => {
 
         expect(await screen.findByText('32h 12m')).toBeInTheDocument();
 
-        fireEvent.keyDown(await screen.findByRole('button', { name: /OrbitWorks/ }), {
+        fireEvent.keyDown(await screen.findByRole('button', { name: /^OrbitWorks/ }), {
             key: 'ArrowDown'
         });
-        fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas Labs/ }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: /^Atlas Labs/ }));
 
         await vi.waitFor(() =>
             expect(window.api.timeSummary.get).toHaveBeenCalledWith('atlas-labs')

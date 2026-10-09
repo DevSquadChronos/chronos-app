@@ -8,6 +8,7 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
+    RecentDayTotal,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -42,6 +43,7 @@ export interface OrganizationsApi {
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
     localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
+    recentDayTotals: (organizationSlug: string) => Promise<RecentDayTotal[]>;
 }
 
 export interface TimeSummaryApi {

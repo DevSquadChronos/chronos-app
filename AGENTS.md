@@ -124,6 +124,7 @@ Rules:
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
+`tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
 USB events belong to — no USB data ever crosses into the renderer);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
@@ -157,7 +158,11 @@ Its `403` drops USB data only — it never pauses the other queues.
   snapshot — so an unrelated state push can't restart the phase
 - A `selected`-driven `.focus()` effect (e.g. task rows) must skip when
   `document.activeElement` is a live text input — a filtered list can remount an
-  already-selected node and steal focus from what the user is typing
+  already-selected node and steal focus from what the user is typing; reuse
+  `hooks/use-focus-when-selected.js` rather than re-implementing it
+- Expanded sidebar order (DTT-160): search → Today → Recently timed → Projects; section
+  headings share `components/sidebar/SectionHeading.jsx`. Pins and "+ New task" render
+  disabled until DTT-165 / DTT-167 wire them (pin always a sibling of the row button)
 
 ## Style
 

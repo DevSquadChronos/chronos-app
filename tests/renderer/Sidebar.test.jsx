@@ -78,6 +78,26 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
     });
 
+    it('orders the expanded sidebar as search, Today, Recently timed, then Projects', async () => {
+        setViewportWidth(1280);
+        window.api.tasks.list.mockResolvedValue({
+            ok: true,
+            tasks: [{ ...TASKS[0], lastTrackedAt: '2026-09-22T09:00:00.000Z' }]
+        });
+        await renderSidebar();
+
+        const search = screen.getByPlaceholderText('Search projects & tasks');
+        const headings = screen
+            .getAllByRole('heading', { level: 2 })
+            .map((heading) => heading.textContent.toLowerCase());
+
+        expect(headings).toEqual(['today', 'recently timed', 'projects· 1']);
+        expect(
+            search.compareDocumentPosition(screen.getByRole('heading', { name: /today/i })) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+    });
+
     it('starts collapsed on a narrow viewport', async () => {
         setViewportWidth(600);
         await renderSidebar();

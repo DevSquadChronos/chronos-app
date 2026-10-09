@@ -77,6 +77,19 @@ describe('SidebarTree', () => {
         expect(screen.getByText(/^projects$/i)).toBeInTheDocument();
     });
 
+    it('counts the projects it lists next to the section label', async () => {
+        mockApi();
+        await renderTree();
+
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/projects· 2$/i);
+
+        fireEvent.change(screen.getByPlaceholderText('Search projects & tasks'), {
+            target: { value: 'dark mode' }
+        });
+
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/projects· 1$/i);
+    });
+
     it('hides the section label when there is nothing to list', async () => {
         mockApi({ tasksResult: { ok: true, tasks: [] } });
         await renderTree();

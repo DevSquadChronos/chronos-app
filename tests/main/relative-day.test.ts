@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
+
+describe('localDayKey', () => {
+    it('formats the local calendar day of a Date', () => {
+        expect(localDayKey(new Date(2026, 8, 5, 23, 59))).toBe('2026-09-05');
+    });
+
+    it('accepts an ISO instant and reads it in local time', () => {
+        const instant = new Date(2026, 0, 1, 0, 30).toISOString();
+
+        expect(localDayKey(instant)).toBe('2026-01-01');
+    });
+});
+
+describe('formatRelativeDay', () => {
+    const now = new Date(2026, 9, 9, 14, 0);
+
+    it('says Today for an instant earlier the same local day', () => {
+        expect(formatRelativeDay(new Date(2026, 9, 9, 0, 5).toISOString(), now)).toBe('Today');
+    });
+
+    it('says Yesterday for an instant on the previous local day, even late at night', () => {
+        expect(formatRelativeDay(new Date(2026, 9, 8, 23, 59).toISOString(), now)).toBe(
+            'Yesterday'
+        );
+    });
+
+    it('counts whole local calendar days for older instants', () => {
+        expect(formatRelativeDay(new Date(2026, 9, 7, 8, 0).toISOString(), now)).toBe('2 days ago');
+        expect(formatRelativeDay(new Date(2026, 9, 6, 23, 0).toISOString(), now)).toBe(
+            '3 days ago'
+        );
+    });
+
+    it('counts calendar days across a daylight-saving change', () => {
+        const afterChange = new Date(2026, 10, 3, 9, 0);
+
+        expect(formatRelativeDay(new Date(2026, 9, 31, 9, 0).toISOString(), afterChange)).toBe(
+            '3 days ago'
+        );
+    });
+
+    it('clamps an instant in the future to Today', () => {
+        expect(formatRelativeDay(new Date(2026, 9, 10, 9, 0).toISOString(), now)).toBe('Today');
+    });
+});

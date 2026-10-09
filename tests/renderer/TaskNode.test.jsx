@@ -23,14 +23,14 @@ describe('TaskNode', () => {
     it('renders the task title', () => {
         renderNode();
 
-        expect(screen.getByRole('button', { name: /Offline sync/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Offline sync/ })).toBeInTheDocument();
     });
 
     it('reports itself picked when clicked', () => {
         const onSelect = vi.fn();
         renderNode({ onSelect });
 
-        fireEvent.click(screen.getByRole('button', { name: /Offline sync/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Offline sync/ }));
 
         expect(onSelect).toHaveBeenCalledWith(TASK);
     });
@@ -38,7 +38,7 @@ describe('TaskNode', () => {
     it('marks a selected task distinctly from an unselected one', () => {
         renderNode({ selected: true });
 
-        expect(screen.getByRole('button', { name: /Offline sync/ })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: /^Offline sync/ })).toHaveAttribute(
             'aria-pressed',
             'true'
         );
@@ -47,7 +47,7 @@ describe('TaskNode', () => {
     it('marks an actively tracked task distinctly from a merely selected one', () => {
         renderNode({ selected: true, tracked: true, dailyMs: 8_013_000 });
 
-        const node = screen.getByRole('button', { name: /Offline sync/ });
+        const node = screen.getByRole('button', { name: /^Offline sync/ });
 
         expect(node).toHaveAttribute('data-tracked', 'true');
         expect(node.textContent).toContain('02:13:33');
@@ -56,12 +56,12 @@ describe('TaskNode', () => {
     it('shows the compact daily total for a task that is not actively tracked', () => {
         renderNode({ dailyMs: 46_000 });
 
-        expect(screen.getByRole('button', { name: /Offline sync/ }).textContent).toContain('46s');
+        expect(screen.getByRole('button', { name: /^Offline sync/ }).textContent).toContain('46s');
     });
 
     it('scrolls itself into view when it becomes selected', () => {
         const { rerender } = renderNode({ selected: false });
-        const node = screen.getByRole('button', { name: /Offline sync/ });
+        const node = screen.getByRole('button', { name: /^Offline sync/ });
         const scrollIntoView = vi.fn();
         node.scrollIntoView = scrollIntoView;
 
@@ -75,7 +75,7 @@ describe('TaskNode', () => {
     it('does not scroll when it stays unselected', () => {
         const node = renderNode({ selected: false });
         const scrollIntoView = vi.fn();
-        screen.getByRole('button', { name: /Offline sync/ }).scrollIntoView = scrollIntoView;
+        screen.getByRole('button', { name: /^Offline sync/ }).scrollIntoView = scrollIntoView;
 
         node.rerender(
             <TaskNode
@@ -93,7 +93,7 @@ describe('TaskNode', () => {
     it('is the only one in the tab order when selected (roving tabindex)', () => {
         renderNode({ selected: false });
 
-        expect(screen.getByRole('button', { name: /Offline sync/ })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: /^Offline sync/ })).toHaveAttribute(
             'tabIndex',
             '-1'
         );
@@ -101,7 +101,7 @@ describe('TaskNode', () => {
 
     it('rejoins the tab order and takes real keyboard focus when selected', () => {
         const { rerender } = renderNode({ selected: false });
-        const node = screen.getByRole('button', { name: /Offline sync/ });
+        const node = screen.getByRole('button', { name: /^Offline sync/ });
 
         rerender(
             <TaskNode task={TASK} selected={true} tracked={false} dailyMs={0} onSelect={() => {}} />
@@ -121,5 +121,25 @@ describe('TaskNode', () => {
         expect(input).toHaveFocus();
 
         document.body.removeChild(input);
+    });
+
+    it('offers a pin beside the row that is not available yet', () => {
+        renderNode();
+
+        expect(screen.getByRole('button', { name: 'Pin to today: Offline sync' })).toBeDisabled();
+    });
+
+    it('keeps the pin outside the row button so clicking it never picks the task', () => {
+        const onSelect = vi.fn();
+        renderNode({ onSelect });
+
+        const pin = screen.getByRole('button', { name: 'Pin to today: Offline sync' });
+        const row = screen.getByRole('button', { name: /^Offline sync/ });
+
+        expect(row).not.toContainElement(pin);
+
+        fireEvent.click(pin);
+
+        expect(onSelect).not.toHaveBeenCalled();
     });
 });
