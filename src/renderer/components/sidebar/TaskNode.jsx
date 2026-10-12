@@ -2,15 +2,49 @@ import { memo, useRef } from 'react';
 import { cn, formatDurationShort, formatElapsed } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import PinButton from './PinButton';
+import RowDragDecor from './RowDragDecor';
 
-const TaskNode = memo(function TaskNode({ task, selected, tracked, dailyMs, onSelect }) {
+const TaskNode = memo(function TaskNode({
+    task,
+    selected,
+    tracked,
+    dailyMs,
+    rowId,
+    pinned = false,
+    draggable = false,
+    dragging = false,
+    onSelect,
+    onTogglePin,
+    onDragStart,
+    onDragEnd
+}) {
     const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
     const buttonRef = useRef(null);
 
     useFocusWhenSelected(buttonRef, selected);
 
+    function handleDragStart(event) {
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+
+            try {
+                event.dataTransfer.setData('text/plain', String(task.id));
+            } catch {}
+        }
+
+        onDragStart?.(task);
+    }
+
     return (
-        <div className="flex items-center gap-1">
+        <div
+            data-row-id={rowId}
+            draggable={draggable || undefined}
+            onDragStart={draggable ? handleDragStart : undefined}
+            onDragEnd={draggable ? onDragEnd : undefined}
+            className="group relative flex items-center gap-1"
+        >
+            <RowDragDecor draggable={draggable} dragging={dragging} />
+
             <button
                 ref={buttonRef}
                 type="button"
@@ -52,7 +86,11 @@ const TaskNode = memo(function TaskNode({ task, selected, tracked, dailyMs, onSe
                 </span>
             </button>
 
-            <PinButton label={`Pin to today: ${task.title}`} disabled />
+            <PinButton
+                pinned={pinned}
+                label={pinned ? `Unpin ${task.title}` : `Pin to today: ${task.title}`}
+                onToggle={() => onTogglePin?.(task)}
+            />
         </div>
     );
 });

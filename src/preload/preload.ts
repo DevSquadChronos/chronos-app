@@ -11,6 +11,7 @@ import type {
     ListTasksResult,
     SetActiveOrganizationResult,
     RecentDayTotal,
+    SetTaskPinnedResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -75,7 +76,14 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('tasks:local-overlay', { organizationSlug }),
 
         recentDayTotals: (organizationSlug: string): Promise<RecentDayTotal[]> =>
-            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug })
+            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug }),
+
+        setPinned: (
+            organizationSlug: string,
+            taskId: number,
+            pinned: boolean
+        ): Promise<SetTaskPinnedResult> =>
+            ipcRenderer.invoke('tasks:set-pinned', { organizationSlug, taskId, pinned })
     },
 
     timeSummary: {

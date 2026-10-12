@@ -114,7 +114,8 @@ function mockApi({
             openProject: vi.fn().mockResolvedValue(undefined)
         },
         tasks: {
-            list: vi.fn().mockResolvedValue({ ok: true, tasks })
+            list: vi.fn().mockResolvedValue({ ok: true, tasks }),
+            setPinned: vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
@@ -691,7 +692,7 @@ describe('Timer tracking', () => {
         expect(screen.getByText('Pin an item to plan it')).toBeInTheDocument();
     });
 
-    it('never picks or switches a task through the placeholder planning controls', async () => {
+    it('never picks or switches a task through the planning controls', async () => {
         mockApi({ tasks: TASKS, tracking: trackingSnapshot() });
         renderTimer();
 
@@ -702,16 +703,17 @@ describe('Timer tracking', () => {
         const pin = screen.getByRole('button', { name: 'Pin to today: Retry queue' });
 
         expect(newTask).toBeDisabled();
-        expect(pin).toBeDisabled();
+        expect(pin).toBeEnabled();
 
         fireEvent.click(newTask);
         fireEvent.click(pin);
 
+        expect(window.api.tasks.setPinned).toHaveBeenCalledWith('orbit-works', 502, true);
         expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: /^Retry queue/ })).toHaveAttribute(
-            'aria-pressed',
-            'false'
-        );
+
+        for (const row of screen.getAllByRole('button', { name: /^Retry queue/ })) {
+            expect(row).toHaveAttribute('aria-pressed', 'false');
+        }
     });
 
     it('offers no way to end the session once it is open', async () => {

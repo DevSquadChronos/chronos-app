@@ -13,7 +13,10 @@ export default function ProjectNode({
     selectedTaskId,
     trackedTaskId,
     dailyMs,
-    onSelectTask
+    isPinned,
+    drag,
+    onSelectTask,
+    onTogglePin
 }) {
     const Chevron = isExpanded ? ChevronUp : ChevronDown;
 
@@ -49,7 +52,14 @@ export default function ProjectNode({
                             selected={task.id === selectedTaskId}
                             tracked={task.id === trackedTaskId}
                             dailyMs={dailyMs[task.id] ?? 0}
+                            rowId={`projects:${task.id}`}
+                            pinned={isPinned?.(task.id) ?? false}
+                            draggable={drag?.enabled ?? false}
+                            dragging={drag?.draggingTaskId === task.id}
                             onSelect={onSelectTask}
+                            onTogglePin={onTogglePin}
+                            onDragStart={drag?.startTask}
+                            onDragEnd={drag?.end}
                         />
                     ))
                 )}
