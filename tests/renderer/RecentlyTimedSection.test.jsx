@@ -169,6 +169,26 @@ describe('RecentlyTimedSection', () => {
         expect(within(row('QA pass on mobile app')).getByText('2 days ago')).toBeInTheDocument();
     });
 
+    it('reloads the earlier total when time data changes', async () => {
+        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
+        let notifyChange;
+        window.api.timeData = {
+            onChanged: vi.fn((callback) => {
+                notifyChange = callback;
+                return () => {};
+            })
+        };
+        await renderSection();
+
+        window.api.tasks.recentDayTotals.mockResolvedValue([
+            { taskId: 501, day: '2026-10-08', trackedSeconds: 7200 }
+        ]);
+        await act(async () => notifyChange({ organizationSlug: 'acme' }));
+        await act(async () => {});
+
+        expect(within(row('Notion sync spike')).getByText('2h 0m')).toBeInTheDocument();
+    });
+
     it('does not ask for earlier totals when every recent task was tracked today', async () => {
         mockApi({ tasks: [TASKS[1]] });
         await renderSection();

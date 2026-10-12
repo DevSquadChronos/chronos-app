@@ -16,7 +16,7 @@ function shortOrDash(ms) {
 
 export default function RecentlyTimedSection() {
     const { activeOrganizationSlug } = useOrganizations();
-    const { taskList, taskSelection } = useTimerWorkspace();
+    const { tracking, taskList, taskSelection } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, selectRecentlyTimedTask } = taskSelection;
     const { tasks, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
@@ -29,7 +29,7 @@ export default function RecentlyTimedSection() {
         .sort()
         .join(',');
 
-    const totals = useRecentDayTotals(activeOrganizationSlug, pastKeys);
+    const totals = useRecentDayTotals(activeOrganizationSlug, pastKeys, tracking.summaryToken);
 
     if (searchTerm || recent.length === 0) return null;
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 const EMPTY = new Map();
 
-export default function useRecentDayTotals(organizationSlug, pastKeys) {
+export default function useRecentDayTotals(organizationSlug, pastKeys, reloadToken = 0) {
     const [totals, setTotals] = useState(EMPTY);
 
     useEffect(() => {
@@ -33,7 +33,7 @@ export default function useRecentDayTotals(organizationSlug, pastKeys) {
         return () => {
             cancelled = true;
         };
-    }, [organizationSlug, pastKeys]);
+    }, [organizationSlug, pastKeys, reloadToken]);
 
     return totals;
 }
