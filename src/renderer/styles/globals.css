@@ -33,6 +33,15 @@
     --color-indigo-900: #2a1f61;
     --color-indigo-950: #1d163e;
 
+    --color-graphite-50: #f5f6f7;
+    --color-graphite-100: #eaebee;
+    --color-mint-600: #38b88d;
+    --color-warning-solid: #eeb52f;
+
+    --shadow-popup:
+        0px 2px 4px 0px rgba(15, 23, 42, 0.05), 0px 4px 8px -4px rgba(15, 23, 42, 0.2),
+        0px 16px 24px -4px rgba(15, 23, 42, 0.16);
+
     --color-danger-50: #f6e2e5;
     --color-danger-100: #f0bfc7;
     --color-danger-200: #ea91a0;

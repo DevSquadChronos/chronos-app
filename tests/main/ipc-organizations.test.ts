@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const readSession = vi.fn();
 const clearSession = vi.fn();
 const listOrganizations = vi.fn();
+const isKnownOrganization = vi.fn();
+const setActiveOrganization = vi.fn();
+const refreshAndReconcileUsb = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -12,7 +15,13 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/workspace', () => ({
     listOrganizations: (...args: unknown[]) => listOrganizations(...args),
-    listOrganizationTasks: vi.fn()
+    listOrganizationTasks: vi.fn(),
+    isKnownOrganization: (...args: unknown[]) => isKnownOrganization(...args)
+}));
+
+vi.mock('@/main/services/usb', () => ({
+    setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args),
+    refreshAndReconcileUsb: (...args: unknown[]) => refreshAndReconcileUsb(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -52,6 +61,9 @@ describe('organizations IPC', () => {
         readSession.mockReset();
         clearSession.mockReset();
         listOrganizations.mockReset();
+        isKnownOrganization.mockReset();
+        setActiveOrganization.mockReset();
+        refreshAndReconcileUsb.mockReset().mockResolvedValue(undefined);
     });
 
     it('registers the organizations:list channel', async () => {
@@ -117,5 +129,84 @@ describe('organizations IPC', () => {
         expect(clearSession).not.toHaveBeenCalled();
         expect(win.webContents.send).not.toHaveBeenCalled();
         expect(result).toEqual({ ok: false, error: { code: 'network_error' } });
+    });
+
+    describe('organizations:set-active', () => {
+        it('stores a known organization, then refreshes the USB setting and reconciles', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+            isKnownOrganization.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+            const result = await handlers['organizations:set-active'](
+                {},
+                {
+                    organizationSlug: 'atlas-labs'
+                }
+            );
+
+            expect(result).toEqual({ ok: true });
+            expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
+            expect(setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
+            expect(refreshAndReconcileUsb).toHaveBeenCalled();
+        });
+
+        it('clears the active organization on null', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['organizations:set-active'](
+                {},
+                {
+                    organizationSlug: null
+                }
+            );
+
+            expect(result).toEqual({ ok: true });
+            expect(setActiveOrganization).toHaveBeenCalledWith(null);
+        });
+
+        it('rejects an organization that was not listed for the session', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+            isKnownOrganization.mockReturnValue(false);
+
+            const handlers = await register(createWindow());
+            const result = await handlers['organizations:set-active'](
+                {},
+                {
+                    organizationSlug: 'someone-else'
+                }
+            );
+
+            expect(result).toEqual({ ok: false, error: { code: 'invalid_organization' } });
+            expect(setActiveOrganization).not.toHaveBeenCalled();
+        });
+
+        it.each([undefined, {}, { organizationSlug: 42 }, { organizationSlug: '' }])(
+            'rejects a malformed payload %j',
+            async (payload) => {
+                readSession.mockReturnValue({ token: 'token-123' });
+
+                const handlers = await register(createWindow());
+                const result = await handlers['organizations:set-active']({}, payload);
+
+                expect(result).toEqual({ ok: false, error: { code: 'invalid_organization' } });
+                expect(setActiveOrganization).not.toHaveBeenCalled();
+            }
+        );
+
+        it('refuses without a session', async () => {
+            readSession.mockReturnValue(null);
+
+            const handlers = await register(createWindow());
+            const result = await handlers['organizations:set-active'](
+                {},
+                {
+                    organizationSlug: 'atlas-labs'
+                }
+            );
+
+            expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+            expect(setActiveOrganization).not.toHaveBeenCalled();
+        });
     });
 });

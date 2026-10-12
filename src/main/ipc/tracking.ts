@@ -3,9 +3,13 @@ import { z } from 'zod';
 import {
     abandonTracking,
     discardCurrentSession,
+    getAcceptedClosedPeriods,
     getSnapshot,
     getTracking,
+    markPeriodsAccepted,
     pauseTracking,
+    removePeriodsFromCurrentSession,
+    setPeriodAdjustments,
     resumeTracking,
     setSyncState,
     setTimeEntryId,
@@ -14,6 +18,10 @@ import {
     toSnapshot
 } from '@/main/services/tracking';
 import { upsertTrackingSession } from '@/main/services/tracking/api';
+import { findPeriodAdjustments, findRemovedPeriods } from '@/main/services/tracking/reconcile';
+import { readTimeEntries } from '@/main/services/time-entries';
+import { ENTRIES_READ_LIMIT } from '@/main/constants/reconcile';
+import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
 import { clearSession, readSession } from '@/main/services/storage';
 import { recordTaskTracked } from '@/main/services/recent-tracked-tasks';
 import { startCaptureTimer, stopCaptureTimer } from '@/main/services/screenshot';
@@ -22,11 +30,17 @@ import {
     startActivityReportTimer,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
+import {
+    reportNowFor as reportTimeNowFor,
+    startTimeReportTimer,
+    stopTimeReportTimer
+} from '@/main/services/time-report';
 import { startIdleWatch, stopIdleWatch, takePendingIdleInstant } from '@/main/services/idle';
 import { setRetryHandler } from '@/main/services/sync/control-queue';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { emitSessionInvalidated } from './auth-events';
+import { withSession } from './with-session';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '@/main/types/global';
 import type { Instant, TrackingSession } from '@/main/types/models';
@@ -79,10 +93,25 @@ async function syncTracking(
     getWindow: () => BrowserWindow | null,
     failureTarget: string = tracking.clientSessionId
 ): Promise<TrackingSyncState | null> {
+    const sentStarts = tracking.periods
+        .filter((period) => period.endedAt !== null)
+        .map((period) => period.startedAt);
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
-        setTimeEntryId(tracking.clientSessionId, result.value);
+        const entryIds = new Map(
+            result.value.periods.map((period) => [Date.parse(period.startedAt), period.timeEntryId])
+        );
+
+        markPeriodsAccepted(
+            tracking.clientSessionId,
+            sentStarts.flatMap((startedAt) => {
+                const timeEntryId = entryIds.get(Date.parse(startedAt));
+
+                return timeEntryId ? [{ startedAt, timeEntryId }] : [];
+            })
+        );
+        setTimeEntryId(tracking.clientSessionId, result.value.timeEntryId);
         applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
 
         return TRACKING_SYNC_STATE.SYNCED;
@@ -93,6 +122,7 @@ async function syncTracking(
         clearSession();
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         abandonTracking();
         stopIdleWatch();
         emitTrackingStateChanged(getWindow(), null);
@@ -114,6 +144,7 @@ async function syncTracking(
     ) {
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         discardCurrentSession(failureTarget);
         stopIdleWatch();
         emitTrackingStateChanged(getWindow(), null);
@@ -173,6 +204,7 @@ export function applyTrackingTransition(
 function startTracked(): void {
     startCaptureTimer();
     startActivityReportTimer();
+    startTimeReportTimer();
     startIdleWatch();
 }
 
@@ -207,6 +239,7 @@ export function applyTrackingSwitch(
         startTracked();
     } else if (closed) {
         reportNowFor(closed);
+        reportTimeNowFor(closed);
     }
 
     if (closed) {
@@ -229,6 +262,7 @@ export function pauseTrackedSession(
     if (result.ok) {
         stopCaptureTimer();
         stopActivityReportTimer();
+        stopTimeReportTimer();
         stopIdleWatch();
     }
 
@@ -324,6 +358,72 @@ export function registerTrackingHandlers(
     });
 }
 
+export async function reconcileTrackedPeriods(
+    getWindow: () => BrowserWindow | null,
+    organizationSlug: string | null
+): Promise<void> {
+    try {
+        const session = getTracking();
+
+        if (
+            !session ||
+            (organizationSlug !== null && session.organizationSlug !== organizationSlug)
+        ) {
+            return;
+        }
+
+        const accepted = getAcceptedClosedPeriods();
+
+        if (
+            !accepted ||
+            accepted.sessionId !== session.clientSessionId ||
+            accepted.periods.length === 0
+        ) {
+            return;
+        }
+
+        const window = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+        const result = await withSession(getWindow, (token) =>
+            readTimeEntries(token, session.organizationSlug)
+        );
+
+        if (!result.ok || result.value.length >= ENTRIES_READ_LIMIT) return;
+        if (getTracking()?.clientSessionId !== session.clientSessionId) return;
+
+        const removed = findRemovedPeriods({
+            eligible: accepted.periods,
+            entries: result.value,
+            window
+        });
+        const removedStarts = new Set(removed.map((period) => period.startedAt));
+        const adjustments = findPeriodAdjustments({
+            periods: getTracking()?.periods ?? [],
+            accepted: accepted.periods.filter((period) => !removedStarts.has(period.startedAt)),
+            entries: result.value
+        });
+        const outcome =
+            removed.length > 0
+                ? removePeriodsFromCurrentSession(session.clientSessionId, removedStarts)
+                : null;
+        const removedTime = outcome !== null && outcome.removedMs > 0;
+        const adjusted = setPeriodAdjustments(session.clientSessionId, adjustments);
+
+        if (!removedTime && !adjusted) return;
+
+        emitTrackingStateChanged(getWindow(), toSnapshot(getTracking()));
+
+        if (outcome?.remainingPeriods === 0) {
+            discardCurrentSession(session.clientSessionId);
+            emitTrackingStateChanged(getWindow(), null);
+        }
+    } catch (error) {
+        console.error(
+            '[tracking] reconcile failed',
+            error instanceof Error ? error.message : 'unknown error'
+        );
+    }
+}
+
 export function syncRestoredTracking(getWindow: () => BrowserWindow | null): void {
     const tracking = getTracking();
     const stored = readSession();
@@ -336,6 +436,7 @@ export function syncRestoredTracking(getWindow: () => BrowserWindow | null): voi
 export function syncOnQuit(): void {
     stopCaptureTimer();
     stopActivityReportTimer();
+    stopTimeReportTimer();
 
     const tracking = getTracking();
     const stored = readSession();

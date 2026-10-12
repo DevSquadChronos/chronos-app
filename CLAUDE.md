@@ -62,11 +62,14 @@ reformatted) and `pnpm-lock.yaml`.
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
-  `SYNC_HEARTBEAT_INTERVAL_MS` via `define` — `.env` edits need a rebuild (`pnpm dev` does it)
+  `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` via
+  `define` — `.env` edits need a rebuild (`pnpm dev` does it)
 - Config: `.env` (git-ignored; template `.env.example`). `DEV_SERVER_PORT` default `5174`,
   read by `vite.config.js` (`loadEnv`) and `build.js` (`process.loadEnvFile`).
   `SYNC_HEARTBEAT_INTERVAL_MS` default `60000` — how often the offline-buffer heartbeat
-  (`src/main/services/sync/heartbeat.ts`) retries pending tracked time and screenshots
+  (`src/main/services/sync/heartbeat.ts`) retries pending tracked time and screenshots.
+  `REVERB_*` (public app key, host, port, scheme) configure the live updates connection
+  (`src/main/services/live-updates/`); an empty key or host disables it
 - Dev loads `http://localhost:${devServerPort}`; prod loads `dist/app/index.html` from `__dirname`
 
 `src/main/` is organized by responsibility — never cram a feature into one file:
@@ -106,11 +109,20 @@ forward serializable args, return unsubscribe. Ship main + preload + renderer + 
 together. Guard navigation / `shell.openExternal`.
 
 Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
-`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`.
+`sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
+`organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
+USB events belong to — no USB data ever crosses into the renderer);
+`time-data:on-changed` → `window.api.timeData.onChanged()`;
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
+
+USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
+second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
+JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
+Its `403` drops USB data only — it never pauses the other queues.
 
 ## Renderer conventions
 
-- Vite `root` is `src/renderer/` (`base: './'`)
+- Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
 - Alias `@` → `src/` (project-wide, not just renderer) synced in `vite.config.js`,
   `tsconfig.json`, `vitest.config.ts` (both projects), `build.js` (esbuild `alias` option),
   and `components.json` (whose `aliases.*` point at `@/renderer/...`)

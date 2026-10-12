@@ -9,6 +9,7 @@ import type {
 import type {
     ListOrganizationsResult,
     ListTasksResult,
+    SetActiveOrganizationResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -18,6 +19,8 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
@@ -53,7 +56,10 @@ contextBridge.exposeInMainWorld('api', {
     },
 
     organizations: {
-        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list')
+        list: (): Promise<ListOrganizationsResult> => ipcRenderer.invoke('organizations:list'),
+
+        setActive: (organizationSlug: string | null): Promise<SetActiveOrganizationResult> =>
+            ipcRenderer.invoke('organizations:set-active', { organizationSlug })
     },
 
     tasks: {
@@ -130,6 +136,33 @@ contextBridge.exposeInMainWorld('api', {
 
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
             subscribe('sync:on-state-changed', callback)
+    },
+
+    timeData: {
+        onChanged: (callback: (change: TimeDataChange) => void): (() => void) =>
+            subscribe('time-data:on-changed', callback)
+    },
+
+    tray: {
+        getMenuState: (): Promise<TrayMenuState> => ipcRenderer.invoke('tray:get-menu-state'),
+
+        onMenuState: (callback: (state: TrayMenuState) => void): (() => void) =>
+            subscribe('tray:on-menu-state', callback),
+
+        onShown: (callback: (info: TrayShownInfo) => void): (() => void) =>
+            subscribe('tray:on-shown', callback),
+
+        signOut: (): Promise<void> => ipcRenderer.invoke('tray:sign-out'),
+
+        quit: (): Promise<void> => ipcRenderer.invoke('tray:quit'),
+
+        setHeight: (height: number): Promise<void> =>
+            ipcRenderer.invoke('tray:set-height', { height }),
+
+        setFlyouts: (depth: number): Promise<void> =>
+            ipcRenderer.invoke('tray:set-flyouts', { depth }),
+
+        dismiss: (): Promise<void> => ipcRenderer.invoke('tray:dismiss')
     },
 
     webApp: {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '@/main/services/api';
+import { api, toBackendTimestamp } from '@/main/services/api';
 
 const fetchMock = vi.fn();
 
@@ -79,5 +79,48 @@ describe('api request', () => {
         const result = await api.get('/whatever');
 
         expect(result).toEqual({ kind: 'network-error' });
+    });
+
+    it('never sends an Origin or Referer, so the server keeps bearer requests stateless', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/api/broadcasting/auth', {
+            token: 'token-123',
+            body: { socket_id: '1.2' }
+        });
+
+        const headers = Object.keys(fetchMock.mock.calls[0][1].headers).map((name) =>
+            name.toLowerCase()
+        );
+
+        expect(headers).not.toContain('origin');
+        expect(headers).not.toContain('referer');
+        expect(headers).toContain('authorization');
+    });
+
+    it('reports a redirect that landed on an HTML page as an http-error, never as success', async () => {
+        fetchMock.mockResolvedValue({
+            ok: true,
+            status: 200,
+            redirected: true,
+            statusText: 'OK',
+            json: async () => {
+                throw new SyntaxError('Unexpected token < in JSON');
+            }
+        } as unknown as Response);
+
+        const result = await api.post('/api/broadcasting/auth', { token: 'token-123' });
+
+        expect(result).toEqual({ kind: 'http-error', status: 200 });
+    });
+});
+
+describe('toBackendTimestamp', () => {
+    it('drops milliseconds and spells UTC as an offset', () => {
+        expect(toBackendTimestamp('2026-10-05T17:03:12.123Z')).toBe('2026-10-05T17:03:12+00:00');
+    });
+
+    it('spells UTC as an offset when there are no milliseconds', () => {
+        expect(toBackendTimestamp('2026-10-05T17:03:12Z')).toBe('2026-10-05T17:03:12+00:00');
     });
 });

@@ -33,6 +33,10 @@ export interface RunningPeriod {
     endedAt: string | null;
 }
 
+export interface AcceptedPeriod extends RunningPeriod {
+    timeEntryId: number;
+}
+
 export interface TrackingSession {
     clientSessionId: string;
     userId: string;

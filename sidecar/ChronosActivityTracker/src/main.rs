@@ -1,3 +1,5 @@
+mod usb;
+
 use std::io::{self, Write};
 use std::thread::sleep;
 use std::time::Duration;
@@ -38,6 +40,11 @@ fn min_idle_ms(event_types: &[CGEventType]) -> u64 {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("usb") {
+        usb::run();
+        return;
+    }
+
     let stdout = io::stdout();
 
     loop {

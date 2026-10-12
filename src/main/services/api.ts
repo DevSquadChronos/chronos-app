@@ -14,6 +14,10 @@ export function apiBaseUrl(): string {
     return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
 }
 
+export function toBackendTimestamp(isoTimestamp: string): string {
+    return isoTimestamp.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
+}
+
 export function organizationPath(slug: string, suffix: string): string {
     return `/api/organizations/${encodeURIComponent(slug)}${suffix}`;
 }

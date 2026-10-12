@@ -6,13 +6,14 @@ import type {
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
-import { api } from '@/main/services/api';
+import { api, toBackendTimestamp } from '@/main/services/api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
     screenshotInterval: number;
     blurScreenshots: boolean;
     idleReminder?: unknown;
+    usbMonitoring?: unknown;
 }
 
 function toIdleReminderMinutes(raw: unknown): number {
@@ -28,12 +29,9 @@ function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettin
         screenshotCapture: raw.screenshotCapture,
         screenshotIntervalMinutes: raw.screenshotInterval,
         blurScreenshots: raw.blurScreenshots,
-        idleReminderMinutes: toIdleReminderMinutes(raw.idleReminder)
+        idleReminderMinutes: toIdleReminderMinutes(raw.idleReminder),
+        usbMonitoring: raw.usbMonitoring === true
     };
-}
-
-function toBackendTimestamp(capturedAtIso: string): string {
-    return capturedAtIso.replace(/\.\d{3}Z$/, '+00:00').replace(/Z$/, '+00:00');
 }
 
 export async function fetchMonitoringSettings(
