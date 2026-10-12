@@ -463,7 +463,7 @@ describe('Timer project and task panels', () => {
 
         fireEvent.change(search, { target: { value: 'nothing matches this' } });
 
-        expect(screen.getByText(/no results match/i)).toBeInTheDocument();
+        expect(screen.getByText('No tasks found.')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
 
@@ -699,13 +699,10 @@ describe('Timer tracking', () => {
         await screen.findByRole('button', { name: /^pause$/i });
         fireEvent.click(await screen.findByRole('button', { name: /^Mobile App/ }));
 
-        const newTask = screen.getByRole('button', { name: /new task/i });
         const pin = screen.getByRole('button', { name: 'Pin to today: Retry queue' });
 
-        expect(newTask).toBeDisabled();
         expect(pin).toBeEnabled();
 
-        fireEvent.click(newTask);
         fireEvent.click(pin);
 
         expect(window.api.tasks.setPinned).toHaveBeenCalledWith('orbit-works', 502, true);

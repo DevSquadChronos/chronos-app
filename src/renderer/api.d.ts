@@ -10,6 +10,9 @@ import type {
     SetActiveOrganizationResult,
     RecentDayTotal,
     SetTaskPinnedResult,
+    CreateTaskResult,
+    ListProjectsResult,
+    NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -50,6 +53,11 @@ export interface TasksApi {
         taskId: number,
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
+    create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface ProjectsApi {
+    list: (organizationSlug: string) => Promise<ListProjectsResult>;
 }
 
 export interface TimeSummaryApi {
@@ -116,6 +124,7 @@ export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
     organizations: OrganizationsApi;
+    projects: ProjectsApi;
     tasks: TasksApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;

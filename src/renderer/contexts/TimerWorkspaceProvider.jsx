@@ -22,6 +22,7 @@ import {
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
 export function useTimerWorkspaceState() {
@@ -68,7 +69,8 @@ export function useTimerWorkspaceState() {
         error: tasksError,
         stale: tasksStale,
         retry: retryTasks,
-        patchTask
+        patchTask,
+        addTask
     } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
 
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
@@ -88,8 +90,15 @@ export function useTimerWorkspaceState() {
         });
     }, [fetchedTasks, localOverlayByTaskId]);
 
+    const [newTaskState, setNewTaskState] = useState({
+        open: false,
+        initialName: '',
+        fromSearch: false
+    });
+
     useEffect(() => {
         setSearch('');
+        setNewTaskState((current) => (current.open ? { ...current, open: false } : current));
     }, [activeOrganizationSlug]);
 
     const searchTerm = search.trim();
@@ -204,6 +213,45 @@ export function useTimerWorkspaceState() {
     const recentlyTimedTasks = getRecentlyTimedTasks(tasks.filter((task) => !isPinned(task.id)));
     const recentlyTimedKey = recentlyTimedTasks.map((task) => task.id).join(',');
 
+    const openNewTask = useCallback(
+        (name = '', fromSearch = false) =>
+            setNewTaskState({ open: true, initialName: name, fromSearch }),
+        []
+    );
+
+    const closeNewTask = useCallback(
+        () => setNewTaskState((current) => ({ ...current, open: false })),
+        []
+    );
+
+    const createTask = useCallback(
+        async (draft) => {
+            const result = await Promise.resolve(
+                window.api?.tasks?.create?.(activeOrganizationSlug, draft)
+            ).catch(() => null);
+
+            if (!result) return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
+            if (!result.ok) return result;
+
+            const currentIds = pinnedIdsKey ? pinnedIdsKey.split(',').map(Number) : [];
+
+            addTask(result.task);
+            saveTodayOrder(insertInOrder(currentIds, result.task.id));
+            if (newTaskState.fromSearch) setSearch('');
+            setNewTaskState((current) => ({ ...current, open: false }));
+
+            return result;
+        },
+        [activeOrganizationSlug, pinnedIdsKey, addTask, saveTodayOrder, newTaskState.fromSearch]
+    );
+
+    const newTask = {
+        ...newTaskState,
+        openNewTask,
+        close: closeNewTask,
+        create: createTask
+    };
+
     const taskList = {
         tasks,
         status: tasksStatus,
@@ -214,6 +262,7 @@ export function useTimerWorkspaceState() {
         searchTerm,
         onSearchChange: setSearch,
         retry: retryTasks,
+        noMatches: Boolean(searchTerm) && projects.length === 0,
         dailyMs,
         recentlyTimed: recentlyTimedTasks
     };
@@ -336,7 +385,8 @@ export function useTimerWorkspaceState() {
         tracking: trackingWithSummaryToken,
         taskList,
         taskSelection,
-        todayPlan
+        todayPlan,
+        newTask
     };
 }
 

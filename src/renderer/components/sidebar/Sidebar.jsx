@@ -14,6 +14,7 @@ import TodaySection from './TodaySection';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
 import SidebarFooter from './SidebarFooter';
+import NewTaskDialog from './NewTaskDialog';
 
 const RAIL_WIDTH_CLASS = 'w-20';
 const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
@@ -205,6 +206,8 @@ export default function Sidebar({ ref }) {
                     </aside>
                 </>
             )}
+
+            <NewTaskDialog />
         </div>
     );
 }

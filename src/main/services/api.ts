@@ -40,6 +40,14 @@ export function toOutcome<Data, Value, Code extends string>(
     }
 }
 
+async function readJson(response: Response): Promise<unknown> {
+    try {
+        return await response.json();
+    } catch {
+        return undefined;
+    }
+}
+
 async function request<T>(
     method: HttpMethod,
     path: string,
@@ -69,11 +77,15 @@ async function request<T>(
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
-        return { kind: 'http-error', status: response.status };
+        return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
 
-    if (response.status === 204 || response.status === 201) {
+    if (response.status === 204) {
         return { kind: 'success', data: undefined as T };
+    }
+
+    if (response.status === 201) {
+        return { kind: 'success', data: (await readJson(response)) as T };
     }
 
     try {
