@@ -14,6 +14,7 @@ import {
     setSyncState,
     setTimeEntryId,
     startTracking,
+    stopTracking,
     switchTracking,
     toSnapshot
 } from '@/main/services/tracking';
@@ -270,6 +271,38 @@ export function resumeTrackedSession(getWindow: () => BrowserWindow | null): Tra
     return result;
 }
 
+export function stopTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
+    const stored = readSession();
+
+    if (!stored) {
+        return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+    }
+
+    const wasRunning = getTracking()?.status === TRACKING_STATUS.RUNNING;
+
+    stopCaptureTimer();
+    stopActivityReportTimer();
+    stopTimeReportTimer();
+    stopIdleWatch();
+
+    const result = stopTracking();
+
+    if (!result.ok) {
+        console.error('[tracking] stop failed', result.error.code);
+        return { ok: false, error: result.error };
+    }
+
+    if (wasRunning) {
+        reportNowFor(result.value);
+        reportTimeNowFor(result.value);
+    }
+
+    syncInBackground(result.value, stored.token, getWindow);
+    emitTrackingStateChanged(getWindow(), null);
+
+    return { ok: true, tracking: null };
+}
+
 export function stopTrackingAfterIdle(): TrackingResult {
     return pauseTrackedSession(currentWindow);
 }
@@ -340,6 +373,10 @@ export function registerTrackingHandlers(
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
         return resumeTrackedSession(getWindow);
+    });
+
+    ipc.handle('tracking:stop', async (): Promise<TrackingResult> => {
+        return stopTrackedSession(getWindow);
     });
 }
 

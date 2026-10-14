@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     getDailyBaselineMs,
     reseedDailyMs,
     resetDailyElapsed,
+    resetIfNewDay,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
 import type { WorkspaceTask } from '@/contracts/organizations';
@@ -71,5 +72,51 @@ describe('daily elapsed baselines', () => {
         reseedDailyMs([task(501, 30)], snapshot(501, 0));
 
         expect(getDailyBaselineMs(503)).toBe(90_000);
+    });
+
+    it('seeds every task at its backend total when no session is open', () => {
+        seedDailyMs([task(501, 270), task(502, 60)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(270_000);
+        expect(getDailyBaselineMs(502)).toBe(60_000);
+    });
+
+    it('reseeds every task at its backend total when no session is open', () => {
+        seedDailyMs([task(501, 270)], snapshot(501, 78_000));
+
+        reseedDailyMs([task(501, 300)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(300_000);
+    });
+});
+
+describe('daily elapsed day guard', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 0));
+        resetDailyElapsed();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('keeps the totals within the same local day', () => {
+        resetIfNewDay();
+        seedDailyMs([task(501, 270)], null);
+        vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 59));
+
+        expect(resetIfNewDay()).toBe(false);
+        expect(getDailyBaselineMs(501)).toBe(270_000);
+    });
+
+    it('clears the totals once the local date changes', () => {
+        resetIfNewDay();
+        seedDailyMs([task(501, 270)], null);
+        vi.setSystemTime(new Date(2026, 9, 14, 0, 0, 1));
+
+        expect(resetIfNewDay()).toBe(true);
+        expect(getDailyBaselineMs(501)).toBe(0);
+        expect(resetIfNewDay()).toBe(false);
     });
 });

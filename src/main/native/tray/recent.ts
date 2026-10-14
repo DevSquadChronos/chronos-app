@@ -1,60 +1,47 @@
-import type { TrayRecentTask } from '@/contracts/tray';
-import type { TrackingSnapshot } from '@/contracts/tracking';
-import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrayTask, TrayTaskRow } from '@/contracts/tray';
 
 export const RECENT_TASKS_LIMIT = 3;
 
-function toRecentTask(
-    task: WorkspaceTask,
-    snapshot: TrackingSnapshot,
-    trackedSeconds: number
-): TrayRecentTask {
-    const tracked = task.id === snapshot.task.id;
+function byRecency(a: TrayTaskRow, b: TrayTaskRow): number {
+    return (b.lastTrackedAt ?? '').localeCompare(a.lastTrackedAt ?? '');
+}
 
-    return {
+export function buildTaskSections(
+    tasks: TrayTask[],
+    active: TrayTask | null,
+    lastTrackedAt: Map<number, string>,
+    todayMsOf: (taskId: number) => number,
+    startOfToday: string
+): { today: TrayTaskRow[]; recent: TrayTaskRow[] } {
+    const listed =
+        active && !tasks.some((task) => task.id === active.id) ? [active, ...tasks] : tasks;
+    const rows = listed.map((task): TrayTaskRow => ({
         id: task.id,
         title: task.title,
-        projectName: task.project.name,
-        durationSeconds: tracked ? trackedSeconds : task.trackedSecondsToday,
-        tracked
-    };
-}
+        projectName: task.projectName,
+        todayMs: todayMsOf(task.id),
+        lastTrackedAt: lastTrackedAt.get(task.id) ?? null,
+        active: task.id === active?.id
+    }));
 
-function trackedFromSnapshot(snapshot: TrackingSnapshot, trackedSeconds: number): TrayRecentTask {
-    return {
-        id: snapshot.task.id,
-        title: snapshot.task.title,
-        projectName: snapshot.task.projectName,
-        durationSeconds: trackedSeconds,
-        tracked: true
-    };
-}
+    const today = rows
+        .filter((row) => row.active || row.todayMs > 0)
+        .sort(
+            (a, b) =>
+                Number(b.active) - Number(a.active) ||
+                byRecency(a, b) ||
+                b.todayMs - a.todayMs ||
+                a.id - b.id
+        );
+    const recent = rows
+        .filter(
+            (row) =>
+                !today.includes(row) &&
+                row.lastTrackedAt !== null &&
+                row.lastTrackedAt < startOfToday
+        )
+        .sort(byRecency)
+        .slice(0, RECENT_TASKS_LIMIT);
 
-export function buildRecentTasks(
-    tasks: WorkspaceTask[],
-    snapshot: TrackingSnapshot,
-    lastTrackedAt: Map<number, string>,
-    trackedSeconds: number
-): TrayRecentTask[] {
-    const recencyOf = (task: WorkspaceTask): string | null =>
-        lastTrackedAt.get(task.id) ?? task.lastTrackedAt;
-
-    const ranked = tasks
-        .filter((task) => recencyOf(task) !== null)
-        .sort((a, b) => {
-            const byRecency = (recencyOf(b) as string).localeCompare(recencyOf(a) as string);
-
-            return byRecency !== 0 ? byRecency : a.id - b.id;
-        })
-        .slice(0, RECENT_TASKS_LIMIT)
-        .map((task) => toRecentTask(task, snapshot, trackedSeconds));
-
-    if (ranked.some((item) => item.tracked)) return ranked;
-
-    const current = tasks.find((task) => task.id === snapshot.task.id);
-    const tracked = current
-        ? toRecentTask(current, snapshot, trackedSeconds)
-        : trackedFromSnapshot(snapshot, trackedSeconds);
-
-    return [...ranked.slice(0, RECENT_TASKS_LIMIT - 1), tracked];
+    return { today, recent };
 }

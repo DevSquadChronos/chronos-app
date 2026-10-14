@@ -19,7 +19,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type {
     WebAppOpenResult,
@@ -97,6 +97,8 @@ contextBridge.exposeInMainWorld('api', {
 
         resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
 
+        stop: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:stop'),
+
         switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
             ipcRenderer.invoke('tracking:switch', input),
 
@@ -150,8 +152,8 @@ contextBridge.exposeInMainWorld('api', {
         onMenuState: (callback: (state: TrayMenuState) => void): (() => void) =>
             subscribe('tray:on-menu-state', callback),
 
-        onShown: (callback: (info: TrayShownInfo) => void): (() => void) =>
-            subscribe('tray:on-shown', callback),
+        onShown: (callback: () => void): (() => void) =>
+            subscribe('tray:on-shown', () => callback()),
 
         signOut: (): Promise<void> => ipcRenderer.invoke('tray:sign-out'),
 
@@ -160,8 +162,7 @@ contextBridge.exposeInMainWorld('api', {
         setHeight: (height: number): Promise<void> =>
             ipcRenderer.invoke('tray:set-height', { height }),
 
-        setFlyouts: (depth: number): Promise<void> =>
-            ipcRenderer.invoke('tray:set-flyouts', { depth }),
+        openWindow: (): Promise<void> => ipcRenderer.invoke('tray:open-window'),
 
         dismiss: (): Promise<void> => ipcRenderer.invoke('tray:dismiss')
     },

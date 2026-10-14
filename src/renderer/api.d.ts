@@ -16,7 +16,7 @@ import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type {
@@ -58,6 +58,7 @@ export interface TrackingApi {
     start: (input: StartTrackingInput) => Promise<TrackingResult>;
     pause: () => Promise<TrackingResult>;
     resume: () => Promise<TrackingResult>;
+    stop: () => Promise<TrackingResult>;
     switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
@@ -91,8 +92,8 @@ export interface PermissionsApi {
 export interface TrayApi {
     getMenuState: () => Promise<TrayMenuState>;
     onMenuState: (callback: (state: TrayMenuState) => void) => () => void;
-    onShown: (callback: (info: TrayShownInfo) => void) => () => void;
-    setFlyouts: (depth: number) => Promise<void>;
+    onShown: (callback: () => void) => () => void;
+    openWindow: () => Promise<void>;
     signOut: () => Promise<void>;
     quit: () => Promise<void>;
     setHeight: (height: number) => Promise<void>;
