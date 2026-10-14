@@ -35,45 +35,21 @@ export function toSessionSummary(session: Session | null): SessionSummary {
     };
 }
 
-export async function signInWithPassword(
-    email: string,
-    password: string
+export async function exchangeAuthorizationCode(
+    code: string,
+    codeVerifier: string
 ): Promise<Outcome<Session, AuthError>> {
-    const result = await api.post<BackendTokenResponse>('/api/auth/login', {
-        body: { email, password }
+    const result = await api.post<BackendTokenResponse>('/api/auth/desktop/token', {
+        body: { code, code_verifier: codeVerifier }
     });
 
     switch (result.kind) {
         case 'success':
-            return { ok: true, value: toSession(result.data, 'password') };
+            return { ok: true, value: toSession(result.data, 'chronos') };
         case 'network-error':
             return { ok: false, error: { code: AUTH_ERROR_CODE.NETWORK_ERROR } };
         case 'http-error':
-            if (result.status === HTTP_STATUS.FORBIDDEN) {
-                return { ok: false, error: { code: AUTH_ERROR_CODE.EMAIL_NOT_VERIFIED } };
-            }
-            if (
-                result.status === HTTP_STATUS.UNAUTHORIZED ||
-                result.status === HTTP_STATUS.UNPROCESSABLE_ENTITY
-            ) {
-                return { ok: false, error: { code: AUTH_ERROR_CODE.INVALID_CREDENTIALS } };
-            }
-            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
-    }
-}
-
-export async function exchangeGoogleCode(code: string): Promise<Outcome<Session, AuthError>> {
-    const result = await api.post<BackendTokenResponse>('/api/auth/google/exchange', {
-        body: { code }
-    });
-
-    switch (result.kind) {
-        case 'success':
-            return { ok: true, value: toSession(result.data, 'google') };
-        case 'network-error':
-            return { ok: false, error: { code: AUTH_ERROR_CODE.NETWORK_ERROR } };
-        case 'http-error':
-            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
+            return { ok: false, error: { code: AUTH_ERROR_CODE.SIGN_IN_FAILED } };
     }
 }
 

@@ -108,7 +108,12 @@ Prefer `invoke`/`handle`. Validate payloads in main. Push listeners strip `IpcRe
 forward serializable args, return unsubscribe. Ship main + preload + renderer + `contracts/`
 together. Guard navigation / `shell.openExternal`.
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+Current surface: `app:info` → `window.api.getAppInfo()`; `auth:sign-in` / `auth:cancel-sign-in`
+→ `window.api.auth.signIn()` / `cancelSignIn()` (Sign in with Chronos, DTT-201: main opens the
+browser on dtt-admin `/auth/desktop/authorize` with `state` + PKCE S256, takes the
+`dtt-app://auth/callback` deep link, redeems the code at `POST /api/auth/desktop/token`; one
+attempt at a time, 5-minute timeout, main-window sender only; the token, code and verifier never
+reach the renderer); `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
 USB events belong to — no USB data ever crosses into the renderer);
