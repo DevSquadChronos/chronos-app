@@ -35,11 +35,15 @@ function localRecency(): Map<number, string> {
 
 function findLastTask(tasks: TrayTask[], lastTrackedAt: Map<number, string>): TrayTask | null {
     let last: TrayTask | null = null;
+    let lastAt = '';
 
     for (const task of tasks) {
-        const at = lastTrackedAt.get(task.id);
+        const at = lastTrackedAt.get(task.id) ?? '';
 
-        if (at && (!last || at > (lastTrackedAt.get(last.id) as string))) last = task;
+        if (at > lastAt) {
+            last = task;
+            lastAt = at;
+        }
     }
 
     return last;
@@ -75,7 +79,7 @@ export async function buildTrayMenuState(
     const lastTrackedAt = localRecency();
     const sections = buildTaskSections(
         tasks,
-        snapshot ? snapshot.task : null,
+        snapshot?.task ?? null,
         lastTrackedAt,
         getDailyBaselineMs,
         startOfDay(new Date()).toISOString()

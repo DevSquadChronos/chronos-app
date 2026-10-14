@@ -209,6 +209,13 @@ function startTracked(): void {
     startIdleWatch();
 }
 
+function stopTracked(): void {
+    stopCaptureTimer();
+    stopActivityReportTimer();
+    stopTimeReportTimer();
+    stopIdleWatch();
+}
+
 export function applyTrackingSwitch(
     input: StartTrackingInput,
     userId: string,
@@ -253,12 +260,7 @@ export function applyTrackingSwitch(
 export function pauseTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
     const result = applyTrackingTransition(pauseTracking, getWindow);
 
-    if (result.ok) {
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        stopIdleWatch();
-    }
+    if (result.ok) stopTracked();
 
     return result;
 }
@@ -280,10 +282,7 @@ export function stopTrackedSession(getWindow: () => BrowserWindow | null): Track
 
     const wasRunning = getTracking()?.status === TRACKING_STATUS.RUNNING;
 
-    stopCaptureTimer();
-    stopActivityReportTimer();
-    stopTimeReportTimer();
-    stopIdleWatch();
+    stopTracked();
 
     const result = stopTracking();
 

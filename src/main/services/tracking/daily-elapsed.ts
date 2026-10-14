@@ -74,7 +74,6 @@ export function resetDailyElapsed(): void {
     day = null;
 }
 
-/** Clears the totals once the local date moves past the day they were kept for. */
 export function resetIfNewDay(): boolean {
     const today = localDay();
 
