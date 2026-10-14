@@ -65,12 +65,12 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with Settings, the theme toggle, and Log out', async () => {
+    it('opens a menu with the theme toggle and Log out', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: /settings/i })).toBeNull();
         expect(screen.getByRole('menuitem', { name: /switch to dark mode/i })).toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
     });

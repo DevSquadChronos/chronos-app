@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Moon, Sun } from 'lucide-react';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
 import { cn } from '@/renderer/lib/utils';
@@ -72,11 +72,6 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
                 </DropdownMenuLabel>
 
                 <DropdownMenuSeparator />
-
-                <DropdownMenuItem onSelect={() => {}}>
-                    <Settings />
-                    Settings
-                </DropdownMenuItem>
 
                 <DropdownMenuItem
                     onSelect={(event) => {
