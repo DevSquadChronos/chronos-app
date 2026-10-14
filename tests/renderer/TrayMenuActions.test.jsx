@@ -176,10 +176,10 @@ describe('TrayApp actions (DTT-181)', () => {
             expect(api.tray.dismiss).not.toHaveBeenCalled();
         });
 
-        it('Open Chronos opens the main window', async () => {
+        it.each(['Open Chronos', 'Settings…'])('%s opens the main window', async (name) => {
             await renderTray();
 
-            click('menuitem', 'Open Chronos');
+            click('menuitem', name);
 
             await waitFor(() => expect(api.tray.openWindow).toHaveBeenCalledTimes(1));
         });

@@ -84,6 +84,9 @@ export default function TrayMenu({ state, actions, onSearch }) {
                 Open Chronos
             </TrayMenuItem>
             <TraySeparator />
+            <TrayMenuItem shortcut="⌘," onClick={actions.openWindow}>
+                Settings…
+            </TrayMenuItem>
             {state.signedIn && <TrayMenuItem onClick={actions.signOut}>Sign out</TrayMenuItem>}
             <TrayMenuItem shortcut="⌘Q" onClick={actions.quit}>
                 Quit Chronos

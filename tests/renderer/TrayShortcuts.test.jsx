@@ -66,10 +66,10 @@ describe('TrayApp shortcuts (DTT-181)', () => {
         await waitFor(() => expect(api.webApp.openTimeEdit).toHaveBeenCalledTimes(1));
     });
 
-    it('⌘O opens the main window', async () => {
+    it.each(['o', ','])('⌘%s opens the main window', async (key) => {
         const api = await renderTray();
 
-        press('o');
+        press(key);
 
         await waitFor(() => expect(api.tray.openWindow).toHaveBeenCalledTimes(1));
     });

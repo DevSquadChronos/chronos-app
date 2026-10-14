@@ -24,6 +24,7 @@ export default function TrayApp() {
             f: () => setView(VIEW.SEARCH),
             e: () => actionsRef.current.editTime(),
             o: () => actionsRef.current.openWindow(),
+            ',': () => actionsRef.current.openWindow(),
             q: () => actionsRef.current.quit()
         };
         const handleKeyDown = (event) => {

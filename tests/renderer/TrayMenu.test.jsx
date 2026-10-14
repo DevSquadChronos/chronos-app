@@ -203,6 +203,7 @@ describe('TrayMenu (DTT-181)', () => {
                 ['Search projects & tasks…', '⌘F'],
                 ['Edit time…', '⌘E'],
                 ['Open Chronos', '⌘O'],
+                ['Settings…', '⌘,'],
                 ['Quit Chronos', '⌘Q'],
                 ['Resume timer', '⌘P']
             ];
@@ -261,6 +262,7 @@ describe('TrayMenu (DTT-181)', () => {
                 'Search projects & tasks…⌘F',
                 'Edit time…⌘E',
                 'Open Chronos⌘O',
+                'Settings…⌘,',
                 'Sign out',
                 'Quit Chronos⌘Q'
             ]);
