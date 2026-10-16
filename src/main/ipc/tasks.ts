@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { listOrganizationTasks } from '@/main/services/workspace';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { readRecentDayTotals } from '@/main/services/recent-day-totals';
 import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
     TASKS_ERROR_CODE,
     type ListTasksResult,
+    type RecentDayTotal,
     type TaskLocalOverlayEntry,
     type WorkspaceTask
 } from '@/contracts/organizations';
@@ -90,6 +92,22 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             const parsed = listTasksPayloadSchema.safeParse(payload);
 
             return parsed.success ? localOverlay(parsed.data.organizationSlug) : [];
+        }
+    );
+
+    ipc.handle(
+        'tasks:recent-day-totals',
+        async (_event, payload: unknown): Promise<RecentDayTotal[]> => {
+            const parsed = listTasksPayloadSchema.safeParse(payload);
+
+            if (!parsed.success) return [];
+
+            const { organizationSlug } = parsed.data;
+            const result = await withSession(getWindow, (token) =>
+                readRecentDayTotals(token, organizationSlug)
+            );
+
+            return result.ok ? result.value : [];
         }
     );
 }

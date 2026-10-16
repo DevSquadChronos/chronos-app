@@ -10,6 +10,7 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
+    RecentDayTotal,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -71,7 +72,10 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('tasks:list', { organizationSlug }),
 
         localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
-            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug })
+            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug }),
+
+        recentDayTotals: (organizationSlug: string): Promise<RecentDayTotal[]> =>
+            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug })
     },
 
     timeSummary: {
