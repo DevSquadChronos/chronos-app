@@ -7,12 +7,12 @@ import SectionHeading from './SectionHeading';
 
 const MIN_SHOWN_MS = 60_000;
 
-function NewTaskButton() {
+function NewTaskButton({ onClick }) {
     return (
         <button
             type="button"
-            disabled
-            className="flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-indigo-600 uppercase disabled:opacity-50 dark:text-indigo-300"
+            onClick={onClick}
+            className="flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-indigo-600 uppercase transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
         >
             <Plus className="size-3" aria-hidden="true" />
             New task
@@ -31,7 +31,7 @@ function headingMeta(pinnedCount, totalMs) {
 }
 
 export default function TodaySection() {
-    const { taskList, taskSelection, todayPlan } = useTimerWorkspace();
+    const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
     const { searchTerm, dailyMs } = taskList;
     const { selectedItem, trackedTaskId, selectTodayTask } = taskSelection;
     const { tasks, pinnedCount, totalMs, isPinned, togglePin, notice, drag } = todayPlan;
@@ -63,7 +63,7 @@ export default function TodaySection() {
             <SectionHeading
                 title="Today"
                 meta={headingMeta(pinnedCount, totalMs)}
-                action={<NewTaskButton />}
+                action={<NewTaskButton onClick={() => newTask.openNewTask()} />}
             />
 
             {notice && (

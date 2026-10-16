@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -24,7 +26,7 @@ let trackingStateCallback;
 let timeDataCallback;
 const unsubscribeTimeData = vi.fn();
 
-function mockApi({ tracking = null, tasksList, localOverlay, setPinned } = {}) {
+function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTask } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
@@ -32,7 +34,8 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned } = {}) {
         tasks: {
             list: tasksList ?? vi.fn().mockResolvedValue({ ok: true, tasks: [] }),
             localOverlay: localOverlay ?? vi.fn().mockResolvedValue([]),
-            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {}))
+            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {})),
+            create: createTask ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
@@ -614,5 +617,230 @@ describe('TimerWorkspaceProvider daily reset (DTT-165)', () => {
 
         expect(tasksList.mock.calls.length).toBeGreaterThan(callsBefore);
         expect(screen.getByTestId('today').textContent).toBe('');
+    });
+});
+
+function NewTaskProbe() {
+    const { newTask, taskList, todayPlan } = useTimerWorkspace();
+    const [result, setResult] = useState('');
+
+    return (
+        <>
+            <span data-testid="open">{String(newTask.open)}</span>
+            <span data-testid="initial-name">{newTask.initialName}</span>
+            <span data-testid="from-search">{String(newTask.fromSearch)}</span>
+            <span data-testid="search">{taskList.search}</span>
+            <span data-testid="no-matches">{String(taskList.noMatches)}</span>
+            <span data-testid="today">{todayPlan.tasks.map((task) => task.id).join(',')}</span>
+            <span data-testid="result">{result}</span>
+            <button type="button" onClick={() => newTask.openNewTask()}>
+                open
+            </button>
+            <button type="button" onClick={() => newTask.openNewTask('zzz', true)}>
+                open from search
+            </button>
+            <button type="button" onClick={() => newTask.close()}>
+                close
+            </button>
+            <button type="button" onClick={() => taskList.onSearchChange('zzz')}>
+                search zzz
+            </button>
+            <button type="button" onClick={() => taskList.onSearchChange('Task 1')}>
+                search task 1
+            </button>
+            <button
+                type="button"
+                onClick={async () => {
+                    const outcome = await newTask.create({
+                        title: 'New one',
+                        projectId: 7,
+                        assignToMe: true
+                    });
+                    setResult(outcome.ok ? 'ok' : outcome.error.code);
+                }}
+            >
+                create
+            </button>
+        </>
+    );
+}
+
+async function renderNewTask(props = {}) {
+    mockApi({
+        tasksList: vi.fn().mockResolvedValue({
+            ok: true,
+            tasks: [planTask(1, { pinnedToday: true }), planTask(2)]
+        }),
+        ...props
+    });
+
+    render(
+        <WithTimerWorkspace>
+            <NewTaskProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider new task (DTT-167)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('opens empty from Today, or pre-filled from a search', async () => {
+        await renderNewTask();
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+
+        expect(screen.getByTestId('open').textContent).toBe('true');
+        expect(screen.getByTestId('initial-name').textContent).toBe('');
+        expect(screen.getByTestId('from-search').textContent).toBe('false');
+
+        act(() => screen.getByRole('button', { name: 'close' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+
+        expect(screen.getByTestId('initial-name').textContent).toBe('zzz');
+        expect(screen.getByTestId('from-search').textContent).toBe('true');
+    });
+
+    it('closing keeps the search text', async () => {
+        await renderNewTask();
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+        act(() => screen.getByRole('button', { name: 'close' }).click());
+
+        expect(screen.getByTestId('open').textContent).toBe('false');
+        expect(screen.getByTestId('search').textContent).toBe('zzz');
+    });
+
+    it('adds a created task to the bottom of Today, saves the order and closes', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { title: 'New one', pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(createTask).toHaveBeenCalledWith('acme', {
+            title: 'New one',
+            projectId: 7,
+            assignToMe: true
+        });
+        expect(screen.getByTestId('result').textContent).toBe('ok');
+        expect(screen.getByTestId('today').textContent).toBe('1,9');
+        expect(screen.getByTestId('open').textContent).toBe('false');
+        expect(JSON.parse(localStorage.getItem('chronos-today-order:acme')).taskIds).toEqual([
+            1, 9
+        ]);
+    });
+
+    it('clears the search after creating from a search', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { title: 'zzz', pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('search').textContent).toBe('');
+    });
+
+    it('keeps the search after creating from Today', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('search').textContent).toBe('zzz');
+    });
+
+    it('stays open and adds nothing when creating fails', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: false,
+            error: { code: 'network_error' }
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('result').textContent).toBe('network_error');
+        expect(screen.getByTestId('open').textContent).toBe('true');
+        expect(screen.getByTestId('today').textContent).toBe('1');
+    });
+
+    it('reports a failure when the bridge call rejects', async () => {
+        const createTask = vi.fn().mockRejectedValue(new Error('bridge down'));
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('result').textContent).toBe('unknown_error');
+        expect(screen.getByTestId('open').textContent).toBe('true');
+    });
+
+    it('knows when a search matches no task', async () => {
+        await renderNewTask();
+
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('true');
+
+        act(() => screen.getByRole('button', { name: 'search task 1' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
+    });
+
+    it('closes the window when the organization changes', async () => {
+        let switchOrganization;
+        function SwitchProbe() {
+            switchOrganization = useOrganizations().setActiveOrganizationId;
+            return null;
+        }
+
+        mockApi({
+            tasksList: vi.fn().mockResolvedValue({ ok: true, tasks: [planTask(1)] })
+        });
+        window.api.organizations.list = vi.fn().mockResolvedValue({
+            ok: true,
+            organizations: [
+                ...ORGANIZATIONS,
+                { id: 2, slug: 'other', name: 'Other', isCurrent: false }
+            ]
+        });
+        window.api.organizations.setActive = vi.fn();
+        render(
+            <WithTimerWorkspace>
+                <NewTaskProbe />
+                <SwitchProbe />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        expect(screen.getByTestId('open').textContent).toBe('true');
+
+        await act(async () => switchOrganization(2));
+
+        expect(screen.getByTestId('open').textContent).toBe('false');
     });
 });

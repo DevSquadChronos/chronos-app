@@ -127,6 +127,17 @@ describe('Sidebar', () => {
         );
     });
 
+    it('mounts a single New task window, even with the peek overlay open (DTT-167)', async () => {
+        setViewportWidth(600);
+        window.api.projects = { list: vi.fn().mockResolvedValue({ ok: true, projects: [] }) };
+        await renderSidebar();
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: /new task/i })));
+
+        expect(screen.getAllByRole('dialog', { name: 'New task' })).toHaveLength(1);
+    });
+
     it('starts collapsed on a narrow viewport', async () => {
         setViewportWidth(600);
         await renderSidebar();

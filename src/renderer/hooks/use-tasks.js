@@ -74,5 +74,10 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
         setTasks(tasksRef.current);
     }, []);
 
-    return { tasks, status, error, stale, retry, patchTask };
+    const addTask = useCallback((task) => {
+        tasksRef.current = [...tasksRef.current.filter((current) => current.id !== task.id), task];
+        setTasks(tasksRef.current);
+    }, []);
+
+    return { tasks, status, error, stale, retry, patchTask, addTask };
 }

@@ -2,14 +2,17 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
 import { setTaskPinned } from '@/main/services/task-pins';
+import { createPinnedTask } from '@/main/services/new-task';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { listClosedUnsyncedToday } from '@/main/services/tracking';
 import { readRecentDayTotals } from '@/main/services/recent-day-totals';
 import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
+    TASK_CREATE_ERROR_CODE,
     TASK_PIN_ERROR_CODE,
     TASKS_ERROR_CODE,
+    type CreateTaskResult,
     type ListTasksResult,
     type RecentDayTotal,
     type SetTaskPinnedResult,
@@ -70,6 +73,16 @@ const organizationSlugSchema = z
 const listTasksPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema
 });
+
+const createTaskPayloadSchema = z
+    .object({
+        organizationSlug: organizationSlugSchema,
+        title: z.string().trim().min(1).max(255),
+        projectId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        description: z.string().max(1000).optional(),
+        assignToMe: z.boolean()
+    })
+    .strict();
 
 const setPinnedPayloadSchema = z
     .object({
@@ -150,4 +163,36 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             }
         }
     );
+    ipc.handle('tasks:create', async (_event, payload: unknown): Promise<CreateTaskResult> => {
+        const parsed = createTaskPayloadSchema.safeParse(payload);
+
+        if (!parsed.success) {
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+
+        const { organizationSlug, title, projectId, assignToMe } = parsed.data;
+        const description = parsed.data.description?.trim();
+
+        if (!isKnownOrganization(organizationSlug)) {
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.FORBIDDEN } };
+        }
+
+        try {
+            const result = await withSession(getWindow, (token) =>
+                createPinnedTask(token, organizationSlug, {
+                    title,
+                    projectId,
+                    ...(description ? { description } : {}),
+                    assignToMe
+                })
+            );
+
+            return result.ok
+                ? { ok: true, task: result.value }
+                : { ok: false, error: result.error };
+        } catch (error) {
+            console.error('[tasks:create]', 'failed', error);
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+    });
 }

@@ -27,7 +27,7 @@ const organizationSummarySchema = z
         isCurrent
     }));
 
-const workspaceTaskSchema = z
+export const workspaceTaskSchema = z
     .object({
         id: idSchema,
         title: nameSchema,

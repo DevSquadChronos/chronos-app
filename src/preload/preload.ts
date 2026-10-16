@@ -12,6 +12,9 @@ import type {
     SetActiveOrganizationResult,
     RecentDayTotal,
     SetTaskPinnedResult,
+    CreateTaskResult,
+    ListProjectsResult,
+    NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -68,6 +71,11 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('organizations:set-active', { organizationSlug })
     },
 
+    projects: {
+        list: (organizationSlug: string): Promise<ListProjectsResult> =>
+            ipcRenderer.invoke('projects:list', { organizationSlug })
+    },
+
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
             ipcRenderer.invoke('tasks:list', { organizationSlug }),
@@ -83,7 +91,10 @@ contextBridge.exposeInMainWorld('api', {
             taskId: number,
             pinned: boolean
         ): Promise<SetTaskPinnedResult> =>
-            ipcRenderer.invoke('tasks:set-pinned', { organizationSlug, taskId, pinned })
+            ipcRenderer.invoke('tasks:set-pinned', { organizationSlug, taskId, pinned }),
+
+        create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
+            ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
     },
 
     timeSummary: {

@@ -38,3 +38,34 @@ describe('useTasks patchTask', () => {
         expect(result.current.tasks).toBe(before);
     });
 });
+
+describe('useTasks addTask (DTT-167)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    async function setup() {
+        window.api = { tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: TASKS }) } };
+        const hook = renderHook(() => useTasks('acme', 'ready'));
+        await waitFor(() => expect(hook.result.current.tasks).toHaveLength(2));
+        return hook;
+    }
+
+    it('appends a new task', async () => {
+        const { result } = await setup();
+        const created = { ...TASKS[0], id: 3, title: 'New one', pinnedToday: true };
+
+        act(() => result.current.addTask(created));
+
+        expect(result.current.tasks.map((task) => task.id)).toEqual([1, 2, 3]);
+    });
+
+    it('replaces a task with the same id instead of duplicating it', async () => {
+        const { result } = await setup();
+
+        act(() => result.current.addTask({ ...TASKS[1], title: 'Renamed' }));
+
+        expect(result.current.tasks.map((task) => task.title)).toEqual(['Offline sync', 'Renamed']);
+    });
+});

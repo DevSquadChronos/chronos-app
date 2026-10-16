@@ -115,6 +115,7 @@ USB events belong to — no USB data ever crosses into the renderer);
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
 `tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
+`projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
@@ -152,8 +153,14 @@ Its `403` drops USB data only — it never pauses the other queues.
   already-selected node and steal focus from what the user is typing; reuse
   `hooks/use-focus-when-selected.js` rather than re-implementing it
 - Expanded sidebar order (DTT-160): search → Today → Recently timed → Projects; section
-  headings share `components/sidebar/SectionHeading.jsx`. "+ New task" renders disabled
-  until DTT-167 wires it (pin always a sibling of the row button)
+  headings share `components/sidebar/SectionHeading.jsx` (pin always a sibling of the row
+  button)
+- New task (DTT-167): `components/sidebar/NewTaskDialog.jsx` is rendered once at the root of
+  `Sidebar` (never inside the base/overlay asides) and driven by the workspace `newTask`
+  slice; "+ New task", Enter on a search with no matches (`taskList.noMatches`) and the
+  "No tasks found." line open it. shadcn `select`/`textarea`/`checkbox` were added — the CLI
+  tried to install an npm package named `cn` and import from it; always point new shadcn
+  files at `@/renderer/lib/utils` and keep `package.json` unchanged
 - Today plan (DTT-165): Today lists only tasks Chronos reports as `pinnedToday`; Recently
   timed leaves them out (limit applied after). Pins toggle optimistically through
   `hooks/use-task-pins.js` (one request in flight per task, last click wins). The order

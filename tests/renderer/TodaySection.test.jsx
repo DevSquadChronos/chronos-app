@@ -3,6 +3,8 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import TodaySection from '@/renderer/components/sidebar/TodaySection';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
+import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -74,11 +76,60 @@ describe('TodaySection', () => {
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^today$/i);
     });
 
-    it('offers a New task action that is not available yet', async () => {
+    it('opens the New task window from its New task action (DTT-167)', async () => {
         mockApi();
-        await renderSection();
+        window.api.projects = { list: vi.fn().mockResolvedValue({ ok: true, projects: [] }) };
+        render(
+            <WithTimerWorkspace>
+                <TodaySection />
+                <NewTaskDialog />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
 
-        expect(screen.getByRole('button', { name: /new task/i })).toBeDisabled();
+        const action = screen.getByRole('button', { name: /new task/i });
+
+        expect(action).toBeEnabled();
+
+        await act(async () => fireEvent.click(action));
+
+        expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+    });
+
+    it('lists a created task at the bottom of Today and counts it (DTT-167)', async () => {
+        mockApi({ tasks: [pinnedTask(1, 'Fix timer drift')] });
+        window.api.tasks.create = vi.fn().mockResolvedValue({
+            ok: true,
+            task: pinnedTask(2, 'Pair with Ana')
+        });
+
+        let newTask;
+        function Grab() {
+            newTask = useTimerWorkspace().newTask;
+            return null;
+        }
+
+        render(
+            <WithTimerWorkspace>
+                <TodaySection />
+                <Grab />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        await act(async () => {
+            await newTask.create({ title: 'Pair with Ana', projectId: 7, assignToMe: true });
+        });
+
+        const rows = [...document.querySelectorAll('[data-row-id^="today:"]')].map((element) =>
+            element.getAttribute('data-row-id')
+        );
+
+        expect(rows).toEqual(['today:1', 'today:2']);
+        expect(screen.getByRole('button', { name: 'Unpin Pair with Ana' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('· 2 pinned');
     });
 
     it('explains how to plan the day while nothing is planned', async () => {

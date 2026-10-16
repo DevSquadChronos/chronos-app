@@ -57,6 +57,14 @@ describe('api request', () => {
         expect(result).toEqual({ kind: 'success', data: undefined });
     });
 
+    it('reads the body of a 201 when it has one (DTT-167)', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ task: { id: 1 } }, 201));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: { task: { id: 1 } } });
+    });
+
     it('treats a 204 as success without attempting to parse a body', async () => {
         fetchMock.mockResolvedValue({ ok: true, status: 204 } as unknown as Response);
 
@@ -70,7 +78,15 @@ describe('api request', () => {
 
         const result = await api.post('/whatever');
 
-        expect(result).toEqual({ kind: 'http-error', status: 422 });
+        expect(result).toEqual({ kind: 'http-error', status: 422, data: { message: 'nope' } });
+    });
+
+    it('keeps no error body when a non-2xx response is not JSON (DTT-167)', async () => {
+        fetchMock.mockResolvedValue(emptyBodyResponse(500));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'http-error', status: 500, data: undefined });
     });
 
     it('reports a network-error when fetch itself throws', async () => {
