@@ -178,7 +178,8 @@ describe('workspace service', () => {
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 8_013,
                         lastTrackedAt: null,
-                        requestedBy: null
+                        requestedBy: null,
+                        pinnedToday: false
                     }
                 ]
             });
@@ -211,6 +212,56 @@ describe('workspace service', () => {
             expect(result.ok && result.value[0].trackedSecondsToday).toBe(0);
         });
 
+        it.each([
+            [true, true],
+            [false, false]
+        ])('maps pinned_today %s onto pinnedToday', async (pinned, expected) => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Offline sync',
+                            project: { id: 7, name: 'Mobile App' },
+                            pinned_today: pinned
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value[0].pinnedToday).toBe(expected);
+        });
+
+        it.each([
+            ['missing', undefined],
+            ['null', null],
+            ['a string', 'true'],
+            ['a number', 1]
+        ])(
+            'falls back to not pinned for a %s pinned_today without dropping the task',
+            async (_l, pinned) => {
+                fetchMock.mockResolvedValue(
+                    jsonResponse({
+                        tasks: [
+                            {
+                                id: 501,
+                                title: 'Offline sync',
+                                project: { id: 7, name: 'Mobile App' },
+                                pinned_today: pinned
+                            }
+                        ]
+                    })
+                );
+
+                const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+                expect(result.ok && result.value).toHaveLength(1);
+                expect(result.ok && result.value[0].pinnedToday).toBe(false);
+            }
+        );
+
         it('maps tasks with their project', async () => {
             fetchMock.mockResolvedValue(
                 jsonResponse({
@@ -231,7 +282,8 @@ describe('workspace service', () => {
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 0,
                         lastTrackedAt: null,
-                        requestedBy: null
+                        requestedBy: null,
+                        pinnedToday: false
                     }
                 ]
             });

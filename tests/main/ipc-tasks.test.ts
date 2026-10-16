@@ -6,6 +6,8 @@ const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
 const readRecentDayTotals = vi.fn();
+const isKnownOrganization = vi.fn();
+const setTaskPinned = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -15,7 +17,12 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
-    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
+    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args),
+    isKnownOrganization: (...args: unknown[]) => isKnownOrganization(...args)
+}));
+
+vi.mock('@/main/services/task-pins', () => ({
+    setTaskPinned: (...args: unknown[]) => setTaskPinned(...args)
 }));
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
@@ -60,6 +67,9 @@ describe('tasks IPC', () => {
         getLastTrackedAtByTaskId.mockReset();
         listClosedUnsyncedToday.mockReset();
         readRecentDayTotals.mockReset();
+        isKnownOrganization.mockReset();
+        setTaskPinned.mockReset();
+        isKnownOrganization.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         getLastTrackedAtByTaskId.mockReturnValue(new Map());
         listClosedUnsyncedToday.mockReturnValue([]);
@@ -380,5 +390,118 @@ describe('tasks recent day totals IPC (DTT-160)', () => {
         );
 
         expect(result).toEqual([]);
+    });
+});
+
+describe('tasks set-pinned IPC (DTT-165)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        clearSession.mockReset();
+        isKnownOrganization.mockReset();
+        setTaskPinned.mockReset();
+        isKnownOrganization.mockReturnValue(true);
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+    });
+
+    const valid = { organizationSlug: 'atlas-labs', taskId: 42, pinned: true };
+
+    it('pins through the service with the stored token', async () => {
+        setTaskPinned.mockResolvedValue({ ok: true, value: { taskId: 42, pinnedToday: true } });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(setTaskPinned).toHaveBeenCalledWith('token-123', 'atlas-labs', 42, true);
+        expect(result).toEqual({ ok: true, taskId: 42, pinnedToday: true });
+    });
+
+    it('unpins through the service', async () => {
+        setTaskPinned.mockResolvedValue({
+            ok: true,
+            value: { taskId: 42, pinnedToday: false }
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, { ...valid, pinned: false });
+
+        expect(setTaskPinned).toHaveBeenCalledWith('token-123', 'atlas-labs', 42, false);
+        expect(result).toEqual({ ok: true, taskId: 42, pinnedToday: false });
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a bad slug', { ...valid, organizationSlug: '../x' }],
+        ['a zero task id', { ...valid, taskId: 0 }],
+        ['a negative task id', { ...valid, taskId: -3 }],
+        ['a fractional task id', { ...valid, taskId: 4.2 }],
+        ['a string task id', { ...valid, taskId: '42' }],
+        ['an unsafe task id', { ...valid, taskId: Number.MAX_SAFE_INTEGER + 1 }],
+        ['a non-boolean pin state', { ...valid, pinned: 'true' }],
+        ['a missing pin state', { organizationSlug: 'atlas-labs', taskId: 42 }],
+        ['an extra key', { ...valid, url: 'https://evil' }]
+    ])('rejects %s without calling the service', async (_label, payload) => {
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, payload);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('rejects an organization the member is not known to belong to', async () => {
+        isKnownOrganization.mockReturnValue(false);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
+        expect(result).toEqual({ ok: false, error: { code: 'forbidden' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('returns session_expired without calling the service when no session is stored', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('clears the session when the backend rejects the token', async () => {
+        setTaskPinned.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+            reason: 'session_expired'
+        });
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+    });
+
+    it.each(['not_found', 'forbidden', 'network_error', 'unknown_error'])(
+        'passes a %s failure through',
+        async (code) => {
+            setTaskPinned.mockResolvedValue({ ok: false, error: { code } });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tasks:set-pinned']({}, valid);
+
+            expect(result).toEqual({ ok: false, error: { code } });
+            expect(clearSession).not.toHaveBeenCalled();
+        }
+    );
+
+    it('resolves to unknown_error instead of rejecting when the service throws', async () => {
+        setTaskPinned.mockRejectedValue(new Error('boom'));
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
     });
 });

@@ -34,7 +34,7 @@ function SidebarTreeSkeleton() {
 }
 
 export default function SidebarTree() {
-    const { taskList, taskSelection } = useTimerWorkspace();
+    const { taskList, taskSelection, todayPlan } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, autoExpandProjectId, selectTask } = taskSelection;
     const { status, error: errorCode, projects, searchTerm, dailyMs, retry: onRetry } = taskList;
     const isSelected = selectedItem?.section === 'projects';
@@ -106,7 +106,10 @@ export default function SidebarTree() {
                     selectedTaskId={selectedTaskId}
                     trackedTaskId={trackedTaskId}
                     dailyMs={dailyMs}
+                    isPinned={todayPlan.isPinned}
+                    drag={todayPlan.drag}
                     onSelectTask={selectTask}
+                    onTogglePin={todayPlan.togglePin}
                 />
             ))}
         </div>

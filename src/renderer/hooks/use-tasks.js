@@ -65,5 +65,14 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
 
     const retry = useCallback(() => setRetryToken((token) => token + 1), []);
 
-    return { tasks, status, error, stale, retry };
+    const patchTask = useCallback((taskId, patch) => {
+        if (!tasksRef.current.some((task) => task.id === taskId)) return;
+
+        tasksRef.current = tasksRef.current.map((task) =>
+            task.id === taskId ? { ...task, ...patch } : task
+        );
+        setTasks(tasksRef.current);
+    }, []);
+
+    return { tasks, status, error, stale, retry, patchTask };
 }

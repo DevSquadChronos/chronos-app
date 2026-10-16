@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import RecentTaskRow from '@/renderer/components/sidebar/RecentTaskRow';
 
 const TASK = { id: 501, title: 'Notion sync spike', project: { id: 7, name: 'Chronos' } };
@@ -95,17 +95,139 @@ describe('RecentTaskRow', () => {
         expect(rowButton()).toHaveFocus();
     });
 
-    it('keeps a disabled pin outside the row so clicking it never picks the task', () => {
+    it('keeps the pin outside the row so clicking it toggles without picking the task', () => {
         const onSelect = vi.fn();
-        renderRow({ onSelect });
+        const onTogglePin = vi.fn();
+        renderRow({ onSelect, onTogglePin });
 
         const pin = screen.getByRole('button', { name: 'Pin to today: Notion sync spike' });
 
-        expect(pin).toBeDisabled();
+        expect(pin).toBeEnabled();
+        expect(pin).toHaveAttribute('aria-pressed', 'false');
         expect(rowButton()).not.toContainElement(pin);
 
         fireEvent.click(pin);
 
+        expect(onTogglePin).toHaveBeenCalledWith(TASK);
         expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('offers to unpin a pinned task', () => {
+        renderRow({ pinned: true, onTogglePin: () => {} });
+
+        expect(screen.getByRole('button', { name: 'Unpin Notion sync spike' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+    });
+
+    it('shows only the time when there is no relative day (Today row)', () => {
+        renderRow({ relativeDay: undefined, timeLabel: '1h 58m', strong: true });
+
+        expect(screen.getByText('1h 58m')).toBeInTheDocument();
+        expect(screen.queryByText('Yesterday')).not.toBeInTheDocument();
+        expect(screen.getByText('Notion sync spike')).toHaveClass('font-medium');
+    });
+
+    it('carries its row id for animations', () => {
+        const { container } = renderRow({ rowId: 'today:501' });
+
+        expect(container.querySelector('[data-row-id="today:501"]')).not.toBeNull();
+    });
+
+    describe('dragging (DTT-165)', () => {
+        function wrapper(container) {
+            return container.querySelector('[data-row-id="today:501"]');
+        }
+
+        function dragOverAt(element, clientY) {
+            const event = createEvent.dragOver(element);
+            Object.defineProperty(event, 'clientY', { value: clientY });
+            fireEvent(element, event);
+            return event;
+        }
+
+        it('is not draggable and shows no grip unless asked', () => {
+            const { container } = renderRow({ rowId: 'today:501' });
+
+            expect(wrapper(container)).not.toHaveAttribute('draggable', 'true');
+            expect(container.querySelector('[data-testid="drag-grip"]')).toBeNull();
+        });
+
+        it('is draggable with a hidden-from-assistive-tech grip', () => {
+            const { container } = renderRow({ rowId: 'today:501', draggable: true });
+
+            expect(wrapper(container)).toHaveAttribute('draggable', 'true');
+            expect(container.querySelector('[data-testid="drag-grip"]')).toHaveAttribute(
+                'aria-hidden',
+                'true'
+            );
+        });
+
+        it('reports the drag start with the task and marks the drag as a move', () => {
+            const onDragStart = vi.fn();
+            const { container } = renderRow({ rowId: 'today:501', draggable: true, onDragStart });
+            const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+
+            fireEvent.dragStart(wrapper(container), { dataTransfer });
+
+            expect(onDragStart).toHaveBeenCalledWith(TASK);
+            expect(dataTransfer.effectAllowed).toBe('move');
+            expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', '501');
+        });
+
+        it('shows the dashed placeholder while it is being dragged', () => {
+            const { container } = renderRow({
+                rowId: 'today:501',
+                draggable: true,
+                dragging: true
+            });
+
+            expect(container.querySelector('[data-testid="drag-placeholder"]')).not.toBeNull();
+        });
+
+        it.each(['before', 'after'])('draws the drop line %s the row', (position) => {
+            const { container } = renderRow({ rowId: 'today:501', dropIndicator: position });
+
+            expect(container.querySelector(`[data-testid="drop-line-${position}"]`)).not.toBeNull();
+        });
+
+        it('reports where over the row a drag hovers, from the pointer against the midpoint', () => {
+            const onDragOver = vi.fn();
+            const { container } = renderRow({ rowId: 'today:501', onDragOver });
+            const element = wrapper(container);
+            vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40 });
+
+            const above = dragOverAt(element, 110);
+            dragOverAt(element, 130);
+
+            expect(onDragOver).toHaveBeenNthCalledWith(1, TASK, 'before');
+            expect(onDragOver).toHaveBeenNthCalledWith(2, TASK, 'after');
+            expect(above.defaultPrevented).toBe(true);
+        });
+
+        it('leaves foreign drags alone when it is not a drop target', () => {
+            const { container } = renderRow({ rowId: 'today:501' });
+
+            expect(dragOverAt(wrapper(container), 110).defaultPrevented).toBe(false);
+        });
+
+        it('reports the drop and the drag end', () => {
+            const onDrop = vi.fn();
+            const onDragEnd = vi.fn();
+            const { container } = renderRow({
+                rowId: 'today:501',
+                draggable: true,
+                onDragOver: () => {},
+                onDrop,
+                onDragEnd
+            });
+
+            fireEvent.drop(wrapper(container));
+            fireEvent.dragEnd(wrapper(container));
+
+            expect(onDrop).toHaveBeenCalledTimes(1);
+            expect(onDragEnd).toHaveBeenCalledTimes(1);
+        });
     });
 });

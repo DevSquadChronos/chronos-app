@@ -93,4 +93,24 @@ describe('ProjectNode', () => {
         expect(document.querySelector('.lucide-chevron-up')).toBeInTheDocument();
         expect(document.querySelector('.lucide-chevron-down')).not.toBeInTheDocument();
     });
+
+    it('passes the pin state and toggle down to its tasks', () => {
+        const onTogglePin = vi.fn();
+        renderNode({ isExpanded: true, isPinned: (id) => id === 502, onTogglePin });
+
+        expect(screen.getByRole('button', { name: 'Unpin Push notifications' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Pin to today: Offline sync' }));
+
+        expect(onTogglePin).toHaveBeenCalledWith(PROJECT.tasks[0]);
+    });
+
+    it('tags each task row as part of Projects', () => {
+        const { container } = renderNode({ isExpanded: true, isPinned: () => false });
+
+        expect(container.querySelector('[data-row-id="projects:501"]')).not.toBeNull();
+    });
 });

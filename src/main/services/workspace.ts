@@ -36,18 +36,21 @@ const workspaceTaskSchema = z
         requested_by: z
             .object({ id: idSchema, name: nameSchema, avatar: z.string().nullable().catch(null) })
             .nullable()
-            .catch(null)
+            .catch(null),
+        pinned_today: z.boolean().catch(false)
     })
     .transform(
         ({
             tracked_seconds_today: trackedSecondsToday,
             requested_by: requestedBy,
+            pinned_today: pinnedToday,
             ...task
         }): WorkspaceTask => ({
             ...task,
             trackedSecondsToday,
             lastTrackedAt: null,
-            requestedBy
+            requestedBy,
+            pinnedToday
         })
     );
 

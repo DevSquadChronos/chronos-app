@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
+import TodaySection from '@/renderer/components/sidebar/TodaySection';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -42,14 +43,15 @@ const TASKS = [
     }
 ];
 
-function mockApi({ tasks = TASKS, totals = [] } = {}) {
+function mockApi({ tasks = TASKS, totals = [], setPinned } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks }),
-            recentDayTotals: vi.fn().mockResolvedValue(totals)
+            recentDayTotals: vi.fn().mockResolvedValue(totals),
+            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
@@ -236,5 +238,74 @@ describe('RecentlyTimedSection', () => {
         await renderSection();
 
         expect(screen.queryByRole('heading', { name: /recently timed/i })).not.toBeInTheDocument();
+    });
+
+    describe('with pinned tasks (DTT-165)', () => {
+        it('leaves out pinned tasks', async () => {
+            mockApi({ tasks: TASKS.map((task) => ({ ...task, pinnedToday: task.id === 502 })) });
+            await renderSection();
+
+            expect(rowTitles()).toEqual([
+                'Notion sync spike · Chronos',
+                'QA pass on mobile app · E3'
+            ]);
+        });
+
+        it('applies the limit of five after leaving pinned tasks out', async () => {
+            const tasks = [1, 2, 3, 4, 5, 6].map((n) => ({
+                id: 600 + n,
+                title: `Recent ${n}`,
+                project: { id: 7, name: 'Chronos' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: at(9, 6 + n),
+                pinnedToday: n === 6
+            }));
+            mockApi({ tasks });
+            await renderSection();
+
+            expect(rowTitles()).toEqual([
+                'Recent 5 · Chronos',
+                'Recent 4 · Chronos',
+                'Recent 3 · Chronos',
+                'Recent 2 · Chronos',
+                'Recent 1 · Chronos'
+            ]);
+        });
+
+        it('moves a task out when it is pinned from its row', async () => {
+            mockApi();
+            await renderSection();
+
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Pin to today: Notion sync spike' })
+            );
+
+            expect(window.api.tasks.setPinned).toHaveBeenCalledWith('acme', 501, true);
+            expect(
+                screen.queryByRole('button', { name: /^Notion sync spike/ })
+            ).not.toBeInTheDocument();
+        });
+
+        it('brings a tracked task back in its recency place once unpinned from Today', async () => {
+            mockApi({ tasks: TASKS.map((task) => ({ ...task, pinnedToday: task.id === 502 })) });
+            render(
+                <WithTimerWorkspace>
+                    <TodaySection />
+                    <RecentlyTimedSection />
+                </WithTimerWorkspace>
+            );
+            await act(async () => {});
+            await act(async () => {});
+            await act(async () => {});
+
+            fireEvent.click(screen.getByRole('button', { name: 'Unpin Design review sync' }));
+
+            expect(rowTitles()).toEqual([
+                'Design review sync · Automatic Digital',
+                'Notion sync spike · Chronos',
+                'QA pass on mobile app · E3'
+            ]);
+            expect(window.api.tasks.setPinned).toHaveBeenCalledWith('acme', 502, false);
+        });
     });
 });

@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
 import { WithAuth, WithColorScheme, WithTimerWorkspace } from './test-utils/providers';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -96,6 +97,34 @@ describe('Sidebar', () => {
             search.compareDocumentPosition(screen.getByRole('heading', { name: /today/i })) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
+    });
+
+    it('gives the row animations the wrapper holding all three sections (DTT-165)', async () => {
+        setViewportWidth(1280);
+        let flipRef;
+
+        function FlipRefProbe() {
+            flipRef = useTimerWorkspace().todayPlan.flipRef;
+            return null;
+        }
+
+        render(
+            <WithAuth>
+                <WithColorScheme>
+                    <WithTimerWorkspace>
+                        <Sidebar />
+                        <FlipRefProbe />
+                    </WithTimerWorkspace>
+                </WithColorScheme>
+            </WithAuth>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        expect(flipRef.current).toContainElement(screen.getByRole('heading', { name: /today/i }));
+        expect(flipRef.current).toContainElement(
+            screen.getByRole('heading', { name: /projects/i })
+        );
     });
 
     it('starts collapsed on a narrow viewport', async () => {

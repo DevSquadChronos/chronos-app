@@ -29,6 +29,7 @@ const getAcceptedClosedPeriods = vi.fn();
 const removePeriodsFromCurrentSession = vi.fn();
 const setPeriodAdjustments = vi.fn();
 const readTimeEntries = vi.fn();
+const setTaskPinned = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -63,6 +64,10 @@ vi.mock('@/main/services/tracking', async () => {
         setPeriodAdjustments: (...args: unknown[]) => setPeriodAdjustments(...args)
     };
 });
+
+vi.mock('@/main/services/task-pins', () => ({
+    setTaskPinned: (...args: unknown[]) => setTaskPinned(...args)
+}));
 
 vi.mock('@/main/services/time-entries', () => ({
     readTimeEntries: (...args: unknown[]) => readTimeEntries(...args)
@@ -203,6 +208,27 @@ describe('tracking IPC', () => {
         await handlers['tracking:start']({}, VALID_START);
 
         expect(startIdleWatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('never pins the task it starts or switches to (DTT-165)', async () => {
+        setTaskPinned.mockReset();
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        switchTracking.mockReturnValue({
+            ok: true,
+            value: {
+                closed: trackingSession({ status: 'paused', runningSince: null }),
+                opened: trackingSession({ taskId: 502, taskTitle: 'Retry queue' })
+            }
+        });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:start']({}, VALID_START);
+        await handlers['tracking:switch'](
+            {},
+            { ...VALID_START, taskId: 502, taskTitle: 'Retry queue' }
+        );
+
+        expect(setTaskPinned).not.toHaveBeenCalled();
     });
 
     it('records the task as recently tracked once a start succeeds', async () => {

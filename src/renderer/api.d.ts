@@ -9,6 +9,7 @@ import type {
     ListTasksResult,
     SetActiveOrganizationResult,
     RecentDayTotal,
+    SetTaskPinnedResult,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -44,6 +45,11 @@ export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
     localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
     recentDayTotals: (organizationSlug: string) => Promise<RecentDayTotal[]>;
+    setPinned: (
+        organizationSlug: string,
+        taskId: number,
+        pinned: boolean
+    ) => Promise<SetTaskPinnedResult>;
 }
 
 export interface TimeSummaryApi {

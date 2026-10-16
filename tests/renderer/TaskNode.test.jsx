@@ -123,15 +123,28 @@ describe('TaskNode', () => {
         document.body.removeChild(input);
     });
 
-    it('offers a pin beside the row that is not available yet', () => {
-        renderNode();
+    it('offers a pin beside the row', () => {
+        renderNode({ onTogglePin: () => {} });
 
-        expect(screen.getByRole('button', { name: 'Pin to today: Offline sync' })).toBeDisabled();
+        const pin = screen.getByRole('button', { name: 'Pin to today: Offline sync' });
+
+        expect(pin).toBeEnabled();
+        expect(pin).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('keeps the pin outside the row button so clicking it never picks the task', () => {
+    it('shows the pinned state', () => {
+        renderNode({ pinned: true, onTogglePin: () => {} });
+
+        expect(screen.getByRole('button', { name: 'Unpin Offline sync' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+    });
+
+    it('keeps the pin outside the row button so clicking it toggles without picking the task', () => {
         const onSelect = vi.fn();
-        renderNode({ onSelect });
+        const onTogglePin = vi.fn();
+        renderNode({ onSelect, onTogglePin });
 
         const pin = screen.getByRole('button', { name: 'Pin to today: Offline sync' });
         const row = screen.getByRole('button', { name: /^Offline sync/ });
@@ -140,6 +153,45 @@ describe('TaskNode', () => {
 
         fireEvent.click(pin);
 
+        expect(onTogglePin).toHaveBeenCalledWith(TASK);
         expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('carries its row id for animations', () => {
+        const { container } = renderNode({ rowId: 'projects:501' });
+
+        expect(container.querySelector('[data-row-id="projects:501"]')).not.toBeNull();
+    });
+
+    it('can be dragged as a source but is never a drop target (DTT-165)', () => {
+        const onDragStart = vi.fn();
+        const onDragEnd = vi.fn();
+        const { container } = renderNode({
+            rowId: 'projects:501',
+            draggable: true,
+            onDragStart,
+            onDragEnd
+        });
+        const wrapper = container.querySelector('[data-row-id="projects:501"]');
+
+        expect(wrapper).toHaveAttribute('draggable', 'true');
+        expect(container.querySelector('[data-testid="drag-grip"]')).not.toBeNull();
+
+        fireEvent.dragStart(wrapper, { dataTransfer: { setData: vi.fn() } });
+        fireEvent.dragEnd(wrapper);
+
+        expect(onDragStart).toHaveBeenCalledWith(TASK);
+        expect(onDragEnd).toHaveBeenCalledTimes(1);
+        expect(fireEvent.dragOver(wrapper)).toBe(true);
+    });
+
+    it('shows the dashed placeholder while dragged (DTT-165)', () => {
+        const { container } = renderNode({
+            rowId: 'projects:501',
+            draggable: true,
+            dragging: true
+        });
+
+        expect(container.querySelector('[data-testid="drag-placeholder"]')).not.toBeNull();
     });
 });

@@ -2,6 +2,7 @@ import { memo, useRef } from 'react';
 import { cn } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import PinButton from './PinButton';
+import RowDragDecor from './RowDragDecor';
 
 const RecentTaskRow = memo(function RecentTaskRow({
     task,
@@ -9,14 +10,60 @@ const RecentTaskRow = memo(function RecentTaskRow({
     tracked,
     timeLabel,
     relativeDay,
-    onSelect
+    strong = false,
+    rowId,
+    pinned = false,
+    draggable = false,
+    dragging = false,
+    dropIndicator = null,
+    onSelect,
+    onTogglePin,
+    onDragStart,
+    onDragOver,
+    onDrop,
+    onDragEnd
 }) {
     const buttonRef = useRef(null);
 
     useFocusWhenSelected(buttonRef, selected);
 
+    function handleDragStart(event) {
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+
+            try {
+                event.dataTransfer.setData('text/plain', String(task.id));
+            } catch {}
+        }
+
+        onDragStart?.(task);
+    }
+
+    function handleDragOver(event) {
+        event.preventDefault();
+
+        const rect = event.currentTarget.getBoundingClientRect();
+
+        onDragOver(task, event.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+    }
+
+    function handleDrop(event) {
+        event.preventDefault();
+        onDrop?.();
+    }
+
     return (
-        <div className="flex items-center gap-1">
+        <div
+            data-row-id={rowId}
+            draggable={draggable || undefined}
+            onDragStart={draggable ? handleDragStart : undefined}
+            onDragEnd={draggable ? onDragEnd : undefined}
+            onDragOver={onDragOver ? handleDragOver : undefined}
+            onDrop={onDragOver ? handleDrop : undefined}
+            className="group relative flex items-center gap-1"
+        >
+            <RowDragDecor draggable={draggable} dragging={dragging} dropIndicator={dropIndicator} />
+
             <button
                 ref={buttonRef}
                 type="button"
@@ -35,7 +82,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
                     <span
                         className={cn(
                             'truncate text-sm',
-                            selected
+                            selected || strong
                                 ? 'font-medium text-slate-800 dark:text-slate-100'
                                 : 'text-slate-700 dark:text-slate-200'
                         )}
@@ -58,15 +105,30 @@ const RecentTaskRow = memo(function RecentTaskRow({
                     </span>
                 ) : (
                     <span className="flex shrink-0 flex-col items-end text-xs">
-                        <span className="font-medium text-slate-600 tabular-nums dark:text-slate-300">
+                        <span
+                            className={cn(
+                                'font-medium tabular-nums',
+                                strong
+                                    ? 'text-slate-700 dark:text-slate-200'
+                                    : 'text-slate-600 dark:text-slate-300'
+                            )}
+                        >
                             {timeLabel}
                         </span>
-                        <span className="text-slate-400 dark:text-slate-500">{relativeDay}</span>
+                        {relativeDay && (
+                            <span className="text-slate-400 dark:text-slate-500">
+                                {relativeDay}
+                            </span>
+                        )}
                     </span>
                 )}
             </button>
 
-            <PinButton label={`Pin to today: ${task.title}`} disabled />
+            <PinButton
+                pinned={pinned}
+                label={pinned ? `Unpin ${task.title}` : `Pin to today: ${task.title}`}
+                onToggle={() => onTogglePin?.(task)}
+            />
         </div>
     );
 });

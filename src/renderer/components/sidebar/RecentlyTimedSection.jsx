@@ -1,4 +1,3 @@
-import { getRecentlyTimedTasks } from '@/renderer/lib/task-grouping';
 import { formatDurationShort } from '@/renderer/lib/utils';
 import { formatElapsedCompact } from '@/helpers/duration';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
@@ -16,12 +15,11 @@ function shortOrDash(ms) {
 
 export default function RecentlyTimedSection() {
     const { activeOrganizationSlug } = useOrganizations();
-    const { tracking, taskList, taskSelection } = useTimerWorkspace();
+    const { tracking, taskList, taskSelection, todayPlan } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, selectRecentlyTimedTask } = taskSelection;
-    const { tasks, searchTerm, dailyMs } = taskList;
+    const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
-    const recent = getRecentlyTimedTasks(tasks);
     const today = localDayKey(new Date());
     const pastKeys = recent
         .map((task) => `${task.id}@${localDayKey(task.lastTrackedAt)}`)
@@ -57,7 +55,14 @@ export default function RecentlyTimedSection() {
                     tracked={task.id === trackedTaskId}
                     timeLabel={timeLabelFor(task)}
                     relativeDay={formatRelativeDay(task.lastTrackedAt)}
+                    rowId={`recent:${task.id}`}
+                    pinned={todayPlan.isPinned(task.id)}
+                    draggable={todayPlan.drag.enabled}
+                    dragging={todayPlan.drag.draggingTaskId === task.id}
                     onSelect={selectRecentlyTimedTask}
+                    onTogglePin={todayPlan.togglePin}
+                    onDragStart={todayPlan.drag.startTask}
+                    onDragEnd={todayPlan.drag.end}
                 />
             ))}
         </div>
