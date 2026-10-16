@@ -125,13 +125,25 @@ Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
-USB events belong to — no USB data ever crosses into the renderer);
+USB and git remote events belong to — no USB or repository data ever crosses into the renderer);
+`git-remotes:get-status` / `git-remotes:on-status-changed` / `git-remotes:open-privacy-settings` →
+`window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
+`documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
 JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
 Its `403` drops USB data only — it never pauses the other queues.
+
+Git remote audit (DTT-182) lives in `src/main/services/git-remotes/`: a third sidecar process in
+`git` mode (`ChronosActivityTracker git --scan <dir> [--skip <dir>]`, FSEvents via
+`objc2-core-services`) emits only `.git/config` paths; main reads and parses them, strips URL
+credentials, diffs against an in-memory known state and queues `git_remote_events`. Only changes
+made while monitoring runs are reported: every start (and every sidecar respawn) begins with a
+silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git remote settings
+share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
+`src/main/services/monitoring.ts`.
 
 ## Renderer conventions
 

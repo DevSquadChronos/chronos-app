@@ -77,6 +77,64 @@ describe('preload', () => {
         expect(Object.keys(timeSummary)).toEqual(['get']);
     });
 
+    it('exposes the git remote status as named methods only', async () => {
+        await import('@/preload/preload.ts');
+
+        const gitRemotes = (exposed.api as { gitRemotes: Record<string, unknown> }).gitRemotes;
+
+        expect(Object.keys(gitRemotes).sort()).toEqual([
+            'getStatus',
+            'onStatusChanged',
+            'openPrivacySettings'
+        ]);
+    });
+
+    it('wires gitRemotes.getStatus and openPrivacySettings to their channels without a payload', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const gitRemotes = (exposed.api as { gitRemotes: Record<string, () => Promise<unknown>> })
+            .gitRemotes;
+
+        await gitRemotes.getStatus();
+        await gitRemotes.openPrivacySettings();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('git-remotes:get-status');
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('git-remotes:open-privacy-settings');
+    });
+
+    it('strips the IPC event from pushed git remote status and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const gitRemotes = (
+            exposed.api as {
+                gitRemotes: { onStatusChanged: (cb: (status: unknown) => void) => () => void };
+            }
+        ).gitRemotes;
+
+        const unsubscribe = gitRemotes.onStatusChanged((status) => received.push(status));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, status: unknown) => void
+        ];
+
+        expect(channel).toBe('git-remotes:on-status-changed');
+
+        handler({ sender: 'ipc-event' }, { unmonitoredFolders: ['documents'] });
+
+        expect(received).toEqual([{ unmonitoredFolders: ['documents'] }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'git-remotes:on-status-changed',
+            handler
+        );
+    });
+
     it('never exposes a generic channel passthrough', async () => {
         await import('@/preload/preload.ts');
 

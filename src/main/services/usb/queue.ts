@@ -3,7 +3,7 @@ import { getDb } from '@/main/services/db';
 import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
-import { isUsbMonitoringEnabled } from './settings';
+import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import type { QueuedUsbEvent, QueuedUsbFile, UsbAction, UsbFileEntry } from '@/main/types/usb';
 import { postUsbEvent, postUsbFiles, USB_SEND_OUTCOME, type UsbSendOutcome } from './api';
 

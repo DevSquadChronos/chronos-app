@@ -9,7 +9,6 @@ const persistConnected = vi.fn();
 const persistRemoved = vi.fn();
 const flushUsbQueue = vi.fn();
 const scanVolume = vi.fn();
-const refreshUsbSetting = vi.fn();
 const isUsbMonitoringEnabled = vi.fn();
 const discardFor = vi.fn();
 
@@ -23,8 +22,7 @@ vi.mock('@/main/services/usb/monitor', () => ({
     isUsbMonitorRunning: (...args: unknown[]) => isUsbMonitorRunning(...args)
 }));
 
-vi.mock('@/main/services/usb/settings', () => ({
-    refreshUsbSetting: (...args: unknown[]) => refreshUsbSetting(...args),
+vi.mock('@/main/services/monitoring-settings', () => ({
     isUsbMonitoringEnabled: (...args: unknown[]) => isUsbMonitoringEnabled(...args)
 }));
 
@@ -85,7 +83,6 @@ describe('usb service', () => {
         stopUsbMonitor.mockImplementation(() => isUsbMonitorRunning.mockReturnValue(false));
         flushUsbQueue.mockResolvedValue(undefined);
         scanVolume.mockResolvedValue({ entries: [], truncated: false });
-        refreshUsbSetting.mockResolvedValue(undefined);
         isUsbMonitoringEnabled.mockReturnValue(true);
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-05T17:03:12.456Z'));
@@ -351,13 +348,12 @@ describe('usb service', () => {
             expect(startUsbMonitor).not.toHaveBeenCalled();
         });
 
-        it('refreshes, stops the monitor and drops pending data when the setting turns off', async () => {
+        it('stops the monitor and drops pending data when the setting turns off', async () => {
             const { service } = await startedService();
 
             isUsbMonitoringEnabled.mockReturnValue(false);
-            await service.refreshAndReconcileUsb();
+            await service.applyUsbMonitoringSetting();
 
-            expect(refreshUsbSetting).toHaveBeenCalledWith('token-123', 'member-1', 'atlas-labs');
             expect(stopUsbMonitor).toHaveBeenCalled();
             expect(discardFor).toHaveBeenCalledWith('member-1', 'atlas-labs');
         });
@@ -367,9 +363,9 @@ describe('usb service', () => {
 
             listener({ kind: 'mounted', initial: true, volume: volume() });
             isUsbMonitoringEnabled.mockReturnValue(false);
-            await service.refreshAndReconcileUsb();
+            await service.applyUsbMonitoringSetting();
             isUsbMonitoringEnabled.mockReturnValue(true);
-            await service.refreshAndReconcileUsb();
+            await service.applyUsbMonitoringSetting();
 
             expect(startUsbMonitor).toHaveBeenCalledTimes(2);
 
@@ -383,9 +379,9 @@ describe('usb service', () => {
         it('only reconciles without a session or organization', async () => {
             const service = await loadService();
 
-            await service.refreshAndReconcileUsb();
+            await service.applyUsbMonitoringSetting();
 
-            expect(refreshUsbSetting).not.toHaveBeenCalled();
+            expect(discardFor).not.toHaveBeenCalled();
             expect(startUsbMonitor).not.toHaveBeenCalled();
         });
     });

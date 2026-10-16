@@ -37,8 +37,10 @@ import {
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
-import { refreshAndReconcileUsb, stopUsbMonitoring } from './services/usb';
+import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
+import { flushGitRemoteQueue } from './services/git-remotes/queue';
+import { registerGitRemotesHandlers } from './ipc/git-remotes';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -136,6 +138,7 @@ app.whenReady().then(() => {
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
+    registerGitRemotesHandlers(ipcMain, () => mainWindow);
     registerGoogleCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
@@ -151,14 +154,15 @@ app.whenReady().then(() => {
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
-        await refreshAndReconcileUsb().catch((error: unknown) => {
-            console.error('[usb] setting refresh failed', error);
+        await refreshAndReconcileMonitoring().catch((error: unknown) => {
+            console.error('[monitoring] setting refresh failed', error);
         });
         await Promise.all([
             retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),
+            flushGitRemoteQueue(),
             retryQueuedTimeReportUploads()
         ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
@@ -187,7 +191,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
     destroyTray();
-    stopUsbMonitoring();
+    stopMonitoring();
     pauseTracking();
     checkpointNow();
     syncOnQuit();

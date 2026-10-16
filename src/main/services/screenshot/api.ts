@@ -14,6 +14,7 @@ interface MonitoringSettingsResponse {
     blurScreenshots: boolean;
     idleReminder?: unknown;
     usbMonitoring?: unknown;
+    gitRemoteMonitoring?: unknown;
 }
 
 function toIdleReminderMinutes(raw: unknown): number {
@@ -30,7 +31,8 @@ function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettin
         screenshotIntervalMinutes: raw.screenshotInterval,
         blurScreenshots: raw.blurScreenshots,
         idleReminderMinutes: toIdleReminderMinutes(raw.idleReminder),
-        usbMonitoring: raw.usbMonitoring === true
+        usbMonitoring: raw.usbMonitoring === true,
+        gitRemoteMonitoring: raw.gitRemoteMonitoring === true
     };
 }
 

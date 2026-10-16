@@ -61,6 +61,18 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'captured_at',
         'elapsed_ms',
         'upload_attempts'
+    ],
+    git_remote_events: [
+        'id',
+        'user_id',
+        'organization_slug',
+        'action',
+        'repository_path',
+        'remote_name',
+        'url',
+        'previous_url',
+        'occurred_at',
+        'upload_attempts'
     ]
 };
 

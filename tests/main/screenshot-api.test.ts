@@ -148,7 +148,8 @@ describe('screenshot api', () => {
                     screenshotIntervalMinutes: 5,
                     blurScreenshots: true,
                     idleReminderMinutes: 15,
-                    usbMonitoring: false
+                    usbMonitoring: false,
+                    gitRemoteMonitoring: false
                 }
             });
         });
@@ -210,7 +211,8 @@ describe('screenshot api', () => {
                 screenshotIntervalMinutes: 15,
                 blurScreenshots: false,
                 idleReminderMinutes: 3,
-                usbMonitoring: false
+                usbMonitoring: false,
+                gitRemoteMonitoring: false
             });
 
             expect(fetchMock.mock.calls[0][0]).toContain(
@@ -274,6 +276,45 @@ describe('screenshot api', () => {
 
             await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
                 { usbMonitoring: false }
+            );
+        });
+
+        it.each([true, false])(
+            'passes gitRemoteMonitoring %s through',
+            async (gitRemoteMonitoring) => {
+                fetchMock.mockResolvedValue(
+                    jsonResponse({
+                        monitoringSettings: {
+                            screenshotCapture: true,
+                            screenshotInterval: 10,
+                            blurScreenshots: false,
+                            idleReminder: 5,
+                            gitRemoteMonitoring
+                        }
+                    })
+                );
+
+                await expect(
+                    fetchMonitoringSettings('token-123', 'atlas-labs')
+                ).resolves.toMatchObject({ gitRemoteMonitoring });
+            }
+        );
+
+        it('treats a missing or non-boolean gitRemoteMonitoring as off', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    monitoringSettings: {
+                        screenshotCapture: true,
+                        screenshotInterval: 10,
+                        blurScreenshots: false,
+                        idleReminder: 5,
+                        gitRemoteMonitoring: 'true'
+                    }
+                })
+            );
+
+            await expect(fetchMonitoringSettings('token-123', 'atlas-labs')).resolves.toMatchObject(
+                { gitRemoteMonitoring: false }
             );
         });
 

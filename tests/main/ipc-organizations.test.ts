@@ -5,7 +5,7 @@ const clearSession = vi.fn();
 const listOrganizations = vi.fn();
 const isKnownOrganization = vi.fn();
 const setActiveOrganization = vi.fn();
-const refreshAndReconcileUsb = vi.fn();
+const refreshAndReconcileMonitoring = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -19,9 +19,9 @@ vi.mock('@/main/services/workspace', () => ({
     isKnownOrganization: (...args: unknown[]) => isKnownOrganization(...args)
 }));
 
-vi.mock('@/main/services/usb', () => ({
+vi.mock('@/main/services/monitoring', () => ({
     setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args),
-    refreshAndReconcileUsb: (...args: unknown[]) => refreshAndReconcileUsb(...args)
+    refreshAndReconcileMonitoring: (...args: unknown[]) => refreshAndReconcileMonitoring(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -63,7 +63,7 @@ describe('organizations IPC', () => {
         listOrganizations.mockReset();
         isKnownOrganization.mockReset();
         setActiveOrganization.mockReset();
-        refreshAndReconcileUsb.mockReset().mockResolvedValue(undefined);
+        refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
     });
 
     it('registers the organizations:list channel', async () => {
@@ -132,7 +132,7 @@ describe('organizations IPC', () => {
     });
 
     describe('organizations:set-active', () => {
-        it('stores a known organization, then refreshes the USB setting and reconciles', async () => {
+        it('stores a known organization, then refreshes the monitoring settings and reconciles', async () => {
             readSession.mockReturnValue({ token: 'token-123' });
             isKnownOrganization.mockReturnValue(true);
 
@@ -147,7 +147,7 @@ describe('organizations IPC', () => {
             expect(result).toEqual({ ok: true });
             expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
             expect(setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
-            expect(refreshAndReconcileUsb).toHaveBeenCalled();
+            expect(refreshAndReconcileMonitoring).toHaveBeenCalled();
         });
 
         it('clears the active organization on null', async () => {
