@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { Button } from '@/renderer/components/ui/button.jsx';
 import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
@@ -44,6 +44,16 @@ export default function SidebarTree() {
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
 
     const { isExpanded, toggle, expand } = useExpandedProjects();
+    const [collapsedWhileSearching, setCollapsedWhileSearching] = useState({
+        term: '',
+        projectIds: []
+    });
+    const collapsedProjectIds =
+        collapsedWhileSearching.term === searchTerm ? collapsedWhileSearching.projectIds : [];
+
+    useEffect(() => {
+        setCollapsedWhileSearching({ term: searchTerm, projectIds: [] });
+    }, [searchTerm]);
 
     useEffect(() => {
         if (sectionAutoExpandProjectId === null) return;
@@ -52,9 +62,23 @@ export default function SidebarTree() {
     }, [sectionAutoExpandProjectId, selectedTaskId, expand]);
 
     function isProjectExpanded(project) {
-        if (searchTerm) return true;
+        if (searchTerm) return !collapsedProjectIds.includes(project.id);
 
         return isExpanded(project.id);
+    }
+
+    function toggleExpand(projectId) {
+        if (searchTerm) {
+            setCollapsedWhileSearching({
+                term: searchTerm,
+                projectIds: collapsedProjectIds.includes(projectId)
+                    ? collapsedProjectIds.filter((id) => id !== projectId)
+                    : [...collapsedProjectIds, projectId]
+            });
+            return;
+        }
+
+        toggle(projectId);
     }
 
     if (status === LOAD_STATUS.LOADING) {
@@ -119,7 +143,7 @@ export default function SidebarTree() {
                     key={project.id}
                     project={project}
                     isExpanded={isProjectExpanded(project)}
-                    onToggleExpand={toggle}
+                    onToggleExpand={toggleExpand}
                     selectedTaskId={selectedTaskId}
                     trackedTaskId={trackedTaskId}
                     runningTaskId={runningTaskId}

@@ -24,11 +24,7 @@ import type { TimeDataChange } from '@/contracts/time-data';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -83,6 +79,7 @@ export interface IdleApi {
     getPrompt: () => Promise<GetIdlePromptResult>;
     working: (episodeId: string) => Promise<IdleResult>;
     notWorking: (episodeId: string) => Promise<IdleResult>;
+    dismiss: (episodeId: string) => Promise<IdleResult>;
     onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
 }
 
@@ -118,7 +115,6 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
-    openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {

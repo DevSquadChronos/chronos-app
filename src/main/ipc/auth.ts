@@ -6,7 +6,12 @@ import {
     validateSession
 } from '@/main/services/auth';
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
-import { abandonTracking, listPendingSessions, restoreTracking } from '@/main/services/tracking';
+import {
+    abandonTracking,
+    listPendingSessions,
+    pauseTracking,
+    restoreTracking
+} from '@/main/services/tracking';
 import {
     discardQueue as discardScreenshotQueue,
     getQueue as getScreenshotQueue,
@@ -27,7 +32,11 @@ import {
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
 import { isOnline } from '@/main/services/sync/heartbeat';
-import { stopIdleWatch } from '@/main/services/idle';
+import {
+    applyPersistedIdleEpisode,
+    stopIdleWatch,
+    takePendingIdleInstant
+} from '@/main/services/idle';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import { resumeAllSync } from '@/main/services/sync/account';
 import { reconcileUsbMonitoring, stopUsbMonitoring } from '@/main/services/usb';
@@ -120,6 +129,7 @@ async function signInWithChronos(getWindow: () => BrowserWindow | null): Promise
 function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | null): void {
     resumeAllSync();
     restoreTracking(userId);
+    applyPersistedIdleEpisode();
     syncRestoredTracking(getWindow);
     void reconcileUsbMonitoring();
     reconcileLiveConnection();
@@ -130,6 +140,11 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     stopCaptureTimer();
     stopActivityReportTimer();
+
+    const idleStart = takePendingIdleInstant();
+
+    if (idleStart) pauseTracking(idleStart);
+
     abandonTracking();
     stopIdleWatch();
     stopUsbMonitoring();

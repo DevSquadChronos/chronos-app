@@ -29,7 +29,7 @@ export function useTimerWorkspaceState() {
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
-    const { tracking: trackingState, elapsedMs, switchTask } = tracking;
+    const { tracking: trackingState, elapsedMs, switchTask, resume } = tracking;
 
     const [summaryToken, setSummaryToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
@@ -286,7 +286,11 @@ export function useTimerWorkspaceState() {
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
 
-            if (!trackingState || !activeOrganizationSlug || trackingState.task.id === task.id) {
+            if (!trackingState || !activeOrganizationSlug) return;
+
+            if (trackingState.task.id === task.id) {
+                if (trackingState.status === TRACKING_STATUS.PAUSED) void resume();
+
                 return;
             }
 
@@ -297,7 +301,7 @@ export function useTimerWorkspaceState() {
                 projectName: task.project.name
             });
         },
-        [trackingState, activeOrganizationSlug, switchTask]
+        [trackingState, activeOrganizationSlug, switchTask, resume]
     );
 
     const selectTaskFromProjects = useCallback(

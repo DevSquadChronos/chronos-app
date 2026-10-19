@@ -5,8 +5,6 @@ export interface IdlePrompt {
     episodeId: string;
     idleStartedAt: string;
     idleMs: number;
-    expiresAt: number;
-    responseWindowMs: number;
     task: { id: number; title: string; projectName: string };
 }
 

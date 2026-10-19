@@ -393,7 +393,8 @@ export function resumeTracking(
 
 export function switchTracking(
     input: StartTrackingInput,
-    userId: string
+    userId: string,
+    closeAt?: Instant
 ): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
     if (!tracking) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
 
@@ -406,7 +407,7 @@ export function switchTracking(
     const boundary = instant.iso;
 
     if (tracking.status === TRACKING_STATUS.RUNNING) {
-        closeOpenPeriod(tracking, instant);
+        closeOpenPeriod(tracking, closeAt ?? instant);
     }
 
     tracking.status = TRACKING_STATUS.PAUSED;
@@ -473,6 +474,30 @@ export function abandonTracking(): TrackingSession | null {
     accepted = null;
 
     return abandoned;
+}
+
+export function trimRestoredSession(
+    clientSessionId: string,
+    idleStartedAt: string
+): TrackingSession | null {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
+
+    const last = tracking.periods.at(-1);
+
+    if (!last || last.endedAt === null) return tracking;
+
+    const endedAtMs = Date.parse(last.endedAt);
+    const cutMs = Math.max(
+        Date.parse(last.startedAt),
+        Math.min(endedAtMs, Date.parse(idleStartedAt))
+    );
+
+    last.endedAt = new Date(cutMs).toISOString();
+    tracking.durationMs = Math.max(0, tracking.durationMs - (endedAtMs - cutMs));
+
+    upsertRow(tracking, tracking.durationMs, tracking.periods, true);
+
+    return tracking;
 }
 
 export function discardCurrentSession(clientSessionId: string): void {

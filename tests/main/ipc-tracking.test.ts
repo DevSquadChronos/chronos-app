@@ -16,6 +16,7 @@ const setTimeEntryId = vi.fn();
 const upsertTrackingSession = vi.fn();
 const startIdleWatch = vi.fn();
 const stopIdleWatch = vi.fn();
+const takePendingIdleInstant = vi.fn();
 const startCaptureTimer = vi.fn();
 const stopCaptureTimer = vi.fn();
 const startActivityReportTimer = vi.fn();
@@ -81,8 +82,11 @@ vi.mock('@/main/services/tracking/api', () => ({
 
 vi.mock('@/main/services/idle', () => ({
     startIdleWatch: (...args: unknown[]) => startIdleWatch(...args),
-    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args)
+    stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args),
+    takePendingIdleInstant: (...args: unknown[]) => takePendingIdleInstant(...args)
 }));
+
+const IDLE_START = { iso: '2026-09-04T12:55:00.000Z', mono: 500 };
 
 vi.mock('@/main/services/screenshot', () => ({
     startCaptureTimer: (...args: unknown[]) => startCaptureTimer(...args),
@@ -170,6 +174,8 @@ describe('tracking IPC', () => {
         upsertTrackingSession.mockReset();
         startIdleWatch.mockReset();
         stopIdleWatch.mockReset();
+        takePendingIdleInstant.mockReset();
+        takePendingIdleInstant.mockReturnValue(null);
         startCaptureTimer.mockReset();
         stopCaptureTimer.mockReset();
         startActivityReportTimer.mockReset();
@@ -287,13 +293,69 @@ describe('tracking IPC', () => {
         }
     );
 
-    it('pauses at the answer and drops the watch when idleness stops the tracker', async () => {
+    it('pauses at the current instant when no idle prompt is open', async () => {
         pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
 
-        const { stopTrackingAfterIdle } = await import('@/main/ipc/tracking');
-        const result = stopTrackingAfterIdle();
+        const handlers = await register(createWindow());
+        await handlers['tracking:pause']({});
 
-        expect(pauseTracking).toHaveBeenCalledTimes(1);
+        expect(pauseTracking).toHaveBeenCalledWith(undefined);
+    });
+
+    it('pauses back at the idle start when the member pauses by hand with the prompt open', async () => {
+        takePendingIdleInstant.mockReturnValue(IDLE_START);
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+
+        const handlers = await register(createWindow());
+        await handlers['tracking:pause']({});
+
+        expect(pauseTracking).toHaveBeenCalledWith(IDLE_START);
+    });
+
+    it('cuts the idle stretch out and keeps the clock running when the prompt is dismissed', async () => {
+        const win = createWindow();
+        const resumed = trackingSession();
+
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+        resumeTracking.mockReturnValue({ ok: true, value: resumed });
+
+        await register(win);
+
+        const { excludeIdleSpanFrom } = await import('@/main/ipc/tracking');
+        const result = excludeIdleSpanFrom(IDLE_START);
+
+        expect(pauseTracking).toHaveBeenCalledWith(IDLE_START);
+        expect(resumeTracking).toHaveBeenCalledTimes(1);
+        expect(result).toMatchObject({ ok: true, tracking: { status: 'running' } });
+        expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+        expect(stopIdleWatch).not.toHaveBeenCalled();
+        expect(stopCaptureTimer).not.toHaveBeenCalled();
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            'tracking:on-state-changed',
+            expect.objectContaining({ status: 'running' })
+        );
+    });
+
+    it('does not resume when cutting the idle stretch is refused', async () => {
+        pauseTracking.mockReturnValue({ ok: false, error: { code: 'not_running' } });
+
+        const { excludeIdleSpanFrom } = await import('@/main/ipc/tracking');
+
+        expect(excludeIdleSpanFrom(IDLE_START)).toEqual({
+            ok: false,
+            error: { code: 'not_running' }
+        });
+        expect(resumeTracking).not.toHaveBeenCalled();
+    });
+
+    it('pauses at the idle start and drops the watch when the member was not working', async () => {
+        pauseTracking.mockReturnValue({ ok: true, value: trackingSession({ status: 'paused' }) });
+
+        const { pauseTrackedSessionAt } = await import('@/main/ipc/tracking');
+        const result = pauseTrackedSessionAt(IDLE_START);
+
+        expect(pauseTracking).toHaveBeenCalledWith(IDLE_START);
+        expect(takePendingIdleInstant).not.toHaveBeenCalled();
         expect(result.ok).toBe(true);
         expect(stopIdleWatch).toHaveBeenCalledTimes(1);
         expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
@@ -662,6 +724,31 @@ describe('tracking IPC', () => {
             expect(startTimeReportTimer).toHaveBeenCalledTimes(1);
         });
 
+        it('closes the previous task at the idle start when switching with the prompt open', async () => {
+            getTracking.mockReturnValueOnce(trackingSession());
+            takePendingIdleInstant.mockReturnValue(IDLE_START);
+            switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_SWITCH);
+
+            expect(switchTracking).toHaveBeenCalledWith(VALID_SWITCH, 'member-1', IDLE_START);
+        });
+
+        it('keeps the idle prompt when the same task is picked again', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            takePendingIdleInstant.mockReturnValue(IDLE_START);
+            switchTracking.mockReturnValue({
+                ok: true,
+                value: { closed: null, opened: trackingSession() }
+            });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, VALID_START);
+
+            expect(takePendingIdleInstant).not.toHaveBeenCalled();
+        });
+
         it('leaves the running watch and the capture interval where they are', async () => {
             switchTracking.mockReturnValue({ ok: true, value: { closed: CLOSED, opened: OPENED } });
 
@@ -770,7 +857,7 @@ describe('tracking IPC', () => {
             const handlers = await register(win);
             const result = await handlers['tracking:switch']({}, VALID_SWITCH);
 
-            expect(switchTracking).toHaveBeenCalledWith(VALID_SWITCH, 'member-1');
+            expect(switchTracking).toHaveBeenCalledWith(VALID_SWITCH, 'member-1', undefined);
             expect(result).toEqual({
                 ok: true,
                 tracking: expect.objectContaining({

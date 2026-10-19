@@ -54,7 +54,11 @@ vi.mock('@/main/services/time-entries', () => ({
 }));
 
 vi.mock('@/main/services/live-updates', () => ({ stopLiveConnection: vi.fn() }));
-vi.mock('@/main/services/idle', () => ({ startIdleWatch: vi.fn(), stopIdleWatch: vi.fn() }));
+vi.mock('@/main/services/idle', () => ({
+    startIdleWatch: vi.fn(),
+    stopIdleWatch: vi.fn(),
+    takePendingIdleInstant: vi.fn(() => null)
+}));
 vi.mock('@/main/services/screenshot', () => ({
     startCaptureTimer: vi.fn(),
     stopCaptureTimer: vi.fn()

@@ -26,11 +26,7 @@ import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/id
 import type { SyncStatus } from '@/contracts/sync';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -136,6 +132,9 @@ contextBridge.exposeInMainWorld('api', {
         notWorking: (episodeId: string): Promise<IdleResult> =>
             ipcRenderer.invoke('idle:not-working', { episodeId }),
 
+        dismiss: (episodeId: string): Promise<IdleResult> =>
+            ipcRenderer.invoke('idle:dismiss', { episodeId }),
+
         onPromptChanged: (callback: (prompt: IdlePrompt | null) => void): (() => void) =>
             subscribe('idle:on-prompt-changed', callback)
     },
@@ -190,9 +189,6 @@ contextBridge.exposeInMainWorld('api', {
 
     webApp: {
         openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-time-edit', input),
-
-        openTaskCreate: (input: WebAppOpenTaskCreateInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-task-create', input)
+            ipcRenderer.invoke('webApp:open-time-edit', input)
     }
 });

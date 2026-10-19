@@ -14,8 +14,4 @@ export interface WebAppOpenTimeEditInput {
     taskId: number;
 }
 
-export interface WebAppOpenTaskCreateInput {
-    organizationSlug: string;
-}
-
 export type WebAppOpenResult = { ok: true } | { ok: false; error: WebAppError };
