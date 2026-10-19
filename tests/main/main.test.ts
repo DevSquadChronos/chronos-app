@@ -98,6 +98,7 @@ vi.mock('electron', () => ({
             appEvents[event] = cb;
         }),
         quit: vi.fn(),
+        focus: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
         setAsDefaultProtocolClient: vi.fn()
@@ -178,6 +179,23 @@ describe('main', () => {
 
         expect(initTray).toHaveBeenCalledTimes(1);
         expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+    });
+
+    it('brings the app to the front when the tray opens the main window on macOS', async () => {
+        const platform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'darwin' });
+        const { app, BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        vi.mocked(app.focus).mockClear();
+
+        initTray.mock.calls[0][1]();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(app.focus).toHaveBeenCalledWith({ steal: true });
+        Object.defineProperty(process, 'platform', { value: platform });
     });
 
     it('destroys the Tray before pausing and syncing the session on quit', async () => {

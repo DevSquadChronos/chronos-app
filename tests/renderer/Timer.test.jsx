@@ -113,6 +113,9 @@ function mockApi({
             list: vi.fn().mockResolvedValue({ ok: true, entries }),
             openProject: vi.fn().mockResolvedValue(undefined)
         },
+        webApp: {
+            openTimeEdit: vi.fn().mockResolvedValue({ ok: true })
+        },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks }),
             setPinned: vi.fn().mockReturnValue(new Promise(() => {}))
@@ -213,6 +216,19 @@ describe('Timer project and task panels', () => {
     async function pickProject(name) {
         fireEvent.click(await screen.findByRole('button', { name: new RegExp(name) }));
     }
+
+    it('opens the web app edit-time page for the selected task with e', async () => {
+        renderTimer();
+        await pickTask('Mobile App', 'Offline sync');
+
+        fireEvent.keyDown(window, { key: 'e' });
+
+        expect(window.api.webApp.openTimeEdit).toHaveBeenCalledWith({
+            organizationSlug: 'orbit-works',
+            taskId: 501
+        });
+        expect(window.api.timeEntries.openProject).not.toHaveBeenCalled();
+    });
 
     it('lists the projects collapsed, with no task visible until one is expanded', async () => {
         renderTimer();

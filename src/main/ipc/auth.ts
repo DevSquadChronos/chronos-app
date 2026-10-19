@@ -30,11 +30,8 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { stopIdleWatch } from '@/main/services/idle';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import { resumeAllSync } from '@/main/services/sync/account';
-import {
-    reconcileUsbMonitoring,
-    setActiveOrganization,
-    stopUsbMonitoring
-} from '@/main/services/usb';
+import { reconcileUsbMonitoring, stopUsbMonitoring } from '@/main/services/usb';
+import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import {
     countPendingEvents as countPendingUsbEvents,
@@ -136,7 +133,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     abandonTracking();
     stopIdleWatch();
     stopUsbMonitoring();
-    setActiveOrganization(null);
+    setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
     clearUsbSettings();
     clearSession();

@@ -7,6 +7,7 @@ const startTracking = vi.fn();
 const pauseTracking = vi.fn();
 const resumeTracking = vi.fn();
 const switchTracking = vi.fn();
+const stopTracking = vi.fn();
 const abandonTracking = vi.fn();
 const discardCurrentSession = vi.fn();
 const getTracking = vi.fn();
@@ -52,6 +53,7 @@ vi.mock('@/main/services/tracking', async () => {
         pauseTracking: (...args: unknown[]) => pauseTracking(...args),
         resumeTracking: (...args: unknown[]) => resumeTracking(...args),
         switchTracking: (...args: unknown[]) => switchTracking(...args),
+        stopTracking: (...args: unknown[]) => stopTracking(...args),
         abandonTracking: (...args: unknown[]) => abandonTracking(...args),
         discardCurrentSession: (...args: unknown[]) => discardCurrentSession(...args),
         getTracking: (...args: unknown[]) => getTracking(...args),
@@ -159,6 +161,7 @@ describe('tracking IPC', () => {
         pauseTracking.mockReset();
         resumeTracking.mockReset();
         switchTracking.mockReset();
+        stopTracking.mockReset();
         abandonTracking.mockReset();
         discardCurrentSession.mockReset();
         getTracking.mockReset();
@@ -199,6 +202,7 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:pause']).toBeTypeOf('function');
         expect(handlers['tracking:resume']).toBeTypeOf('function');
         expect(handlers['tracking:switch']).toBeTypeOf('function');
+        expect(handlers['tracking:stop']).toBeTypeOf('function');
     });
 
     it('watches for idleness from the moment tracking starts', async () => {
@@ -404,12 +408,6 @@ describe('tracking IPC', () => {
         expect(win.webContents.send).not.toHaveBeenCalled();
     });
 
-    it('exposes no channel able to end a session', async () => {
-        const handlers = await register(createWindow());
-
-        expect(handlers['tracking:stop']).toBeUndefined();
-    });
-
     it('does not wait for the backend before answering a command', async () => {
         let settle: (value: unknown) => void = () => {};
         upsertTrackingSession.mockReturnValue(
@@ -524,6 +522,107 @@ describe('tracking IPC', () => {
         expect(stopActivityReportTimer.mock.invocationCallOrder[0]).toBeLessThan(
             abandonTracking.mock.invocationCallOrder[0]
         );
+    });
+
+    describe('tracking:stop (DTT-181)', () => {
+        const CLOSED = trackingSession({
+            status: 'paused',
+            durationMs: 30_000,
+            runningSince: null,
+            runningSinceMono: null,
+            periods: [
+                { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:30.000Z' }
+            ]
+        });
+
+        beforeEach(() => {
+            getTracking.mockReturnValue(trackingSession());
+            stopTracking.mockReturnValue({ ok: true, value: CLOSED });
+        });
+
+        it('stops every tracked timer before ending the session', async () => {
+            const order: string[] = [];
+            for (const [name, fn] of [
+                ['capture', stopCaptureTimer],
+                ['activity', stopActivityReportTimer],
+                ['time-report', stopTimeReportTimer],
+                ['idle', stopIdleWatch]
+            ] as const) {
+                fn.mockImplementation(() => order.push(name));
+            }
+            stopTracking.mockImplementation(() => {
+                order.push('stop');
+                return { ok: true, value: CLOSED };
+            });
+            const handlers = await register(createWindow());
+
+            await handlers['tracking:stop']({});
+
+            expect(order).toEqual(['capture', 'activity', 'time-report', 'idle', 'stop']);
+        });
+
+        it('flushes the reports of the closed running session', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['tracking:stop']({});
+
+            expect(reportNowFor).toHaveBeenCalledWith(CLOSED);
+            expect(reportTimeNowFor).toHaveBeenCalledWith(CLOSED);
+        });
+
+        it('does not flush again when the session was already paused', async () => {
+            getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
+            const handlers = await register(createWindow());
+
+            await handlers['tracking:stop']({});
+
+            expect(reportNowFor).not.toHaveBeenCalled();
+            expect(reportTimeNowFor).not.toHaveBeenCalled();
+        });
+
+        it('answers with no session and pushes null to the renderer', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
+
+            const result = await handlers['tracking:stop']({}, { ignored: true });
+
+            expect(result).toEqual({ ok: true, tracking: null });
+            expect(win.webContents.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+        });
+
+        it('syncs the closed session in the background', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['tracking:stop']({});
+
+            expect(upsertTrackingSession).toHaveBeenCalledWith('token-123', CLOSED);
+        });
+
+        it('returns session_expired without stopping when nobody is signed in', async () => {
+            readSession.mockReturnValue(null);
+            const handlers = await register(createWindow());
+
+            const result = await handlers['tracking:stop']({});
+
+            expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+            expect(stopTracking).not.toHaveBeenCalled();
+        });
+
+        it('passes not_tracking through and logs only the code', async () => {
+            getTracking.mockReturnValue(null);
+            stopTracking.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
+            const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+            const win = createWindow();
+            const handlers = await register(win);
+
+            const result = await handlers['tracking:stop']({});
+
+            expect(result).toEqual({ ok: false, error: { code: 'not_tracking' } });
+            expect(error).toHaveBeenCalledWith('[tracking] stop failed', 'not_tracking');
+            expect(win.webContents.send).not.toHaveBeenCalled();
+            expect(upsertTrackingSession).not.toHaveBeenCalled();
+            error.mockRestore();
+        });
     });
 
     describe('tracking:switch', () => {

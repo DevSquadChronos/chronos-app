@@ -185,7 +185,7 @@ app.whenReady().then(() => {
     void checkConnectivity().then(reconcileLiveConnection);
 
     mainWindow = createWindow();
-    initTray(() => mainWindow, showMainWindow);
+    initTray(() => mainWindow, pullAppToFront);
 
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) showMainWindow();

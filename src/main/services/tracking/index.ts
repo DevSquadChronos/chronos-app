@@ -442,6 +442,26 @@ export function switchTracking(
     return { ok: true, value: { closed, opened: tracking } };
 }
 
+export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSession, TrackingError> {
+    if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+
+    if (tracking.status === TRACKING_STATUS.RUNNING) closeOpenPeriod(tracking, at);
+
+    tracking.status = TRACKING_STATUS.PAUSED;
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+    tracking.timeEntryId = null;
+
+    stopCheckpointTimer();
+
+    const closed = tracking;
+
+    upsertRow(closed, closed.durationMs, closed.periods, false);
+    tracking = null;
+    accepted = null;
+
+    return { ok: true, value: closed };
+}
+
 export function abandonTracking(): TrackingSession | null {
     if (!tracking) return null;
 

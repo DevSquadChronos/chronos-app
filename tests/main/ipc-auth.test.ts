@@ -119,8 +119,11 @@ vi.mock('@/main/services/usb/queue', () => ({
 
 vi.mock('@/main/services/usb', () => ({
     stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
-    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args),
-    setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args)
+    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args)
+}));
+
+vi.mock('@/main/services/active-organization', () => ({
+    setActiveOrganizationSlug: (...args: unknown[]) => setActiveOrganization(...args)
 }));
 
 vi.mock('@/main/services/usb/settings', () => ({
