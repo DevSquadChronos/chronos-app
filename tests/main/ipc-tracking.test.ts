@@ -338,7 +338,7 @@ describe('tracking IPC', () => {
         expect(pauseTracking).toHaveBeenCalledWith(IDLE_START);
         expect(resumeTracking).toHaveBeenCalledTimes(1);
         expect(result).toMatchObject({ ok: true, tracking: { status: 'running' } });
-        expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(1));
         expect(stopIdleWatch).not.toHaveBeenCalled();
         expect(stopCaptureTimer).not.toHaveBeenCalled();
         expect(win.webContents.send).toHaveBeenCalledWith(
