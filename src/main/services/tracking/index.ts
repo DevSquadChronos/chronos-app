@@ -434,7 +434,6 @@ export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSessio
 
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
 
