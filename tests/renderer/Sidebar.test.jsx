@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
 import { WithAuth, WithColorScheme, WithTimerWorkspace } from './test-utils/providers';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -76,6 +77,65 @@ describe('Sidebar', () => {
         expect(expandedAside).toBeInTheDocument();
         expect(expandedAside).not.toHaveClass('absolute');
         expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
+    });
+
+    it('orders the expanded sidebar as search, Today, Recently timed, then Projects', async () => {
+        setViewportWidth(1280);
+        window.api.tasks.list.mockResolvedValue({
+            ok: true,
+            tasks: [{ ...TASKS[0], lastTrackedAt: '2026-09-22T09:00:00.000Z' }]
+        });
+        await renderSidebar();
+
+        const search = screen.getByPlaceholderText('Search projects & tasks');
+        const headings = screen
+            .getAllByRole('heading', { level: 2 })
+            .map((heading) => heading.textContent.toLowerCase());
+
+        expect(headings).toEqual(['today', 'recently timed', 'projects· 1']);
+        expect(
+            search.compareDocumentPosition(screen.getByRole('heading', { name: /today/i })) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+    });
+
+    it('gives the row animations the wrapper holding all three sections (DTT-165)', async () => {
+        setViewportWidth(1280);
+        let flipRef;
+
+        function FlipRefProbe() {
+            flipRef = useTimerWorkspace().todayPlan.flipRef;
+            return null;
+        }
+
+        render(
+            <WithAuth>
+                <WithColorScheme>
+                    <WithTimerWorkspace>
+                        <Sidebar />
+                        <FlipRefProbe />
+                    </WithTimerWorkspace>
+                </WithColorScheme>
+            </WithAuth>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        expect(flipRef.current).toContainElement(screen.getByRole('heading', { name: /today/i }));
+        expect(flipRef.current).toContainElement(
+            screen.getByRole('heading', { name: /projects/i })
+        );
+    });
+
+    it('mounts a single New task window, even with the peek overlay open (DTT-167)', async () => {
+        setViewportWidth(600);
+        window.api.projects = { list: vi.fn().mockResolvedValue({ ok: true, projects: [] }) };
+        await renderSidebar();
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: 'Search projects and tasks' }));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: /new task/i })));
+
+        expect(screen.getAllByRole('dialog', { name: 'New task' })).toHaveLength(1);
     });
 
     it('starts collapsed on a narrow viewport', async () => {

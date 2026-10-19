@@ -1,0 +1,77 @@
+import { TRAY_STATUS } from '@/contracts/tray';
+import { formatDurationShort, formatElapsedCompact } from '@/renderer/lib/utils';
+import TrayMenuItem from './TrayMenuItem';
+
+function statusLabel(status, session) {
+    if (!session) return 'No timer running';
+
+    return status === TRAY_STATUS.PAUSED ? `Paused · ${session.taskTitle}` : session.taskTitle;
+}
+
+function TimerActions({ status, lastTask, actions }) {
+    if (status === TRAY_STATUS.RUNNING) {
+        return (
+            <>
+                <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
+                    Pause timer
+                </TrayMenuItem>
+                <TrayMenuItem shortcut="⌘." onClick={actions.stop}>
+                    Stop timer
+                </TrayMenuItem>
+            </>
+        );
+    }
+
+    if (status === TRAY_STATUS.PAUSED) {
+        return (
+            <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
+                Resume timer
+            </TrayMenuItem>
+        );
+    }
+
+    if (!lastTask) return null;
+
+    return (
+        <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
+            <span className="min-w-0 flex-1 truncate">Start {lastTask.title}</span>
+        </TrayMenuItem>
+    );
+}
+
+export default function TrayStatus({
+    status,
+    session,
+    elapsedMs,
+    workedTodayMs,
+    lastTask,
+    actions
+}) {
+    const openMs = session ? elapsedMs - session.dailyBaselineMs - session.durationMs : 0;
+
+    return (
+        <>
+            <div
+                data-testid="tray-status"
+                className="flex h-7 items-center gap-3 px-2.5 text-[13px] font-semibold text-popover-foreground"
+            >
+                <span className="min-w-0 flex-1 truncate">{statusLabel(status, session)}</span>
+                {session && (
+                    <span role="timer" className="shrink-0 tabular-nums">
+                        {formatElapsedCompact(elapsedMs)}
+                    </span>
+                )}
+            </div>
+            <TimerActions status={status} lastTask={lastTask} actions={actions} />
+            <div
+                data-testid="worked-today"
+                className="flex h-6 items-center justify-between gap-3 px-2.5 text-[13px] text-muted-foreground"
+            >
+                <span>Worked today</span>
+                <span className="tabular-nums">
+                    {formatDurationShort(workedTodayMs + openMs) || '0m'}
+                </span>
+            </div>
+        </>
+    );
+}

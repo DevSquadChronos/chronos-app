@@ -1,61 +1,68 @@
-import { useEffect, useRef } from 'react';
-import { getRecentlyTimedTasks, groupTasksByProject } from '@/renderer/lib/task-grouping';
+import { formatDurationShort } from '@/renderer/lib/utils';
+import { formatElapsedCompact } from '@/helpers/duration';
+import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
-import useExpandedProjects from '@/renderer/hooks/use-expanded-projects';
-import ProjectNode from './ProjectNode';
+import useRecentDayTotals from '@/renderer/hooks/use-recent-day-totals';
+import RecentTaskRow from './RecentTaskRow';
+import SectionHeading from './SectionHeading';
+
+const MIN_SHOWN_MS = 60_000;
+
+function shortOrDash(ms) {
+    return ms >= MIN_SHOWN_MS ? formatDurationShort(ms) : '—';
+}
 
 export default function RecentlyTimedSection() {
-    const { taskList, taskSelection } = useTimerWorkspace();
-    const {
-        selectedItem,
-        trackedTaskId,
-        runningTaskId,
-        autoExpandProjectId,
-        selectRecentlyTimedTask
-    } = taskSelection;
-    const { tasks, searchTerm, dailyMs } = taskList;
-    const isSelected = selectedItem?.section === 'recently-timed';
-    const selectedTaskId = isSelected ? selectedItem.taskId : null;
-    const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
+    const { activeOrganizationSlug } = useOrganizations();
+    const { tracking, taskList, taskSelection, todayPlan } = useTimerWorkspace();
+    const { selectedItem, trackedTaskId, selectRecentlyTimedTask } = taskSelection;
+    const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
+    const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
-    const recent = getRecentlyTimedTasks(tasks);
-    const projects = groupTasksByProject(recent);
+    const today = localDayKey(new Date());
+    const pastKeys = recent
+        .map((task) => `${task.id}@${localDayKey(task.lastTrackedAt)}`)
+        .filter((key) => !key.endsWith(`@${today}`))
+        .sort()
+        .join(',');
 
-    const { isExpanded, toggle, expand } = useExpandedProjects();
-    const hasAutoExpandedRef = useRef(false);
-
-    useEffect(() => {
-        if (sectionAutoExpandProjectId !== null) {
-            hasAutoExpandedRef.current = true;
-            expand(sectionAutoExpandProjectId);
-            return;
-        }
-
-        if (hasAutoExpandedRef.current || projects.length === 0) return;
-
-        hasAutoExpandedRef.current = true;
-        expand(projects[0].id);
-    }, [sectionAutoExpandProjectId, selectedTaskId, projects.length, expand]);
+    const totals = useRecentDayTotals(activeOrganizationSlug, pastKeys, tracking.summaryToken);
 
     if (searchTerm || recent.length === 0) return null;
 
+    function timeLabelFor(task) {
+        const daily = dailyMs[task.id] ?? 0;
+
+        if (task.id === trackedTaskId) return formatElapsedCompact(daily);
+
+        const day = localDayKey(task.lastTrackedAt);
+
+        if (day === today) return shortOrDash(daily);
+
+        return shortOrDash((totals.get(`${task.id}@${day}`) ?? 0) * 1000);
+    }
+
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
-                Recently Timed
-            </h2>
+            <SectionHeading title="Recently timed" />
 
-            {projects.map((project) => (
-                <ProjectNode
-                    key={project.id}
-                    project={project}
-                    isExpanded={isExpanded(project.id)}
-                    onToggleExpand={toggle}
-                    selectedTaskId={selectedTaskId}
-                    trackedTaskId={trackedTaskId}
-                    runningTaskId={runningTaskId}
-                    dailyMs={dailyMs}
-                    onSelectTask={selectRecentlyTimedTask}
+            {recent.map((task) => (
+                <RecentTaskRow
+                    key={task.id}
+                    task={task}
+                    selected={task.id === selectedTaskId}
+                    tracked={task.id === trackedTaskId}
+                    timeLabel={timeLabelFor(task)}
+                    relativeDay={formatRelativeDay(task.lastTrackedAt)}
+                    rowId={`recent:${task.id}`}
+                    pinned={todayPlan.isPinned(task.id)}
+                    draggable={todayPlan.drag.enabled}
+                    dragging={todayPlan.drag.draggingTaskId === task.id}
+                    onSelect={selectRecentlyTimedTask}
+                    onTogglePin={todayPlan.togglePin}
+                    onDragStart={todayPlan.drag.startTask}
+                    onDragEnd={todayPlan.drag.end}
                 />
             ))}
         </div>

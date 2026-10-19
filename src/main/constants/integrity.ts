@@ -1,0 +1,52 @@
+export const INTEGRITY_FIELDS = {
+    tracking_sessions: [
+        'client_session_id',
+        'organization_slug',
+        'user_id',
+        'task_id',
+        'status',
+        'started_at',
+        'duration_ms',
+        'periods_json'
+    ],
+    tracked_time_reports: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'elapsed_ms'
+    ],
+    activities: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'mouse_activity_percent',
+        'keyboard_activity_percent'
+    ],
+    screenshots: [
+        'id',
+        'client_session_id',
+        'organization_slug',
+        'task_id',
+        'user_id',
+        'captured_at',
+        'display_index',
+        'file_path'
+    ]
+} as const;
+
+export type IntegrityTable = keyof typeof INTEGRITY_FIELDS;
+
+export const INTEGRITY_ID_COLUMN: Record<IntegrityTable, string> = {
+    tracking_sessions: 'client_session_id',
+    tracked_time_reports: 'id',
+    activities: 'id',
+    screenshots: 'id'
+};
+
+export const INTEGRITY_TABLES = Object.keys(INTEGRITY_FIELDS) as IntegrityTable[];

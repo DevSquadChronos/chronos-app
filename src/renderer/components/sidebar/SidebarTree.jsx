@@ -6,6 +6,7 @@ import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useExpandedProjects from '@/renderer/hooks/use-expanded-projects';
 import ProjectNode from './ProjectNode';
+import SectionHeading from './SectionHeading';
 
 function SidebarMessage({ children }) {
     return <p className="px-6 py-4 text-sm text-muted-foreground">{children}</p>;
@@ -34,7 +35,7 @@ function SidebarTreeSkeleton() {
 }
 
 export default function SidebarTree() {
-    const { taskList, taskSelection } = useTimerWorkspace();
+    const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, runningTaskId, autoExpandProjectId, selectTask } =
         taskSelection;
     const { status, error: errorCode, projects, searchTerm, dailyMs, retry: onRetry } = taskList;
@@ -87,14 +88,31 @@ export default function SidebarTree() {
     }
 
     if (searchTerm && projects.length === 0) {
-        return <SidebarMessage>No results match “{searchTerm}”.</SidebarMessage>;
+        return (
+            <div className="flex flex-col items-center gap-1 px-6 py-6 text-center">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-100">
+                    No tasks found.
+                </p>
+                <button
+                    type="button"
+                    onClick={() => newTask.openNewTask(searchTerm, true)}
+                    className="rounded px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-indigo-50 hover:text-foreground dark:hover:bg-indigo-400/20"
+                >
+                    Press{' '}
+                    <kbd className="mx-0.5 inline-flex h-5 items-center rounded border border-b-2 border-border bg-card px-1.5 font-mono text-[11px] text-foreground">
+                        Enter
+                    </kbd>{' '}
+                    to create{' '}
+                    <span className="font-medium break-words text-foreground">“{searchTerm}”</span>{' '}
+                    as a new task.
+                </button>
+            </div>
+        );
     }
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <h2 className="px-3 py-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
-                Projects
-            </h2>
+            <SectionHeading title="Projects" meta={`· ${projects.length}`} />
 
             {projects.map((project) => (
                 <ProjectNode
@@ -106,7 +124,10 @@ export default function SidebarTree() {
                     trackedTaskId={trackedTaskId}
                     runningTaskId={runningTaskId}
                     dailyMs={dailyMs}
+                    isPinned={todayPlan.isPinned}
+                    drag={todayPlan.drag}
                     onSelectTask={selectTask}
+                    onTogglePin={todayPlan.togglePin}
                 />
             ))}
         </div>

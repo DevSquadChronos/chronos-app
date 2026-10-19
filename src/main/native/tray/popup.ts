@@ -2,18 +2,15 @@ import { app, BrowserWindow, powerMonitor, screen } from 'electron';
 import type { Rectangle, WebContents } from 'electron';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
-import { TRAY_FLYOUT_GAP, TRAY_FLYOUT_MAX_DEPTH, TRAY_FLYOUT_WIDTH } from '@/contracts/tray';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import { send } from '@/main/ipc/send';
-import { computeFlyoutBounds, computePopupBounds, pickFlyoutSide } from './popup-position';
-import type { FlyoutSide } from './popup-position';
+import { computePopupBounds } from './popup-position';
 
-const CARD_WIDTH = 320;
+const CARD_WIDTH = 280;
 const SHADOW_INSET_X = 12;
 const POPUP_WIDTH = CARD_WIDTH + 2 * SHADOW_INSET_X;
 const POPUP_INITIAL_HEIGHT = 200;
 const BLUR_DISMISS_GRACE_MS = 200;
-const FLYOUT_COLUMN_WIDTH = TRAY_FLYOUT_WIDTH + TRAY_FLYOUT_GAP;
 
 interface HandedBackWindow {
     win: BrowserWindow;
@@ -26,8 +23,6 @@ let blurDismissedAt = 0;
 let chronosWasActive = false;
 let activatedSinceShown = false;
 let handedBackWindows: HandedBackWindow[] = [];
-let flyoutDepth = 0;
-let flyoutSide: FlyoutSide = 'right';
 
 function entryUrl(): string {
     if (process.env.NODE_ENV === 'development') {
@@ -48,19 +43,9 @@ function workAreaFor(bounds: Rectangle): Rectangle {
     }).workArea;
 }
 
-function cardBoundsAt(trayBounds: Rectangle, height: number): Rectangle {
-    return computePopupBounds(trayBounds, { width: POPUP_WIDTH, height }, workAreaFor(trayBounds));
-}
-
 function placeAt(win: BrowserWindow, trayBounds: Rectangle, height: number): void {
     win.setBounds(
-        computeFlyoutBounds(
-            cardBoundsAt(trayBounds, height),
-            FLYOUT_COLUMN_WIDTH,
-            flyoutDepth,
-            flyoutSide,
-            workAreaFor(trayBounds)
-        )
+        computePopupBounds(trayBounds, { width: POPUP_WIDTH, height }, workAreaFor(trayBounds))
     );
 }
 
@@ -132,7 +117,6 @@ export function createPopup(): void {
         if (!win.isVisible()) return;
 
         blurDismissedAt = Date.now();
-        flyoutDepth = 0;
         win.hide();
     });
     app.on('did-become-active', handleAppActivated);
@@ -168,24 +152,10 @@ export function showPopup(trayBounds: Rectangle, state: TrayMenuState): void {
     if (app.isHidden()) app.show();
 
     anchor = trayBounds;
-    flyoutDepth = 0;
-    flyoutSide = pickFlyoutSide(
-        cardBoundsAt(trayBounds, height),
-        workAreaFor(trayBounds),
-        TRAY_FLYOUT_MAX_DEPTH * FLYOUT_COLUMN_WIDTH
-    );
     placeAt(popup, trayBounds, height);
     send(popup, 'tray:on-menu-state', state);
-    send<TrayShownInfo>(popup, 'tray:on-shown', { flyoutSide });
+    send(popup, 'tray:on-shown', null);
     popup.show();
-}
-
-export function setPopupFlyouts(depth: number): void {
-    flyoutDepth = depth;
-
-    if (!popup || popup.isDestroyed() || !anchor) return;
-
-    placeAt(popup, anchor, popup.getBounds().height);
 }
 
 export function pushPopupState(state: TrayMenuState): void {
@@ -206,8 +176,6 @@ export function setPopupHeight(height: number): void {
 }
 
 export function hidePopup(): void {
-    flyoutDepth = 0;
-
     if (isPopupVisible()) popup?.hide();
 }
 
@@ -249,6 +217,5 @@ export function destroyPopup(): void {
     popup = null;
     anchor = null;
     blurDismissedAt = 0;
-    flyoutDepth = 0;
     handedBackWindows = [];
 }

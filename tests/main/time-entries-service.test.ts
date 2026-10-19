@@ -90,6 +90,20 @@ describe('time entries service', () => {
         expect(to.getTime() - from.getTime()).toBe(86_400_000);
     });
 
+    it('asks for an explicit window when one is given', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [] }));
+
+        await readTimeEntries('token-123', 'atlas-labs', {
+            from: '2026-10-01T03:00:00.000Z',
+            to: '2026-10-09T03:00:00.000Z'
+        });
+
+        const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost');
+
+        expect(url.searchParams.get('from')).toBe('2026-10-01T03:00:00.000Z');
+        expect(url.searchParams.get('to')).toBe('2026-10-09T03:00:00.000Z');
+    });
+
     it('sends the bearer token', async () => {
         fetchMock.mockResolvedValue(jsonResponse({ entries: [] }));
 

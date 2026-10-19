@@ -1,21 +1,17 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import { TRAY_FLYOUT_MAX_DEPTH } from '@/contracts/tray';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TrayIpcDeps } from '@/main/types/tray';
 
 const TRAY_CHANNELS = [
     'tray:get-menu-state',
     'tray:set-height',
-    'tray:set-flyouts',
     'tray:sign-out',
     'tray:quit',
-    'tray:dismiss'
+    'tray:dismiss',
+    'tray:open-window'
 ] as const;
 
-const setFlyoutsPayloadSchema = z.object({
-    depth: z.number().int().min(0).max(TRAY_FLYOUT_MAX_DEPTH)
-});
 const setHeightPayloadSchema = z.object({ height: z.number().int().min(1).max(2000) });
 
 function assertPopupSender(deps: TrayIpcDeps, event: IpcMainInvokeEvent, channel: string): void {
@@ -49,16 +45,6 @@ export function registerTrayHandlers(ipc: IpcMain, deps: TrayIpcDeps): void {
         deps.setHeight(parsed.data.height);
     });
 
-    ipc.handle('tray:set-flyouts', async (event, payload: unknown): Promise<void> => {
-        assertPopupSender(deps, event, 'tray:set-flyouts');
-
-        const parsed = setFlyoutsPayloadSchema.safeParse(payload);
-
-        if (!parsed.success) throw new Error('tray: invalid flyout depth');
-
-        deps.setFlyouts(parsed.data.depth);
-    });
-
     ipc.handle('tray:sign-out', async (event): Promise<void> => {
         assertPopupSender(deps, event, 'tray:sign-out');
 
@@ -76,6 +62,13 @@ export function registerTrayHandlers(ipc: IpcMain, deps: TrayIpcDeps): void {
         assertPopupSender(deps, event, 'tray:dismiss');
 
         deps.dismissPopup();
+    });
+
+    ipc.handle('tray:open-window', async (event): Promise<void> => {
+        assertPopupSender(deps, event, 'tray:open-window');
+
+        deps.hidePopup();
+        deps.openWindow();
     });
 }
 

@@ -1,21 +1,46 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
 import useTrayMenu from '@/renderer/hooks/use-tray-menu';
 import TrayMenu from './TrayMenu';
+import TraySearch from './TraySearch';
+
+const VIEW = { MENU: 'menu', SEARCH: 'search' };
 
 export default function TrayApp() {
-    const { state, shownCount, flyoutSide, actions } = useTrayMenu();
+    const { state, shownCount, actions } = useTrayMenu();
+    const [view, setView] = useState(VIEW.MENU);
 
     useAppTheme(shownCount);
     const scrollRef = useRef(null);
     const contentRef = useRef(null);
-    const dismissRef = useRef(actions.dismiss);
+    const actionsRef = useRef(actions);
 
-    dismissRef.current = actions.dismiss;
+    actionsRef.current = actions;
 
     useEffect(() => {
+        const shortcuts = {
+            p: () => actionsRef.current.primary(),
+            '.': () => actionsRef.current.stop(),
+            f: () => setView(VIEW.SEARCH),
+            e: () => actionsRef.current.editTime(),
+            o: () => actionsRef.current.openWindow(),
+            ',': () => actionsRef.current.openWindow(),
+            q: () => actionsRef.current.quit()
+        };
         const handleKeyDown = (event) => {
-            if (event.key === 'Escape') dismissRef.current();
+            if (event.defaultPrevented) return;
+
+            if (event.key === 'Escape') {
+                actionsRef.current.dismiss();
+                return;
+            }
+
+            const shortcut = event.metaKey && shortcuts[event.key.toLowerCase()];
+
+            if (!shortcut) return;
+
+            event.preventDefault();
+            shortcut();
         };
 
         document.addEventListener('keydown', handleKeyDown);
@@ -24,6 +49,7 @@ export default function TrayApp() {
     }, []);
 
     useEffect(() => {
+        setView(VIEW.MENU);
         scrollRef.current?.scrollTo?.(0, 0);
     }, [shownCount]);
 
@@ -53,15 +79,27 @@ export default function TrayApp() {
         };
     }, []);
 
+    const backToMenu = () => setView(VIEW.MENU);
+
     return (
         <div ref={scrollRef} className="h-screen overflow-x-hidden overflow-y-auto">
             <div ref={contentRef} className="px-3 pb-6">
-                {state && (
+                {state && view === VIEW.SEARCH && (
+                    <TraySearch
+                        tasks={state.tasks}
+                        onPick={(task) => {
+                            backToMenu();
+                            actions.pick(task);
+                        }}
+                        onBack={backToMenu}
+                    />
+                )}
+                {state && view === VIEW.MENU && (
                     <TrayMenu
                         key={shownCount}
                         state={state}
                         actions={actions}
-                        flyoutSide={flyoutSide}
+                        onSearch={() => setView(VIEW.SEARCH)}
                     />
                 )}
             </div>

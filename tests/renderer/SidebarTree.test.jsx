@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
+import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
@@ -87,6 +88,19 @@ describe('SidebarTree', () => {
         await renderTree();
 
         expect(screen.getByText(/^projects$/i)).toBeInTheDocument();
+    });
+
+    it('counts the projects it lists next to the section label', async () => {
+        mockApi();
+        await renderTree();
+
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/projects· 2$/i);
+
+        fireEvent.change(screen.getByPlaceholderText('Search projects & tasks'), {
+            target: { value: 'dark mode' }
+        });
+
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/projects· 1$/i);
     });
 
     it('hides the section label when there is nothing to list', async () => {
@@ -208,15 +222,59 @@ describe('SidebarTree', () => {
         expect(screen.getByRole('button', { name: 'Push notifications' })).toBeInTheDocument();
     });
 
-    it('reports when nothing matches the search', async () => {
+    it('offers to create the searched-for task when nothing matches (DTT-167)', async () => {
         mockApi();
         await renderTree();
 
         fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
-            target: { value: 'nothing matches this' }
+            target: { value: '  zzz  ' }
         });
 
-        expect(screen.getByText(/no results match/i)).toBeInTheDocument();
+        expect(screen.getByText('No tasks found.')).toBeInTheDocument();
+        expect(screen.queryByText(/no results match/i)).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'Press Enter to create “zzz” as a new task.' })
+        ).toBeInTheDocument();
+    });
+
+    it('opens the New task window pre-filled when the create line is clicked (DTT-167)', async () => {
+        mockApi();
+        window.api.projects = { list: vi.fn().mockResolvedValue({ ok: true, projects: [] }) };
+        render(
+            <WithTimerWorkspace>
+                <SidebarSearch />
+                <SidebarTree />
+                <NewTaskDialog />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
+            target: { value: 'zzz' }
+        });
+        await act(async () =>
+            fireEvent.click(screen.getByRole('button', { name: /press enter to create/i }))
+        );
+
+        expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+        expect(screen.getByLabelText(/task name/i)).toHaveValue('zzz');
+    });
+
+    it('shows the search term as plain text (DTT-167)', async () => {
+        mockApi();
+        await renderTree();
+
+        fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
+            target: { value: '<b>bold</b>' }
+        });
+
+        expect(
+            screen.getByRole('button', {
+                name: 'Press Enter to create “<b>bold</b>” as a new task.'
+            })
+        ).toBeInTheDocument();
+        expect(document.querySelector('b')).toBeNull();
     });
 
     it('renders a loading skeleton while the list is pending', async () => {

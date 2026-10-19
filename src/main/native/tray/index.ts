@@ -10,6 +10,7 @@ import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/i
 import { attemptSignOut } from '@/main/ipc/auth';
 import { emitSignedOut } from '@/main/ipc/auth-events';
 import { readSession } from '@/main/services/storage';
+import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
@@ -21,6 +22,7 @@ import {
     noteSessionChange,
     reseedDailyMs,
     resetDailyElapsed,
+    resetIfNewDay,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
 import { isOnline } from '@/main/services/sync/heartbeat';
@@ -39,7 +41,6 @@ import {
     hidePopup,
     isPopupVisible,
     pushPopupState,
-    setPopupFlyouts,
     setPopupHeight,
     showPopup
 } from './popup';
@@ -84,6 +85,13 @@ function forgetUserState(): void {
     resetDailyElapsed();
 }
 
+function rollOverDay(): void {
+    if (!resetIfNewDay()) return;
+
+    seedAttempted = new Set();
+    clearTaskCache();
+}
+
 function retrySeedingOnceOnline(): void {
     if (!isOnline()) return;
 
@@ -113,28 +121,19 @@ function ensureDailyBase(snapshot: TrackingSnapshot): void {
 }
 
 export function refreshDailyBaseline(organizationSlug: string | null): void {
-    const snapshot = getSnapshot();
+    const slug = getSnapshot()?.organizationSlug ?? getActiveOrganizationSlug();
 
-    if (
-        !snapshot ||
-        (organizationSlug !== null && snapshot.organizationSlug !== organizationSlug)
-    ) {
-        return;
-    }
+    if (!slug || (organizationSlug !== null && slug !== organizationSlug)) return;
 
     clearTaskCache();
-    loadTasks(getWindow, snapshot.organizationSlug)
+    loadTasks(getWindow, slug)
         .then((result) => {
-            const current = getSnapshot();
-
             if (!result.ok) {
                 console.error('[tray] daily totals refresh failed', result.error.code);
                 return;
             }
 
-            if (!current) return;
-
-            reseedDailyMs(result.value, current);
+            reseedDailyMs(result.value, getSnapshot());
             emitTrackingStateChanged(getWindow(), getSnapshot());
         })
         .catch((error: unknown) => {
@@ -147,6 +146,8 @@ export function refreshDailyBaseline(organizationSlug: string | null): void {
 
 function refreshDisplay(): void {
     if (!tray) return;
+
+    rollOverDay();
 
     const snapshot = getSnapshot();
     noteSessionChange(snapshot);
@@ -169,7 +170,7 @@ function refreshDisplay(): void {
         return;
     }
 
-    forgetUserState();
+    if (readSession() === null) forgetUserState();
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
@@ -268,6 +269,8 @@ async function showMenu(): Promise<void> {
 }
 
 async function currentMenuState() {
+    rollOverDay();
+
     return buildTrayMenuState(getSnapshot(), getWindow, readSession() !== null);
 }
 
@@ -307,9 +310,9 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
             getPopupWebContents,
             buildState: currentMenuState,
             setHeight: setPopupHeight,
-            setFlyouts: setPopupFlyouts,
             dismissPopup,
             hidePopup,
+            openWindow: () => boundOpenWindow?.(),
             signOut: handleSignOut,
             quit: () => app.quit()
         });

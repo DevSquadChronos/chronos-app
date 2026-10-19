@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const signInWithPassword = vi.fn();
-const exchangeGoogleCode = vi.fn();
+const exchangeAuthorizationCode = vi.fn();
 const revokeSession = vi.fn();
 const validateSession = vi.fn();
 const writeSession = vi.fn();
@@ -10,7 +9,8 @@ const clearSession = vi.fn();
 const abandonTracking = vi.fn();
 const restoreTracking = vi.fn();
 const listPendingSessions = vi.fn();
-const startGoogleSignInFlow = vi.fn();
+const startSignIn = vi.fn();
+const cancelSignIn = vi.fn();
 const resumeControlQueue = vi.fn();
 const resumeMediaQueue = vi.fn();
 const retryControlQueuePending = vi.fn();
@@ -47,8 +47,7 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('@/main/services/auth', () => ({
-    signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
-    exchangeGoogleCode: (...args: unknown[]) => exchangeGoogleCode(...args),
+    exchangeAuthorizationCode: (...args: unknown[]) => exchangeAuthorizationCode(...args),
     revokeSession: (...args: unknown[]) => revokeSession(...args),
     validateSession: (...args: unknown[]) => validateSession(...args),
     toSessionSummary: (session: unknown) =>
@@ -85,9 +84,9 @@ vi.mock('@/main/services/activity-report', () => ({
     discardQueue: (...args: unknown[]) => discardActivityQueue(...args)
 }));
 
-vi.mock('@/main/services/google-oauth', () => ({
-    GOOGLE_CALLBACK_ERROR: { NO_ACCOUNT: 'no_account', CANCELLED: 'cancelled' },
-    startGoogleSignInFlow: (...args: unknown[]) => startGoogleSignInFlow(...args)
+vi.mock('@/main/services/chronos-sso', () => ({
+    startSignIn: (...args: unknown[]) => startSignIn(...args),
+    cancelSignIn: (...args: unknown[]) => cancelSignIn(...args)
 }));
 
 vi.mock('@/main/services/sync/control-queue', () => ({
@@ -120,8 +119,11 @@ vi.mock('@/main/services/usb/queue', () => ({
 
 vi.mock('@/main/services/usb', () => ({
     stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
-    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args),
-    setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args)
+    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args)
+}));
+
+vi.mock('@/main/services/active-organization', () => ({
+    setActiveOrganizationSlug: (...args: unknown[]) => setActiveOrganization(...args)
 }));
 
 vi.mock('@/main/services/usb/settings', () => ({
@@ -183,15 +185,14 @@ const SESSION = {
     email: 'member@example.com',
     name: 'Member',
     avatar: null,
-    signInMethod: 'password',
+    signInMethod: 'chronos',
     createdAt: '2026-09-04T13:00:00.000Z'
 };
 
 describe('auth IPC (DTT-103)', () => {
     beforeEach(() => {
         vi.resetModules();
-        signInWithPassword.mockReset();
-        exchangeGoogleCode.mockReset();
+        exchangeAuthorizationCode.mockReset();
         writeSession.mockReset();
         readSession.mockReset();
         clearSession.mockReset();
@@ -206,7 +207,8 @@ describe('auth IPC (DTT-103)', () => {
         retryQueuedActivityUploads.mockReset();
         stopActivityReportTimer.mockReset();
         syncRestoredTracking.mockReset();
-        startGoogleSignInFlow.mockReset();
+        startSignIn.mockReset();
+        cancelSignIn.mockReset();
         abandonTracking.mockReset();
         stopIdleWatch.mockReset();
         stopCaptureTimer.mockReset();
@@ -231,6 +233,12 @@ describe('auth IPC (DTT-103)', () => {
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
 
+        startSignIn.mockResolvedValue({
+            kind: 'code',
+            code: 'auth-code',
+            codeVerifier: 'verifier'
+        });
+        exchangeAuthorizationCode.mockResolvedValue({ ok: true, value: SESSION });
         writeSession.mockReturnValue(true);
         isOnline.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
@@ -245,75 +253,142 @@ describe('auth IPC (DTT-103)', () => {
         isActivityQueuePaused.mockReturnValue(false);
     });
 
-    it('resumes both sync queues and restores buffered tracking after a password sign-in', async () => {
-        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
+    describe('auth:sign-in (DTT-201)', () => {
+        async function signIn() {
+            const win = createWindow();
+            const handlers = await register(win);
+            return handlers['auth:sign-in']({ sender: win.webContents });
+        }
 
-        const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'secret'
-            }
-        );
+        it('no longer registers the password or Google sign-in channels', async () => {
+            const handlers = await register();
 
-        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
-        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
-        expect(restoreTracking).toHaveBeenCalledWith('member-1');
-        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+            expect(handlers['auth:sign-in-with-password']).toBeUndefined();
+            expect(handlers['auth:sign-in-with-google']).toBeUndefined();
+        });
+
+        it('redeems the callback code with its verifier and stores the chronos session', async () => {
+            const result = await signIn();
+
+            expect(exchangeAuthorizationCode).toHaveBeenCalledWith('auth-code', 'verifier');
+            expect(writeSession).toHaveBeenCalledWith(SESSION);
+            expect(result).toMatchObject({
+                ok: true,
+                session: { signedIn: true, signInMethod: 'chronos' }
+            });
+        });
+
+        it('resumes both sync queues and restores buffered tracking', async () => {
+            await signIn();
+
+            expect(resumeControlQueue).toHaveBeenCalledTimes(1);
+            expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
+            expect(restoreTracking).toHaveBeenCalledWith('member-1');
+            expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+        });
+
+        it('reconciles USB monitoring and then the live connection, after tracking is restored', async () => {
+            await signIn();
+
+            expect(reconcileUsbMonitoring).toHaveBeenCalledTimes(1);
+            expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
+            expect(syncRestoredTracking.mock.invocationCallOrder[0]).toBeLessThan(
+                reconcileLiveConnection.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('resumes sync on every fresh sign-in without an app restart', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
+
+            await handlers['auth:sign-in']({ sender: win.webContents });
+            await handlers['auth:sign-in']({ sender: win.webContents });
+
+            expect(restoreTracking).toHaveBeenCalledTimes(2);
+        });
+
+        it.each([
+            ['cancelled', 'sign_in_cancelled'],
+            ['failed', 'sign_in_failed'],
+            ['open-failed', 'unknown_error']
+        ])('maps a %s attempt to %s without redeeming anything', async (kind, code) => {
+            startSignIn.mockResolvedValue({ kind });
+
+            await expect(signIn()).resolves.toEqual({ ok: false, error: { code } });
+            expect(exchangeAuthorizationCode).not.toHaveBeenCalled();
+            expect(writeSession).not.toHaveBeenCalled();
+        });
+
+        it('passes a redemption error through and resumes nothing', async () => {
+            exchangeAuthorizationCode.mockResolvedValue({
+                ok: false,
+                error: { code: 'sign_in_failed' }
+            });
+
+            await expect(signIn()).resolves.toEqual({
+                ok: false,
+                error: { code: 'sign_in_failed' }
+            });
+            expect(writeSession).not.toHaveBeenCalled();
+            expect(restoreTracking).not.toHaveBeenCalled();
+            expect(resumeControlQueue).not.toHaveBeenCalled();
+            expect(reconcileLiveConnection).not.toHaveBeenCalled();
+        });
+
+        it('resumes nothing when the session fails to persist locally', async () => {
+            writeSession.mockReturnValue(false);
+
+            await expect(signIn()).resolves.toEqual({
+                ok: false,
+                error: { code: 'unknown_error' }
+            });
+            expect(restoreTracking).not.toHaveBeenCalled();
+        });
+
+        it('refuses a sender other than the main window without starting an attempt', async () => {
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-in']({ sender: { id: 'tray' } })).resolves.toEqual({
+                ok: false,
+                error: { code: 'unknown_error' }
+            });
+            expect(startSignIn).not.toHaveBeenCalled();
+        });
     });
 
-    it('resumes both sync queues and restores buffered tracking after a Google sign-in', async () => {
-        startGoogleSignInFlow.mockResolvedValue({ code: 'auth-code', error: null });
-        exchangeGoogleCode.mockResolvedValue({ ok: true, value: SESSION });
+    describe('auth:cancel-sign-in (DTT-201)', () => {
+        it('cancels the pending attempt for the main window', async () => {
+            const win = createWindow();
+            const handlers = await register(win);
 
-        const handlers = await register();
-        await handlers['auth:sign-in-with-google']({});
+            await expect(
+                handlers['auth:cancel-sign-in']({ sender: win.webContents })
+            ).resolves.toBeUndefined();
+            expect(cancelSignIn).toHaveBeenCalledTimes(1);
+        });
 
-        expect(resumeControlQueue).toHaveBeenCalledTimes(1);
-        expect(resumeMediaQueue).toHaveBeenCalledTimes(1);
-        expect(restoreTracking).toHaveBeenCalledWith('member-1');
-        expect(syncRestoredTracking).toHaveBeenCalledTimes(1);
+        it('ignores a sender other than the main window', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:cancel-sign-in']({ sender: { id: 'tray' } });
+
+            expect(cancelSignIn).not.toHaveBeenCalled();
+        });
     });
 
-    it('reconciles the live connection after a password sign-in, after tracking is restored', async () => {
-        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
-
-        const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            { email: 'member@example.com', password: 'secret' }
-        );
-
-        expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
-        expect(syncRestoredTracking.mock.invocationCallOrder[0]).toBeLessThan(
-            reconcileLiveConnection.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('reconciles the live connection after a Google sign-in', async () => {
-        startGoogleSignInFlow.mockResolvedValue({ code: 'auth-code', error: null });
-        exchangeGoogleCode.mockResolvedValue({ ok: true, value: SESSION });
-
-        const handlers = await register();
-        await handlers['auth:sign-in-with-google']({});
-
-        expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not touch the live connection when the sign-in fails', async () => {
-        signInWithPassword.mockResolvedValue({
-            ok: false,
-            error: { code: 'invalid_credentials' }
+    it('keeps a legacy Google session signed in on get-session', async () => {
+        readSession.mockReturnValue({ ...SESSION, signInMethod: 'google' });
+        validateSession.mockResolvedValue({
+            ok: true,
+            value: { email: 'member@example.com', name: 'Member', avatar: null }
         });
 
         const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            { email: 'member@example.com', password: 'secret' }
-        );
 
-        expect(reconcileLiveConnection).not.toHaveBeenCalled();
+        await expect(handlers['auth:get-session']({})).resolves.toMatchObject({
+            signedIn: true,
+            signInMethod: 'google'
+        });
     });
 
     it('closes the live connection when the stored session has expired on get-session', async () => {
@@ -343,65 +418,6 @@ describe('auth IPC (DTT-103)', () => {
 
         expect(clearSession).toHaveBeenCalledTimes(1);
         expect(stopLiveConnection).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not resume anything when the password sign-in fails', async () => {
-        signInWithPassword.mockResolvedValue({
-            ok: false,
-            error: { code: 'invalid_credentials' }
-        });
-
-        const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'wrong'
-            }
-        );
-
-        expect(restoreTracking).not.toHaveBeenCalled();
-        expect(resumeControlQueue).not.toHaveBeenCalled();
-        expect(resumeMediaQueue).not.toHaveBeenCalled();
-    });
-
-    it('does not resume anything when the session fails to persist locally', async () => {
-        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
-        writeSession.mockReturnValue(false);
-
-        const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'secret'
-            }
-        );
-
-        expect(restoreTracking).not.toHaveBeenCalled();
-    });
-
-    it('resumes sync on a fresh login without an app restart (closes the restoreTracking gap)', async () => {
-        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
-
-        const handlers = await register();
-
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'secret'
-            }
-        );
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'secret'
-            }
-        );
-
-        expect(restoreTracking).toHaveBeenCalledTimes(2);
     });
 
     describe('auth:sign-out', () => {
@@ -643,20 +659,5 @@ describe('auth IPC (DTT-103)', () => {
             await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
             expect(discardUsbQueue).toHaveBeenCalledTimes(1);
         });
-    });
-
-    it('reconciles USB monitoring after a sign-in', async () => {
-        signInWithPassword.mockResolvedValue({ ok: true, value: SESSION });
-
-        const handlers = await register();
-        await handlers['auth:sign-in-with-password'](
-            {},
-            {
-                email: 'member@example.com',
-                password: 'secret'
-            }
-        );
-
-        expect(reconcileUsbMonitoring).toHaveBeenCalled();
     });
 });

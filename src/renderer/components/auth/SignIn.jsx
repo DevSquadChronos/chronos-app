@@ -1,80 +1,58 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@/renderer/components/ui/button';
-import { Input } from '@/renderer/components/ui/input';
-import { Label } from '@/renderer/components/ui/label';
 import { Spinner } from '@/renderer/components/ui/spinner';
-import GoogleIcon from '@/renderer/icons/google.tsx';
-import PasswordInput from '@/renderer/components/ui/input/password';
 import SignInBrandHeader from '@/renderer/components/auth/SignInBrandHeader';
 import SignInFooter from '@/renderer/components/auth/SignInFooter';
 import SignInSidebar from '@/renderer/components/auth/SignInSidebar';
 
 const ERROR_COPY = {
-    invalid_credentials: 'Incorrect email or password.',
-    email_not_verified: 'Please verify your email before signing in.',
-    google_no_account: 'No account found for that Google email.',
+    sign_in_cancelled: 'Sign-in was not completed. Please try again.',
+    sign_in_failed: 'Sign-in failed, please try again.',
     network_error: "Can't reach the server. Check your connection and try again.",
     session_expired: 'Your session has expired. Please sign in again.',
     unknown_error: 'Something went wrong. Please try again.'
 };
 
 function errorMessage(code) {
-    return ERROR_COPY[code] ?? null;
+    return ERROR_COPY[code] ?? ERROR_COPY.unknown_error;
 }
 
 export default function SignIn({ initialMessage = null, onSignedIn }) {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [pending, setPending] = useState(null);
+    const [waiting, setWaiting] = useState(false);
     const [message, setMessage] = useState(initialMessage);
-    const [fieldError, setFieldError] = useState(false);
+    const attemptRef = useRef(0);
 
-    async function handlePasswordSubmit(event) {
-        event.preventDefault();
-        if (pending) return;
+    async function handleSignIn() {
+        attemptRef.current += 1;
+        const attempt = attemptRef.current;
 
         setMessage(null);
-        setFieldError(false);
-        setPending('password');
+        setWaiting(true);
 
+        let result = null;
         try {
-            const result = await window.api?.auth.signInWithPassword(email, password);
-
-            if (result?.ok) {
-                onSignedIn?.(result.session);
-                return;
-            }
-
-            const code = result?.error?.code;
-            setMessage(errorMessage(code) ?? errorMessage('unknown_error'));
-            setFieldError(code === 'invalid_credentials');
+            result = await window.api?.auth.signIn();
         } catch {
-            setMessage(errorMessage('unknown_error'));
-        } finally {
-            setPending(null);
+            result = null;
         }
+
+        if (attempt !== attemptRef.current) return;
+
+        if (result?.ok) {
+            onSignedIn?.(result.session);
+            return;
+        }
+
+        setWaiting(false);
+        setMessage(errorMessage(result?.error?.code));
     }
 
-    async function handleGoogleSignIn() {
-        if (pending) return;
-
+    function handleCancel() {
+        attemptRef.current += 1;
+        setWaiting(false);
         setMessage(null);
-        setPending('google');
-
-        try {
-            const result = await window.api?.auth.signInWithGoogle();
-
-            if (result?.ok) {
-                onSignedIn?.(result.session);
-                return;
-            }
-
-            setMessage(errorMessage(result?.error?.code));
-        } catch {
-            setMessage(errorMessage('unknown_error'));
-        } finally {
-            setPending(null);
-        }
+        void window.api?.auth.cancelSignIn();
     }
 
     return (
@@ -103,77 +81,55 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                         </p>
                     </div>
 
-                    <form className="flex flex-col gap-5" onSubmit={handlePasswordSubmit}>
+                    <div className="flex flex-col gap-5">
                         {message && (
                             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                                 {message}
                             </p>
                         )}
 
-                        <div className="grid gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="email">Email</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="you@company.com"
-                                    autoFocus
-                                    autoComplete="email"
-                                    required
-                                    value={email}
-                                    disabled={pending !== null}
-                                    aria-invalid={fieldError}
-                                    onChange={(event) => setEmail(event.target.value)}
-                                />
+                        {waiting ? (
+                            <div className="flex flex-col gap-3">
+                                <p
+                                    role="status"
+                                    className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
+                                >
+                                    <Spinner />
+                                    Finish signing in in your browser
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="lg"
+                                    className="w-full"
+                                    onClick={handleSignIn}
+                                >
+                                    <ExternalLink />
+                                    Reopen browser
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="w-full"
+                                    onClick={handleCancel}
+                                >
+                                    Cancel
+                                </Button>
                             </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="password">Password</Label>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    placeholder="••••••••"
-                                    autoComplete="current-password"
-                                    required
-                                    value={password}
-                                    disabled={pending !== null}
-                                    aria-invalid={fieldError}
-                                    onChange={(event) => setPassword(event.target.value)}
-                                />
-                            </div>
-                        </div>
-
-                        <Button
-                            type="submit"
-                            size="lg"
-                            className="w-full"
-                            disabled={pending !== null}
-                            aria-busy={pending === 'password'}
-                        >
-                            {pending === 'password' && <Spinner />}
-                            Sign in
-                        </Button>
-
-                        <div className="flex items-center gap-2">
-                            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-                            <span className="text-xs tracking-[0.3px] text-slate-400">or</span>
-                            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-                        </div>
-
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="h-12 w-full border-slate-300 bg-white text-[#1e2230] shadow-[0px_1px_2px_0px_rgba(15,23,42,0.05)] hover:bg-slate-50 hover:text-[#1e2230] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:text-slate-100"
-                            disabled={pending !== null}
-                            aria-busy={pending === 'google'}
-                            onClick={handleGoogleSignIn}
-                        >
-                            {pending === 'google' ? <Spinner /> : <GoogleIcon className="size-5" />}
-                            Continue with Google
-                        </Button>
+                        ) : (
+                            <Button
+                                type="button"
+                                size="lg"
+                                className="w-full"
+                                onClick={handleSignIn}
+                            >
+                                <ExternalLink />
+                                Sign in with Chronos
+                            </Button>
+                        )}
 
                         <SignInFooter />
-                    </form>
+                    </div>
                 </div>
             </div>
         </main>
