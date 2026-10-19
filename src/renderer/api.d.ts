@@ -31,8 +31,8 @@ import type {
 } from '@/contracts/webapp';
 
 export interface AuthApi {
-    signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
-    signInWithGoogle: () => Promise<SignInResult>;
+    signIn: () => Promise<SignInResult>;
+    cancelSignIn: () => Promise<void>;
     signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;

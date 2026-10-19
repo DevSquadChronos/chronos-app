@@ -35,6 +35,20 @@ describe('preload', () => {
         });
     });
 
+    it('exposes window.api.auth.signIn and cancelSignIn on their own channels, and nothing else to sign in (DTT-201)', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const auth = (exposed.api as { auth: Record<string, () => Promise<unknown>> }).auth;
+        await auth.signIn();
+        await auth.cancelSignIn();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('auth:sign-in');
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('auth:cancel-sign-in');
+        expect(auth.signInWithPassword).toBeUndefined();
+        expect(auth.signInWithGoogle).toBeUndefined();
+    });
+
     it('exposes window.api.organizations.list wired to the organizations:list channel', async () => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');

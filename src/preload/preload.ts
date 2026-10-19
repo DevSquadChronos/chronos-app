@@ -45,11 +45,9 @@ contextBridge.exposeInMainWorld('api', {
         ipcRenderer.invoke('app:info'),
 
     auth: {
-        signInWithPassword: (email: string, password: string): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-password', { email, password }),
+        signIn: (): Promise<SignInResult> => ipcRenderer.invoke('auth:sign-in'),
 
-        signInWithGoogle: (): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-google'),
+        cancelSignIn: (): Promise<void> => ipcRenderer.invoke('auth:cancel-sign-in'),
 
         signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
             ipcRenderer.invoke('auth:sign-out', opts ?? {}),
