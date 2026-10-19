@@ -161,11 +161,11 @@ app.whenReady().then(() => {
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
+        await retryControlQueuePending();
         await refreshAndReconcileUsb().catch((error: unknown) => {
             console.error('[usb] setting refresh failed', error);
         });
         await Promise.all([
-            retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),

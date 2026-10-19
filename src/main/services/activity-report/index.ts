@@ -3,11 +3,12 @@ import type { QueuedActivityReport } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { getTracking } from '@/main/services/tracking';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isActivityQueuePaused,
     setActivityQueuePendingProvider
@@ -64,6 +65,10 @@ function removeQueueEntry(id: string): void {
 
 export function discardQueue(): void {
     getDb().prepare('DELETE FROM activities').run();
+}
+
+export function discardSessionEntries(clientSessionId: string): void {
+    getDb().prepare('DELETE FROM activities WHERE client_session_id = ?').run(clientSessionId);
 }
 
 function incrementUploadAttempts(id: string, uploadAttempts: number): void {
@@ -128,10 +133,15 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isActivityQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         const result = await uploadActivityReport(stored.token, entry);
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             continue;
         }
 
@@ -144,6 +154,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[activity-report] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
+            continue;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
             continue;
         }
 

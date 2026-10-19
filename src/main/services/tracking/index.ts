@@ -40,6 +40,7 @@ let accepted: {
     entries: Map<string, number>;
     adjustments: Map<string, number>;
 } | null = null;
+let upsertAccepted: { sessionId: string; at: number } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -85,8 +86,7 @@ function rowToSession(row: TrackedSessionRow): TrackingSession {
         runningSince: null,
         runningSinceMono: null,
         periods: JSON.parse(row.periods_json) as RunningPeriod[],
-        syncState: row.sync_state,
-        timeEntryId: null
+        syncState: row.sync_state
     };
 }
 
@@ -296,16 +296,6 @@ export function setSyncState(
     return tracking;
 }
 
-export function setTimeEntryId(
-    clientSessionId: string,
-    timeEntryId: number | null
-): TrackingSession | null {
-    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
-
-    tracking.timeEntryId = timeEntryId;
-    return tracking;
-}
-
 function closeOpenPeriod(target: TrackingSession, at: Instant): void {
     const open = target.periods.at(-1);
 
@@ -342,8 +332,7 @@ export function startTracking(
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
@@ -360,7 +349,6 @@ export function pauseTracking(at: Instant = instantNow()): Outcome<TrackingSessi
     closeOpenPeriod(tracking, at);
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -383,7 +371,6 @@ export function resumeTracking(
     tracking.runningSince = startedAtMs;
     tracking.runningSinceMono = at.mono + (startedAtMs - Date.parse(at.iso));
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();
@@ -412,7 +399,6 @@ export function switchTracking(
 
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     const closed = tracking;
 
@@ -433,8 +419,7 @@ export function switchTracking(
         runningSince: at,
         runningSinceMono: instant.mono,
         periods: [{ startedAt: boundary, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
@@ -450,7 +435,6 @@ export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSessio
 
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
 
@@ -521,6 +505,22 @@ export function markPeriodsAccepted(
     }
 
     for (const period of periods) accepted.entries.set(period.startedAt, period.timeEntryId);
+}
+
+export function isSessionSynced(clientSessionId: string): boolean {
+    const row = getDb()
+        .prepare('SELECT sync_state FROM tracking_sessions WHERE client_session_id = ?')
+        .get(clientSessionId) as Pick<TrackedSessionRow, 'sync_state'> | undefined;
+
+    return row === undefined || row.sync_state === TRACKING_SYNC_STATE.SYNCED;
+}
+
+export function markUpsertAccepted(clientSessionId: string): void {
+    upsertAccepted = { sessionId: clientSessionId, at: Date.now() };
+}
+
+export function getUpsertAcceptedAt(clientSessionId: string): number | null {
+    return upsertAccepted?.sessionId === clientSessionId ? upsertAccepted.at : null;
 }
 
 export function getAcceptedClosedPeriods(): {

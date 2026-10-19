@@ -30,7 +30,8 @@ vi.mock('electron', () => ({
 
 vi.mock('@/main/services/tracking', () => ({
     getTracking: (...args: unknown[]) => getTracking(...args),
-    elapsedOfOpenPeriodMs: (...args: unknown[]) => elapsedOfOpenPeriodMs(...args)
+    elapsedOfOpenPeriodMs: (...args: unknown[]) => elapsedOfOpenPeriodMs(...args),
+    isSessionSynced: () => true
 }));
 
 vi.mock('@/main/services/storage', () => ({

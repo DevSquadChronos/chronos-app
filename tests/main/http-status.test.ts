@@ -16,4 +16,12 @@ describe('classifyHttpFailure', () => {
     it.each([404, 422])('treats %i as a rejected item', (status) => {
         expect(classifyHttpFailure(status)).toBe('rejected');
     });
+
+    it('treats 429 as throttled, kept and retried with backoff', () => {
+        expect(classifyHttpFailure(429)).toBe('throttled');
+    });
+
+    it.each([500, 502, 503])('treats %i as retryable', (status) => {
+        expect(classifyHttpFailure(status)).toBe('retryable');
+    });
 });

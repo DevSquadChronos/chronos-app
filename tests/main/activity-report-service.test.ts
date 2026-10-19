@@ -15,13 +15,18 @@ const uploadActivityReport = vi.fn();
 const startActivitySampling = vi.fn();
 const stopActivitySampling = vi.fn();
 const takeIntervalActivity = vi.fn();
+const isSessionSynced = vi.fn();
+const isBackedOff = vi.fn();
+const noteThrottled = vi.fn();
+const clearBackoff = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
 }));
 
 vi.mock('@/main/services/tracking', () => ({
-    getTracking: (...args: unknown[]) => getTracking(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args),
+    isSessionSynced: (...args: unknown[]) => isSessionSynced(...args)
 }));
 
 vi.mock('@/main/services/storage', () => ({
@@ -36,6 +41,12 @@ vi.mock('@/main/services/activity', () => ({
     startActivitySampling: (...args: unknown[]) => startActivitySampling(...args),
     stopActivitySampling: (...args: unknown[]) => stopActivitySampling(...args),
     takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args)
+}));
+
+vi.mock('@/main/services/sync/backoff', () => ({
+    isBackedOff: (...args: unknown[]) => isBackedOff(...args),
+    noteThrottled: (...args: unknown[]) => noteThrottled(...args),
+    clearBackoff: (...args: unknown[]) => clearBackoff(...args)
 }));
 
 vi.mock('@/main/services/activity-report/api', () => ({
@@ -121,6 +132,12 @@ describe('activity report service', () => {
         startActivitySampling.mockReset();
         stopActivitySampling.mockReset();
         takeIntervalActivity.mockReset();
+        isSessionSynced.mockReset();
+        isSessionSynced.mockReturnValue(true);
+        isBackedOff.mockReset();
+        noteThrottled.mockReset();
+        clearBackoff.mockReset();
+        isBackedOff.mockReturnValue(false);
 
         getTracking.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
@@ -300,6 +317,92 @@ describe('activity report service', () => {
             expect(activityReport.getQueue()).toEqual([
                 expect.objectContaining({ id: 'report-1', uploadAttempts: 2 })
             ]);
+        });
+
+        it('never resends a report the backend accepted', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: true });
+
+            await activityReport.retryQueuedUploads();
+            await activityReport.retryQueuedUploads();
+
+            expect(uploadActivityReport).toHaveBeenCalledTimes(1);
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+
+        it('keeps a throttled report queued, backs its session off and does not count the attempt', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 2 }));
+            uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'throttled' });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(noteThrottled).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 2 })
+            ]);
+        });
+
+        it('skips the reports of a session that is backed off, leaving them queued', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            isBackedOff.mockReturnValue(true);
+
+            await activityReport.retryQueuedUploads();
+
+            expect(isBackedOff).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(uploadActivityReport).not.toHaveBeenCalled();
+            expect(activityReport.getQueue()).toHaveLength(1);
+        });
+
+        it('clears the backoff of a session once one of its reports is accepted', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadActivityReport.mockResolvedValue({ ok: true });
+
+            await activityReport.retryQueuedUploads();
+
+            expect(clearBackoff).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+        });
+
+        it('holds the reports of a session the backend has not accepted yet, leaving them queued', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            isSessionSynced.mockReturnValue(false);
+
+            await activityReport.retryQueuedUploads();
+
+            expect(isSessionSynced).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(uploadActivityReport).not.toHaveBeenCalled();
+            expect(activityReport.getQueue()).toHaveLength(1);
+        });
+
+        it('sends the reports of accepted sessions while another session is still held', async () => {
+            const activityReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ id: 'report-1', clientSessionId: 'session-a' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'session-b' }));
+            isSessionSynced.mockImplementation((id: unknown) => id === 'session-b');
+
+            await activityReport.retryQueuedUploads();
+
+            expect(uploadActivityReport).toHaveBeenCalledTimes(1);
+            expect(uploadActivityReport).toHaveBeenCalledWith(
+                'token-123',
+                expect.objectContaining({ id: 'report-2' })
+            );
+        });
+
+        it('discards only the reports of the given session', async () => {
+            const activityReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ id: 'report-1', clientSessionId: 'session-a' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'session-b' }));
+
+            activityReport.discardSessionEntries('session-a');
+
+            expect(activityReport.getQueue().map((entry) => entry.id)).toEqual(['report-2']);
         });
 
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {

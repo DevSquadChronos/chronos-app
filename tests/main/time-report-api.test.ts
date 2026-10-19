@@ -16,6 +16,16 @@ function jsonResponse(body: unknown, status = 200): Response {
     } as Response;
 }
 
+function acceptedResponse(): Response {
+    return {
+        ok: true,
+        status: 202,
+        json: async () => {
+            throw new SyntaxError('Unexpected end of JSON input');
+        }
+    } as unknown as Response;
+}
+
 function entry(overrides: Partial<QueuedTimeReport> = {}): QueuedTimeReport {
     return {
         id: 'report-1',
@@ -45,7 +55,7 @@ describe('time report api', () => {
     });
 
     it('patches the organization-scoped session time path with the bearer token', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await uploadTimeReport('token-123', entry());
 
@@ -58,7 +68,7 @@ describe('time report api', () => {
     });
 
     it('sends captured_at and elapsed_ms, nothing else', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await uploadTimeReport('token-123', entry());
 
@@ -68,14 +78,29 @@ describe('time report api', () => {
         });
     });
 
+    it('returns ok on a 202 with no body, so the report is never resent', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({ ok: true });
+    });
+
+    it('classifies a 429 as throttled', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 429));
+
+        await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'throttled'
+        });
+    });
+
     it('returns ok on success', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({ ok: true });
     });
 
     it('signs the request', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await uploadTimeReport('token-123', entry());
 

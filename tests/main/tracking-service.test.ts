@@ -353,7 +353,6 @@ describe('tracking service', () => {
             runningSince: number | null;
             periods: Period[];
             syncState: string;
-            timeEntryId: number | null;
         };
         type Switched = { closed: Session | null; opened: Session };
 
@@ -525,21 +524,6 @@ describe('tracking service', () => {
             expect(opened.durationMs).toBe(0);
         });
 
-        it('opens the new session without a time entry and drops the closed one', async () => {
-            const service = await loadService();
-
-            const before = expectOk<Session>(service.startTracking(START, 'member-1'));
-            service.setTimeEntryId(before.clientSessionId, 4210);
-
-            const { closed, opened } = expectOk<Switched>(
-                service.switchTracking(SWITCH_TO, 'member-1')
-            );
-
-            expect(closed?.timeEntryId).toBeNull();
-            expect(opened.timeEntryId).toBeNull();
-            expect(service.getTracking()?.timeEntryId).toBeNull();
-        });
-
         it('checkpoints the opened session as the current row', async () => {
             const service = await loadService();
 
@@ -654,83 +638,6 @@ describe('tracking service', () => {
             );
 
             expect(service.getSnapshot()?.dailyBaselineMs).toBe(900_000);
-        });
-    });
-
-    describe('time entry', () => {
-        it('opens a session with no time entry, since only the server knows it', async () => {
-            const service = await loadService();
-
-            const session = expectOk<{ timeEntryId: number | null }>(
-                service.startTracking(START, 'member-1')
-            );
-
-            expect(session.timeEntryId).toBeNull();
-        });
-
-        it('binds the entry the server opened for the running period', async () => {
-            const service = await loadService();
-
-            const session = expectOk<{ clientSessionId: string }>(
-                service.startTracking(START, 'member-1')
-            );
-            const updated = service.setTimeEntryId(session.clientSessionId, 4110);
-
-            expect(updated?.timeEntryId).toBe(4110);
-            expect(service.getTracking()?.timeEntryId).toBe(4110);
-        });
-
-        it('drops the entry when the period closes on pause', async () => {
-            const service = await loadService();
-
-            const session = expectOk<{ clientSessionId: string }>(
-                service.startTracking(START, 'member-1')
-            );
-            service.setTimeEntryId(session.clientSessionId, 4110);
-            vi.advanceTimersByTime(60_000);
-
-            expect(
-                expectOk<{ timeEntryId: number | null }>(service.pauseTracking()).timeEntryId
-            ).toBeNull();
-        });
-
-        it('waits for the server before binding an entry to a resumed period', async () => {
-            const service = await loadService();
-
-            const session = expectOk<{ clientSessionId: string }>(
-                service.startTracking(START, 'member-1')
-            );
-            service.setTimeEntryId(session.clientSessionId, 4110);
-            service.pauseTracking();
-
-            expect(
-                expectOk<{ timeEntryId: number | null }>(service.resumeTracking()).timeEntryId
-            ).toBeNull();
-        });
-
-        it('ignores an entry addressed to another session', async () => {
-            const service = await loadService();
-
-            service.startTracking(START, 'member-1');
-
-            expect(service.setTimeEntryId('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 4110)).toBeNull();
-            expect(service.getTracking()?.timeEntryId).toBeNull();
-        });
-
-        it('never persists the entry, which belongs to the period that just closed', async () => {
-            const first = await loadService();
-
-            const session = expectOk<{ clientSessionId: string }>(
-                first.startTracking(START, 'member-1')
-            );
-            first.setTimeEntryId(session.clientSessionId, 4110);
-            first.checkpointNow();
-
-            expect((await readCurrentRow())?.time_entry_id).toBeUndefined();
-
-            const second = await loadService();
-
-            expect(second.restoreTracking('member-1')?.timeEntryId).toBeNull();
         });
     });
 
@@ -1322,6 +1229,77 @@ describe('tracking service: periods the backend accepted (DTT-164)', () => {
         service.discardCurrentSession(id);
 
         expect(service.getAcceptedClosedPeriods()).toBeNull();
+    });
+
+    describe('isSessionSynced', () => {
+        it('is false while the session waits for the backend to accept it', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            expect(service.isSessionSynced(id)).toBe(false);
+        });
+
+        it('is true once the backend accepted the session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.setSyncState(id, 'synced');
+
+            expect(service.isSessionSynced(id)).toBe(true);
+        });
+
+        it.each(['pending', 'failed', 'rejected'] as const)(
+            'is false for a %s session',
+            async (syncState) => {
+                const { service, id } = await pausedWithThreePeriods();
+
+                service.setSyncState(id, syncState);
+
+                expect(service.isSessionSynced(id)).toBe(false);
+            }
+        );
+
+        it('is true for a session with no local row, such as one already synced and closed', async () => {
+            const { service } = await pausedWithThreePeriods();
+
+            expect(service.isSessionSynced('closed-and-synced')).toBe(true);
+        });
+
+        it('is false again once a new transition makes the session pending', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+            service.setSyncState(id, 'synced');
+
+            service.resumeTracking();
+
+            expect(service.isSessionSynced(id)).toBe(false);
+        });
+    });
+
+    describe('upsert acceptance stamp', () => {
+        it('reports no stamp before the backend accepted anything', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            expect(service.getUpsertAcceptedAt(id)).toBeNull();
+        });
+
+        it('remembers when the backend last accepted the session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt(id)).toBe(Date.now());
+
+            vi.advanceTimersByTime(10_000);
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt(id)).toBe(Date.now());
+        });
+
+        it('reports no stamp for another session', async () => {
+            const { service, id } = await pausedWithThreePeriods();
+
+            service.markUpsertAccepted(id);
+
+            expect(service.getUpsertAcceptedAt('another-session')).toBeNull();
+        });
     });
 
     describe('removing periods', () => {

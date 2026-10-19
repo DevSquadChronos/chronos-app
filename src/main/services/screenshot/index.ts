@@ -10,13 +10,14 @@ import type {
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { getTracking } from '@/main/services/tracking';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
 import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
 import { setIdleThresholdMinutes } from '@/main/services/idle';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
@@ -178,6 +179,16 @@ function removeQueueEntry(id: string): void {
     removeCaptureFile(id, row.file_path);
 }
 
+export function discardSessionEntries(clientSessionId: string): void {
+    const rows = getDb()
+        .prepare('SELECT id FROM screenshots WHERE client_session_id = ?')
+        .all(clientSessionId) as { id: string }[];
+
+    for (const row of rows) {
+        removeQueueEntry(row.id);
+    }
+}
+
 export function discardQueue(): void {
     const rows = getDb().prepare('SELECT id FROM screenshots').all() as { id: string }[];
 
@@ -319,6 +330,10 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         let imageBytes: Buffer;
 
         try {
@@ -333,6 +348,7 @@ export async function retryQueuedUploads(): Promise<void> {
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             if (result.settings) applyMonitoringSettings(result.settings);
             continue;
         }
@@ -346,6 +362,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[screenshot] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
+            continue;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
             continue;
         }
 

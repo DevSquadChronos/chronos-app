@@ -96,6 +96,10 @@ async function request<T>(
         const data = (await response.json()) as T;
         return { kind: 'success', data };
     } catch {
+        if (response.status === 202) {
+            return { kind: 'success', data: undefined as T };
+        }
+
         return { kind: 'http-error', status: response.status };
     }
 }
