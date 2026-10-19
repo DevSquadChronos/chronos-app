@@ -15,8 +15,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 const DRAFT = {
     title: 'Pair with Ana',
     projectId: 7,
-    description: 'Repro first',
-    assignToMe: true
+    description: 'Repro first'
 };
 
 const CREATED = {
@@ -119,8 +118,7 @@ describe('new task service', () => {
             expect(JSON.parse(init.body)).toEqual({
                 title: 'Pair with Ana',
                 project_id: 7,
-                description: 'Repro first',
-                assign_to_me: true
+                description: 'Repro first'
             });
         });
 
@@ -129,14 +127,12 @@ describe('new task service', () => {
 
             await createPinnedTask('token-123', 'atlas-labs', {
                 title: 'Pair with Ana',
-                projectId: 7,
-                assignToMe: false
+                projectId: 7
             });
 
             expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
                 title: 'Pair with Ana',
-                project_id: 7,
-                assign_to_me: false
+                project_id: 7
             });
         });
 

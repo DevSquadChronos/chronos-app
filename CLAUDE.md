@@ -158,7 +158,7 @@ Its `403` drops USB data only — it never pauses the other queues.
 - New task (DTT-167): `components/sidebar/NewTaskDialog.jsx` is rendered once at the root of
   `Sidebar` (never inside the base/overlay asides) and driven by the workspace `newTask`
   slice; "+ New task", Enter on a search with no matches (`taskList.noMatches`) and the
-  "No tasks found." line open it. shadcn `select`/`textarea`/`checkbox` were added — the CLI
+  "No tasks found." line open it. shadcn `select`/`textarea` were added — the CLI
   tried to install an npm package named `cn` and import from it; always point new shadcn
   files at `@/renderer/lib/utils` and keep `package.json` unchanged
 - Today plan (DTT-165): Today lists only tasks Chronos reports as `pinnedToday`; Recently

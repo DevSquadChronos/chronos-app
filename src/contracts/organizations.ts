@@ -79,7 +79,6 @@ export interface NewTaskDraft {
     title: string;
     projectId: number;
     description?: string;
-    assignToMe: boolean;
 }
 
 export const TASK_CREATE_ERROR_CODE = {

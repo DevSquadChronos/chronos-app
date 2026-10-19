@@ -119,7 +119,7 @@ describe('NewTaskDialog', () => {
         expect(window.api.projects.list).not.toHaveBeenCalled();
     });
 
-    it('opens with every field, the name focused and Assign to me checked', async () => {
+    it('opens with every field, the name focused and no assignee option', async () => {
         mockApi();
         await renderDialog();
         await open();
@@ -131,7 +131,7 @@ describe('NewTaskDialog', () => {
         expect(nameField()).toHaveFocus();
         expect(within(dialog()).getByRole('combobox', { name: /project/i })).toBeInTheDocument();
         expect(within(dialog()).getByLabelText(/description/i)).toBeInTheDocument();
-        expect(within(dialog()).getByRole('checkbox', { name: 'Assign to me' })).toBeChecked();
+        expect(within(dialog()).queryByRole('checkbox')).not.toBeInTheDocument();
         expect(within(dialog()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
         expect(within(dialog()).getByRole('button', { name: 'Create task' })).toBeInTheDocument();
     });
@@ -168,26 +168,9 @@ describe('NewTaskDialog', () => {
         expect(window.api.tasks.create).toHaveBeenCalledWith('acme', {
             title: 'Pair with Ana',
             projectId: 7,
-            description: 'Repro first',
-            assignToMe: true
+            description: 'Repro first'
         });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-
-    it('sends assignToMe false when the box is unchecked', async () => {
-        mockApi();
-        await renderDialog();
-        await open();
-
-        fireEvent.change(nameField(), { target: { value: 'Pair with Ana' } });
-        await chooseProject('Chronos');
-        fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Assign to me' }));
-        await submit();
-
-        expect(window.api.tasks.create).toHaveBeenCalledWith(
-            'acme',
-            expect.objectContaining({ assignToMe: false })
-        );
     });
 
     it('submits on Enter in the name field', async () => {
@@ -284,14 +267,12 @@ describe('NewTaskDialog', () => {
             await open();
 
             fireEvent.change(nameField(), { target: { value: 'Draft' } });
-            fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Assign to me' }));
             await act(async () =>
                 fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
             );
             await open();
 
             expect(nameField()).toHaveValue('');
-            expect(within(dialog()).getByRole('checkbox', { name: 'Assign to me' })).toBeChecked();
         });
 
         it('caps the name and the description at the Chronos limits', async () => {
