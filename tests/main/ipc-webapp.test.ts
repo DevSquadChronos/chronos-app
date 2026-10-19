@@ -121,6 +121,18 @@ describe('webApp ipc handlers', () => {
             expect(result).toEqual({ ok: true });
         });
 
+        it('opens the edit-time page for a task that belongs to the organization', async () => {
+            const handlers = await register(createWindow());
+
+            const result = await handlers['webApp:open-time-edit'](null, {
+                organizationSlug: 'acme',
+                taskId: 501
+            });
+
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/time/edit');
+            expect(result).toEqual({ ok: true });
+        });
+
         it('rejects a task that does not belong to the organization', async () => {
             const handlers = await register(createWindow());
 

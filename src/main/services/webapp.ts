@@ -38,6 +38,10 @@ async function latestEntryIdToday(
     return latest?.id ?? null;
 }
 
+function organizationUrl(organizationSlug: string): string {
+    return `${apiBaseUrl()}/${encodeURIComponent(organizationSlug)}`;
+}
+
 export async function openTimeEditPage(
     token: string,
     organizationSlug: string,
@@ -53,7 +57,7 @@ export async function openTimeEditPage(
         return { ok: false, error: { code: WEBAPP_ERROR_CODE.FORBIDDEN } };
     }
 
-    const url = new URL(`${apiBaseUrl()}/${encodeURIComponent(organizationSlug)}/time/edit`);
+    const url = new URL(`${organizationUrl(organizationSlug)}/time/edit`);
     const entryId = await latestEntryIdToday(token, organizationSlug, taskId);
 
     if (entryId !== null) url.searchParams.set('entry', String(entryId));

@@ -7,6 +7,7 @@ import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { api, toBackendTimestamp } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
@@ -69,10 +70,9 @@ export async function uploadQueuedScreenshot(
     form.append('display_index', String(entry.displayIndex));
     form.append('client_id', entry.id);
 
-    const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
-        path,
-        { token, body: form }
-    );
+    const result = await signedApi.post<
+        { monitoringSettings: MonitoringSettingsResponse } | undefined
+    >(path, { token, body: form });
 
     if (result.kind === 'network-error') {
         return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };

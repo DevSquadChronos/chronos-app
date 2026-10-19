@@ -8,7 +8,8 @@ export const SCREENSHOTS_MIGRATION: readonly string[] = [
         captured_at TEXT NOT NULL,
         display_index INTEGER NOT NULL,
         file_path TEXT NOT NULL,
-        upload_attempts INTEGER NOT NULL DEFAULT 0
+        upload_attempts INTEGER NOT NULL DEFAULT 0,
+        integrity TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS idx_screenshots_org
         ON screenshots(organization_slug)`

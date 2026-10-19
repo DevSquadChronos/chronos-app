@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import { WithTimerWorkspace } from './test-utils/providers';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -84,5 +85,59 @@ describe('SidebarSearch', () => {
         fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
 
         expect(input).toHaveValue('');
+    });
+
+    describe('Enter on an empty search (DTT-167)', () => {
+        function Probe() {
+            const { newTask } = useTimerWorkspace();
+
+            return (
+                <span data-testid="new-task">
+                    {newTask.open ? `open:${newTask.initialName}:${newTask.fromSearch}` : 'closed'}
+                </span>
+            );
+        }
+
+        async function renderWithProbe() {
+            render(
+                <WithTimerWorkspace>
+                    <SidebarSearch />
+                    <Probe />
+                </WithTimerWorkspace>
+            );
+
+            await act(async () => {});
+            await act(async () => {});
+        }
+
+        it('opens the New task window pre-filled when nothing matches', async () => {
+            await renderWithProbe();
+
+            const input = screen.getByPlaceholderText(/search projects & tasks/i);
+            fireEvent.change(input, { target: { value: '  zzz ' } });
+            fireEvent.keyDown(input, { key: 'Enter' });
+
+            expect(screen.getByTestId('new-task').textContent).toBe('open:zzz:true');
+        });
+
+        it('does nothing when the search has results', async () => {
+            await renderWithProbe();
+
+            const input = screen.getByPlaceholderText(/search projects & tasks/i);
+            fireEvent.change(input, { target: { value: 'offline' } });
+            fireEvent.keyDown(input, { key: 'Enter' });
+
+            expect(screen.getByTestId('new-task').textContent).toBe('closed');
+        });
+
+        it('does nothing on an empty search', async () => {
+            await renderWithProbe();
+
+            fireEvent.keyDown(screen.getByPlaceholderText(/search projects & tasks/i), {
+                key: 'Enter'
+            });
+
+            expect(screen.getByTestId('new-task').textContent).toBe('closed');
+        });
     });
 });

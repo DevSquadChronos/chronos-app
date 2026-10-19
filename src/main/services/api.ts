@@ -8,6 +8,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface ApiRequestOptions {
     body?: unknown;
     token?: string;
+    headers?: Record<string, string>;
 }
 
 export function apiBaseUrl(): string {
@@ -40,6 +41,14 @@ export function toOutcome<Data, Value, Code extends string>(
     }
 }
 
+async function readJson(response: Response): Promise<unknown> {
+    try {
+        return await response.json();
+    } catch {
+        return undefined;
+    }
+}
+
 async function request<T>(
     method: HttpMethod,
     path: string,
@@ -54,13 +63,16 @@ async function request<T>(
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
-                ...(options.token ? { Authorization: `Bearer ${options.token}` } : {})
+                ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+                ...options.headers
             },
             body: sendsForm
                 ? (options.body as FormData)
-                : options.body !== undefined
-                  ? JSON.stringify(options.body)
-                  : undefined
+                : typeof options.body === 'string'
+                  ? options.body
+                  : options.body !== undefined
+                    ? JSON.stringify(options.body)
+                    : undefined
         });
     } catch (error) {
         console.error('[api]', method, path, 'network error', error);
@@ -69,11 +81,15 @@ async function request<T>(
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
-        return { kind: 'http-error', status: response.status };
+        return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
 
-    if (response.status === 204 || response.status === 201) {
+    if (response.status === 204) {
         return { kind: 'success', data: undefined as T };
+    }
+
+    if (response.status === 201) {
+        return { kind: 'success', data: (await readJson(response)) as T };
     }
 
     try {

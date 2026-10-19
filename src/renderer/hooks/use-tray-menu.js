@@ -23,40 +23,56 @@ export default function useTrayMenu() {
         subscribe: (callback) => window.api?.tray.onMenuState(callback)
     });
     const [shownCount, setShownCount] = useState(0);
-    const [flyoutSide, setFlyoutSide] = useState('right');
 
     useEffect(() => {
-        const unsubscribe = window.api?.tray.onShown((info) => {
-            setFlyoutSide(info?.flyoutSide === 'left' ? 'left' : 'right');
-            setShownCount((count) => count + 1);
-        });
+        const unsubscribe = window.api?.tray.onShown(() => setShownCount((count) => count + 1));
 
         return () => unsubscribe?.();
     }, []);
 
-    const dismiss = () => run(() => window.api.tray.dismiss());
+    const status = state?.status;
+    const session = state?.session ?? null;
+    const toInput = (task) => ({
+        organizationSlug: state.organizationSlug,
+        taskId: task.id,
+        taskTitle: task.title,
+        projectName: task.projectName
+    });
+    const pause = () => run(() => window.api.tracking.pause());
+    const resume = () => run(() => window.api.tracking.resume());
+    const start = (task) => run(() => window.api.tracking.start(toInput(task)));
 
     const actions = {
-        pauseResume: () =>
-            run(() =>
-                state.status === TRAY_STATUS.RUNNING
-                    ? window.api.tracking.pause()
-                    : window.api.tracking.resume()
-            ),
-        switchTask: (task) =>
-            run(() =>
-                window.api.tracking.switchTask({
-                    organizationSlug: state.organizationSlug,
-                    taskId: task.id,
-                    taskTitle: task.title,
-                    projectName: task.projectName
-                })
-            ),
-        setFlyouts: (depth) => run(() => window.api.tray.setFlyouts(depth)),
+        pick: (task) => {
+            if (task.id === session?.taskId)
+                return status === TRAY_STATUS.RUNNING ? pause() : resume();
+            if (!session) return start(task);
+
+            return run(() => window.api.tracking.switchTask(toInput(task)));
+        },
+        primary: () => {
+            if (status === TRAY_STATUS.RUNNING) return pause();
+            if (status === TRAY_STATUS.PAUSED) return resume();
+            if (state?.lastTask) return start(state.lastTask);
+        },
+        stop: () => {
+            if (status === TRAY_STATUS.RUNNING) return run(() => window.api.tracking.stop());
+        },
+        editTime: async () => {
+            const taskId = session?.taskId ?? state?.lastTask?.id;
+
+            if (taskId === undefined) return;
+
+            await run(() =>
+                window.api.webApp.openTimeEdit({ organizationSlug: state.organizationSlug, taskId })
+            );
+            await run(() => window.api.tray.dismiss());
+        },
+        openWindow: () => run(() => window.api.tray.openWindow()),
         signOut: () => run(() => window.api.tray.signOut()),
         quit: () => run(() => window.api.tray.quit()),
-        dismiss
+        dismiss: () => run(() => window.api.tray.dismiss())
     };
 
-    return { state, shownCount, flyoutSide, actions };
+    return { state, shownCount, actions };
 }

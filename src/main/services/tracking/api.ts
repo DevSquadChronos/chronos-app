@@ -9,7 +9,8 @@ import {
 } from '@/contracts/tracking';
 import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
-import { api, organizationPath, toOutcome } from '@/main/services/api';
+import { organizationPath, toOutcome } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 const entryIdSchema = z.number().int().positive();
 
@@ -63,6 +64,7 @@ function toUpsertResult(data: unknown): UpsertResult {
 const ERROR_CODE_BY_FAILURE: Record<SyncFailureKind, TrackingErrorCode> = {
     [SYNC_FAILURE_KIND.ACCOUNT]: TRACKING_ERROR_CODE.SESSION_EXPIRED,
     [SYNC_FAILURE_KIND.REJECTED]: TRACKING_ERROR_CODE.SESSION_REJECTED,
+    [SYNC_FAILURE_KIND.SIGNATURE]: TRACKING_ERROR_CODE.UNKNOWN_ERROR,
     [SYNC_FAILURE_KIND.RETRYABLE]: TRACKING_ERROR_CODE.UNKNOWN_ERROR
 };
 
@@ -97,7 +99,10 @@ export async function upsertTrackingSession(
 ): Promise<Outcome<UpsertResult, TrackingError>> {
     const path = organizationPath(tracking.organizationSlug, '/tracking/sessions');
 
-    const result = await api.post<unknown>(path, { token, body: toUpsertPayload(tracking) });
+    const result = await signedApi.post<unknown>(path, {
+        token,
+        body: toUpsertPayload(tracking)
+    });
 
     return toOutcome(result, {
         value: toUpsertResult,

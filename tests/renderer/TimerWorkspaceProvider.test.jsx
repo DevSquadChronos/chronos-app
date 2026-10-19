@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -24,14 +26,16 @@ let trackingStateCallback;
 let timeDataCallback;
 const unsubscribeTimeData = vi.fn();
 
-function mockApi({ tracking = null, tasksList, localOverlay } = {}) {
+function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTask } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
         tasks: {
             list: tasksList ?? vi.fn().mockResolvedValue({ ok: true, tasks: [] }),
-            localOverlay: localOverlay ?? vi.fn().mockResolvedValue([])
+            localOverlay: localOverlay ?? vi.fn().mockResolvedValue([]),
+            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {})),
+            create: createTask ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
@@ -249,6 +253,596 @@ describe('TimerWorkspaceProvider live time data (DTT-164)', () => {
         cleanup();
 
         expect(unsubscribeTimeData).toHaveBeenCalled();
+    });
+});
+
+function NavigationProbe() {
+    const { taskSelection } = useTimerWorkspace();
+
+    return (
+        <>
+            <button type="button" onClick={() => taskSelection.navigateTask('down')}>
+                next
+            </button>
+            <span data-testid="selected">
+                {taskSelection.selectedItem
+                    ? `${taskSelection.selectedItem.section}:${taskSelection.selectedItem.taskId}`
+                    : ''}
+            </span>
+        </>
+    );
+}
+
+describe('TimerWorkspaceProvider keyboard navigation (DTT-160)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('walks Recently timed in recency order, regardless of project, before Projects', async () => {
+        const tasks = [
+            {
+                id: 1,
+                title: 'Older in Mobile',
+                project: { id: 7, name: 'Mobile App' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T08:00:00.000Z'
+            },
+            {
+                id: 2,
+                title: 'Middle in Atlas',
+                project: { id: 9, name: 'Atlas Redesign' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T09:00:00.000Z'
+            },
+            {
+                id: 3,
+                title: 'Newest in Mobile',
+                project: { id: 7, name: 'Mobile App' },
+                trackedSecondsToday: 0,
+                lastTrackedAt: '2026-09-22T10:00:00.000Z'
+            }
+        ];
+        mockApi({ tasksList: vi.fn().mockResolvedValue({ ok: true, tasks }) });
+
+        render(
+            <WithTimerWorkspace>
+                <NavigationProbe />
+            </WithTimerWorkspace>
+        );
+
+        await act(async () => {});
+        await act(async () => {});
+
+        const visited = [];
+
+        for (let step = 0; step < 4; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(visited).toEqual([
+            'recently-timed:3',
+            'recently-timed:2',
+            'recently-timed:1',
+            'projects:1'
+        ]);
+    });
+});
+
+function planTask(id, overrides = {}) {
+    return {
+        id,
+        title: `Task ${id}`,
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0,
+        lastTrackedAt: null,
+        requestedBy: null,
+        pinnedToday: false,
+        ...overrides
+    };
+}
+
+function TodayPlanProbe() {
+    const { todayPlan, taskSelection, taskList } = useTimerWorkspace();
+    const find = (id) => taskList.tasks.find((task) => task.id === id);
+
+    return (
+        <>
+            <span data-testid="today">{todayPlan.tasks.map((task) => task.id).join(',')}</span>
+            <span data-testid="pinned-count">{todayPlan.pinnedCount}</span>
+            <span data-testid="total-ms">{todayPlan.totalMs}</span>
+            <span data-testid="pinned-1">{String(todayPlan.isPinned(1))}</span>
+            {[1, 2, 3, 4].map((id) => (
+                <button key={id} type="button" onClick={() => todayPlan.togglePin(find(id))}>
+                    toggle {id}
+                </button>
+            ))}
+            <button type="button" onClick={() => taskSelection.selectTodayTask(find(2))}>
+                select today 2
+            </button>
+            <span data-testid="selected">
+                {taskSelection.selectedItem
+                    ? `${taskSelection.selectedItem.section}:${taskSelection.selectedItem.taskId}`
+                    : ''}
+            </span>
+            <button type="button" onClick={() => taskSelection.navigateTask('down')}>
+                next
+            </button>
+        </>
+    );
+}
+
+async function renderTodayPlan({ tasks, ...props }) {
+    mockApi({ tasksList: vi.fn().mockResolvedValue({ ok: true, tasks }), ...props });
+
+    render(
+        <WithTimerWorkspace>
+            <TodayPlanProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider Today plan (DTT-165)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+        vi.useRealTimers();
+    });
+
+    it('lists pinned tasks in the stored order, then the rest in task list order', async () => {
+        const today = new Date();
+        const dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        localStorage.setItem(
+            'chronos-today-order:acme',
+            JSON.stringify({ day: dayKey, taskIds: [3] })
+        );
+
+        await renderTodayPlan({
+            tasks: [
+                planTask(1, { pinnedToday: true }),
+                planTask(2),
+                planTask(3, { pinnedToday: true }),
+                planTask(4, { pinnedToday: true })
+            ]
+        });
+
+        expect(screen.getByTestId('today').textContent).toBe('3,1,4');
+        expect(screen.getByTestId('pinned-count').textContent).toBe('3');
+    });
+
+    it("adds up today's time across pinned tasks only", async () => {
+        await renderTodayPlan({
+            tasks: [
+                planTask(1, { pinnedToday: true, trackedSecondsToday: 3600 }),
+                planTask(2, { trackedSecondsToday: 600 }),
+                planTask(3, { pinnedToday: true, trackedSecondsToday: 120 })
+            ]
+        });
+
+        expect(screen.getByTestId('total-ms').textContent).toBe(String(3_720_000));
+    });
+
+    it('pins at the bottom of Today right away and asks Chronos to save it', async () => {
+        await renderTodayPlan({
+            tasks: [planTask(1), planTask(2, { pinnedToday: true })]
+        });
+
+        act(() => screen.getByRole('button', { name: 'toggle 1' }).click());
+
+        expect(screen.getByTestId('today').textContent).toBe('2,1');
+        expect(screen.getByTestId('pinned-1').textContent).toBe('true');
+        expect(window.api.tasks.setPinned).toHaveBeenCalledWith('acme', 1, true);
+    });
+
+    it('selects a Today row in its own section and switches tracking like any other row', async () => {
+        await renderTodayPlan({
+            tasks: [planTask(1), planTask(2, { pinnedToday: true })],
+            tracking: trackingSnapshot({
+                task: { id: 1, title: 'Task 1', projectName: 'Mobile App' }
+            })
+        });
+
+        act(() => screen.getByRole('button', { name: 'select today 2' }).click());
+
+        expect(screen.getByTestId('selected').textContent).toBe('today:2');
+        expect(window.api.tracking.switchTask).toHaveBeenCalledWith(
+            expect.objectContaining({ organizationSlug: 'acme', taskId: 2 })
+        );
+    });
+
+    it('walks Today before Recently timed and Projects', async () => {
+        await renderTodayPlan({
+            tasks: [
+                planTask(1, { lastTrackedAt: '2026-09-22T10:00:00.000Z' }),
+                planTask(2, { pinnedToday: true })
+            ]
+        });
+
+        const visited = [];
+
+        for (let step = 0; step < 4; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(visited).toEqual(['today:2', 'recently-timed:1', 'projects:1', 'projects:2']);
+    });
+});
+
+describe('TimerWorkspaceProvider unpinning (DTT-165)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('removes a pinned task from Today and asks Chronos to unpin it', async () => {
+        await renderTodayPlan({
+            tasks: [planTask(1, { pinnedToday: true }), planTask(2, { pinnedToday: true })]
+        });
+
+        act(() => screen.getByRole('button', { name: 'toggle 1' }).click());
+
+        expect(screen.getByTestId('today').textContent).toBe('2');
+        expect(window.api.tasks.setPinned).toHaveBeenCalledWith('acme', 1, false);
+    });
+
+    it('builds Recently timed from the tasks that are not pinned', async () => {
+        await renderTodayPlan({
+            tasks: [
+                planTask(1, { pinnedToday: true, lastTrackedAt: '2026-09-22T10:00:00.000Z' }),
+                planTask(2, { lastTrackedAt: '2026-09-22T09:00:00.000Z' })
+            ]
+        });
+
+        const visited = [];
+
+        for (let step = 0; step < 2; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(visited).toEqual(['today:1', 'recently-timed:2']);
+    });
+});
+
+describe('TimerWorkspaceProvider play never pins (DTT-165)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('switching to a task that is not pinned leaves Today alone', async () => {
+        await renderTodayPlan({
+            tasks: [planTask(1, { pinnedToday: true }), planTask(2)],
+            tracking: trackingSnapshot({
+                task: { id: 1, title: 'Task 1', projectName: 'Mobile App' }
+            })
+        });
+
+        act(() => screen.getByRole('button', { name: 'select today 2' }).click());
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalled();
+        expect(window.api.tasks.setPinned).not.toHaveBeenCalled();
+        expect(screen.getByTestId('today').textContent).toBe('1');
+    });
+
+    it('a new tracking session on a task that is not pinned leaves Today alone', async () => {
+        await renderTodayPlan({ tasks: [planTask(1, { pinnedToday: true }), planTask(2)] });
+
+        await act(async () => {
+            trackingStateCallback(
+                trackingSnapshot({ task: { id: 2, title: 'Task 2', projectName: 'Mobile App' } })
+            );
+        });
+
+        expect(window.api.tasks.setPinned).not.toHaveBeenCalled();
+        expect(screen.getByTestId('today').textContent).toBe('1');
+    });
+
+    it('keeps a tracked pinned task in Today and out of Recently timed', async () => {
+        await renderTodayPlan({
+            tasks: [planTask(1, { pinnedToday: true, lastTrackedAt: '2026-09-22T10:00:00.000Z' })],
+            tracking: trackingSnapshot({
+                task: { id: 1, title: 'Task 1', projectName: 'Mobile App' }
+            })
+        });
+
+        const visited = [];
+
+        for (let step = 0; step < 2; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(screen.getByTestId('today').textContent).toBe('1');
+        expect(visited).toEqual(['today:1', 'projects:1']);
+    });
+});
+
+describe('TimerWorkspaceProvider daily reset (DTT-165)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        vi.setSystemTime(new Date(2026, 9, 12, 23, 59, 50));
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+        vi.useRealTimers();
+    });
+
+    it('reloads the task list after midnight so Chronos empties Today, and forgets the old order', async () => {
+        localStorage.setItem(
+            'chronos-today-order:acme',
+            JSON.stringify({ day: '2026-10-12', taskIds: [2, 1] })
+        );
+        const tasksList = vi
+            .fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                tasks: [planTask(1, { pinnedToday: true }), planTask(2, { pinnedToday: true })]
+            })
+            .mockResolvedValue({ ok: true, tasks: [planTask(1), planTask(2)] });
+
+        mockApi({ tasksList });
+        render(
+            <WithTimerWorkspace>
+                <TodayPlanProbe />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        expect(screen.getByTestId('today').textContent).toBe('2,1');
+        const callsBefore = tasksList.mock.calls.length;
+
+        await act(async () => {
+            vi.advanceTimersByTime(20_000);
+        });
+        await act(async () => {});
+
+        expect(tasksList.mock.calls.length).toBeGreaterThan(callsBefore);
+        expect(screen.getByTestId('today').textContent).toBe('');
+    });
+});
+
+function NewTaskProbe() {
+    const { newTask, taskList, todayPlan } = useTimerWorkspace();
+    const [result, setResult] = useState('');
+
+    return (
+        <>
+            <span data-testid="open">{String(newTask.open)}</span>
+            <span data-testid="initial-name">{newTask.initialName}</span>
+            <span data-testid="from-search">{String(newTask.fromSearch)}</span>
+            <span data-testid="search">{taskList.search}</span>
+            <span data-testid="no-matches">{String(taskList.noMatches)}</span>
+            <span data-testid="today">{todayPlan.tasks.map((task) => task.id).join(',')}</span>
+            <span data-testid="result">{result}</span>
+            <button type="button" onClick={() => newTask.openNewTask()}>
+                open
+            </button>
+            <button type="button" onClick={() => newTask.openNewTask('zzz', true)}>
+                open from search
+            </button>
+            <button type="button" onClick={() => newTask.close()}>
+                close
+            </button>
+            <button type="button" onClick={() => taskList.onSearchChange('zzz')}>
+                search zzz
+            </button>
+            <button type="button" onClick={() => taskList.onSearchChange('Task 1')}>
+                search task 1
+            </button>
+            <button
+                type="button"
+                onClick={async () => {
+                    const outcome = await newTask.create({
+                        title: 'New one',
+                        projectId: 7,
+                        assignToMe: true
+                    });
+                    setResult(outcome.ok ? 'ok' : outcome.error.code);
+                }}
+            >
+                create
+            </button>
+        </>
+    );
+}
+
+async function renderNewTask(props = {}) {
+    mockApi({
+        tasksList: vi.fn().mockResolvedValue({
+            ok: true,
+            tasks: [planTask(1, { pinnedToday: true }), planTask(2)]
+        }),
+        ...props
+    });
+
+    render(
+        <WithTimerWorkspace>
+            <NewTaskProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider new task (DTT-167)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('opens empty from Today, or pre-filled from a search', async () => {
+        await renderNewTask();
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+
+        expect(screen.getByTestId('open').textContent).toBe('true');
+        expect(screen.getByTestId('initial-name').textContent).toBe('');
+        expect(screen.getByTestId('from-search').textContent).toBe('false');
+
+        act(() => screen.getByRole('button', { name: 'close' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+
+        expect(screen.getByTestId('initial-name').textContent).toBe('zzz');
+        expect(screen.getByTestId('from-search').textContent).toBe('true');
+    });
+
+    it('closing keeps the search text', async () => {
+        await renderNewTask();
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+        act(() => screen.getByRole('button', { name: 'close' }).click());
+
+        expect(screen.getByTestId('open').textContent).toBe('false');
+        expect(screen.getByTestId('search').textContent).toBe('zzz');
+    });
+
+    it('adds a created task to the bottom of Today, saves the order and closes', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { title: 'New one', pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(createTask).toHaveBeenCalledWith('acme', {
+            title: 'New one',
+            projectId: 7,
+            assignToMe: true
+        });
+        expect(screen.getByTestId('result').textContent).toBe('ok');
+        expect(screen.getByTestId('today').textContent).toBe('1,9');
+        expect(screen.getByTestId('open').textContent).toBe('false');
+        expect(JSON.parse(localStorage.getItem('chronos-today-order:acme')).taskIds).toEqual([
+            1, 9
+        ]);
+    });
+
+    it('clears the search after creating from a search', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { title: 'zzz', pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open from search' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('search').textContent).toBe('');
+    });
+
+    it('keeps the search after creating from Today', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: true,
+            task: planTask(9, { pinnedToday: true })
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('search').textContent).toBe('zzz');
+    });
+
+    it('stays open and adds nothing when creating fails', async () => {
+        const createTask = vi.fn().mockResolvedValue({
+            ok: false,
+            error: { code: 'network_error' }
+        });
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('result').textContent).toBe('network_error');
+        expect(screen.getByTestId('open').textContent).toBe('true');
+        expect(screen.getByTestId('today').textContent).toBe('1');
+    });
+
+    it('reports a failure when the bridge call rejects', async () => {
+        const createTask = vi.fn().mockRejectedValue(new Error('bridge down'));
+        await renderNewTask({ createTask });
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        await act(async () => screen.getByRole('button', { name: 'create' }).click());
+
+        expect(screen.getByTestId('result').textContent).toBe('unknown_error');
+        expect(screen.getByTestId('open').textContent).toBe('true');
+    });
+
+    it('knows when a search matches no task', async () => {
+        await renderNewTask();
+
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('true');
+
+        act(() => screen.getByRole('button', { name: 'search task 1' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
+    });
+
+    it('closes the window when the organization changes', async () => {
+        let switchOrganization;
+        function SwitchProbe() {
+            switchOrganization = useOrganizations().setActiveOrganizationId;
+            return null;
+        }
+
+        mockApi({
+            tasksList: vi.fn().mockResolvedValue({ ok: true, tasks: [planTask(1)] })
+        });
+        window.api.organizations.list = vi.fn().mockResolvedValue({
+            ok: true,
+            organizations: [
+                ...ORGANIZATIONS,
+                { id: 2, slug: 'other', name: 'Other', isCurrent: false }
+            ]
+        });
+        window.api.organizations.setActive = vi.fn();
+        render(
+            <WithTimerWorkspace>
+                <NewTaskProbe />
+                <SwitchProbe />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        act(() => screen.getByRole('button', { name: 'open' }).click());
+        expect(screen.getByTestId('open').textContent).toBe('true');
+
+        await act(async () => switchOrganization(2));
+
+        expect(screen.getByTestId('open').textContent).toBe('false');
     });
 });
 

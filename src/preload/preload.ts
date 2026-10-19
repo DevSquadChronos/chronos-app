@@ -10,6 +10,11 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
+    RecentDayTotal,
+    SetTaskPinnedResult,
+    CreateTaskResult,
+    ListProjectsResult,
+    NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -19,7 +24,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
@@ -36,11 +41,9 @@ contextBridge.exposeInMainWorld('api', {
         ipcRenderer.invoke('app:info'),
 
     auth: {
-        signInWithPassword: (email: string, password: string): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-password', { email, password }),
+        signIn: (): Promise<SignInResult> => ipcRenderer.invoke('auth:sign-in'),
 
-        signInWithGoogle: (): Promise<SignInResult> =>
-            ipcRenderer.invoke('auth:sign-in-with-google'),
+        cancelSignIn: (): Promise<void> => ipcRenderer.invoke('auth:cancel-sign-in'),
 
         signOut: (opts?: { force?: boolean }): Promise<SignOutResult> =>
             ipcRenderer.invoke('auth:sign-out', opts ?? {}),
@@ -62,12 +65,30 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('organizations:set-active', { organizationSlug })
     },
 
+    projects: {
+        list: (organizationSlug: string): Promise<ListProjectsResult> =>
+            ipcRenderer.invoke('projects:list', { organizationSlug })
+    },
+
     tasks: {
         list: (organizationSlug: string): Promise<ListTasksResult> =>
             ipcRenderer.invoke('tasks:list', { organizationSlug }),
 
         localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
-            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug })
+            ipcRenderer.invoke('tasks:local-overlay', { organizationSlug }),
+
+        recentDayTotals: (organizationSlug: string): Promise<RecentDayTotal[]> =>
+            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug }),
+
+        setPinned: (
+            organizationSlug: string,
+            taskId: number,
+            pinned: boolean
+        ): Promise<SetTaskPinnedResult> =>
+            ipcRenderer.invoke('tasks:set-pinned', { organizationSlug, taskId, pinned }),
+
+        create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
+            ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
     },
 
     timeSummary: {
@@ -92,6 +113,8 @@ contextBridge.exposeInMainWorld('api', {
         pause: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:pause'),
 
         resume: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:resume'),
+
+        stop: (): Promise<TrackingResult> => ipcRenderer.invoke('tracking:stop'),
 
         switchTask: (input: StartTrackingInput): Promise<TrackingResult> =>
             ipcRenderer.invoke('tracking:switch', input),
@@ -149,8 +172,8 @@ contextBridge.exposeInMainWorld('api', {
         onMenuState: (callback: (state: TrayMenuState) => void): (() => void) =>
             subscribe('tray:on-menu-state', callback),
 
-        onShown: (callback: (info: TrayShownInfo) => void): (() => void) =>
-            subscribe('tray:on-shown', callback),
+        onShown: (callback: () => void): (() => void) =>
+            subscribe('tray:on-shown', () => callback()),
 
         signOut: (): Promise<void> => ipcRenderer.invoke('tray:sign-out'),
 
@@ -159,8 +182,7 @@ contextBridge.exposeInMainWorld('api', {
         setHeight: (height: number): Promise<void> =>
             ipcRenderer.invoke('tray:set-height', { height }),
 
-        setFlyouts: (depth: number): Promise<void> =>
-            ipcRenderer.invoke('tray:set-flyouts', { depth }),
+        openWindow: (): Promise<void> => ipcRenderer.invoke('tray:open-window'),
 
         dismiss: (): Promise<void> => ipcRenderer.invoke('tray:dismiss')
     },
