@@ -7,7 +7,6 @@ export const LOAD_STATUS = {
 
 export const TIMER_STATUS = {
     IDLE: 'idle',
-    READY: 'ready',
     RUNNING: 'running',
     PAUSED: 'paused'
 };

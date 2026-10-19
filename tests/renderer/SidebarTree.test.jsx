@@ -36,6 +36,7 @@ function mockApi({ tasksResult, tasksList } = {}) {
             list: tasksList ?? vi.fn().mockResolvedValue(tasksResult ?? { ok: true, tasks: TASKS })
         },
         tracking: {
+            start: vi.fn().mockReturnValue(new Promise(() => {})),
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onStateChanged: vi.fn(() => () => {})
         }
@@ -161,11 +162,11 @@ describe('SidebarTree', () => {
             target: { value: '  zzz  ' }
         });
 
-        expect(screen.getByText('No tasks found.')).toBeInTheDocument();
+        expect(screen.getByText('No tasks found')).toBeInTheDocument();
+        expect(screen.getByText('Create “zzz” as a new task.')).toBeInTheDocument();
         expect(screen.queryByText(/no results match/i)).not.toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'Press Enter to create “zzz” as a new task.' })
-        ).toBeInTheDocument();
+        expect(screen.queryByText(/press enter/i)).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Create task' })).toBeInTheDocument();
     });
 
     it('opens the New task window pre-filled when the create line is clicked (DTT-167)', async () => {
@@ -184,9 +185,7 @@ describe('SidebarTree', () => {
         fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
             target: { value: 'zzz' }
         });
-        await act(async () =>
-            fireEvent.click(screen.getByRole('button', { name: /press enter to create/i }))
-        );
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create task' })));
 
         expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
         expect(screen.getByLabelText(/task name/i)).toHaveValue('zzz');
@@ -200,11 +199,7 @@ describe('SidebarTree', () => {
             target: { value: '<b>bold</b>' }
         });
 
-        expect(
-            screen.getByRole('button', {
-                name: 'Press Enter to create “<b>bold</b>” as a new task.'
-            })
-        ).toBeInTheDocument();
+        expect(screen.getByText('Create “<b>bold</b>” as a new task.')).toBeInTheDocument();
         expect(document.querySelector('b')).toBeNull();
     });
 

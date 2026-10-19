@@ -60,7 +60,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
             onDragEnd={draggable ? onDragEnd : undefined}
             onDragOver={onDragOver ? handleDragOver : undefined}
             onDrop={onDragOver ? handleDrop : undefined}
-            className="group relative flex items-center gap-1"
+            className={cn('group relative flex items-center gap-1', dragging && 'opacity-50')}
         >
             <RowDragDecor draggable={draggable} dragging={dragging} dropIndicator={dropIndicator} />
 
@@ -73,50 +73,50 @@ const RecentTaskRow = memo(function RecentTaskRow({
                 title={`${task.title} · ${task.project.name}`}
                 onClick={() => onSelect(task)}
                 className={cn(
-                    'flex min-w-0 flex-1 items-center justify-between gap-2 rounded px-2 py-1.5 text-left transition-colors outline-none hover:bg-indigo-50 focus-visible:bg-indigo-50 dark:hover:bg-indigo-400/20 dark:focus-visible:bg-indigo-400/20',
-                    tracked && 'bg-emerald-50 dark:bg-emerald-400/10',
-                    selected && !tracked && 'bg-indigo-50 dark:bg-indigo-400/20'
+                    'relative flex min-h-[52px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors outline-none hover:bg-white/[0.08] focus-visible:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-brand-electric/60',
+                    tracked && 'bg-white/15 hover:bg-white/15',
+                    selected && !tracked && 'bg-white/10'
                 )}
             >
+                {tracked && (
+                    <span
+                        aria-hidden="true"
+                        className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r-full bg-brand-electric shadow-[0_0_10px_var(--color-brand-electric)]"
+                    />
+                )}
+
                 <span className="flex min-w-0 flex-col">
                     <span
                         className={cn(
-                            'truncate text-sm',
-                            selected || strong
-                                ? 'font-medium text-slate-800 dark:text-slate-100'
-                                : 'text-slate-700 dark:text-slate-200'
+                            'truncate text-[13px] text-sidenav-text',
+                            tracked
+                                ? 'font-bold text-white'
+                                : (selected || strong) && 'font-semibold'
                         )}
                     >
                         {task.title}
                     </span>
-                    <span className="truncate text-xs text-slate-400 dark:text-slate-500">
+                    <span className="truncate text-xs text-sidenav-text-faint">
                         {task.project.name}
                     </span>
                 </span>
 
                 {tracked ? (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs font-bold text-brand-electric tabular-nums">
                         <span
                             data-testid="live-dot"
-                            className="size-1.5 rounded-full bg-emerald-500"
+                            className="size-1.5 rounded-full bg-brand-electric motion-safe:animate-pulse"
                             aria-hidden="true"
                         />
                         {timeLabel}
                     </span>
                 ) : (
-                    <span className="flex shrink-0 flex-col items-end text-xs">
-                        <span
-                            className={cn(
-                                'font-medium tabular-nums',
-                                strong
-                                    ? 'text-slate-700 dark:text-slate-200'
-                                    : 'text-slate-600 dark:text-slate-300'
-                            )}
-                        >
+                    <span className="flex shrink-0 flex-col items-end">
+                        <span className="text-xs font-semibold text-sidenav-text-muted tabular-nums">
                             {timeLabel}
                         </span>
                         {relativeDay && (
-                            <span className="text-slate-400 dark:text-slate-500">
+                            <span className="text-[11px] font-semibold tracking-[0.06em] text-sidenav-text-eyebrow uppercase">
                                 {relativeDay}
                             </span>
                         )}

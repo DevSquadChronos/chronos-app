@@ -41,7 +41,7 @@ const TaskNode = memo(function TaskNode({
             draggable={draggable || undefined}
             onDragStart={draggable ? handleDragStart : undefined}
             onDragEnd={draggable ? onDragEnd : undefined}
-            className="group relative flex items-center gap-1"
+            className={cn('group relative flex items-center gap-1', dragging && 'opacity-50')}
         >
             <RowDragDecor draggable={draggable} dragging={dragging} />
 
@@ -52,17 +52,28 @@ const TaskNode = memo(function TaskNode({
                 aria-pressed={selected}
                 data-tracked={tracked ? 'true' : undefined}
                 onClick={() => onSelect(task)}
+                title={task.title}
                 className={cn(
-                    'flex h-8 min-w-0 flex-1 items-center justify-between gap-1.5 rounded px-2 pl-4 text-left text-xs transition-colors outline-none hover:bg-indigo-50 focus-visible:bg-indigo-50 dark:hover:bg-indigo-400/20 dark:focus-visible:bg-indigo-400/20',
-                    selected && 'bg-indigo-50 dark:bg-indigo-400/20'
+                    'relative flex h-10 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-xl px-3 text-left text-[13px] transition-colors outline-none hover:bg-white/[0.08] focus-visible:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-brand-electric/60',
+                    tracked && 'bg-white/15 hover:bg-white/15',
+                    selected && !tracked && 'bg-white/10'
                 )}
             >
+                {tracked && (
+                    <span
+                        aria-hidden="true"
+                        className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r-full bg-brand-electric shadow-[0_0_10px_var(--color-brand-electric)]"
+                    />
+                )}
+
                 <span
                     className={cn(
                         'truncate',
-                        selected
-                            ? 'font-medium text-slate-700 dark:text-slate-100'
-                            : 'font-normal text-slate-600 dark:text-slate-300'
+                        tracked
+                            ? 'font-bold text-white'
+                            : selected
+                              ? 'font-semibold text-sidenav-text'
+                              : 'text-sidenav-text-item'
                     )}
                 >
                     {task.title}
@@ -72,14 +83,18 @@ const TaskNode = memo(function TaskNode({
                     {daily && (
                         <span
                             className={cn(
-                                'font-medium tabular-nums',
+                                'flex items-center gap-1.5 text-xs font-semibold tabular-nums',
                                 tracked
-                                    ? 'text-indigo-600 dark:text-indigo-300'
-                                    : selected
-                                      ? 'text-indigo-400'
-                                      : 'text-slate-400'
+                                    ? 'font-mono font-bold text-brand-electric'
+                                    : 'text-sidenav-text-faint'
                             )}
                         >
+                            {tracked && (
+                                <span
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full bg-brand-electric motion-safe:animate-pulse"
+                                />
+                            )}
                             {daily}
                         </span>
                     )}

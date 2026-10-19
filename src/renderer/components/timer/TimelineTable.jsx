@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Pencil, RotateCw } from 'lucide-react';
+import { Clock, Pencil, RotateCw } from 'lucide-react';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -7,11 +7,12 @@ import {
     Table,
     TableBody,
     TableCell,
+    TableFooter,
     TableHead,
     TableHeader,
     TableRow
 } from '@/renderer/components/ui/table';
-import { TIMELINE_ROW_KIND, buildTimelineRows } from '@/renderer/lib/timeline';
+import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
 import { cn, formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { startOfDay } from '@/helpers/periods';
@@ -23,12 +24,12 @@ import useTimeEntries from '@/renderer/hooks/use-time-entries';
 const HEADING_ID = 'todays-timeline-heading';
 
 const COLUMNS = [
-    { label: 'Time Started', numeric: true },
-    { label: 'Time Ended', numeric: true },
-    { label: 'Total Time', numeric: true },
     { label: 'Project' },
     { label: 'Task' },
-    { label: 'Action' }
+    { label: 'Started', numeric: true },
+    { label: 'Ended', numeric: true },
+    { label: 'Total', numeric: true },
+    { label: 'Action', hidden: true }
 ];
 
 function clockTime(iso) {
@@ -37,24 +38,52 @@ function clockTime(iso) {
     return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-function Shell({ children }) {
+function entriesLabel(count) {
+    if (count === 0) return 'No entries yet';
+
+    const day = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+    return `${count} ${count === 1 ? 'entry' : 'entries'} · ${day}`;
+}
+
+function Shell({ meta = null, children }) {
     return (
-        <Card aria-labelledby={HEADING_ID} className="gap-0 px-5 py-5" role="region">
-            <h2 id={HEADING_ID} className="text-base font-semibold">
-                Today&apos;s timeline
-            </h2>
+        <section aria-labelledby={HEADING_ID} className="flex flex-col gap-3 pt-2">
+            <div>
+                <h2
+                    id={HEADING_ID}
+                    className="text-xl leading-tight font-extrabold tracking-[-0.01em] text-ink"
+                >
+                    Today&apos;s timeline
+                </h2>
+                {meta && <p className="mt-0.5 text-sm text-ink-body">{meta}</p>}
+            </div>
             {children}
-        </Card>
+        </section>
     );
 }
 
 function TimelineSkeleton() {
     return (
-        <div className="mt-4 flex flex-col gap-3">
+        <Card className="gap-3 px-5 py-5">
             {[0, 1, 2, 3].map((row) => (
                 <Skeleton key={row} className="h-8 w-full" />
             ))}
-        </div>
+        </Card>
+    );
+}
+
+function EmptyTimeline() {
+    return (
+        <Card className="items-center gap-2 border-dashed px-6 py-10 text-center">
+            <span className="flex size-10 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
+                <Clock className="size-5" aria-hidden="true" />
+            </span>
+            <p className="text-base font-bold text-ink">No time tracked today</p>
+            <p className="text-sm text-ink-muted">
+                Start a task from the sidebar and its entries show up here.
+            </p>
+        </Card>
     );
 }
 
@@ -79,6 +108,7 @@ export default function TimelineTable() {
                 ? tracking.runningSince
                 : null
     });
+    const totalMs = rows.reduce((total, row) => total + row.durationMs, 0);
 
     const onEdit = useCallback(
         (row) => {
@@ -92,15 +122,15 @@ export default function TimelineTable() {
     if (status === LOAD_STATUS.ERROR) {
         return (
             <Shell>
-                <div className="mt-4 flex flex-col items-center gap-3 text-center">
-                    <p className="text-sm text-muted-foreground">
+                <Card className="items-center gap-3 px-5 py-6 text-center">
+                    <p className="text-sm text-ink-muted">
                         Your timeline is unavailable right now.
                     </p>
                     <Button variant="outline-neutral" size="sm" onClick={onRetry}>
                         <RotateCw />
                         Try again
                     </Button>
-                </div>
+                </Card>
             </Shell>
         );
     }
@@ -115,79 +145,113 @@ export default function TimelineTable() {
 
     if (rows.length === 0) {
         return (
-            <Shell>
-                <p className="mt-4 text-sm text-muted-foreground">No time tracked today yet.</p>
+            <Shell meta={entriesLabel(0)}>
+                <EmptyTimeline />
             </Shell>
         );
     }
 
     return (
-        <Shell>
-            <div className="mt-4">
-                <Table>
-                    <TableHeader>
-                        <TableRow className="border-slate-300 bg-slate-100 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700/40 dark:hover:bg-slate-700/40">
+        <Shell meta={entriesLabel(rows.length)}>
+            <div className="overflow-hidden rounded-2xl border border-line-strong bg-card">
+                <Table className="min-w-[720px] table-fixed">
+                    <TableHeader className="bg-table-head [&_tr]:border-0">
+                        <TableRow className="hover:bg-transparent">
                             {COLUMNS.map((column) => (
                                 <TableHead
                                     key={column.label}
                                     scope="col"
-                                    className={cn(column.numeric && 'text-right')}
+                                    className={cn(
+                                        'h-11 text-xs font-bold tracking-[0.08em] text-white uppercase',
+                                        column.numeric && 'w-24 text-right',
+                                        column.label === 'Project' && 'w-[30%]',
+                                        column.hidden && 'w-14'
+                                    )}
                                 >
-                                    {column.label}
+                                    {column.hidden ? (
+                                        <span className="sr-only">{column.label}</span>
+                                    ) : (
+                                        column.label
+                                    )}
                                 </TableHead>
                             ))}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {rows.map((row) => {
-                            const untracked = row.kind === TIMELINE_ROW_KIND.GAP;
-
-                            return (
-                                <TableRow
-                                    key={row.id}
-                                    className={cn(untracked && 'text-muted-foreground')}
+                        {rows.map((row) => (
+                            <TableRow
+                                key={row.id}
+                                data-running={row.running ? 'true' : undefined}
+                                className={cn(
+                                    'border-border text-[13px] font-medium even:bg-sunken/60',
+                                    row.running && 'bg-live/10 even:bg-live/10 hover:bg-live/15'
+                                )}
+                            >
+                                <TableCell className="truncate">
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <span
+                                            data-slot="project-swatch"
+                                            aria-hidden="true"
+                                            className="size-2 shrink-0 rounded-[2px]"
+                                            style={{ backgroundColor: projectColor(row.projectId) }}
+                                        />
+                                        <span className="truncate text-ink" title={row.projectName}>
+                                            {row.projectName}
+                                        </span>
+                                    </span>
+                                </TableCell>
+                                <TableCell
+                                    className="truncate text-ink-body"
+                                    title={row.taskTitle ?? undefined}
                                 >
-                                    <TableCell className="text-right tabular-nums">
-                                        {clockTime(row.startedAt)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {row.endedAt === null ? (
-                                            <span className="text-muted-foreground">Running</span>
-                                        ) : (
-                                            clockTime(row.endedAt)
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {formatDurationShort(row.durationMs) || '0s'}
-                                    </TableCell>
-                                    <TableCell className="max-w-[16rem] truncate">
-                                        {untracked ? 'Not Working' : row.projectName}
-                                    </TableCell>
-                                    <TableCell className="max-w-[20rem] truncate">
-                                        {untracked ? 'Not Working' : (row.taskTitle ?? '—')}
-                                    </TableCell>
-                                    <TableCell>
-                                        {!untracked && row.projectId !== null && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                aria-label={`Edit entry for ${row.taskTitle ?? row.projectName}`}
-                                                onClick={() => onEdit(row)}
-                                            >
-                                                <Pencil />
-                                            </Button>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
+                                    {row.taskTitle ?? '—'}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums text-ink-body">
+                                    {clockTime(row.startedAt)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums text-ink-body">
+                                    {row.endedAt === null ? '—' : clockTime(row.endedAt)}
+                                </TableCell>
+                                <TableCell
+                                    className={cn(
+                                        'text-right font-bold tabular-nums text-ink',
+                                        row.running && 'text-live'
+                                    )}
+                                >
+                                    {formatDurationShort(row.durationMs) || '0s'}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {row.projectId !== null && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            className="text-ink-muted"
+                                            aria-label={`Edit entry for ${row.taskTitle ?? row.projectName}`}
+                                            onClick={() => onEdit(row)}
+                                        >
+                                            <Pencil />
+                                        </Button>
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
                     </TableBody>
+                    <TableFooter className="border-line-strong bg-table-foot">
+                        <TableRow className="hover:bg-transparent">
+                            <TableCell className="font-extrabold text-ink">Total</TableCell>
+                            <TableCell colSpan={3} />
+                            <TableCell className="text-right font-extrabold tabular-nums text-ink">
+                                {formatDurationShort(totalMs) || '0s'}
+                            </TableCell>
+                            <TableCell />
+                        </TableRow>
+                    </TableFooter>
                 </Table>
             </div>
 
             {stale && (
-                <div className="mt-2 flex items-center justify-center gap-2" role="status">
-                    <span className="text-xs text-muted-foreground">Not up to date</span>
+                <div className="flex items-center justify-center gap-2" role="status">
+                    <span className="text-xs text-ink-muted">Not up to date</span>
                     <Button variant="link" size="xs" onClick={onRetry}>
                         Try again
                     </Button>

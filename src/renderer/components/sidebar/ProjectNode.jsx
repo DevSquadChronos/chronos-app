@@ -1,9 +1,10 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger
 } from '@/renderer/components/ui/collapsible';
+import { cn } from '@/renderer/lib/utils';
 import TaskNode from './TaskNode';
 
 export default function ProjectNode({
@@ -18,32 +19,32 @@ export default function ProjectNode({
     onSelectTask,
     onTogglePin
 }) {
-    const Chevron = isExpanded ? ChevronUp : ChevronDown;
-
     return (
-        <Collapsible
-            open={isExpanded}
-            onOpenChange={() => onToggleExpand(project.id)}
-            className="pt-1 border-t border-border first:border-t-0 first:pt-0"
-        >
+        <Collapsible open={isExpanded} onOpenChange={() => onToggleExpand(project.id)}>
             <CollapsibleTrigger asChild>
                 <button
                     type="button"
-                    className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors"
+                    className="group flex h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-[13px] font-semibold transition-colors outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-brand-electric/60"
                 >
-                    <span className="truncate text-slate-900 group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-300">
+                    <span className="truncate text-sidenav-text group-hover:text-white">
                         {project.name}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-sidenav-text-faint tabular-nums">
                         {project.tasks.length}
-                        <Chevron className="size-4" />
+                        <ChevronDown
+                            aria-hidden="true"
+                            className={cn(
+                                'size-4 transition-transform duration-300 motion-reduce:transition-none',
+                                isExpanded && 'rotate-180'
+                            )}
+                        />
                     </span>
                 </button>
             </CollapsibleTrigger>
 
-            <CollapsibleContent className="flex flex-col gap-1 pt-1">
+            <CollapsibleContent className="flex flex-col gap-0.5 pb-1">
                 {project.tasks.length === 0 ? (
-                    <p className="px-6 py-2 text-sm text-muted-foreground">No tasks yet.</p>
+                    <p className="px-6 py-2 text-sm text-sidenav-text-faint">No tasks yet.</p>
                 ) : (
                     project.tasks.map((task) => (
                         <TaskNode

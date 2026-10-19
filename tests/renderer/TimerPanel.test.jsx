@@ -301,3 +301,63 @@ describe('TimerPanel', () => {
         expect(screen.getByText('TB')).toBeInTheDocument();
     });
 });
+
+describe('TimerPanel without a separate start step (DTT-204)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('asks for a task and offers no way to start from the panel when nothing is tracking', async () => {
+        await renderPanel();
+
+        expect(screen.getByRole('heading', { name: 'No task selected' })).toBeInTheDocument();
+        expect(screen.getByText('Pick a task on the left to start the timer')).toBeInTheDocument();
+        expect(screen.getByText('Not tracking')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start tracking/i })).toBeDisabled();
+        expect(screen.queryByText('Ready to track')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /start timer/i })).not.toBeInTheDocument();
+    });
+
+    it('offers only Pause while a session runs', async () => {
+        await renderPanel({ tracking: trackingSnapshot({ runningSince: Date.now() }) });
+
+        expect(screen.getByText('Tracking')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^pause$/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /start tracking/i })).not.toBeInTheDocument();
+    });
+
+    it('offers only Resume while a session is paused', async () => {
+        await renderPanel({ tracking: trackingSnapshot({ status: 'paused' }) });
+
+        expect(screen.getByText('Paused')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^resume$/i })).toBeInTheDocument();
+    });
+
+    it("says the tracked task is in today's plan when it is pinned", async () => {
+        await renderPanel({
+            tracking: trackingSnapshot(),
+            tasks: [
+                {
+                    id: 501,
+                    title: 'Offline sync',
+                    project: { id: 7, name: 'Mobile App' },
+                    trackedSecondsToday: 0,
+                    lastTrackedAt: null,
+                    requestedBy: null,
+                    pinnedToday: true
+                }
+            ]
+        });
+        await act(async () => {});
+
+        expect(screen.getByText('Mobile App · In today’s plan')).toBeInTheDocument();
+    });
+
+    it('leaves the plan note off when the tracked task is not pinned', async () => {
+        await renderPanel({ tracking: trackingSnapshot() });
+
+        expect(screen.getByText('Mobile App')).toBeInTheDocument();
+        expect(screen.queryByText(/In today’s plan/)).not.toBeInTheDocument();
+    });
+});

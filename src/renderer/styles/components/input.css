@@ -1,9 +1,9 @@
 @layer components {
     .input {
-        @apply h-11 w-full min-w-0 rounded-[8px] border border-solid border-slate-300 bg-white px-3 py-3 text-base text-slate-700 transition-[color,box-shadow] outline-none selection:bg-indigo-700 selection:text-white file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-slate-700 placeholder:text-slate-400 md:text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200;
+        @apply h-11 w-full min-w-0 rounded-full border border-solid border-input bg-card px-4 py-3 text-base text-ink transition-[color,box-shadow] outline-none selection:bg-indigo-700 selection:text-white file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-slate-700 placeholder:text-ink-muted md:text-sm dark:bg-white/5;
     }
     .input:focus-visible {
-        @apply border-2 border-indigo-500;
+        @apply border-ring ring-3 ring-ring/25;
     }
     .input:disabled {
         @apply pointer-events-none cursor-not-allowed border-slate-300 bg-slate-50 text-slate-300 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-500;

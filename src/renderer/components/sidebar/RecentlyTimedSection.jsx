@@ -45,7 +45,7 @@ export default function RecentlyTimedSection() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <SectionHeading title="Recently timed" />
+            <SectionHeading title="Recently timed" rule />
 
             {recent.map((task) => (
                 <RecentTaskRow

@@ -26,7 +26,7 @@ let trackingStateCallback;
 let timeDataCallback;
 const unsubscribeTimeData = vi.fn();
 
-function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTask } = {}) {
+function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTask, start } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
@@ -39,6 +39,7 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            start: start ?? vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             switchTask: vi.fn().mockResolvedValue({ ok: true }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
@@ -842,5 +843,127 @@ describe('TimerWorkspaceProvider new task (DTT-167)', () => {
         await act(async () => switchOrganization(2));
 
         expect(screen.getByTestId('open').textContent).toBe('false');
+    });
+});
+
+function OneClickProbe() {
+    const { taskSelection, taskList } = useTimerWorkspace();
+    const find = (id) => taskList.tasks.find((task) => task.id === id);
+
+    return (
+        <>
+            <button type="button" onClick={() => taskSelection.selectTodayTask(find(1))}>
+                today 1
+            </button>
+            <button type="button" onClick={() => taskSelection.selectRecentlyTimedTask(find(2))}>
+                recent 2
+            </button>
+            <button type="button" onClick={() => taskSelection.selectTask(find(3))}>
+                project 3
+            </button>
+        </>
+    );
+}
+
+async function renderOneClick(props = {}) {
+    mockApi({
+        tasksList: vi.fn().mockResolvedValue({
+            ok: true,
+            tasks: [
+                planTask(1, { pinnedToday: true }),
+                planTask(2, { lastTrackedAt: '2026-09-22T10:00:00.000Z' }),
+                planTask(3)
+            ]
+        }),
+        ...props
+    });
+
+    render(
+        <WithTimerWorkspace>
+            <OneClickProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider one-click start (DTT-204)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it.each([
+        ['today 1', 1],
+        ['recent 2', 2],
+        ['project 3', 3]
+    ])('starts tracking when %s is clicked with no session', async (button, taskId) => {
+        await renderOneClick();
+
+        await act(async () => screen.getByRole('button', { name: button }).click());
+
+        expect(window.api.tracking.start).toHaveBeenCalledWith({
+            organizationSlug: 'acme',
+            taskId,
+            taskTitle: `Task ${taskId}`,
+            projectName: 'Mobile App'
+        });
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+
+    it('switches from a paused session instead of starting a new one', async () => {
+        await renderOneClick({
+            tracking: trackingSnapshot({
+                status: 'paused',
+                task: { id: 1, title: 'Task 1', projectName: 'Mobile App' }
+            })
+        });
+
+        act(() => screen.getByRole('button', { name: 'project 3' }).click());
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalledWith(
+            expect.objectContaining({ organizationSlug: 'acme', taskId: 3 })
+        );
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+    });
+
+    it('leaves the tracked task alone when it is clicked again', async () => {
+        await renderOneClick({
+            tracking: trackingSnapshot({
+                task: { id: 3, title: 'Task 3', projectName: 'Mobile App' }
+            })
+        });
+
+        await act(async () => screen.getByRole('button', { name: 'project 3' }).click());
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+
+    it('starts once when clicked again before the first start finishes', async () => {
+        let finish;
+        await renderOneClick({
+            start: vi.fn(
+                () =>
+                    new Promise((resolve) => {
+                        finish = resolve;
+                    })
+            )
+        });
+
+        act(() => screen.getByRole('button', { name: 'project 3' }).click());
+        act(() => screen.getByRole('button', { name: 'project 3' }).click());
+        act(() => screen.getByRole('button', { name: 'today 1' }).click());
+
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(1);
+
+        await act(async () => finish({ ok: false, error: { code: 'unknown_error' } }));
+        await act(async () => screen.getByRole('button', { name: 'today 1' }).click());
+
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(2);
     });
 });

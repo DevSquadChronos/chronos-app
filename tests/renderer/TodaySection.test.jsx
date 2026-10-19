@@ -42,6 +42,7 @@ function mockApi({ tasks = TASKS, tracking = null, setPinned } = {}) {
             recentDayTotals: vi.fn().mockResolvedValue([])
         },
         tracking: {
+            start: vi.fn().mockReturnValue(new Promise(() => {})),
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn(() => () => {}),
             switchTask: vi.fn().mockResolvedValue({ ok: true })

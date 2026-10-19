@@ -105,18 +105,62 @@ describe('TimelineTable', () => {
         expect(screen.queryByRole('button', { name: /resume/i })).not.toBeInTheDocument();
     });
 
-    it('renders one row per entry, in order', async () => {
+    it('renders one row per entry, newest first (DTT-204)', async () => {
         await renderTable({ entries: ADJACENT_ENTRIES });
 
         const titles = screen
             .getAllByRole('row')
             .slice(1)
             .map((row) => row.textContent);
-        const firstIndex = titles.findIndex((text) => text.includes('New hours section'));
-        const secondIndex = titles.findIndex((text) => text.includes('UI Audit'));
+        const olderIndex = titles.findIndex((text) => text.includes('New hours section'));
+        const newerIndex = titles.findIndex((text) => text.includes('UI Audit'));
 
-        expect(firstIndex).toBeGreaterThanOrEqual(0);
-        expect(secondIndex).toBeGreaterThan(firstIndex);
+        expect(newerIndex).toBeGreaterThanOrEqual(0);
+        expect(olderIndex).toBeGreaterThan(newerIndex);
+    });
+
+    it('labels the columns Project, Task, Started, Ended and Total (DTT-204)', async () => {
+        await renderTable();
+
+        expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+            'Project',
+            'Task',
+            'Started',
+            'Ended',
+            'Total',
+            'Action'
+        ]);
+    });
+
+    it('leaves the time between entries out of the table (DTT-204)', async () => {
+        await renderTable();
+
+        expect(screen.queryByText(/not working/i)).not.toBeInTheDocument();
+        expect(screen.getAllByRole('row')).toHaveLength(1 + ENTRIES.length + 1);
+    });
+
+    it('adds up the listed entries in a Total row (DTT-204)', async () => {
+        await renderTable();
+
+        const totalRow = screen.getByText('Total', { selector: 'td' }).closest('tr');
+
+        expect(within(totalRow).getByText('1h 6m')).toBeInTheDocument();
+    });
+
+    it('counts the entries and names the day under the heading (DTT-204)', async () => {
+        await renderTable();
+
+        expect(screen.getByText('2 entries · September 22')).toBeInTheDocument();
+    });
+
+    it('marks each project with a color swatch (DTT-204)', async () => {
+        await renderTable();
+
+        const row = screen.getByText('New hours section').closest('tr');
+
+        expect(row.querySelector('[data-slot="project-swatch"]')).toHaveStyle({
+            backgroundColor: 'var(--series-1)'
+        });
     });
 
     it('shows the start, end and duration of a tracked row', async () => {
@@ -132,7 +176,9 @@ describe('TimelineTable', () => {
     it('renders a duration under a second as 0s rather than blank', async () => {
         await renderTable({ entries: [{ ...ENTRIES[0], trackedSeconds: 0 }] });
 
-        expect(screen.getByText('0s')).toBeInTheDocument();
+        const row = screen.getByText('New hours section').closest('tr');
+
+        expect(within(row).getByText('0s')).toBeInTheDocument();
     });
 
     it('marks a running row as running instead of showing an end time', async () => {
@@ -141,10 +187,12 @@ describe('TimelineTable', () => {
             tracking: trackingSnapshot()
         });
 
-        const row = screen.getByText(/running/i).closest('tr');
+        const row = screen.getByText('New hours section').closest('tr');
 
+        expect(row).toHaveAttribute('data-running', 'true');
         expect(within(row).queryByText('7:58')).not.toBeInTheDocument();
-        expect(within(row).getByText(/running/i)).toBeInTheDocument();
+        expect(within(row).getByText('—')).toBeInTheDocument();
+        expect(within(row).getByText('4h 6m')).toBeInTheDocument();
     });
 
     it('renders a dash in the task cell when the entry has no task', async () => {
@@ -163,7 +211,11 @@ describe('TimelineTable', () => {
     it('says nothing was tracked when the day is empty', async () => {
         await renderTable({ entries: [] });
 
-        expect(screen.getByText(/no time tracked today/i)).toBeInTheDocument();
+        expect(screen.getByText('No time tracked today')).toBeInTheDocument();
+        expect(
+            screen.getByText('Start a task from the sidebar and its entries show up here.')
+        ).toBeInTheDocument();
+        expect(screen.getByText('No entries yet')).toBeInTheDocument();
         expect(screen.queryByRole('row')).not.toBeInTheDocument();
     });
 
@@ -191,45 +243,6 @@ describe('TimelineTable', () => {
 
         expect(await screen.findByText(/not up to date/i)).toBeInTheDocument();
         expect(screen.getByText('New hours section')).toBeInTheDocument();
-    });
-
-    function middleGapRow() {
-        return screen
-            .getAllByText(/not working/i)
-            .map((element) => element.closest('tr'))
-            .find((row) => within(row).queryByText('7:58'));
-    }
-
-    it('reads Not Working in place of a project and task on a gap row', async () => {
-        await renderTable();
-
-        expect(within(middleGapRow()).getAllByText(/not working/i)).toHaveLength(2);
-    });
-
-    it('shows the span and duration of a gap row', async () => {
-        await renderTable();
-
-        const row = middleGapRow();
-
-        expect(within(row).getByText('7:58')).toBeInTheDocument();
-        expect(within(row).getByText('9:40')).toBeInTheDocument();
-        expect(within(row).getByText('1h 42m')).toBeInTheDocument();
-    });
-
-    it('offers no control at all on a gap row', async () => {
-        await renderTable();
-
-        expect(within(middleGapRow()).queryByRole('button')).not.toBeInTheDocument();
-    });
-
-    it('renders gap rows subordinate to tracked rows', async () => {
-        await renderTable();
-
-        const trackedRow = screen.getByText('New hours section').closest('tr');
-        const gapRow = middleGapRow();
-
-        expect(trackedRow.className).not.toContain('text-muted-foreground');
-        expect(gapRow.className).toContain('text-muted-foreground');
     });
 
     it('offers an edit control naming the row on a tracked row', async () => {

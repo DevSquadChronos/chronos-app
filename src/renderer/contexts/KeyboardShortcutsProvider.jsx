@@ -19,17 +19,6 @@ export function useKeyboardShortcutsState() {
 
     const selectedTaskId = selectedItem?.taskId ?? null;
 
-    const handleStart = useCallback(async () => {
-        if (!selectedTask || !activeOrganizationSlug) return;
-
-        await start({
-            organizationSlug: activeOrganizationSlug,
-            taskId: selectedTask.id,
-            taskTitle: selectedTask.title,
-            projectName: selectedTask.project.name
-        });
-    }, [selectedTask, activeOrganizationSlug, start]);
-
     const handleStartOrSwitchFocusedTask = useCallback(async () => {
         if (!selectedTask || !activeOrganizationSlug) return;
         if (tracking?.task.id === selectedTask.id) return;
@@ -83,7 +72,6 @@ export function useKeyboardShortcutsState() {
         setIsCommandPaletteOpen,
         isShortcutsOverlayOpen,
         setIsShortcutsOverlayOpen,
-        handleStart,
         handleStartOrSwitchFocusedTask,
         handleOpenTimeEdit,
         handleOpenTaskCreate
