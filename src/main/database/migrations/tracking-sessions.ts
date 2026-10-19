@@ -12,7 +12,8 @@ export const TRACKING_SESSIONS_MIGRATION: readonly string[] = [
         periods_json TEXT NOT NULL,
         sync_state TEXT NOT NULL CHECK (sync_state IN ('synced', 'pending', 'failed', 'rejected')),
         is_current INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        integrity TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS idx_tracking_sessions_org
         ON tracking_sessions(organization_slug)`,

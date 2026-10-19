@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Session } from '@/main/types/models';
+import { clearSigningKey } from '@/main/services/signing/key';
 
 const SESSION_FILE_NAME = 'session.dat';
 
@@ -59,4 +60,6 @@ export function clearSession(): void {
             //
         }
     }
+
+    clearSigningKey();
 }

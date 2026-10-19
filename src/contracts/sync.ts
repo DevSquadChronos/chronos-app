@@ -18,6 +18,7 @@ export interface SyncStatus {
 export const SYNC_FAILURE_KIND = {
     ACCOUNT: 'account',
     REJECTED: 'rejected',
+    SIGNATURE: 'signature',
     RETRYABLE: 'retryable'
 } as const;
 

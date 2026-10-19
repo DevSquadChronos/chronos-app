@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { MIGRATIONS } from '@/main/database/migrations';
+import { INTEGRITY_TABLES } from '@/main/constants/integrity';
 
 const DB_FILE_NAME = 'chronos.sqlite3';
 const SIDECAR_SUFFIXES = ['-wal', '-shm'];
@@ -18,7 +19,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'captured_at',
         'display_index',
         'file_path',
-        'upload_attempts'
+        'upload_attempts',
+        'integrity'
     ],
     activities: [
         'id',
@@ -29,7 +31,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'captured_at',
         'mouse_activity_percent',
         'keyboard_activity_percent',
-        'upload_attempts'
+        'upload_attempts',
+        'integrity'
     ],
     usb_events: [
         'id',
@@ -60,7 +63,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'user_id',
         'captured_at',
         'elapsed_ms',
-        'upload_attempts'
+        'upload_attempts',
+        'integrity'
     ]
 };
 
@@ -102,6 +106,16 @@ function tableColumns(instance: DatabaseSync, table: string): string[] {
     );
 }
 
+function addIntegrityColumns(instance: DatabaseSync): void {
+    for (const table of INTEGRITY_TABLES) {
+        const columns = tableColumns(instance, table);
+
+        if (columns.length === 0 || columns.includes('integrity')) continue;
+
+        instance.exec(`ALTER TABLE ${table} ADD COLUMN integrity TEXT`);
+    }
+}
+
 function repairDriftedQueueTables(instance: DatabaseSync): void {
     for (const [table, expectedColumns] of Object.entries(REPAIRABLE_QUEUE_TABLES)) {
         const actualColumns = tableColumns(instance, table);
@@ -129,6 +143,7 @@ function open(path: string): DatabaseSync {
     instance.exec('PRAGMA journal_mode = WAL');
     instance.exec('PRAGMA synchronous = FULL');
 
+    addIntegrityColumns(instance);
     repairDriftedQueueTables(instance);
 
     for (const statement of MIGRATIONS) {

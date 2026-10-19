@@ -118,6 +118,23 @@ USB events belong to — no USB data ever crosses into the renderer);
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
+Sync signing: every sync request carrying tracked data (session upsert, time report, activity
+report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
+It adds `X-Signature` / `X-Signature-Key-Id` (HMAC-SHA256 with the per-user key from
+`GET /api/auth/signing-key`). The key lives only in main, encrypted in `signing-key.dat`
+(`safeStorage`; Linux `basic_text` counts as unavailable), and `clearSession()` removes it. A `409`
+triggers one key refresh and resend. `400`/`409` signature rejections classify as `SIGNATURE`: the item
+is kept and retried, never dropped (the time-report attempt cap skips them). Never use `401`/`403` for
+them (signs the user out) — see `specs/enhancement-DTT-192/contracts/signing-http.md`.
+
+Local row integrity: `tracking_sessions`, `tracked_time_reports`, `activities` and `screenshots`
+carry an `integrity` column — an HMAC (`src/main/services/integrity/`) over the synced fields only
+(`INTEGRITY_FIELDS` in `src/main/constants/integrity.ts`), keyed by a random local key in
+`integrity-key.dat` (`safeStorage`, kept across sign-out). Any code that writes those fields MUST go
+through `sealRow` and any read that feeds sync MUST go through `intactRows` / `verifyRow`; a row that
+fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
+Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
+
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
 JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.
