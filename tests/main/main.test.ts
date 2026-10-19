@@ -138,6 +138,7 @@ vi.mock('electron', () => ({
             appEvents[event] = cb;
         }),
         quit: vi.fn(),
+        focus: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
         setAsDefaultProtocolClient: vi.fn()
@@ -157,7 +158,11 @@ vi.mock('electron', () => ({
                 webContents: {
                     openDevTools: vi.fn(),
                     setWindowOpenHandler: vi.fn(),
-                    send: vi.fn()
+                    send: vi.fn(),
+                    on: vi.fn(),
+                    getURL: vi
+                        .fn()
+                        .mockReturnValue('file:///Applications/Chronos.app/app/index.html')
                 }
             };
         }),
@@ -252,6 +257,23 @@ describe('main', () => {
         expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
     });
 
+    it('brings the app to the front when the tray opens the main window on macOS', async () => {
+        const platform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'darwin' });
+        const { app, BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        vi.mocked(app.focus).mockClear();
+
+        initTray.mock.calls[0][1]();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(app.focus).toHaveBeenCalledWith({ steal: true });
+        Object.defineProperty(process, 'platform', { value: platform });
+    });
+
     it('destroys the Tray before pausing and syncing the session on quit', async () => {
         await import('@/main/main.ts');
         await Promise.resolve();
@@ -302,6 +324,25 @@ describe('main', () => {
         appEvents['activate']({}, false);
 
         expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
+    });
+
+    it('keeps the main window on the app page and refuses any other navigation', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        const [, guard] = mainWindow.webContents.on.mock.calls.find(
+            ([event]: [string]) => event === 'will-navigate'
+        );
+
+        const away = { preventDefault: vi.fn() };
+        guard(away, 'https://evil.example.com/');
+        expect(away.preventDefault).toHaveBeenCalledTimes(1);
+
+        const same = { preventDefault: vi.fn() };
+        guard(same, 'file:///Applications/Chronos.app/app/index.html');
+        expect(same.preventDefault).not.toHaveBeenCalled();
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {

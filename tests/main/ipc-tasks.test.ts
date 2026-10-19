@@ -5,6 +5,10 @@ const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
+const readRecentDayTotals = vi.fn();
+const isKnownOrganization = vi.fn();
+const setTaskPinned = vi.fn();
+const createPinnedTask = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -14,11 +18,25 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/workspace', () => ({
     listOrganizations: vi.fn(),
-    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args)
+    listOrganizationTasks: (...args: unknown[]) => listOrganizationTasks(...args),
+    isKnownOrganization: (...args: unknown[]) => isKnownOrganization(...args)
+}));
+
+vi.mock('@/main/services/new-task', () => ({
+    createPinnedTask: (...args: unknown[]) => createPinnedTask(...args),
+    listCreatableProjects: vi.fn()
+}));
+
+vi.mock('@/main/services/task-pins', () => ({
+    setTaskPinned: (...args: unknown[]) => setTaskPinned(...args)
 }));
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
     getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
+}));
+
+vi.mock('@/main/services/recent-day-totals', () => ({
+    readRecentDayTotals: (...args: unknown[]) => readRecentDayTotals(...args)
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -54,6 +72,10 @@ describe('tasks IPC', () => {
         listOrganizationTasks.mockReset();
         getLastTrackedAtByTaskId.mockReset();
         listClosedUnsyncedToday.mockReset();
+        readRecentDayTotals.mockReset();
+        isKnownOrganization.mockReset();
+        setTaskPinned.mockReset();
+        isKnownOrganization.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         getLastTrackedAtByTaskId.mockReturnValue(new Map());
         listClosedUnsyncedToday.mockReturnValue([]);
@@ -308,5 +330,320 @@ describe('tasks local overlay IPC (DTT-179)', () => {
         expect(result).toEqual([
             { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 0 }
         ]);
+    });
+});
+
+describe('tasks recent day totals IPC (DTT-160)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        clearSession.mockReset();
+        readRecentDayTotals.mockReset();
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+    });
+
+    it('registers the tasks:recent-day-totals channel', async () => {
+        const handlers = await register(createWindow());
+
+        expect(handlers['tasks:recent-day-totals']).toBeTypeOf('function');
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a slug with a path traversal segment', { organizationSlug: '../../etc' }],
+        ['a slug with uppercase characters', { organizationSlug: 'Atlas-Labs' }]
+    ])('answers %s with no totals and no backend call', async (_label, payload) => {
+        const handlers = await register(createWindow());
+
+        expect(await handlers['tasks:recent-day-totals']({}, payload)).toEqual([]);
+        expect(readRecentDayTotals).not.toHaveBeenCalled();
+    });
+
+    it('returns the past-day totals read with the stored session token', async () => {
+        const totals = [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }];
+        readRecentDayTotals.mockResolvedValue({ ok: true, value: totals });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:recent-day-totals'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual(totals);
+        expect(readRecentDayTotals).toHaveBeenCalledWith('token-123', 'atlas-labs');
+    });
+
+    it('answers with no totals when no session is stored', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:recent-day-totals'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([]);
+        expect(readRecentDayTotals).not.toHaveBeenCalled();
+    });
+
+    it('answers with no totals when the backend read fails', async () => {
+        readRecentDayTotals.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:recent-day-totals'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([]);
+    });
+});
+
+describe('tasks set-pinned IPC (DTT-165)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        clearSession.mockReset();
+        isKnownOrganization.mockReset();
+        setTaskPinned.mockReset();
+        isKnownOrganization.mockReturnValue(true);
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+    });
+
+    const valid = { organizationSlug: 'atlas-labs', taskId: 42, pinned: true };
+
+    it('pins through the service with the stored token', async () => {
+        setTaskPinned.mockResolvedValue({ ok: true, value: { taskId: 42, pinnedToday: true } });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(setTaskPinned).toHaveBeenCalledWith('token-123', 'atlas-labs', 42, true);
+        expect(result).toEqual({ ok: true, taskId: 42, pinnedToday: true });
+    });
+
+    it('unpins through the service', async () => {
+        setTaskPinned.mockResolvedValue({
+            ok: true,
+            value: { taskId: 42, pinnedToday: false }
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, { ...valid, pinned: false });
+
+        expect(setTaskPinned).toHaveBeenCalledWith('token-123', 'atlas-labs', 42, false);
+        expect(result).toEqual({ ok: true, taskId: 42, pinnedToday: false });
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a bad slug', { ...valid, organizationSlug: '../x' }],
+        ['a zero task id', { ...valid, taskId: 0 }],
+        ['a negative task id', { ...valid, taskId: -3 }],
+        ['a fractional task id', { ...valid, taskId: 4.2 }],
+        ['a string task id', { ...valid, taskId: '42' }],
+        ['an unsafe task id', { ...valid, taskId: Number.MAX_SAFE_INTEGER + 1 }],
+        ['a non-boolean pin state', { ...valid, pinned: 'true' }],
+        ['a missing pin state', { organizationSlug: 'atlas-labs', taskId: 42 }],
+        ['an extra key', { ...valid, url: 'https://evil' }]
+    ])('rejects %s without calling the service', async (_label, payload) => {
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, payload);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('rejects an organization the member is not known to belong to', async () => {
+        isKnownOrganization.mockReturnValue(false);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
+        expect(result).toEqual({ ok: false, error: { code: 'forbidden' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('returns session_expired without calling the service when no session is stored', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+        expect(setTaskPinned).not.toHaveBeenCalled();
+    });
+
+    it('clears the session when the backend rejects the token', async () => {
+        setTaskPinned.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
+
+        const win = createWindow();
+        const handlers = await register(win);
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(clearSession).toHaveBeenCalledTimes(1);
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+            reason: 'session_expired'
+        });
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+    });
+
+    it.each(['not_found', 'forbidden', 'network_error', 'unknown_error'])(
+        'passes a %s failure through',
+        async (code) => {
+            setTaskPinned.mockResolvedValue({ ok: false, error: { code } });
+
+            const handlers = await register(createWindow());
+            const result = await handlers['tasks:set-pinned']({}, valid);
+
+            expect(result).toEqual({ ok: false, error: { code } });
+            expect(clearSession).not.toHaveBeenCalled();
+        }
+    );
+
+    it('resolves to unknown_error instead of rejecting when the service throws', async () => {
+        setTaskPinned.mockRejectedValue(new Error('boom'));
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:set-pinned']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+    });
+});
+
+describe('tasks create IPC (DTT-167)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+        readSession.mockReset();
+        clearSession.mockReset();
+        isKnownOrganization.mockReset();
+        createPinnedTask.mockReset();
+        isKnownOrganization.mockReturnValue(true);
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+    });
+
+    const valid = {
+        organizationSlug: 'atlas-labs',
+        title: '  Pair with Ana  ',
+        projectId: 7,
+        description: '  Repro first ',
+        assignToMe: true
+    };
+
+    const created = {
+        id: 128,
+        title: 'Pair with Ana',
+        project: { id: 7, name: 'Chronos' },
+        trackedSecondsToday: 0,
+        lastTrackedAt: null,
+        requestedBy: null,
+        pinnedToday: true
+    };
+
+    it('passes the trimmed draft to the service and returns the task', async () => {
+        createPinnedTask.mockResolvedValue({ ok: true, value: created });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, valid);
+
+        expect(createPinnedTask).toHaveBeenCalledWith('token-123', 'atlas-labs', {
+            title: 'Pair with Ana',
+            projectId: 7,
+            description: 'Repro first',
+            assignToMe: true
+        });
+        expect(result).toEqual({ ok: true, task: created });
+    });
+
+    it.each([
+        ['missing', undefined],
+        ['empty', ''],
+        ['blank', '   ']
+    ])('leaves out a %s description', async (_label, description) => {
+        createPinnedTask.mockResolvedValue({ ok: true, value: created });
+
+        const handlers = await register(createWindow());
+        await handlers['tasks:create']({}, { ...valid, description });
+
+        expect(createPinnedTask.mock.calls[0][2]).toEqual({
+            title: 'Pair with Ana',
+            projectId: 7,
+            assignToMe: true
+        });
+    });
+
+    it.each([
+        ['a missing payload', undefined],
+        ['a bad slug', { ...valid, organizationSlug: 'Atlas' }],
+        ['an empty title', { ...valid, title: '' }],
+        ['a blank title', { ...valid, title: '    ' }],
+        ['a title over 255 characters', { ...valid, title: 'x'.repeat(256) }],
+        ['a non-string title', { ...valid, title: 42 }],
+        ['a zero project id', { ...valid, projectId: 0 }],
+        ['a negative project id', { ...valid, projectId: -1 }],
+        ['a fractional project id', { ...valid, projectId: 1.5 }],
+        ['a string project id', { ...valid, projectId: '7' }],
+        ['an unsafe project id', { ...valid, projectId: Number.MAX_SAFE_INTEGER + 1 }],
+        ['a description over 1000 characters', { ...valid, description: 'x'.repeat(1001) }],
+        ['a non-boolean assign flag', { ...valid, assignToMe: 'yes' }],
+        ['an extra key', { ...valid, assigneeIds: [1] }]
+    ])('rejects %s without calling the service', async (_label, payload) => {
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, payload);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(createPinnedTask).not.toHaveBeenCalled();
+    });
+
+    it('accepts a title of exactly 255 characters once trimmed', async () => {
+        createPinnedTask.mockResolvedValue({ ok: true, value: created });
+
+        const handlers = await register(createWindow());
+        await handlers['tasks:create']({}, { ...valid, title: ` ${'x'.repeat(255)} ` });
+
+        expect(createPinnedTask.mock.calls[0][2].title).toHaveLength(255);
+    });
+
+    it('rejects an organization the member is not known to belong to', async () => {
+        isKnownOrganization.mockReturnValue(false);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'forbidden' } });
+        expect(createPinnedTask).not.toHaveBeenCalled();
+    });
+
+    it('returns session_expired without calling the service when no session is stored', async () => {
+        readSession.mockReturnValue(null);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'session_expired' } });
+        expect(createPinnedTask).not.toHaveBeenCalled();
+    });
+
+    it('passes field errors through', async () => {
+        const error = {
+            code: 'validation_failed',
+            fields: { projectId: 'The selected project is not available.' }
+        };
+        createPinnedTask.mockResolvedValue({ ok: false, error });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, valid);
+
+        expect(result).toEqual({ ok: false, error });
+    });
+
+    it('resolves to unknown_error instead of rejecting when the service throws', async () => {
+        createPinnedTask.mockRejectedValue(new Error('boom'));
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:create']({}, valid);
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
     });
 });

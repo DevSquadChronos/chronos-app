@@ -10,12 +10,19 @@ import {
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
+import useTaskPins from '@/renderer/hooks/use-task-pins';
+import useTodayOrder from '@/renderer/hooks/use-today-order';
+import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
+import useDayKey from '@/renderer/hooks/use-day-key';
+import useTodayDrag from '@/renderer/hooks/use-today-drag';
+import useRowFlip from '@/renderer/hooks/use-row-flip';
 import {
     filterTasksForTree,
     getRecentlyTimedTasks,
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
-import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
 export function useTimerWorkspaceState() {
@@ -52,6 +59,8 @@ export function useTimerWorkspaceState() {
     );
 
     const trackingWithSummaryToken = { ...tracking, summaryToken };
+    const dayKey = useDayKey();
+    const reloadToken = `${summaryToken}:${dayKey}`;
 
     const [search, setSearch] = useState('');
     const {
@@ -59,10 +68,12 @@ export function useTimerWorkspaceState() {
         status: tasksStatus,
         error: tasksError,
         stale: tasksStale,
-        retry: retryTasks
-    } = useTasks(activeOrganizationSlug, organizationsStatus, summaryToken);
+        retry: retryTasks,
+        patchTask,
+        addTask
+    } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
 
-    const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, summaryToken);
+    const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
     const tasks = useMemo(() => {
         if (Object.keys(localOverlayByTaskId).length === 0) return fetchedTasks;
 
@@ -79,8 +90,15 @@ export function useTimerWorkspaceState() {
         });
     }, [fetchedTasks, localOverlayByTaskId]);
 
+    const [newTaskState, setNewTaskState] = useState({
+        open: false,
+        initialName: '',
+        fromSearch: false
+    });
+
     useEffect(() => {
         setSearch('');
+        setNewTaskState((current) => (current.open ? { ...current, open: false } : current));
     }, [activeOrganizationSlug]);
 
     const searchTerm = search.trim();
@@ -97,6 +115,143 @@ export function useTimerWorkspaceState() {
         })
     );
 
+    const {
+        isPinned,
+        setPinned,
+        notice: pinNotice
+    } = useTaskPins(activeOrganizationSlug, tasks, patchTask);
+    const { order: todayOrder, saveOrder: saveTodayOrder } = useTodayOrder(
+        activeOrganizationSlug,
+        dayKey
+    );
+    const pinnedTasks = orderTodayTasks(
+        tasks.filter((task) => isPinned(task.id)),
+        todayOrder
+    );
+    const todayTasks = searchTerm ? filterTasksForTree(pinnedTasks, searchTerm) : pinnedTasks;
+    const todayTotalMs = pinnedTasks.reduce((total, task) => total + (dailyMs[task.id] ?? 0), 0);
+    const pinnedIdsKey = pinnedTasks.map((task) => task.id).join(',');
+    const { ref: flipRef, snapshot: snapshotRows } = useRowFlip();
+
+    const togglePin = useCallback(
+        (task) => {
+            const pinned = !isPinned(task.id);
+            const currentIds = pinnedIdsKey ? pinnedIdsKey.split(',').map(Number) : [];
+
+            snapshotRows(pinned ? `today:${task.id}` : `recent:${task.id}`);
+            saveTodayOrder(
+                pinned ? insertInOrder(currentIds, task.id) : removeFromOrder(currentIds, task.id)
+            );
+            setPinned(task.id, pinned);
+        },
+        [isPinned, setPinned, saveTodayOrder, pinnedIdsKey, snapshotRows]
+    );
+
+    const placeInToday = useCallback(
+        (taskId, target) => {
+            const currentIds = pinnedIdsKey ? pinnedIdsKey.split(',').map(Number) : [];
+
+            snapshotRows(`today:${taskId}`);
+            saveTodayOrder(insertInOrder(currentIds, taskId, target.taskId, target.position));
+        },
+        [pinnedIdsKey, saveTodayOrder, snapshotRows]
+    );
+
+    const pinInToday = useCallback(
+        (taskId, target) => {
+            placeInToday(taskId, target);
+            setPinned(taskId, true);
+        },
+        [placeInToday, setPinned]
+    );
+
+    const {
+        enabled: dragEnabled,
+        draggingTaskId,
+        target: dropTarget,
+        start: startDrag,
+        hover: hoverDrag,
+        drop: dropDrag,
+        end: endDrag
+    } = useTodayDrag({
+        enabled: !searchTerm,
+        isPinned,
+        onMove: placeInToday,
+        onPinAt: pinInToday
+    });
+
+    const startTaskDrag = useCallback((task) => startDrag(task.id), [startDrag]);
+    const hoverTask = useCallback(
+        (task, position) => hoverDrag({ taskId: task.id, position }),
+        [hoverDrag]
+    );
+    const hoverEmpty = useCallback(
+        () => hoverDrag({ taskId: 'empty', position: 'after' }),
+        [hoverDrag]
+    );
+
+    const todayPlan = {
+        tasks: todayTasks,
+        pinnedCount: pinnedTasks.length,
+        totalMs: todayTotalMs,
+        isPinned,
+        togglePin,
+        notice: pinNotice,
+        flipRef,
+        drag: {
+            enabled: dragEnabled,
+            draggingTaskId,
+            target: dropTarget,
+            startTask: startTaskDrag,
+            hoverTask,
+            hoverEmpty,
+            drop: dropDrag,
+            end: endDrag
+        }
+    };
+
+    const recentlyTimedTasks = getRecentlyTimedTasks(tasks.filter((task) => !isPinned(task.id)));
+    const recentlyTimedKey = recentlyTimedTasks.map((task) => task.id).join(',');
+
+    const openNewTask = useCallback(
+        (name = '', fromSearch = false) =>
+            setNewTaskState({ open: true, initialName: name, fromSearch }),
+        []
+    );
+
+    const closeNewTask = useCallback(
+        () => setNewTaskState((current) => ({ ...current, open: false })),
+        []
+    );
+
+    const createTask = useCallback(
+        async (draft) => {
+            const result = await Promise.resolve(
+                window.api?.tasks?.create?.(activeOrganizationSlug, draft)
+            ).catch(() => null);
+
+            if (!result) return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
+            if (!result.ok) return result;
+
+            const currentIds = pinnedIdsKey ? pinnedIdsKey.split(',').map(Number) : [];
+
+            addTask(result.task);
+            saveTodayOrder(insertInOrder(currentIds, result.task.id));
+            if (newTaskState.fromSearch) setSearch('');
+            setNewTaskState((current) => ({ ...current, open: false }));
+
+            return result;
+        },
+        [activeOrganizationSlug, pinnedIdsKey, addTask, saveTodayOrder, newTaskState.fromSearch]
+    );
+
+    const newTask = {
+        ...newTaskState,
+        openNewTask,
+        close: closeNewTask,
+        create: createTask
+    };
+
     const taskList = {
         tasks,
         status: tasksStatus,
@@ -107,7 +262,9 @@ export function useTimerWorkspaceState() {
         searchTerm,
         onSearchChange: setSearch,
         retry: retryTasks,
-        dailyMs
+        noMatches: Boolean(searchTerm) && projects.length === 0,
+        dailyMs,
+        recentlyTimed: recentlyTimedTasks
     };
 
     const [selectedItem, setSelectedItem] = useState(null);
@@ -120,6 +277,8 @@ export function useTimerWorkspaceState() {
     }, [activeOrganizationSlug]);
 
     const trackedTaskId = trackingState?.task.id ?? null;
+    const runningTaskId =
+        trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
 
     const selectTask = useCallback(
@@ -151,21 +310,22 @@ export function useTimerWorkspaceState() {
         [selectTask]
     );
 
+    const selectTaskFromToday = useCallback((task) => selectTask('today', task), [selectTask]);
+
     const recentlyTimedIds = useMemo(
-        () =>
-            searchTerm
-                ? []
-                : groupTasksByProject(getRecentlyTimedTasks(tasks)).flatMap((project) =>
-                      project.tasks.map((task) => task.id)
-                  ),
-        [searchTerm, tasks]
+        () => (searchTerm || !recentlyTimedKey ? [] : recentlyTimedKey.split(',').map(Number)),
+        [searchTerm, recentlyTimedKey]
     );
+
+    const todayIds = todayTasks.map((task) => task.id);
+    const todayIdsKey = todayIds.join(',');
 
     const visibleTaskIds = useMemo(() => {
         const projectIds = projects.flatMap((project) => project.tasks.map((task) => task.id));
+        const pinnedIds = todayIdsKey ? todayIdsKey.split(',').map(Number) : [];
 
-        return [...recentlyTimedIds, ...projectIds];
-    }, [recentlyTimedIds, projects]);
+        return [...pinnedIds, ...recentlyTimedIds, ...projectIds];
+    }, [todayIdsKey, recentlyTimedIds, projects]);
 
     const navigateTask = useCallback(
         (direction) => {
@@ -194,7 +354,12 @@ export function useTimerWorkspaceState() {
             lastIndexRef.current = nextIndex;
 
             const taskId = visibleTaskIds[nextIndex];
-            const section = nextIndex < recentlyTimedIds.length ? 'recently-timed' : 'projects';
+            const section =
+                nextIndex < todayIds.length
+                    ? 'today'
+                    : nextIndex < todayIds.length + recentlyTimedIds.length
+                      ? 'recently-timed'
+                      : 'projects';
             const task = tasks.find((candidate) => candidate.id === taskId);
 
             if (!task) return true;
@@ -204,23 +369,27 @@ export function useTimerWorkspaceState() {
 
             return true;
         },
-        [visibleTaskIds, recentlyTimedIds, tasks, selectedItem]
+        [visibleTaskIds, todayIds.length, recentlyTimedIds, tasks, selectedItem]
     );
 
     const taskSelection = {
         selectedItem,
         selectedTask,
         trackedTaskId,
+        runningTaskId,
         autoExpandProjectId,
         selectTask: selectTaskFromProjects,
         selectRecentlyTimedTask: selectTaskFromRecentlyTimed,
+        selectTodayTask: selectTaskFromToday,
         navigateTask
     };
 
     return {
         tracking: trackingWithSummaryToken,
         taskList,
-        taskSelection
+        taskSelection,
+        todayPlan,
+        newTask
     };
 }
 

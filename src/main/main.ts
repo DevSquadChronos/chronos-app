@@ -5,6 +5,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerProjectHandlers } from './ipc/projects';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
@@ -35,7 +36,7 @@ import {
     setIdleWindowProvider
 } from './services/idle';
 import { readSession } from './services/storage';
-import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileUsb, stopUsbMonitoring } from './services/usb';
 import { flushUsbQueue } from './services/usb/queue';
@@ -82,6 +83,11 @@ function createWindow(): BrowserWindow {
     });
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (event, url) => {
+        if (url !== win.webContents.getURL()) {
+            event.preventDefault();
+        }
+    });
 
     win.once('ready-to-show', () => win.show());
 
@@ -130,13 +136,14 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
-    registerGoogleCallbackProtocol();
+    registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
@@ -178,7 +185,7 @@ app.whenReady().then(() => {
     void checkConnectivity().then(reconcileLiveConnection);
 
     mainWindow = createWindow();
-    initTray(() => mainWindow, showMainWindow);
+    initTray(() => mainWindow, pullAppToFront);
 
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) showMainWindow();

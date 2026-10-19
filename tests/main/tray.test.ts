@@ -456,6 +456,7 @@ describe('tray display', () => {
         await vi.waitFor(() => expect(tray.title).toBe('Offline sync · 04:30\u2002\u23F8\uFE0E'));
 
         // Signing out abandons the session: the menu bar must go back to idle.
+        readSession.mockReturnValue(null);
         getSnapshot.mockReturnValue(null);
         emitTrackingStateChanged(null, null);
 
@@ -463,6 +464,7 @@ describe('tray display', () => {
         expect((tray.image as { path: string }).path).toContain('idleTemplate.png');
 
         // The next member starts from their own totals, not the previous one's.
+        readSession.mockReturnValue({ token: 'token-456', userId: 'member-2' });
         listOrganizationTasks.mockResolvedValue({
             ok: true,
             value: [

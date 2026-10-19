@@ -15,6 +15,7 @@ import {
     resumeTracking,
     setSyncState,
     startTracking,
+    stopTracking,
     switchTracking,
     toSnapshot
 } from '@/main/services/tracking';
@@ -252,6 +253,13 @@ function startTracked(): void {
     startIdleWatch();
 }
 
+function stopTracked(): void {
+    stopCaptureTimer();
+    stopActivityReportTimer();
+    stopTimeReportTimer();
+    stopIdleWatch();
+}
+
 export function applyTrackingSwitch(
     input: StartTrackingInput,
     userId: string,
@@ -296,12 +304,7 @@ export function applyTrackingSwitch(
 export function pauseTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
     const result = applyTrackingTransition(pauseTracking, getWindow);
 
-    if (result.ok) {
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        stopIdleWatch();
-    }
+    if (result.ok) stopTracked();
 
     return result;
 }
@@ -312,6 +315,35 @@ export function resumeTrackedSession(getWindow: () => BrowserWindow | null): Tra
     if (result.ok) startTracked();
 
     return result;
+}
+
+export function stopTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
+    const stored = readSession();
+
+    if (!stored) {
+        return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+    }
+
+    const wasRunning = getTracking()?.status === TRACKING_STATUS.RUNNING;
+
+    stopTracked();
+
+    const result = stopTracking();
+
+    if (!result.ok) {
+        console.error('[tracking] stop failed', result.error.code);
+        return { ok: false, error: result.error };
+    }
+
+    if (wasRunning) {
+        reportNowFor(result.value);
+        reportTimeNowFor(result.value);
+    }
+
+    syncInBackground(result.value, stored.token, getWindow);
+    emitTrackingStateChanged(getWindow(), null);
+
+    return { ok: true, tracking: null };
 }
 
 export function stopTrackingAfterIdle(): TrackingResult {
@@ -384,6 +416,10 @@ export function registerTrackingHandlers(
 
     ipc.handle('tracking:resume', async (): Promise<TrackingResult> => {
         return resumeTrackedSession(getWindow);
+    });
+
+    ipc.handle('tracking:stop', async (): Promise<TrackingResult> => {
+        return stopTrackedSession(getWindow);
     });
 }
 

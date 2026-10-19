@@ -1,0 +1,258 @@
+import { useState } from 'react';
+import { TASK_CREATE_ERROR_CODE } from '@/contracts/organizations';
+import { Button } from '@/renderer/components/ui/button';
+import { Checkbox } from '@/renderer/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle
+} from '@/renderer/components/ui/dialog';
+import { Input } from '@/renderer/components/ui/input';
+import { Label } from '@/renderer/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue
+} from '@/renderer/components/ui/select';
+import { Spinner } from '@/renderer/components/ui/spinner';
+import { Textarea } from '@/renderer/components/ui/textarea';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useCreatableProjects from '@/renderer/hooks/use-creatable-projects';
+
+const NAME_MAX_LENGTH = 255;
+const DESCRIPTION_MAX_LENGTH = 1000;
+
+function RequiredMark() {
+    return (
+        <span aria-hidden="true" className="text-red-500">
+            *
+        </span>
+    );
+}
+
+function FieldError({ id, children }) {
+    if (!children) return null;
+
+    return (
+        <p id={id} className="text-xs text-red-600 dark:text-red-400">
+            {children}
+        </p>
+    );
+}
+
+function NewTaskForm({ initialName, onClose, onCreate }) {
+    const { activeOrganizationSlug } = useOrganizations();
+    const projects = useCreatableProjects(activeOrganizationSlug, true);
+    const [title, setTitle] = useState(initialName);
+    const [projectId, setProjectId] = useState(null);
+    const [description, setDescription] = useState('');
+    const [assignToMe, setAssignToMe] = useState(true);
+    const [tried, setTried] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [serverErrors, setServerErrors] = useState({});
+
+    const titleError = serverErrors.title ?? (tried && !title.trim() ? 'Enter a task name.' : null);
+    const projectError =
+        serverErrors.projectId ?? (tried && !projectId ? 'Choose a project for this task.' : null);
+    const descriptionError = serverErrors.description ?? null;
+
+    function clearServerError(field) {
+        setServerErrors(({ [field]: _removed, ...rest }) => rest);
+    }
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+
+        if (saving) return;
+
+        setTried(true);
+
+        if (!title.trim() || !projectId) return;
+
+        setSaving(true);
+        setFailed(false);
+
+        const trimmedDescription = description.trim();
+        const result = await onCreate({
+            title: title.trim(),
+            projectId,
+            ...(trimmedDescription ? { description: trimmedDescription } : {}),
+            assignToMe
+        });
+
+        if (result.ok) return;
+
+        setSaving(false);
+
+        const fields = result.error?.fields ?? {};
+
+        if (
+            result.error?.code === TASK_CREATE_ERROR_CODE.VALIDATION_FAILED &&
+            Object.keys(fields).length > 0
+        ) {
+            setServerErrors(fields);
+            return;
+        }
+
+        setFailed(true);
+    }
+
+    function preventCloseWhileSaving(event) {
+        if (saving) event.preventDefault();
+    }
+
+    return (
+        <DialogContent
+            showCloseButton={false}
+            onEscapeKeyDown={preventCloseWhileSaving}
+            onInteractOutside={preventCloseWhileSaving}
+        >
+            <DialogHeader>
+                <DialogTitle>New task</DialogTitle>
+                <DialogDescription>It will be pinned to today&apos;s plan.</DialogDescription>
+            </DialogHeader>
+
+            <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="new-task-title">
+                        Task name
+                        <RequiredMark />
+                    </Label>
+                    <Input
+                        id="new-task-title"
+                        autoFocus
+                        aria-required="true"
+                        aria-invalid={titleError ? true : undefined}
+                        aria-describedby={titleError ? 'new-task-title-error' : undefined}
+                        maxLength={NAME_MAX_LENGTH}
+                        placeholder="e.g. Review onboarding copy"
+                        value={title}
+                        onChange={(event) => {
+                            setTitle(event.target.value);
+                            clearServerError('title');
+                        }}
+                    />
+                    <FieldError id="new-task-title-error">{titleError}</FieldError>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="new-task-project">
+                        Project
+                        <RequiredMark />
+                    </Label>
+                    <Select
+                        value={projectId ? String(projectId) : ''}
+                        onValueChange={(value) => {
+                            setProjectId(Number(value));
+                            clearServerError('projectId');
+                        }}
+                        disabled={projects.status !== 'ready'}
+                    >
+                        <SelectTrigger
+                            id="new-task-project"
+                            className="w-full"
+                            aria-required="true"
+                            aria-invalid={projectError ? true : undefined}
+                            aria-describedby={projectError ? 'new-task-project-error' : undefined}
+                        >
+                            <SelectValue
+                                placeholder={
+                                    projects.status === 'loading'
+                                        ? 'Loading projects…'
+                                        : 'Select a project'
+                                }
+                            />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {projects.projects.map((project) => (
+                                <SelectItem key={project.id} value={String(project.id)}>
+                                    {project.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {projects.status === 'empty' && (
+                        <p className="text-xs text-muted-foreground">No projects available.</p>
+                    )}
+                    {projects.status === 'error' && (
+                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            Couldn&apos;t load your projects.
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="h-auto p-0 text-xs"
+                                onClick={projects.retry}
+                            >
+                                Try again
+                            </Button>
+                        </p>
+                    )}
+                    <FieldError id="new-task-project-error">{projectError}</FieldError>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="new-task-description">Description</Label>
+                    <Textarea
+                        id="new-task-description"
+                        maxLength={DESCRIPTION_MAX_LENGTH}
+                        placeholder="e.g. Notes or acceptance criteria"
+                        aria-invalid={descriptionError ? true : undefined}
+                        aria-describedby={
+                            descriptionError ? 'new-task-description-error' : undefined
+                        }
+                        value={description}
+                        onChange={(event) => {
+                            setDescription(event.target.value);
+                            clearServerError('description');
+                        }}
+                    />
+                    <FieldError id="new-task-description-error">{descriptionError}</FieldError>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="new-task-assign"
+                        checked={assignToMe}
+                        onCheckedChange={(checked) => setAssignToMe(checked === true)}
+                    />
+                    <Label htmlFor="new-task-assign">Assign to me</Label>
+                </div>
+
+                {failed && (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                        Couldn&apos;t create the task. Try again.
+                    </p>
+                )}
+
+                <DialogFooter>
+                    <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={saving}>
+                        {saving && <Spinner aria-hidden="true" />}
+                        Create task
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    );
+}
+
+export default function NewTaskDialog() {
+    const { newTask } = useTimerWorkspace();
+    const { open, initialName, close, create } = newTask;
+
+    return (
+        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+            {open && <NewTaskForm initialName={initialName} onClose={close} onCreate={create} />}
+        </Dialog>
+    );
+}

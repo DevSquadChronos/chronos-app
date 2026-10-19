@@ -4,14 +4,17 @@ import { cn } from '@/renderer/lib/utils';
 import { ScrollArea } from '@/renderer/components/ui/scroll-area';
 import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { dispatchMenuOpenKeydown } from '@/renderer/lib/synthetic-menu-open';
 import SidebarBrandHeader from './SidebarBrandHeader';
 import SidebarInfoHeader from './SidebarInfoHeader';
 import OrganizationSwitcher from './OrganizationSwitcher';
 import RecentlyTimedSection from './RecentlyTimedSection';
+import TodaySection from './TodaySection';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
 import SidebarFooter from './SidebarFooter';
+import NewTaskDialog from './NewTaskDialog';
 
 const RAIL_WIDTH_CLASS = 'w-20';
 const EXPANDED_WIDTH_CLASS = 'w-72 xl:w-80';
@@ -20,6 +23,7 @@ const HOVER_SUPPRESS_MS = 400;
 export default function Sidebar({ ref }) {
     const { organizations, activeOrganizationId, setActiveOrganizationId } = useOrganizations();
     const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
+    const { todayPlan } = useTimerWorkspace();
     const [peeking, setPeeking] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const baseFooterTriggerRef = useRef(null);
@@ -128,7 +132,9 @@ export default function Sidebar({ ref }) {
                 <SidebarSearch ref={searchInputRef} />
 
                 <ScrollArea className="min-h-0 flex-1">
-                    <div className="flex flex-col gap-6">
+                    <div ref={todayPlan.flipRef} className="flex flex-col gap-6">
+                        <TodaySection />
+
                         <RecentlyTimedSection />
 
                         <SidebarTree />
@@ -200,6 +206,8 @@ export default function Sidebar({ ref }) {
                     </aside>
                 </>
             )}
+
+            <NewTaskDialog />
         </div>
     );
 }

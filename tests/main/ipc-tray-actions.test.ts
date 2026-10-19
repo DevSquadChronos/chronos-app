@@ -54,12 +54,6 @@ describe('tray action IPC (DTT-191)', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
 
-    it('does not register tray:open-window', async () => {
-        const handlers = await register();
-
-        expect(handlers['tray:open-window']).toBeUndefined();
-    });
-
     it('tray:sign-out hides the popup before running the sign-out flow', async () => {
         const handlers = await register();
 

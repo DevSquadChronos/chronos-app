@@ -2,7 +2,8 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
 import { readSession } from '@/main/services/storage';
-import { refreshAndReconcileUsb, setActiveOrganization } from '@/main/services/usb';
+import { refreshAndReconcileUsb } from '@/main/services/usb';
+import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { withSession } from './with-session';
 import {
     SET_ACTIVE_ORGANIZATION_ERROR_CODE,
@@ -46,7 +47,7 @@ export function registerOrganizationHandlers(
                 };
             }
 
-            setActiveOrganization(slug);
+            setActiveOrganizationSlug(slug);
             void refreshAndReconcileUsb();
 
             return { ok: true };

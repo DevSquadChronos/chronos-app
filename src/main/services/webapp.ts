@@ -21,7 +21,7 @@ async function openUrl(url: string): Promise<Outcome<true, WebAppError>> {
     return { ok: true, value: true };
 }
 
-function dashboardUrl(organizationSlug: string): string {
+function organizationUrl(organizationSlug: string): string {
     return `${apiBaseUrl()}/${encodeURIComponent(organizationSlug)}`;
 }
 
@@ -40,7 +40,7 @@ export async function openTimeEditPage(
         return { ok: false, error: { code: WEBAPP_ERROR_CODE.FORBIDDEN } };
     }
 
-    return openUrl(dashboardUrl(organizationSlug));
+    return openUrl(`${organizationUrl(organizationSlug)}/time/edit`);
 }
 
 export async function openTaskCreatePage(
@@ -51,5 +51,5 @@ export async function openTaskCreatePage(
 
     if (!tasksResult.ok) return tasksResult;
 
-    return openUrl(dashboardUrl(organizationSlug));
+    return openUrl(organizationUrl(organizationSlug));
 }
