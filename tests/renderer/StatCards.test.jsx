@@ -164,4 +164,50 @@ describe('StatCards', () => {
 
         expect(screen.getByText('999h 59m')).toBeInTheDocument();
     });
+
+    it('renders a sub-minute total as <1m on every card', async () => {
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 45, weekSeconds: 30, monthSeconds: 50 }
+        });
+
+        expect(screen.getAllByText('<1m')).toHaveLength(3);
+    });
+
+    it('states a sub-minute difference against the previous period as <1m', async () => {
+        await renderCards({
+            summary: {
+                ...SUMMARY,
+                weekSeconds: 7230,
+                previousWeekSeconds: 7200,
+                monthSeconds: 7200,
+                previousMonthSeconds: 7230
+            }
+        });
+
+        expect(screen.getByText(/\+<1m vs\. last week/i)).toBeInTheDocument();
+        expect(screen.getByText(/−<1m vs\. last month/i)).toBeInTheDocument();
+    });
+
+    it("shows <1m for today's live total during the first minute of tracking", async () => {
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 0 },
+            tracking: trackingSnapshot({ durationMs: 20_000 })
+        });
+
+        expect(screen.getByText('<1m')).toBeInTheDocument();
+    });
+
+    it('never shows a seconds unit on any card', async () => {
+        const { container } = await renderCards({
+            summary: {
+                todaySeconds: 12,
+                weekSeconds: 45,
+                previousWeekSeconds: 20,
+                monthSeconds: 59,
+                previousMonthSeconds: 1
+            }
+        });
+
+        expect(container.textContent).not.toMatch(/\d+s\b/);
+    });
 });

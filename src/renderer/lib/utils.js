@@ -9,16 +9,16 @@ export function cn(...inputs) {
 }
 
 export function formatDurationShort(ms) {
-    if (!Number.isFinite(ms) || ms < 1000) return '';
+    if (!Number.isFinite(ms) || ms <= 0) return '';
+    if (ms < 60_000) return '<1m';
 
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const totalMinutes = Math.floor(ms / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
 
     if (hours > 0) return `${hours}h ${minutes}m`;
-    if (minutes > 0) return `${minutes}m`;
 
-    return `${totalSeconds}s`;
+    return `${minutes}m`;
 }
 
 const DAY_MS = 86_400_000;

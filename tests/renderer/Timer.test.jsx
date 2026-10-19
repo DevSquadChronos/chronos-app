@@ -248,14 +248,14 @@ describe('Timer project and task panels', () => {
         expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
     });
 
-    it('collapses the previously expanded project when a different one is expanded', async () => {
+    it('keeps the previously expanded project open when a different one is expanded', async () => {
         renderTimer();
 
         await pickProject('Mobile App');
         await pickProject('Atlas Redesign');
 
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
     });
 
     it('collapses a project again when its row is picked a second time', async () => {
@@ -267,7 +267,7 @@ describe('Timer project and task panels', () => {
         expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
     });
 
-    it('expands and collapses projects as the arrow keys cross project boundaries', async () => {
+    it('expands each project the arrow keys enter and keeps the earlier ones open', async () => {
         renderTimer();
 
         await screen.findByRole('button', { name: /^Mobile App/ });
@@ -279,7 +279,7 @@ describe('Timer project and task panels', () => {
         fireEvent.keyDown(window, { key: 'ArrowDown' });
 
         expect(await screen.findByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
     });
 
     it('moves real keyboard focus onto each task as the arrow keys navigate', async () => {
@@ -294,7 +294,7 @@ describe('Timer project and task panels', () => {
         expect(screen.getByRole('button', { name: 'Retry queue' })).toHaveFocus();
     });
 
-    it('re-expands the previous project at its last task when arrowing back up into it', async () => {
+    it('keeps both projects open when arrowing back up into the previous one', async () => {
         renderTimer();
 
         await screen.findByRole('button', { name: /^Mobile App/ });
@@ -308,7 +308,7 @@ describe('Timer project and task panels', () => {
 
         expect(await screen.findByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Dark mode audit' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
     });
 
     it('wraps from the last task back to the top (recently timed) on ArrowDown', async () => {
@@ -1017,6 +1017,38 @@ describe('Timer elapsed display', () => {
         });
 
         expect(elapsed()).toBe('00:00:04');
+    });
+
+    it('drops the live clock from the tracked task’s sidebar row once paused', async () => {
+        window.api.tracking.start = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({ runningSince: Date.now() })
+        });
+        window.api.tracking.pause = vi.fn().mockResolvedValue({
+            ok: true,
+            tracking: trackingSnapshot({
+                status: 'paused',
+                durationMs: 4000,
+                runningSince: null
+            })
+        });
+
+        renderTimer();
+
+        await pickTask('Mobile App', 'Offline sync');
+        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
+        await screen.findByRole('button', { name: /^pause$/i });
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /^pause$/i }));
+            await vi.advanceTimersByTimeAsync(0);
+        });
+
+        const trackedRow = screen.getByRole('button', { name: /^Offline sync/ }).textContent;
+
+        expect(elapsed()).toBe('00:00:04');
+        expect(trackedRow).toContain('<1m');
+        expect(trackedRow).not.toContain('00:00:04');
     });
 });
 

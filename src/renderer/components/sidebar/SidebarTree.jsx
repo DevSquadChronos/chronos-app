@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { Button } from '@/renderer/components/ui/button.jsx';
 import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useExpandedProjects from '@/renderer/hooks/use-expanded-projects';
 import ProjectNode from './ProjectNode';
 import SectionHeading from './SectionHeading';
 
@@ -35,28 +36,25 @@ function SidebarTreeSkeleton() {
 
 export default function SidebarTree() {
     const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
-    const { selectedItem, trackedTaskId, autoExpandProjectId, selectTask } = taskSelection;
+    const { selectedItem, trackedTaskId, runningTaskId, autoExpandProjectId, selectTask } =
+        taskSelection;
     const { status, error: errorCode, projects, searchTerm, dailyMs, retry: onRetry } = taskList;
     const isSelected = selectedItem?.section === 'projects';
     const selectedTaskId = isSelected ? selectedItem.taskId : null;
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
 
-    const [expandedProjectId, setExpandedProjectId] = useState(null);
+    const { isExpanded, toggle, expand } = useExpandedProjects();
 
     useEffect(() => {
         if (sectionAutoExpandProjectId === null) return;
 
-        setExpandedProjectId(sectionAutoExpandProjectId);
-    }, [sectionAutoExpandProjectId]);
+        expand(sectionAutoExpandProjectId);
+    }, [sectionAutoExpandProjectId, selectedTaskId, expand]);
 
     function isProjectExpanded(project) {
         if (searchTerm) return true;
 
-        return project.id === expandedProjectId;
-    }
-
-    function toggleExpand(projectId) {
-        setExpandedProjectId((current) => (current === projectId ? null : projectId));
+        return isExpanded(project.id);
     }
 
     if (status === LOAD_STATUS.LOADING) {
@@ -121,9 +119,10 @@ export default function SidebarTree() {
                     key={project.id}
                     project={project}
                     isExpanded={isProjectExpanded(project)}
-                    onToggleExpand={toggleExpand}
+                    onToggleExpand={toggle}
                     selectedTaskId={selectedTaskId}
                     trackedTaskId={trackedTaskId}
+                    runningTaskId={runningTaskId}
                     dailyMs={dailyMs}
                     isPinned={todayPlan.isPinned}
                     drag={todayPlan.drag}

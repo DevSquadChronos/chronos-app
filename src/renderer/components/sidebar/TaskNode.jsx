@@ -8,6 +8,7 @@ const TaskNode = memo(function TaskNode({
     task,
     selected,
     tracked,
+    running,
     dailyMs,
     rowId,
     pinned = false,
@@ -18,7 +19,7 @@ const TaskNode = memo(function TaskNode({
     onDragStart,
     onDragEnd
 }) {
-    const daily = tracked ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
+    const daily = running ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
     const buttonRef = useRef(null);
 
     useFocusWhenSelected(buttonRef, selected);
