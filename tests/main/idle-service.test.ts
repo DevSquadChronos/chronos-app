@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+const DB_DIR = '/tmp/dtt-app-test-idle';
+const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
+
+vi.mock('electron', () => ({
+    app: { getPath: vi.fn().mockReturnValue(DB_DIR) }
+}));
 
 const consumeIdleWatchSignal = vi.fn();
 const startIdleSidecar = vi.fn();
 const stopIdleSidecar = vi.fn();
 const getTracking = vi.fn();
-const stop = vi.fn();
+const pauseAt = vi.fn();
+const excludeIdleSpan = vi.fn();
 const getSnapshot = vi.fn();
+const trimRestoredSession = vi.fn();
 const requestAttention = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
@@ -16,16 +27,29 @@ vi.mock('@/main/services/idle-sidecar', () => ({
 
 vi.mock('@/main/services/tracking', () => ({
     getTracking: (...args: unknown[]) => getTracking(...args),
-    getSnapshot: (...args: unknown[]) => getSnapshot(...args)
+    getSnapshot: (...args: unknown[]) => getSnapshot(...args),
+    trimRestoredSession: (...args: unknown[]) => trimRestoredSession(...args)
 }));
 
 const POLL_MS = 5_000;
 const DEFAULT_THRESHOLD_MS = 5 * 60_000;
-const RESPONSE_WINDOW_MS = 60_000;
+const SESSION_ID = '0d6d7f8e-1a2b-4c3d-9e0f-112233445566';
+
+function removeDbFiles() {
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+}
+
+async function persistedEpisodes() {
+    const { getDb } = await import('@/main/services/db');
+
+    return getDb().prepare('SELECT * FROM idle_episodes').all();
+}
 
 function trackingSession(overrides: Record<string, unknown> = {}) {
     return {
-        clientSessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        clientSessionId: SESSION_ID,
         organizationSlug: 'atlas-labs',
         taskId: 501,
         taskTitle: 'Offline sync',
@@ -50,7 +74,7 @@ async function loadService(win: ReturnType<typeof createWindow>) {
 
     const service = await import('@/main/services/idle');
 
-    service.setIdleTransitions({ stop });
+    service.setIdleTransitions({ pauseAt, excludeIdleSpan });
     service.setIdleWindowProvider(() => win as never);
     service.setIdleAttentionHandler(requestAttention);
 
@@ -74,22 +98,29 @@ describe('idle service', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-04T13:00:00.000Z'));
+        mkdirSync(DB_DIR, { recursive: true });
+        removeDbFiles();
         consumeIdleWatchSignal.mockReset();
         startIdleSidecar.mockReset();
         stopIdleSidecar.mockReset();
         getTracking.mockReset();
         getSnapshot.mockReset();
-        stop.mockReset();
+        pauseAt.mockReset();
+        excludeIdleSpan.mockReset();
+        trimRestoredSession.mockReset();
         requestAttention.mockReset();
         getTracking.mockReturnValue(trackingSession());
         getSnapshot.mockReturnValue(null);
-        stop.mockReturnValue({ ok: true, tracking: null });
+        pauseAt.mockReturnValue({ ok: true, tracking: null });
+        excludeIdleSpan.mockReturnValue({ ok: true, tracking: null });
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'info').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+        removeDbFiles();
     });
 
     it('keeps the clock running while it waits for an answer', async () => {
@@ -100,7 +131,8 @@ describe('idle service', () => {
         idleFor(300);
 
         expect(service.getPendingPrompt()).not.toBeNull();
-        expect(stop).not.toHaveBeenCalled();
+        expect(pauseAt).not.toHaveBeenCalled();
+        expect(excludeIdleSpan).not.toHaveBeenCalled();
     });
 
     it('raises a prompt describing the stretch it took out', async () => {
@@ -116,8 +148,6 @@ describe('idle service', () => {
             episodeId: expect.any(String),
             idleStartedAt: new Date(Date.now() - 300_000).toISOString(),
             idleMs: 300_000,
-            expiresAt: Date.now() + RESPONSE_WINDOW_MS,
-            responseWindowMs: RESPONSE_WINDOW_MS,
             task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
         });
         expect(sentPrompts(win)).toEqual([prompt]);
@@ -131,7 +161,7 @@ describe('idle service', () => {
         idleFor(DEFAULT_THRESHOLD_MS / 1000 - 10, 5);
 
         expect(service.getPendingPrompt()).toBeNull();
-        expect(stop).not.toHaveBeenCalled();
+        expect(pauseAt).not.toHaveBeenCalled();
     });
 
     it('raises one episode per stretch, however long the member stays away', async () => {
@@ -180,18 +210,38 @@ describe('idle service', () => {
         expect(service.getPendingPrompt()).toBeNull();
     });
 
-    it('stops the tracker when nobody answers', async () => {
+    it('keeps the prompt open however long nobody answers', async () => {
         const win = createWindow();
         const service = await loadService(win);
 
         service.startIdleWatch();
         idleFor(300);
 
-        vi.advanceTimersByTime(RESPONSE_WINDOW_MS);
+        const prompt = service.getPendingPrompt();
 
-        expect(service.getPendingPrompt()).toBeNull();
-        expect(sentPrompts(win).at(-1)).toBeNull();
-        expect(stop).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(2 * 60 * 60_000);
+
+        expect(service.getPendingPrompt()).toEqual(prompt);
+        expect(sentPrompts(win)).toEqual([prompt]);
+        expect(pauseAt).not.toHaveBeenCalled();
+        expect(excludeIdleSpan).not.toHaveBeenCalled();
+    });
+
+    it('persists the open episode so a hard exit can still discard it', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+
+        service.startIdleWatch();
+        idleFor(300);
+
+        expect(await persistedEpisodes()).toEqual([
+            {
+                client_session_id: SESSION_ID,
+                episode_id: service.getPendingPrompt()?.episodeId,
+                idle_started_at: '2026-09-04T12:55:05.000Z',
+                created_at: '2026-09-04T13:00:05.000Z'
+            }
+        ]);
     });
 
     it('pulls the app to the front when it raises a prompt', async () => {
@@ -217,7 +267,8 @@ describe('idle service', () => {
 
         expect(service.getPendingPrompt()).toBeNull();
         expect(sentPrompts(win).at(-1)).toBeNull();
-        expect(stop).not.toHaveBeenCalled();
+        expect(pauseAt).not.toHaveBeenCalled();
+        expect(await persistedEpisodes()).toEqual([]);
     });
 
     it('drops a pending prompt when the watch stops', async () => {
@@ -327,24 +378,47 @@ describe('idle service', () => {
 
             const result = service.markWorking(prompt.episodeId);
 
-            expect(stop).not.toHaveBeenCalled();
+            expect(pauseAt).not.toHaveBeenCalled();
+            expect(excludeIdleSpan).not.toHaveBeenCalled();
             expect(result).toEqual({ ok: true, tracking: { sessionId: 'session-1' } });
         });
 
-        it('leaves the tracker stopped when the member says they were not working', async () => {
+        it('pauses back at the last input when the member says they were not working', async () => {
             const win = createWindow();
             const { service, prompt } = await raisePrompt(win);
+            const idleStartedMono = performance.now() - 300_000;
 
-            stop.mockReturnValue({ ok: true, tracking: { sessionId: 'session-1' } });
+            pauseAt.mockReturnValue({ ok: true, tracking: { sessionId: 'session-1' } });
+            vi.advanceTimersByTime(20 * 60_000);
 
             const result = service.markNotWorking(prompt.episodeId);
 
-            expect(stop).toHaveBeenCalledTimes(1);
+            expect(pauseAt).toHaveBeenCalledWith({
+                iso: prompt.idleStartedAt,
+                mono: idleStartedMono
+            });
             expect(result).toEqual({ ok: true, tracking: { sessionId: 'session-1' } });
         });
 
-        it.each(['markWorking', 'markNotWorking'] as const)(
-            '%s closes the prompt it answered',
+        it('cuts the idle stretch out but keeps the clock running when the member dismisses', async () => {
+            const win = createWindow();
+            const { service, prompt } = await raisePrompt(win);
+            const idleStartedMono = performance.now() - 300_000;
+
+            excludeIdleSpan.mockReturnValue({ ok: true, tracking: { sessionId: 'session-1' } });
+
+            const result = service.dismiss(prompt.episodeId);
+
+            expect(excludeIdleSpan).toHaveBeenCalledWith({
+                iso: prompt.idleStartedAt,
+                mono: idleStartedMono
+            });
+            expect(pauseAt).not.toHaveBeenCalled();
+            expect(result).toEqual({ ok: true, tracking: { sessionId: 'session-1' } });
+        });
+
+        it.each(['markWorking', 'markNotWorking', 'dismiss'] as const)(
+            '%s closes the prompt it answered and forgets the persisted episode',
             async (command) => {
                 const win = createWindow();
                 const { service, prompt } = await raisePrompt(win);
@@ -353,10 +427,11 @@ describe('idle service', () => {
 
                 expect(service.getPendingPrompt()).toBeNull();
                 expect(sentPrompts(win).at(-1)).toBeNull();
+                expect(await persistedEpisodes()).toEqual([]);
             }
         );
 
-        it.each(['markWorking', 'markNotWorking'] as const)(
+        it.each(['markWorking', 'markNotWorking', 'dismiss'] as const)(
             '%s refuses an episode that is not the one waiting',
             async (command) => {
                 const win = createWindow();
@@ -366,18 +441,19 @@ describe('idle service', () => {
                     ok: false,
                     error: { code: 'stale_episode' }
                 });
-                expect(stop).not.toHaveBeenCalled();
+                expect(pauseAt).not.toHaveBeenCalled();
+                expect(excludeIdleSpan).not.toHaveBeenCalled();
                 expect(service.getPendingPrompt()).toEqual(prompt);
             }
         );
 
-        it.each(['markWorking', 'markNotWorking'] as const)(
-            '%s reports there is nothing waiting once the window has closed',
+        it.each(['markWorking', 'markNotWorking', 'dismiss'] as const)(
+            '%s reports there is nothing waiting once the prompt is gone',
             async (command) => {
                 const win = createWindow();
                 const { service, prompt } = await raisePrompt(win);
 
-                vi.advanceTimersByTime(RESPONSE_WINDOW_MS);
+                service.clearIdleEpisode();
 
                 expect(service[command](prompt.episodeId)).toEqual({
                     ok: false,
@@ -396,26 +472,32 @@ describe('idle service', () => {
                 ok: false,
                 error: { code: 'no_pending_prompt' }
             });
-            expect(stop).toHaveBeenCalledTimes(1);
+            expect(pauseAt).toHaveBeenCalledTimes(1);
         });
 
-        it('passes an expired session through as a sign-out, not a silent failure', async () => {
-            const win = createWindow();
-            const { service, prompt } = await raisePrompt(win);
+        it.each([
+            ['markNotWorking', pauseAt],
+            ['dismiss', excludeIdleSpan]
+        ] as const)(
+            '%s passes an expired session through as a sign-out, not a silent failure',
+            async (command, transition) => {
+                const win = createWindow();
+                const { service, prompt } = await raisePrompt(win);
 
-            stop.mockReturnValue({ ok: false, error: { code: 'session_expired' } });
+                transition.mockReturnValue({ ok: false, error: { code: 'session_expired' } });
 
-            expect(service.markNotWorking(prompt.episodeId)).toEqual({
-                ok: false,
-                error: { code: 'session_expired' }
-            });
-        });
+                expect(service[command](prompt.episodeId)).toEqual({
+                    ok: false,
+                    error: { code: 'session_expired' }
+                });
+            }
+        );
 
         it('reports any other refusal as an unknown error', async () => {
             const win = createWindow();
             const { service, prompt } = await raisePrompt(win);
 
-            stop.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
+            pauseAt.mockReturnValue({ ok: false, error: { code: 'not_tracking' } });
 
             expect(service.markNotWorking(prompt.episodeId)).toEqual({
                 ok: false,
@@ -432,6 +514,78 @@ describe('idle service', () => {
 
             expect(service.getPendingPrompt()).not.toBeNull();
             expect(sentPrompts(win)).toHaveLength(3);
+        });
+    });
+    describe('settling an open prompt outside the dialog', () => {
+        it('hands back the idle start and closes the prompt', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            service.startIdleWatch();
+            idleFor(300);
+
+            const prompt = service.getPendingPrompt();
+            const idleStartedMono = performance.now() - 300_000;
+
+            vi.advanceTimersByTime(60_000);
+
+            expect(service.takePendingIdleInstant()).toEqual({
+                iso: prompt?.idleStartedAt,
+                mono: idleStartedMono
+            });
+            expect(service.getPendingPrompt()).toBeNull();
+            expect(sentPrompts(win).at(-1)).toBeNull();
+            expect(await persistedEpisodes()).toEqual([]);
+            expect(pauseAt).not.toHaveBeenCalled();
+            expect(excludeIdleSpan).not.toHaveBeenCalled();
+        });
+
+        it('hands back nothing when no prompt is open', async () => {
+            const service = await loadService(createWindow());
+
+            expect(service.takePendingIdleInstant()).toBeNull();
+        });
+    });
+
+    describe('applying an episode left open by a hard exit', () => {
+        it('trims the restored session back to the persisted idle start', async () => {
+            const service = await loadService(createWindow());
+
+            service.startIdleWatch();
+            idleFor(300);
+
+            const restarted = await loadService(createWindow());
+
+            restarted.applyPersistedIdleEpisode();
+
+            expect(trimRestoredSession).toHaveBeenCalledWith(
+                SESSION_ID,
+                '2026-09-04T12:55:05.000Z'
+            );
+            expect(await persistedEpisodes()).toEqual([]);
+        });
+
+        it('drops an episode that belongs to a session no longer current', async () => {
+            const service = await loadService(createWindow());
+
+            service.startIdleWatch();
+            idleFor(300);
+
+            const restarted = await loadService(createWindow());
+
+            getTracking.mockReturnValue(trackingSession({ clientSessionId: 'another' }));
+            restarted.applyPersistedIdleEpisode();
+
+            expect(trimRestoredSession).not.toHaveBeenCalled();
+            expect(await persistedEpisodes()).toEqual([]);
+        });
+
+        it('does nothing when no episode was left open', async () => {
+            const service = await loadService(createWindow());
+
+            service.applyPersistedIdleEpisode();
+
+            expect(trimRestoredSession).not.toHaveBeenCalled();
         });
     });
 });

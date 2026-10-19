@@ -24,6 +24,30 @@ const retryScreenshots = vi.fn();
 const retryActivityReports = vi.fn();
 const retryTimeReports = vi.fn();
 let heartbeatTick: (() => Promise<void>) | null = null;
+const takePendingIdleInstant = vi.fn();
+const applyPersistedIdleEpisode = vi.fn();
+const restoreTracking = vi.fn();
+const readSession = vi.fn();
+
+vi.mock('@/main/services/idle', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/idle')>(
+        '../../src/main/services/idle'
+    );
+
+    return {
+        ...actual,
+        takePendingIdleInstant: (...args: unknown[]) => takePendingIdleInstant(...args),
+        applyPersistedIdleEpisode: (...args: unknown[]) => applyPersistedIdleEpisode(...args)
+    };
+});
+
+vi.mock('@/main/services/storage', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/storage')>(
+        '../../src/main/services/storage'
+    );
+
+    return { ...actual, readSession: (...args: unknown[]) => readSession(...args) };
+});
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
@@ -112,7 +136,8 @@ vi.mock('@/main/services/tracking', async () => {
     return {
         ...actual,
         pauseTracking: (...args: unknown[]) => pauseTracking(...args),
-        checkpointNow: (...args: unknown[]) => checkpointNow(...args)
+        checkpointNow: (...args: unknown[]) => checkpointNow(...args),
+        restoreTracking: (...args: unknown[]) => restoreTracking(...args)
     };
 });
 
@@ -212,6 +237,13 @@ describe('main', () => {
             retry.mockReset();
             retry.mockResolvedValue(undefined);
         }
+        takePendingIdleInstant.mockReset();
+        takePendingIdleInstant.mockReturnValue(null);
+        applyPersistedIdleEpisode.mockReset();
+        restoreTracking.mockReset();
+        restoreTracking.mockReturnValue(null);
+        readSession.mockReset();
+        readSession.mockReturnValue(null);
 
         mkdirSync(DB_DIR, { recursive: true });
     });
@@ -483,5 +515,43 @@ describe('main', () => {
 
         finish();
         await vi.waitFor(() => expect(refreshDailyBaseline).toHaveBeenCalledWith('atlas-labs'));
+    });
+
+    it('pauses back at the idle start when the app quits with the idle prompt open', async () => {
+        const idleStart = { iso: '2026-09-04T12:55:00.000Z', mono: 500 };
+
+        takePendingIdleInstant.mockReturnValue(idleStart);
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(pauseTracking).toHaveBeenCalledWith(idleStart);
+    });
+
+    it('pauses at the quit instant when no idle prompt is open', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(pauseTracking).toHaveBeenCalledWith(undefined);
+    });
+
+    it('applies an idle episode left open by a hard exit right after restoring the session', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(applyPersistedIdleEpisode).toHaveBeenCalledTimes(1);
+        expect(restoreTracking.mock.invocationCallOrder[0]).toBeLessThan(
+            applyPersistedIdleEpisode.mock.invocationCallOrder[0]
+        );
     });
 });

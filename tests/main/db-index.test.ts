@@ -42,6 +42,24 @@ describe('db lifecycle', () => {
         expect(tables).toEqual(expect.arrayContaining(['tracking_sessions', 'screenshots']));
     });
 
+    it('creates the idle_episodes table on first open and on an existing db', async () => {
+        const first = await loadDb();
+        first.getDb();
+
+        const { getDb } = await loadDb();
+        const columns = getDb()
+            .prepare('PRAGMA table_info(idle_episodes)')
+            .all()
+            .map((row) => row.name);
+
+        expect(columns).toEqual([
+            'client_session_id',
+            'episode_id',
+            'idle_started_at',
+            'created_at'
+        ]);
+    });
+
     it('creates the usb queue tables and their indexes', async () => {
         const { getDb } = await loadDb();
 

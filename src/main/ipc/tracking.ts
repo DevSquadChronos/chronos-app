@@ -47,7 +47,7 @@ import {
     startTimeReportTimer,
     stopTimeReportTimer
 } from '@/main/services/time-report';
-import { startIdleWatch, stopIdleWatch } from '@/main/services/idle';
+import { startIdleWatch, stopIdleWatch, takePendingIdleInstant } from '@/main/services/idle';
 import { setRetryHandler } from '@/main/services/sync/control-queue';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { clearBackoff } from '@/main/services/sync/backoff';
@@ -56,7 +56,7 @@ import { emitSessionInvalidated } from './auth-events';
 import { withSession } from './with-session';
 import { emitTrackingStateChanged } from './tracking-events';
 import type { Outcome } from '@/main/types/global';
-import type { TrackingSession } from '@/main/types/models';
+import type { Instant, TrackingSession } from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -271,8 +271,12 @@ export function applyTrackingSwitch(
         return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
     }
 
-    const wasRunning = getTracking()?.status === TRACKING_STATUS.RUNNING;
-    const result = switchTracking(input, userId);
+    const current = getTracking();
+    const wasRunning = current?.status === TRACKING_STATUS.RUNNING;
+    const isSameTask =
+        current?.taskId === input.taskId && current.organizationSlug === input.organizationSlug;
+    const closeAt = isSameTask ? null : takePendingIdleInstant();
+    const result = switchTracking(input, userId, closeAt ?? undefined);
 
     if (!result.ok) {
         return { ok: false, error: result.error };
@@ -301,8 +305,11 @@ export function applyTrackingSwitch(
     return { ok: true, tracking: snapshot };
 }
 
-export function pauseTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
-    const result = applyTrackingTransition(pauseTracking, getWindow);
+export function pauseTrackedSession(
+    getWindow: () => BrowserWindow | null,
+    at: Instant | null = takePendingIdleInstant()
+): TrackingResult {
+    const result = applyTrackingTransition(() => pauseTracking(at ?? undefined), getWindow);
 
     if (result.ok) stopTracked();
 
@@ -315,6 +322,18 @@ export function resumeTrackedSession(getWindow: () => BrowserWindow | null): Tra
     if (result.ok) startTracked();
 
     return result;
+}
+
+export function pauseTrackedSessionAt(at: Instant): TrackingResult {
+    return pauseTrackedSession(currentWindow, at);
+}
+
+export function excludeIdleSpanFrom(from: Instant): TrackingResult {
+    return applyTrackingTransition(() => {
+        const paused = pauseTracking(from);
+
+        return paused.ok ? resumeTracking() : paused;
+    }, currentWindow);
 }
 
 export function stopTrackedSession(getWindow: () => BrowserWindow | null): TrackingResult {
@@ -344,10 +363,6 @@ export function stopTrackedSession(getWindow: () => BrowserWindow | null): Track
     emitTrackingStateChanged(getWindow(), null);
 
     return { ok: true, tracking: null };
-}
-
-export function stopTrackingAfterIdle(): TrackingResult {
-    return pauseTrackedSession(currentWindow);
 }
 
 export function registerTrackingHandlers(

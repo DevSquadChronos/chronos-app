@@ -20,9 +20,10 @@ import { retryPending as retryControlQueuePending } from './services/sync/contro
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
+    excludeIdleSpanFrom,
+    pauseTrackedSessionAt,
     reconcileTrackedPeriods,
     registerTrackingHandlers,
-    stopTrackingAfterIdle,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
@@ -31,9 +32,11 @@ import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
 import {
+    applyPersistedIdleEpisode,
     setIdleAttentionHandler,
     setIdleTransitions,
-    setIdleWindowProvider
+    setIdleWindowProvider,
+    takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
@@ -147,7 +150,7 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ stop: stopTrackingAfterIdle });
+    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -179,6 +182,7 @@ app.whenReady().then(() => {
 
     if (storedSession) {
         restoreTracking(storedSession.userId);
+        applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
     }
 
@@ -195,7 +199,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     destroyTray();
     stopUsbMonitoring();
-    pauseTracking();
+    pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();
 });

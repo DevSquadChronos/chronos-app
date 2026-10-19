@@ -222,6 +222,61 @@ describe('SidebarTree', () => {
         expect(screen.getByRole('button', { name: 'Push notifications' })).toBeInTheDocument();
     });
 
+    describe('collapsing while searching (DTT-187)', () => {
+        function search(term) {
+            fireEvent.change(screen.getByPlaceholderText(/search projects & tasks/i), {
+                target: { value: term }
+            });
+        }
+
+        it('collapses only the clicked matching project, and expands it again on a second click', async () => {
+            mockApi();
+            await renderTree();
+
+            search('o');
+
+            expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
+
+            expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
+
+            expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        });
+
+        it('expands every match again when the search term changes', async () => {
+            mockApi();
+            await renderTree();
+
+            search('o');
+            fireEvent.click(screen.getByRole('button', { name: /Mobile App/ }));
+            search('of');
+
+            expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+
+            search('o');
+
+            expect(screen.getByRole('button', { name: 'Offline sync' })).toBeInTheDocument();
+        });
+
+        it('restores the expanded project from before the search once it is cleared', async () => {
+            mockApi();
+            await renderTree();
+
+            fireEvent.click(screen.getByRole('button', { name: /Atlas Redesign/ }));
+            search('o');
+            fireEvent.click(screen.getByRole('button', { name: /Atlas Redesign/ }));
+            search('');
+
+            expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'Offline sync' })).not.toBeInTheDocument();
+        });
+    });
+
     it('offers to create the searched-for task when nothing matches (DTT-167)', async () => {
         mockApi();
         await renderTree();
