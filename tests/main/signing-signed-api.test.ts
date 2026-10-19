@@ -185,7 +185,11 @@ describe('signed api', () => {
 
         const result = await signedApi.post(PATH, { token: 'token-123', body: {} });
 
-        expect(result).toEqual({ kind: 'http-error', status: 400 });
+        expect(result).toEqual({
+            kind: 'http-error',
+            status: 400,
+            data: { code: 'signature_invalid' }
+        });
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(getSigningKey).toHaveBeenCalledTimes(1);
         expect(refreshSigningKey).not.toHaveBeenCalled();
@@ -223,7 +227,11 @@ describe('signed api', () => {
 
             const result = await signedApi.post(PATH, { token: 'token-123', body: {} });
 
-            expect(result).toEqual({ kind: 'http-error', status: 409 });
+            expect(result).toEqual({
+                kind: 'http-error',
+                status: 409,
+                data: { code: 'signature_key_outdated' }
+            });
             expect(refreshSigningKey).toHaveBeenCalledTimes(1);
             expect(fetchMock).toHaveBeenCalledTimes(2);
         });
