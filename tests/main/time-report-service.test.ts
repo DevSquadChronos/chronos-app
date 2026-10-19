@@ -361,6 +361,18 @@ describe('time report service', () => {
             expect(timeReport.getQueue()).toHaveLength(0);
         });
 
+        it('keeps an item past the max attempts while the failure is a signature rejection', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
+            uploadTimeReport.mockResolvedValue({ ok: false, errorKind: 'signature' });
+
+            await timeReport.retryQueuedUploads();
+
+            expect(timeReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 10 })
+            ]);
+        });
+
         it('discards an item immediately when the server rejects it as invalid', async () => {
             const timeReport = await loadService();
             insertPendingReport(await getDb(), queuedEntry());

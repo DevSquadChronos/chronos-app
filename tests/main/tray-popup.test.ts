@@ -40,7 +40,7 @@ class FakeWindow {
     listeners: Record<string, Listener> = {};
     visible = false;
     destroyed = false;
-    bounds = { x: 0, y: 0, width: 344, height: 200 };
+    bounds = { x: 0, y: 0, width: 304, height: 200 };
 
     constructor(options: Record<string, unknown>) {
         this.options = options;
@@ -116,9 +116,13 @@ const state: TrayMenuState = {
     signedIn: true,
     status: 'idle',
     organizationSlug: null,
-    trackedTaskId: null,
+    session: null,
+    lastTask: null,
+    workedTodayMs: 0,
     tasksUnavailable: false,
-    projects: []
+    today: [],
+    recent: [],
+    tasks: []
 };
 
 const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
@@ -164,7 +168,7 @@ describe('tray popup window', () => {
         expect(options.frame).toBe(false);
         expect(options.transparent).toBe(true);
         expect(options.hasShadow).toBe(false);
-        expect(options.width).toBe(344);
+        expect(options.width).toBe(304);
         expect(options.webPreferences.contextIsolation).toBe(true);
         expect(options.webPreferences.nodeIntegration).toBe(false);
         expect(options.webPreferences.preload).toMatch(/preload\.cjs$/);
@@ -225,89 +229,11 @@ describe('tray popup window', () => {
 
         expect(win.webContents.sent).toEqual([
             { channel: 'tray:on-menu-state', payload: state },
-            { channel: 'tray:on-shown', payload: { flyoutSide: 'right' } }
+            { channel: 'tray:on-shown', payload: null }
         ]);
-        expect(win.setBounds).toHaveBeenCalledWith({ x: 540, y: 28, width: 344, height: 200 });
+        expect(win.setBounds).toHaveBeenCalledWith({ x: 560, y: 28, width: 304, height: 200 });
         expect(win.show).toHaveBeenCalled();
         expect(popup.isPopupVisible()).toBe(true);
-    });
-
-    it('widens toward the free side by one column per level and keeps the card in place', async () => {
-        const popup = await load();
-        popup.createPopup();
-        const win = FakeWindow.last!;
-        popup.showPopup(trayBounds, state);
-
-        popup.setPopupFlyouts(1);
-        expect(win.setBounds).toHaveBeenLastCalledWith({
-            x: 540,
-            y: 28,
-            width: 344 + 228,
-            height: 200
-        });
-
-        popup.setPopupFlyouts(2);
-        expect(win.setBounds).toHaveBeenLastCalledWith({
-            x: 540,
-            y: 28,
-            width: 344 + 456,
-            height: 200
-        });
-
-        popup.setPopupFlyouts(0);
-        expect(win.setBounds).toHaveBeenLastCalledWith({ x: 540, y: 28, width: 344, height: 200 });
-    });
-
-    it('opens the flyouts to the left near the right screen edge and moves x so the card stays', async () => {
-        const popup = await load();
-        popup.createPopup();
-        const win = FakeWindow.last!;
-
-        popup.showPopup({ x: 1400, y: 0, width: 24, height: 24 }, state);
-
-        expect(win.webContents.sent.at(-1)).toEqual({
-            channel: 'tray:on-shown',
-            payload: { flyoutSide: 'left' }
-        });
-
-        popup.setPopupFlyouts(2);
-
-        expect(win.setBounds).toHaveBeenLastCalledWith({
-            x: 1088 - 456,
-            y: 28,
-            width: 344 + 456,
-            height: 200
-        });
-    });
-
-    it('keeps the flyout width when the content height changes', async () => {
-        const popup = await load();
-        popup.createPopup();
-        const win = FakeWindow.last!;
-        popup.showPopup(trayBounds, state);
-        popup.setPopupFlyouts(1);
-
-        popup.setPopupHeight(400);
-
-        expect(win.setBounds).toHaveBeenLastCalledWith({
-            x: 540,
-            y: 28,
-            width: 344 + 228,
-            height: 400
-        });
-    });
-
-    it('resets the flyout depth when hidden', async () => {
-        const popup = await load();
-        popup.createPopup();
-        const win = FakeWindow.last!;
-        popup.showPopup(trayBounds, state);
-        popup.setPopupFlyouts(2);
-
-        popup.hidePopup();
-        popup.showPopup(trayBounds, state);
-
-        expect(win.setBounds).toHaveBeenLastCalledWith({ x: 540, y: 28, width: 344, height: 200 });
     });
 
     it('hands the app back to the previous one after an action when the popup click activated Chronos', async () => {
@@ -646,7 +572,7 @@ describe('tray popup window', () => {
 
         popup.setPopupHeight(400);
 
-        expect(win.setBounds).toHaveBeenLastCalledWith({ x: 540, y: 28, width: 344, height: 400 });
+        expect(win.setBounds).toHaveBeenLastCalledWith({ x: 560, y: 28, width: 304, height: 400 });
     });
 
     it('exposes its web contents and clears everything on destroy', async () => {

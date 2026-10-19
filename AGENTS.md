@@ -121,7 +121,12 @@ Rules:
 - Ship main + preload + renderer + `contracts/` entry in the same change
 - Guard `will-navigate` / `setWindowOpenHandler`; validate before `shell.openExternal`
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+Current surface: `app:info` → `window.api.getAppInfo()`; `auth:sign-in` / `auth:cancel-sign-in`
+→ `window.api.auth.signIn()` / `cancelSignIn()` (Sign in with Chronos, DTT-201: main opens the
+browser on dtt-admin `/auth/desktop/authorize` with `state` + PKCE S256, takes the
+`dtt-app://auth/callback` deep link, redeems the code at `POST /api/auth/desktop/token`; one
+attempt at a time, 5-minute timeout, main-window sender only; the token, code and verifier never
+reach the renderer); `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
 `tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
@@ -130,6 +135,23 @@ Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
 USB events belong to — no USB data ever crosses into the renderer);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
+
+Sync signing: every sync request carrying tracked data (session upsert, time report, activity
+report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
+It adds `X-Signature` / `X-Signature-Key-Id` (HMAC-SHA256 with the per-user key from
+`GET /api/auth/signing-key`). The key lives only in main, encrypted in `signing-key.dat`
+(`safeStorage`; Linux `basic_text` counts as unavailable), and `clearSession()` removes it. A `409`
+triggers one key refresh and resend. `400`/`409` signature rejections classify as `SIGNATURE`: the item
+is kept and retried, never dropped (the time-report attempt cap skips them). Never use `401`/`403` for
+them (signs the user out) — see `specs/enhancement-DTT-192/contracts/signing-http.md`.
+
+Local row integrity: `tracking_sessions`, `tracked_time_reports`, `activities` and `screenshots`
+carry an `integrity` column — an HMAC (`src/main/services/integrity/`) over the synced fields only
+(`INTEGRITY_FIELDS` in `src/main/constants/integrity.ts`), keyed by a random local key in
+`integrity-key.dat` (`safeStorage`, kept across sign-out). Any code that writes those fields MUST go
+through `sealRow` and any read that feeds sync MUST go through `intactRows` / `verifyRow`; a row that
+fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
+Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose

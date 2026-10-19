@@ -1,7 +1,8 @@
 import type { QueuedActivityReport, UploadActivityReportResult } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
-import { api, organizationPath, toBackendTimestamp } from '@/main/services/api';
+import { organizationPath, toBackendTimestamp } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 export async function uploadActivityReport(
     token: string,
@@ -12,7 +13,7 @@ export async function uploadActivityReport(
         `/tracking/sessions/${encodeURIComponent(entry.clientSessionId)}/activity`
     );
 
-    const result = await api.post(path, {
+    const result = await signedApi.post(path, {
         token,
         body: {
             captured_at: toBackendTimestamp(entry.capturedAt),

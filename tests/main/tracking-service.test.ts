@@ -973,6 +973,92 @@ describe('tracking service', () => {
         });
     });
 
+    describe('stop (DTT-181)', () => {
+        it('closes the open period and ends the session', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(45_000);
+
+            const closed = expectOk<{
+                status: string;
+                durationMs: number;
+                runningSince: number | null;
+                periods: { endedAt: string | null }[];
+                syncState: string;
+            }>(service.stopTracking());
+
+            expect(closed.status).toBe('paused');
+            expect(closed.durationMs).toBe(45_000);
+            expect(closed.runningSince).toBeNull();
+            expect(closed.periods.at(-1)?.endedAt).toBe('2026-09-04T13:00:45.000Z');
+            expect(closed.syncState).toBe('pending');
+            expect(service.getTracking()).toBeNull();
+            expect(service.getSnapshot()).toBeNull();
+        });
+
+        it('keeps the closed session as a pending, non-current row', async () => {
+            const service = await loadService();
+            const session = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+            vi.advanceTimersByTime(30_000);
+
+            service.stopTracking();
+
+            expect(await readCurrentRow()).toBeUndefined();
+            const pending = service.listPendingSessions();
+            expect(pending.map((row) => [row.clientSessionId, row.durationMs])).toEqual([
+                [session.clientSessionId, 30_000]
+            ]);
+        });
+
+        it('ends a paused session without adding time', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(10_000);
+            service.pauseTracking();
+            vi.advanceTimersByTime(60_000);
+
+            const closed = expectOk<{ durationMs: number }>(service.stopTracking());
+
+            expect(closed.durationMs).toBe(10_000);
+            expect(service.getTracking()).toBeNull();
+        });
+
+        it('stops checkpointing once stopped', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            service.stopTracking();
+            vi.advanceTimersByTime(120_000);
+
+            expect(await readCurrentRow()).toBeUndefined();
+        });
+
+        it('restores nothing on the next launch', async () => {
+            const first = await loadService();
+
+            first.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(20_000);
+            first.stopTracking();
+
+            const second = await loadService();
+
+            expect(second.restoreTracking('member-1')).toBeNull();
+        });
+
+        it('refuses to stop when nothing is tracking', async () => {
+            const service = await loadService();
+
+            expect(service.stopTracking()).toEqual({
+                ok: false,
+                error: { code: 'not_tracking' }
+            });
+        });
+    });
+
     describe('discard on rejection', () => {
         it('clears the current session and deletes its row — a rejection never resyncs', async () => {
             const service = await loadService();

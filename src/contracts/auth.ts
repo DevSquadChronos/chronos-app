@@ -1,6 +1,6 @@
 import { BASE_ERROR_CODE, type BaseError } from './errors';
 
-export type SignInMethod = 'password' | 'google';
+export type SignInMethod = 'chronos' | 'password' | 'google';
 
 export interface SessionSummary {
     signedIn: boolean;
@@ -12,10 +12,8 @@ export interface SessionSummary {
 
 export const AUTH_ERROR_CODE = {
     ...BASE_ERROR_CODE,
-    INVALID_CREDENTIALS: 'invalid_credentials',
-    EMAIL_NOT_VERIFIED: 'email_not_verified',
-    GOOGLE_NO_ACCOUNT: 'google_no_account',
-    GOOGLE_CANCELLED: 'google_cancelled'
+    SIGN_IN_CANCELLED: 'sign_in_cancelled',
+    SIGN_IN_FAILED: 'sign_in_failed'
 } as const;
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODE)[keyof typeof AUTH_ERROR_CODE];

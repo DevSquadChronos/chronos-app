@@ -53,7 +53,7 @@ describe('webApp ipc handlers', () => {
     });
 
     describe('webApp:open-time-edit', () => {
-        it('opens the time-edit page for a task that belongs to the organization', async () => {
+        it('opens the edit-time page for a task that belongs to the organization', async () => {
             const handlers = await register(createWindow());
 
             const result = await handlers['webApp:open-time-edit'](null, {
@@ -61,7 +61,7 @@ describe('webApp ipc handlers', () => {
                 taskId: 501
             });
 
-            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme');
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/time/edit');
             expect(result).toEqual({ ok: true });
         });
 

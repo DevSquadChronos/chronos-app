@@ -6,16 +6,6 @@ export const TRAY_STATUS = {
 
 export type TrayStatus = (typeof TRAY_STATUS)[keyof typeof TRAY_STATUS];
 
-export const TRAY_FLYOUT_WIDTH = 224;
-export const TRAY_FLYOUT_GAP = 4;
-export const TRAY_FLYOUT_MAX_DEPTH = 2;
-
-export type TrayFlyoutSide = 'left' | 'right';
-
-export interface TrayShownInfo {
-    flyoutSide: TrayFlyoutSide;
-}
-
 export interface TraySession {
     taskId: number;
     taskTitle: string;
@@ -25,24 +15,16 @@ export interface TraySession {
     dailyBaselineMs: number;
 }
 
-export interface TrayRecentTask {
+export interface TrayTask {
     id: number;
     title: string;
     projectName: string;
-    durationSeconds: number;
-    tracked: boolean;
 }
 
-export interface TrayProjectTask {
-    id: number;
-    title: string;
-    tracked: boolean;
-}
-
-export interface TrayProject {
-    id: number;
-    name: string;
-    tasks: TrayProjectTask[];
+export interface TrayTaskRow extends TrayTask {
+    todayMs: number;
+    lastTrackedAt: string | null;
+    active: boolean;
 }
 
 export interface TrayMenuState {
@@ -50,7 +32,10 @@ export interface TrayMenuState {
     status: TrayStatus;
     organizationSlug: string | null;
     session: TraySession | null;
+    lastTask: TrayTask | null;
+    workedTodayMs: number;
     tasksUnavailable: boolean;
-    recent: TrayRecentTask[];
-    projects: TrayProject[];
+    today: TrayTaskRow[];
+    recent: TrayTaskRow[];
+    tasks: TrayTask[];
 }
