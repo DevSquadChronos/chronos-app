@@ -1,5 +1,5 @@
 import { memo, useRef } from 'react';
-import { cn, formatDurationShort, formatElapsed } from '@/renderer/lib/utils';
+import { cn, formatDurationShort, formatRunningShort } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import PinButton from './PinButton';
 import RowDragDecor from './RowDragDecor';
@@ -19,7 +19,7 @@ const TaskNode = memo(function TaskNode({
     onDragStart,
     onDragEnd
 }) {
-    const daily = running ? formatElapsed(dailyMs) : formatDurationShort(dailyMs);
+    const daily = running ? formatRunningShort(dailyMs) : formatDurationShort(dailyMs);
     const buttonRef = useRef(null);
 
     useFocusWhenSelected(buttonRef, selected);

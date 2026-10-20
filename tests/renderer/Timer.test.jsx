@@ -1018,14 +1018,14 @@ describe('Timer elapsed display', () => {
 
         const trackedRow = () => screen.getByRole('button', { name: /^Offline sync/ }).textContent;
 
-        expect(trackedRow()).toContain('00:00:00');
+        expect(trackedRow()).toContain('00:00');
 
         await act(async () => {
             await vi.advanceTimersByTimeAsync(3000);
         });
 
         expect(elapsed()).toBe('00:00:03');
-        expect(trackedRow()).toContain('00:00:03');
+        expect(trackedRow()).toContain('00:03');
     });
 
     it('leaves the untracked rows alone while the tracked one ticks', async () => {
@@ -1115,7 +1115,7 @@ describe('Timer elapsed display', () => {
 
         expect(elapsed()).toBe('00:00:04');
         expect(trackedRow).toContain('<1m');
-        expect(trackedRow).not.toContain('00:00:04');
+        expect(trackedRow).not.toContain('00:04');
     });
 });
 

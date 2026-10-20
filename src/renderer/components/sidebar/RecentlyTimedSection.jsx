@@ -1,5 +1,5 @@
 import { formatDurationShort } from '@/renderer/lib/utils';
-import { formatElapsedCompact } from '@/helpers/duration';
+import { formatRunningShort } from '@/helpers/duration';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
@@ -34,7 +34,7 @@ export default function RecentlyTimedSection() {
     function timeLabelFor(task) {
         const daily = dailyMs[task.id] ?? 0;
 
-        if (task.id === trackedTaskId) return formatElapsedCompact(daily);
+        if (task.id === trackedTaskId) return formatRunningShort(daily);
 
         const day = localDayKey(task.lastTrackedAt);
 

@@ -1,6 +1,6 @@
 import { Pin, Plus } from 'lucide-react';
 import { formatDurationShort } from '@/renderer/lib/utils';
-import { formatElapsedCompact } from '@/helpers/duration';
+import { formatRunningShort } from '@/helpers/duration';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
@@ -53,7 +53,7 @@ export default function TodaySection() {
     function timeLabelFor(task) {
         const daily = dailyMs[task.id] ?? 0;
 
-        if (task.id === trackedTaskId) return formatElapsedCompact(daily);
+        if (task.id === trackedTaskId) return formatRunningShort(daily);
 
         return daily >= MIN_SHOWN_MS ? formatDurationShort(daily) : '—';
     }
