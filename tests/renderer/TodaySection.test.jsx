@@ -120,7 +120,7 @@ describe('TodaySection', () => {
         await act(async () => {});
 
         await act(async () => {
-            await newTask.create({ title: 'Pair with Ana', projectId: 7, assignToMe: true });
+            await newTask.create({ title: 'Pair with Ana', projectId: 7 });
         });
 
         const rows = [...document.querySelectorAll('[data-row-id^="today:"]')].map((element) =>

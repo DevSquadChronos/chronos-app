@@ -654,8 +654,7 @@ function NewTaskProbe() {
                 onClick={async () => {
                     const outcome = await newTask.create({
                         title: 'New one',
-                        projectId: 7,
-                        assignToMe: true
+                        projectId: 7
                     });
                     setResult(outcome.ok ? 'ok' : outcome.error.code);
                 }}
@@ -733,8 +732,7 @@ describe('TimerWorkspaceProvider new task (DTT-167)', () => {
 
         expect(createTask).toHaveBeenCalledWith('acme', {
             title: 'New one',
-            projectId: 7,
-            assignToMe: true
+            projectId: 7
         });
         expect(screen.getByTestId('result').textContent).toBe('ok');
         expect(screen.getByTestId('today').textContent).toBe('1,9');

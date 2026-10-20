@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { TASK_CREATE_ERROR_CODE } from '@/contracts/organizations';
 import { Button } from '@/renderer/components/ui/button';
-import { Checkbox } from '@/renderer/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -52,7 +51,6 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     const [title, setTitle] = useState(initialName);
     const [projectId, setProjectId] = useState(null);
     const [description, setDescription] = useState('');
-    const [assignToMe, setAssignToMe] = useState(true);
     const [tried, setTried] = useState(false);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -83,8 +81,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
         const result = await onCreate({
             title: title.trim(),
             projectId,
-            ...(trimmedDescription ? { description: trimmedDescription } : {}),
-            assignToMe
+            ...(trimmedDescription ? { description: trimmedDescription } : {})
         });
 
         if (result.ok) return;
@@ -215,15 +212,6 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                         }}
                     />
                     <FieldError id="new-task-description-error">{descriptionError}</FieldError>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <Checkbox
-                        id="new-task-assign"
-                        checked={assignToMe}
-                        onCheckedChange={(checked) => setAssignToMe(checked === true)}
-                    />
-                    <Label htmlFor="new-task-assign">Assign to me</Label>
                 </div>
 
                 {failed && (
