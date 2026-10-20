@@ -81,8 +81,7 @@ export async function createPinnedTask(
         body: {
             title: draft.title,
             project_id: draft.projectId,
-            ...(draft.description ? { description: draft.description } : {}),
-            assign_to_me: draft.assignToMe
+            ...(draft.description ? { description: draft.description } : {})
         }
     });
 

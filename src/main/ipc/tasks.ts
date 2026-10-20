@@ -79,8 +79,7 @@ const createTaskPayloadSchema = z
         organizationSlug: organizationSlugSchema,
         title: z.string().trim().min(1).max(255),
         projectId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-        description: z.string().max(1000).optional(),
-        assignToMe: z.boolean()
+        description: z.string().max(1000).optional()
     })
     .strict();
 
@@ -170,7 +169,7 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
-        const { organizationSlug, title, projectId, assignToMe } = parsed.data;
+        const { organizationSlug, title, projectId } = parsed.data;
         const description = parsed.data.description?.trim();
 
         if (!isKnownOrganization(organizationSlug)) {
@@ -182,8 +181,7 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
                 createPinnedTask(token, organizationSlug, {
                     title,
                     projectId,
-                    ...(description ? { description } : {}),
-                    assignToMe
+                    ...(description ? { description } : {})
                 })
             );
 

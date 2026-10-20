@@ -527,8 +527,7 @@ describe('tasks create IPC (DTT-167)', () => {
         organizationSlug: 'atlas-labs',
         title: '  Pair with Ana  ',
         projectId: 7,
-        description: '  Repro first ',
-        assignToMe: true
+        description: '  Repro first '
     };
 
     const created = {
@@ -550,8 +549,7 @@ describe('tasks create IPC (DTT-167)', () => {
         expect(createPinnedTask).toHaveBeenCalledWith('token-123', 'atlas-labs', {
             title: 'Pair with Ana',
             projectId: 7,
-            description: 'Repro first',
-            assignToMe: true
+            description: 'Repro first'
         });
         expect(result).toEqual({ ok: true, task: created });
     });
@@ -568,8 +566,7 @@ describe('tasks create IPC (DTT-167)', () => {
 
         expect(createPinnedTask.mock.calls[0][2]).toEqual({
             title: 'Pair with Ana',
-            projectId: 7,
-            assignToMe: true
+            projectId: 7
         });
     });
 
@@ -586,7 +583,7 @@ describe('tasks create IPC (DTT-167)', () => {
         ['a string project id', { ...valid, projectId: '7' }],
         ['an unsafe project id', { ...valid, projectId: Number.MAX_SAFE_INTEGER + 1 }],
         ['a description over 1000 characters', { ...valid, description: 'x'.repeat(1001) }],
-        ['a non-boolean assign flag', { ...valid, assignToMe: 'yes' }],
+        ['the removed assign flag', { ...valid, assignToMe: true }],
         ['an extra key', { ...valid, assigneeIds: [1] }]
     ])('rejects %s without calling the service', async (_label, payload) => {
         const handlers = await register(createWindow());

@@ -583,6 +583,8 @@ describe('Timer project and task panels', () => {
 
         const search = await screen.findByPlaceholderText(/search projects & tasks/i);
 
+        await screen.findByRole('button', { name: /^Mobile App/ });
+
         fireEvent.change(search, { target: { value: 'retry' } });
         fireEvent.change(search, { target: { value: '' } });
 
