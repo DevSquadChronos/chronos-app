@@ -10,12 +10,14 @@ import type {
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { getTracking } from '@/main/services/tracking';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
+import { intactRows, sealRow } from '@/main/services/integrity';
 import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
 import { setIdleThresholdMinutes } from '@/main/services/idle';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
@@ -35,6 +37,7 @@ interface PendingScreenshotRow {
     display_index: number;
     file_path: string;
     upload_attempts: number;
+    integrity: string | null;
 }
 
 let intervalMs = DEFAULT_SCREENSHOT_INTERVAL_MINUTES * 60_000;
@@ -149,10 +152,20 @@ export function getQueue(): readonly QueuedScreenshot[] {
         .prepare('SELECT * FROM screenshots ORDER BY rowid ASC')
         .all() as unknown as PendingScreenshotRow[];
 
-    return rows.map(rowToEntry);
+    return intactRows('screenshots', rows, (row) => removeCaptureFile(row.id, row.file_path)).map(
+        rowToEntry
+    );
 }
 
 setMediaQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
+
+function removeCaptureFile(id: string, filePath: string): void {
+    try {
+        rmSync(filePath, { force: true });
+    } catch (error) {
+        console.error('[screenshot] failed to remove uploaded file', id, error);
+    }
+}
 
 function removeQueueEntry(id: string): void {
     const db = getDb();
@@ -163,16 +176,24 @@ function removeQueueEntry(id: string): void {
 
     if (!row) return;
 
-    try {
-        rmSync(row.file_path, { force: true });
-    } catch (error) {
-        console.error('[screenshot] failed to remove uploaded file', id, error);
+    removeCaptureFile(id, row.file_path);
+}
+
+export function discardSessionEntries(clientSessionId: string): void {
+    const rows = getDb()
+        .prepare('SELECT id FROM screenshots WHERE client_session_id = ?')
+        .all(clientSessionId) as { id: string }[];
+
+    for (const row of rows) {
+        removeQueueEntry(row.id);
     }
 }
 
 export function discardQueue(): void {
-    for (const entry of getQueue()) {
-        removeQueueEntry(entry.id);
+    const rows = getDb().prepare('SELECT id FROM screenshots').all() as { id: string }[];
+
+    for (const row of rows) {
+        removeQueueEntry(row.id);
     }
 }
 
@@ -189,12 +210,23 @@ function persistCapture(
 
         writeFileSync(filePath, png, { mode: 0o600 });
 
+        const integrity = sealRow('screenshots', {
+            id,
+            client_session_id: meta.clientSessionId,
+            organization_slug: meta.organizationSlug,
+            task_id: meta.taskId,
+            user_id: meta.userId,
+            captured_at: meta.capturedAt,
+            display_index: meta.displayIndex,
+            file_path: filePath
+        });
+
         getDb()
             .prepare(
                 `INSERT INTO screenshots (
                     id, client_session_id, organization_slug, task_id, user_id,
-                    captured_at, display_index, file_path, upload_attempts
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
+                    captured_at, display_index, file_path, upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
             )
             .run(
                 id,
@@ -204,7 +236,8 @@ function persistCapture(
                 meta.userId,
                 meta.capturedAt,
                 meta.displayIndex,
-                filePath
+                filePath,
+                integrity
             );
     } catch (error) {
         console.error(
@@ -297,6 +330,10 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         let imageBytes: Buffer;
 
         try {
@@ -311,6 +348,7 @@ export async function retryQueuedUploads(): Promise<void> {
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             if (result.settings) applyMonitoringSettings(result.settings);
             continue;
         }
@@ -324,6 +362,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[screenshot] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
+            continue;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
             continue;
         }
 

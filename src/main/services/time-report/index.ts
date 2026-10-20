@@ -3,10 +3,12 @@ import type { QueuedTimeReport } from '@/contracts/time-report';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { elapsedOfOpenPeriodMs, getTracking } from '@/main/services/tracking';
+import { elapsedOfOpenPeriodMs, getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
+import { intactRows, sealRow } from '@/main/services/integrity';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isTimeReportQueuePaused,
     setTimeReportQueuePendingProvider
@@ -25,6 +27,7 @@ interface PendingTimeReportRow {
     captured_at: string;
     elapsed_ms: number;
     upload_attempts: number;
+    integrity: string | null;
 }
 
 function rowToEntry(row: PendingTimeReportRow): QueuedTimeReport {
@@ -45,13 +48,19 @@ export function getQueue(): readonly QueuedTimeReport[] {
         .prepare('SELECT * FROM tracked_time_reports ORDER BY rowid ASC')
         .all() as unknown as PendingTimeReportRow[];
 
-    return rows.map(rowToEntry);
+    return intactRows('tracked_time_reports', rows).map(rowToEntry);
 }
 
 setTimeReportQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
 
 function removeQueueEntry(id: string): void {
     getDb().prepare('DELETE FROM tracked_time_reports WHERE id = ?').run(id);
+}
+
+export function discardSessionEntries(clientSessionId: string): void {
+    getDb()
+        .prepare('DELETE FROM tracked_time_reports WHERE client_session_id = ?')
+        .run(clientSessionId);
 }
 
 function incrementUploadAttempts(id: string, uploadAttempts: number): void {
@@ -69,21 +78,33 @@ function persistReport(
     if (meta.elapsedMs <= 0) return;
 
     try {
+        const id = randomUUID();
+        const integrity = sealRow('tracked_time_reports', {
+            id,
+            client_session_id: meta.clientSessionId,
+            organization_slug: meta.organizationSlug,
+            task_id: meta.taskId,
+            user_id: meta.userId,
+            captured_at: meta.capturedAt,
+            elapsed_ms: meta.elapsedMs
+        });
+
         getDb()
             .prepare(
                 `INSERT INTO tracked_time_reports (
                     id, client_session_id, organization_slug, task_id, user_id,
-                    captured_at, elapsed_ms, upload_attempts
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0)`
+                    captured_at, elapsed_ms, upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`
             )
             .run(
-                randomUUID(),
+                id,
                 meta.clientSessionId,
                 meta.organizationSlug,
                 meta.taskId,
                 meta.userId,
                 meta.capturedAt,
-                meta.elapsedMs
+                meta.elapsedMs,
+                integrity
             );
     } catch (error) {
         console.error('[time-report] failed to persist report', error);
@@ -97,10 +118,15 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isTimeReportQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         const result = await uploadTimeReport(stored.token, entry);
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             continue;
         }
 
@@ -116,6 +142,11 @@ export async function retryQueuedUploads(): Promise<void> {
             continue;
         }
 
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
+            continue;
+        }
+
         const uploadAttempts = entry.uploadAttempts + 1;
 
         console.error(
@@ -127,7 +158,10 @@ export async function retryQueuedUploads(): Promise<void> {
             result.errorKind
         );
 
-        if (uploadAttempts >= MAX_UPLOAD_ATTEMPTS) {
+        if (
+            uploadAttempts >= MAX_UPLOAD_ATTEMPTS &&
+            result.errorKind !== SYNC_FAILURE_KIND.SIGNATURE
+        ) {
             console.error('[time-report] discarding after max upload attempts', entry.id);
             removeQueueEntry(entry.id);
             continue;

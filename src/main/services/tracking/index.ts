@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
+import { intactRows, sealRow, verifyRow } from '@/main/services/integrity';
 import type { Outcome } from '@/main/types/global';
 import type { AcceptedPeriod, Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
 import {
@@ -30,6 +31,7 @@ interface TrackedSessionRow {
     periods_json: string;
     sync_state: TrackingSyncState;
     is_current: number;
+    integrity: string | null;
 }
 
 let tracking: TrackingSession | null = null;
@@ -38,6 +40,7 @@ let accepted: {
     entries: Map<string, number>;
     adjustments: Map<string, number>;
 } | null = null;
+let upsertAccepted: { sessionId: string; at: number } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
@@ -83,8 +86,7 @@ function rowToSession(row: TrackedSessionRow): TrackingSession {
         runningSince: null,
         runningSinceMono: null,
         periods: JSON.parse(row.periods_json) as RunningPeriod[],
-        syncState: row.sync_state,
-        timeEntryId: null
+        syncState: row.sync_state
     };
 }
 
@@ -96,6 +98,17 @@ function upsertRow(
 ): void {
     const db = getDb();
     const at = new Date().toISOString();
+    const periodsJson = JSON.stringify(periods);
+    const integrity = sealRow('tracking_sessions', {
+        client_session_id: target.clientSessionId,
+        organization_slug: target.organizationSlug,
+        user_id: target.userId,
+        task_id: target.taskId,
+        status: target.status,
+        started_at: target.startedAt,
+        duration_ms: durationMs,
+        periods_json: periodsJson
+    });
 
     if (isCurrent) {
         db.prepare(
@@ -112,8 +125,8 @@ function upsertRow(
         `INSERT INTO tracking_sessions (
             client_session_id, organization_slug, user_id, task_id, task_title,
             project_name, status, started_at, duration_ms, periods_json,
-            sync_state, is_current, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            sync_state, is_current, updated_at, integrity
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(client_session_id) DO UPDATE SET
             organization_slug = excluded.organization_slug,
             user_id = excluded.user_id,
@@ -126,7 +139,8 @@ function upsertRow(
             periods_json = excluded.periods_json,
             sync_state = excluded.sync_state,
             is_current = excluded.is_current,
-            updated_at = excluded.updated_at`
+            updated_at = excluded.updated_at,
+            integrity = excluded.integrity`
     ).run(
         target.clientSessionId,
         target.organizationSlug,
@@ -137,10 +151,11 @@ function upsertRow(
         target.status,
         target.startedAt,
         durationMs,
-        JSON.stringify(periods),
+        periodsJson,
         target.syncState,
         isCurrent ? 1 : 0,
-        at
+        at,
+        integrity
     );
 }
 
@@ -184,7 +199,7 @@ export function restoreTracking(userId: string): TrackingSession | null {
         .prepare('SELECT * FROM tracking_sessions WHERE user_id = ? AND is_current = 1')
         .get(userId) as TrackedSessionRow | undefined;
 
-    if (!row) return null;
+    if (!row || !verifyRow('tracking_sessions', row)) return null;
 
     tracking = {
         ...rowToSession(row),
@@ -236,7 +251,7 @@ export function listPendingSessions(): TrackingSession[] {
         )
         .all() as unknown as TrackedSessionRow[];
 
-    return rows.map(rowToSession);
+    return intactRows('tracking_sessions', rows).map(rowToSession);
 }
 
 export function listClosedUnsyncedToday(
@@ -253,7 +268,7 @@ export function listClosedUnsyncedToday(
         )
         .all(userId, organizationSlug, todayStart) as unknown as TrackedSessionRow[];
 
-    return rows.map(rowToSession);
+    return intactRows('tracking_sessions', rows).map(rowToSession);
 }
 
 export function setSyncState(
@@ -278,16 +293,6 @@ export function setSyncState(
     if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
 
     tracking.syncState = syncState;
-    return tracking;
-}
-
-export function setTimeEntryId(
-    clientSessionId: string,
-    timeEntryId: number | null
-): TrackingSession | null {
-    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
-
-    tracking.timeEntryId = timeEntryId;
     return tracking;
 }
 
@@ -327,8 +332,7 @@ export function startTracking(
         runningSince: Date.now(),
         runningSinceMono: performance.now(),
         periods: [{ startedAt, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
@@ -345,7 +349,6 @@ export function pauseTracking(at: Instant = instantNow()): Outcome<TrackingSessi
     closeOpenPeriod(tracking, at);
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     stopCheckpointTimer();
     writeCheckpoint();
@@ -368,7 +371,6 @@ export function resumeTracking(
     tracking.runningSince = startedAtMs;
     tracking.runningSinceMono = at.mono + (startedAtMs - Date.parse(at.iso));
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     writeCheckpoint();
     startCheckpointTimer();
@@ -378,7 +380,8 @@ export function resumeTracking(
 
 export function switchTracking(
     input: StartTrackingInput,
-    userId: string
+    userId: string,
+    closeAt?: Instant
 ): Outcome<{ closed: TrackingSession | null; opened: TrackingSession }, TrackingError> {
     if (!tracking) return { ok: false, error: { code: TRACKING_ERROR_CODE.NOT_TRACKING } };
 
@@ -391,12 +394,11 @@ export function switchTracking(
     const boundary = instant.iso;
 
     if (tracking.status === TRACKING_STATUS.RUNNING) {
-        closeOpenPeriod(tracking, instant);
+        closeOpenPeriod(tracking, closeAt ?? instant);
     }
 
     tracking.status = TRACKING_STATUS.PAUSED;
     tracking.syncState = TRACKING_SYNC_STATE.PENDING;
-    tracking.timeEntryId = null;
 
     const closed = tracking;
 
@@ -417,14 +419,32 @@ export function switchTracking(
         runningSince: at,
         runningSinceMono: instant.mono,
         periods: [{ startedAt: boundary, endedAt: null }],
-        syncState: TRACKING_SYNC_STATE.PENDING,
-        timeEntryId: null
+        syncState: TRACKING_SYNC_STATE.PENDING
     };
 
     writeCheckpoint();
     startCheckpointTimer();
 
     return { ok: true, value: { closed, opened: tracking } };
+}
+
+export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSession, TrackingError> {
+    if (!tracking) return failure(TRACKING_ERROR_CODE.NOT_TRACKING);
+
+    if (tracking.status === TRACKING_STATUS.RUNNING) closeOpenPeriod(tracking, at);
+
+    tracking.status = TRACKING_STATUS.PAUSED;
+    tracking.syncState = TRACKING_SYNC_STATE.PENDING;
+
+    stopCheckpointTimer();
+
+    const closed = tracking;
+
+    upsertRow(closed, closed.durationMs, closed.periods, false);
+    tracking = null;
+    accepted = null;
+
+    return { ok: true, value: closed };
 }
 
 export function abandonTracking(): TrackingSession | null {
@@ -438,6 +458,30 @@ export function abandonTracking(): TrackingSession | null {
     accepted = null;
 
     return abandoned;
+}
+
+export function trimRestoredSession(
+    clientSessionId: string,
+    idleStartedAt: string
+): TrackingSession | null {
+    if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
+
+    const last = tracking.periods.at(-1);
+
+    if (!last || last.endedAt === null) return tracking;
+
+    const endedAtMs = Date.parse(last.endedAt);
+    const cutMs = Math.max(
+        Date.parse(last.startedAt),
+        Math.min(endedAtMs, Date.parse(idleStartedAt))
+    );
+
+    last.endedAt = new Date(cutMs).toISOString();
+    tracking.durationMs = Math.max(0, tracking.durationMs - (endedAtMs - cutMs));
+
+    upsertRow(tracking, tracking.durationMs, tracking.periods, true);
+
+    return tracking;
 }
 
 export function discardCurrentSession(clientSessionId: string): void {
@@ -461,6 +505,22 @@ export function markPeriodsAccepted(
     }
 
     for (const period of periods) accepted.entries.set(period.startedAt, period.timeEntryId);
+}
+
+export function isSessionSynced(clientSessionId: string): boolean {
+    const row = getDb()
+        .prepare('SELECT sync_state FROM tracking_sessions WHERE client_session_id = ?')
+        .get(clientSessionId) as Pick<TrackedSessionRow, 'sync_state'> | undefined;
+
+    return row === undefined || row.sync_state === TRACKING_SYNC_STATE.SYNCED;
+}
+
+export function markUpsertAccepted(clientSessionId: string): void {
+    upsertAccepted = { sessionId: clientSessionId, at: Date.now() };
+}
+
+export function getUpsertAcceptedAt(clientSessionId: string): number | null {
+    return upsertAccepted?.sessionId === clientSessionId ? upsertAccepted.at : null;
 }
 
 export function getAcceptedClosedPeriods(): {

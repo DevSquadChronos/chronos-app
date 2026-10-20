@@ -9,9 +9,13 @@ const state: TrayMenuState = {
     signedIn: true,
     status: 'running',
     organizationSlug: 'atlas',
-    trackedTaskId: 1,
+    session: null,
+    lastTask: null,
+    workedTodayMs: 0,
     tasksUnavailable: false,
-    projects: []
+    today: [],
+    recent: [],
+    tasks: []
 };
 
 const popupFrame = {};
@@ -19,11 +23,11 @@ const popupContents = { mainFrame: popupFrame };
 
 const buildState = vi.fn();
 const setHeight = vi.fn();
-const setFlyouts = vi.fn();
 const hidePopup = vi.fn();
 const dismissPopup = vi.fn();
 const signOut = vi.fn();
 const quit = vi.fn();
+const openWindow = vi.fn();
 
 let currentPopup: unknown = popupContents;
 
@@ -43,9 +47,9 @@ async function register() {
         getPopupWebContents: () => currentPopup as never,
         buildState,
         setHeight,
-        setFlyouts,
         hidePopup,
         dismissPopup,
+        openWindow,
         signOut,
         quit
     });
@@ -59,11 +63,11 @@ describe('tray IPC (DTT-191)', () => {
         for (const fn of [
             buildState,
             setHeight,
-            setFlyouts,
             hidePopup,
             dismissPopup,
             signOut,
-            quit
+            quit,
+            openWindow
         ]) {
             fn.mockReset();
         }
@@ -104,71 +108,43 @@ describe('tray IPC (DTT-191)', () => {
         expect(setHeight).not.toHaveBeenCalled();
     });
 
-    it.each([0, 1, 2])('tray:set-flyouts accepts depth %i', async (depth) => {
-        const { handlers } = await register();
+    describe.each(['tray:get-menu-state', 'tray:set-height'])('%s sender gate', (channel) => {
+        it('rejects a sender that is not the popup', async () => {
+            const { handlers } = await register();
+            const other = { sender: { mainFrame: {} }, senderFrame: {} };
 
-        await handlers['tray:set-flyouts'](popupEvent, { depth });
+            await expect(handlers[channel](other, { height: 100 })).rejects.toThrow(
+                'tray: unauthorized sender'
+            );
+            expect(buildState).not.toHaveBeenCalled();
+            expect(setHeight).not.toHaveBeenCalled();
+        });
 
-        expect(setFlyouts).toHaveBeenCalledWith(depth);
+        it('rejects when the popup does not exist', async () => {
+            const { handlers } = await register();
+            currentPopup = null;
+
+            await expect(handlers[channel](popupEvent, { height: 100 })).rejects.toThrow(
+                'tray: unauthorized sender'
+            );
+        });
+
+        it('rejects when senderFrame is null', async () => {
+            const { handlers } = await register();
+
+            await expect(
+                handlers[channel]({ sender: popupContents, senderFrame: null }, { height: 100 })
+            ).rejects.toThrow('tray: unauthorized sender');
+        });
+
+        it('rejects a subframe of the popup', async () => {
+            const { handlers } = await register();
+
+            await expect(
+                handlers[channel]({ sender: popupContents, senderFrame: {} }, { height: 100 })
+            ).rejects.toThrow('tray: unauthorized sender');
+        });
     });
-
-    it.each([
-        ['too deep', { depth: 3 }],
-        ['negative', { depth: -1 }],
-        ['fractional', { depth: 1.5 }],
-        ['string', { depth: '1' }],
-        ['missing', {}],
-        ['not an object', 1],
-        ['undefined', undefined]
-    ])('tray:set-flyouts rejects %s', async (_label, payload) => {
-        const { handlers } = await register();
-
-        await expect(handlers['tray:set-flyouts'](popupEvent, payload)).rejects.toThrow(
-            'tray: invalid flyout depth'
-        );
-        expect(setFlyouts).not.toHaveBeenCalled();
-    });
-
-    describe.each(['tray:get-menu-state', 'tray:set-height', 'tray:set-flyouts'])(
-        '%s sender gate',
-        (channel) => {
-            it('rejects a sender that is not the popup', async () => {
-                const { handlers } = await register();
-                const other = { sender: { mainFrame: {} }, senderFrame: {} };
-
-                await expect(handlers[channel](other, { height: 100 })).rejects.toThrow(
-                    'tray: unauthorized sender'
-                );
-                expect(buildState).not.toHaveBeenCalled();
-                expect(setHeight).not.toHaveBeenCalled();
-            });
-
-            it('rejects when the popup does not exist', async () => {
-                const { handlers } = await register();
-                currentPopup = null;
-
-                await expect(handlers[channel](popupEvent, { height: 100 })).rejects.toThrow(
-                    'tray: unauthorized sender'
-                );
-            });
-
-            it('rejects when senderFrame is null', async () => {
-                const { handlers } = await register();
-
-                await expect(
-                    handlers[channel]({ sender: popupContents, senderFrame: null }, { height: 100 })
-                ).rejects.toThrow('tray: unauthorized sender');
-            });
-
-            it('rejects a subframe of the popup', async () => {
-                const { handlers } = await register();
-
-                await expect(
-                    handlers[channel]({ sender: popupContents, senderFrame: {} }, { height: 100 })
-                ).rejects.toThrow('tray: unauthorized sender');
-            });
-        }
-    );
 
     it('logs the rejected channel without the payload', async () => {
         const { handlers } = await register();
@@ -178,6 +154,33 @@ describe('tray IPC (DTT-191)', () => {
         );
 
         expect(console.error).toHaveBeenCalledWith('[tray] rejected sender for tray:set-height');
+    });
+
+    it('tray:open-window hides the popup, then opens the main window', async () => {
+        const { handlers } = await register();
+        const order: string[] = [];
+        hidePopup.mockImplementation(() => order.push('hide'));
+        openWindow.mockImplementation(() => order.push('open'));
+
+        await handlers['tray:open-window'](popupEvent);
+
+        expect(order).toEqual(['hide', 'open']);
+    });
+
+    it('tray:open-window rejects a sender that is not the popup', async () => {
+        const { handlers } = await register();
+
+        await expect(
+            handlers['tray:open-window']({ sender: { mainFrame: {} }, senderFrame: {} })
+        ).rejects.toThrow('tray: unauthorized sender');
+        expect(hidePopup).not.toHaveBeenCalled();
+        expect(openWindow).not.toHaveBeenCalled();
+    });
+
+    it('has no flyout channel', async () => {
+        const { handlers } = await register();
+
+        expect(handlers['tray:set-flyouts']).toBeUndefined();
     });
 
     it('unregisters every tray channel it registered', async () => {

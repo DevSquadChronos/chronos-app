@@ -31,39 +31,3 @@ export function computePopupBounds(trayBounds: Rect, popupSize: Size, workArea: 
         height
     };
 }
-
-export type FlyoutSide = 'left' | 'right';
-
-function flyoutRoom(card: Rect, workArea: Rect): { left: number; right: number } {
-    return {
-        left: Math.max(0, card.x - workArea.x - POPUP_EDGE_MARGIN),
-        right: Math.max(0, workArea.x + workArea.width - POPUP_EDGE_MARGIN - (card.x + card.width))
-    };
-}
-
-export function pickFlyoutSide(card: Rect, workArea: Rect, maxExtra: number): FlyoutSide {
-    const room = flyoutRoom(card, workArea);
-
-    if (room.right >= maxExtra) return 'right';
-    if (room.left >= maxExtra) return 'left';
-
-    return room.right >= room.left ? 'right' : 'left';
-}
-
-export function computeFlyoutBounds(
-    card: Rect,
-    columnWidth: number,
-    depth: number,
-    side: FlyoutSide,
-    workArea: Rect
-): Rect {
-    const room = flyoutRoom(card, workArea)[side];
-    const extra = Math.min(depth * columnWidth, room);
-
-    return {
-        x: side === 'right' ? card.x : card.x - extra,
-        y: card.y,
-        width: card.width + extra,
-        height: card.height
-    };
-}

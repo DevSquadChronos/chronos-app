@@ -21,18 +21,14 @@ import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
-    signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
-    signInWithGoogle: () => Promise<SignInResult>;
+    signIn: () => Promise<SignInResult>;
+    cancelSignIn: () => Promise<void>;
     signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
@@ -74,6 +70,7 @@ export interface TrackingApi {
     start: (input: StartTrackingInput) => Promise<TrackingResult>;
     pause: () => Promise<TrackingResult>;
     resume: () => Promise<TrackingResult>;
+    stop: () => Promise<TrackingResult>;
     switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
@@ -82,6 +79,7 @@ export interface IdleApi {
     getPrompt: () => Promise<GetIdlePromptResult>;
     working: (episodeId: string) => Promise<IdleResult>;
     notWorking: (episodeId: string) => Promise<IdleResult>;
+    dismiss: (episodeId: string) => Promise<IdleResult>;
     onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
 }
 
@@ -107,8 +105,8 @@ export interface PermissionsApi {
 export interface TrayApi {
     getMenuState: () => Promise<TrayMenuState>;
     onMenuState: (callback: (state: TrayMenuState) => void) => () => void;
-    onShown: (callback: (info: TrayShownInfo) => void) => () => void;
-    setFlyouts: (depth: number) => Promise<void>;
+    onShown: (callback: () => void) => () => void;
+    openWindow: () => Promise<void>;
     signOut: () => Promise<void>;
     quit: () => Promise<void>;
     setHeight: (height: number) => Promise<void>;
@@ -117,7 +115,6 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
-    openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {

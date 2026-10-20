@@ -21,7 +21,7 @@ import {
     getRecentlyTimedTasks,
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
-import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
@@ -31,7 +31,7 @@ export function useTimerWorkspaceState() {
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
-    const { tracking: trackingState, elapsedMs, start, switchTask } = tracking;
+    const { tracking: trackingState, elapsedMs, start, switchTask, resume } = tracking;
 
     const [summaryToken, setSummaryToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
@@ -307,6 +307,8 @@ export function useTimerWorkspaceState() {
     }, [activeOrganizationSlug]);
 
     const trackedTaskId = trackingState?.task.id ?? null;
+    const runningTaskId =
+        trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
 
     const startingRef = useRef(false);
@@ -316,7 +318,13 @@ export function useTimerWorkspaceState() {
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
 
-            if (!activeOrganizationSlug || trackingState?.task.id === task.id) return;
+            if (!activeOrganizationSlug) return;
+
+            if (trackingState?.task.id === task.id) {
+                if (trackingState.status === TRACKING_STATUS.PAUSED) void resume();
+
+                return;
+            }
 
             const input = {
                 organizationSlug: activeOrganizationSlug,
@@ -337,7 +345,7 @@ export function useTimerWorkspaceState() {
                 startingRef.current = false;
             });
         },
-        [trackingState, activeOrganizationSlug, start, switchTask]
+        [trackingState, activeOrganizationSlug, start, switchTask, resume]
     );
 
     const selectTaskFromProjects = useCallback(
@@ -416,6 +424,7 @@ export function useTimerWorkspaceState() {
         selectedItem,
         selectedTask,
         trackedTaskId,
+        runningTaskId,
         autoExpandProjectId,
         selectTask: selectTaskFromProjects,
         selectRecentlyTimedTask: selectTaskFromRecentlyTimed,

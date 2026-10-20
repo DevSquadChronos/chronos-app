@@ -36,7 +36,10 @@ export function useKeyboardShortcutsState() {
     const handleOpenTimeEdit = useCallback(() => {
         if (!selectedTask || !activeOrganizationSlug) return;
 
-        void window.api?.timeEntries?.openProject(activeOrganizationSlug, selectedTask.project.id);
+        void window.api?.webApp?.openTimeEdit({
+            organizationSlug: activeOrganizationSlug,
+            taskId: selectedTask.id
+        });
     }, [selectedTask, activeOrganizationSlug]);
 
     const handleOpenTaskCreate = useCallback(() => {

@@ -13,6 +13,7 @@ export default function ProjectNode({
     onToggleExpand,
     selectedTaskId,
     trackedTaskId,
+    runningTaskId,
     dailyMs,
     isPinned,
     drag,
@@ -52,6 +53,7 @@ export default function ProjectNode({
                             task={task}
                             selected={task.id === selectedTaskId}
                             tracked={task.id === trackedTaskId}
+                            running={task.id === runningTaskId}
                             dailyMs={dailyMs[task.id] ?? 0}
                             rowId={`projects:${task.id}`}
                             pinned={isPinned?.(task.id) ?? false}

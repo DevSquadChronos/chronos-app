@@ -20,9 +20,10 @@ import { retryPending as retryControlQueuePending } from './services/sync/contro
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
+    excludeIdleSpanFrom,
+    pauseTrackedSessionAt,
     reconcileTrackedPeriods,
     registerTrackingHandlers,
-    stopTrackingAfterIdle,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
@@ -31,12 +32,14 @@ import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
 import {
+    applyPersistedIdleEpisode,
     setIdleAttentionHandler,
     setIdleTransitions,
-    setIdleWindowProvider
+    setIdleWindowProvider,
+    takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
-import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileUsb, stopUsbMonitoring } from './services/usb';
 import { flushUsbQueue } from './services/usb/queue';
@@ -83,6 +86,11 @@ function createWindow(): BrowserWindow {
     });
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (event, url) => {
+        if (url !== win.webContents.getURL()) {
+            event.preventDefault();
+        }
+    });
 
     win.once('ready-to-show', () => win.show());
 
@@ -138,11 +146,11 @@ app.whenReady().then(() => {
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
-    registerGoogleCallbackProtocol();
+    registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ stop: stopTrackingAfterIdle });
+    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -153,11 +161,11 @@ app.whenReady().then(() => {
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
+        await retryControlQueuePending();
         await refreshAndReconcileUsb().catch((error: unknown) => {
             console.error('[usb] setting refresh failed', error);
         });
         await Promise.all([
-            retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),
@@ -174,13 +182,14 @@ app.whenReady().then(() => {
 
     if (storedSession) {
         restoreTracking(storedSession.userId);
+        applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
     }
 
     void checkConnectivity().then(reconcileLiveConnection);
 
     mainWindow = createWindow();
-    initTray(() => mainWindow, showMainWindow);
+    initTray(() => mainWindow, pullAppToFront);
 
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) showMainWindow();
@@ -190,7 +199,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     destroyTray();
     stopUsbMonitoring();
-    pauseTracking();
+    pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();
 });

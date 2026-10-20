@@ -40,7 +40,8 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             start: start ?? vi.fn().mockResolvedValue({ ok: true, tracking: null }),
-            switchTask: vi.fn().mockResolvedValue({ ok: true }),
+            resume: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            switchTask: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
                 return () => {};
@@ -965,5 +966,95 @@ describe('TimerWorkspaceProvider one-click start (DTT-204)', () => {
         await act(async () => screen.getByRole('button', { name: 'today 1' }).click());
 
         expect(window.api.tracking.start).toHaveBeenCalledTimes(2);
+    });
+});
+
+const TASK = {
+    id: 501,
+    title: 'Offline sync',
+    project: { id: 7, name: 'Mobile App' },
+    trackedSecondsToday: 0,
+    lastTrackedAt: null,
+    requestedBy: null
+};
+
+const OTHER_TASK = { ...TASK, id: 502, title: 'Retry queue' };
+
+function SelectionProbe() {
+    const { taskSelection } = useTimerWorkspace();
+
+    return (
+        <>
+            <button type="button" onClick={() => taskSelection.selectTask(TASK)}>
+                project-task
+            </button>
+            <button type="button" onClick={() => taskSelection.selectRecentlyTimedTask(TASK)}>
+                recent-task
+            </button>
+            <button type="button" onClick={() => taskSelection.selectTask(OTHER_TASK)}>
+                other-task
+            </button>
+        </>
+    );
+}
+
+async function renderSelection(tracking) {
+    mockApi({ tracking });
+
+    render(
+        <WithTimerWorkspace>
+            <SelectionProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+}
+
+async function click(name) {
+    await act(async () => {
+        screen.getByRole('button', { name }).click();
+    });
+}
+
+describe('TimerWorkspaceProvider sidebar resume (DTT-187)', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        trackingStateCallback = undefined;
+    });
+
+    it.each(['project-task', 'recent-task'])(
+        'resumes the paused tracked task when it is clicked in %s',
+        async (name) => {
+            await renderSelection(trackingSnapshot({ status: 'paused' }));
+
+            await click(name);
+
+            expect(window.api.tracking.resume).toHaveBeenCalledTimes(1);
+            expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+        }
+    );
+
+    it('leaves a running tracked task alone when it is clicked', async () => {
+        await renderSelection(trackingSnapshot({ status: 'running', runningSince: Date.now() }));
+
+        await click('project-task');
+
+        expect(window.api.tracking.resume).not.toHaveBeenCalled();
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+
+    it('still switches when another task is clicked while paused', async () => {
+        await renderSelection(trackingSnapshot({ status: 'paused' }));
+
+        await click('other-task');
+
+        expect(window.api.tracking.switchTask).toHaveBeenCalledWith({
+            organizationSlug: 'acme',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        });
+        expect(window.api.tracking.resume).not.toHaveBeenCalled();
     });
 });

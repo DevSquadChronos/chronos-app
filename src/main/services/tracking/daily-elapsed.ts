@@ -3,6 +3,11 @@ import type { WorkspaceTask } from '@/contracts/organizations';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
+let day: string | null = null;
+
+function localDay(): string {
+    return new Date().toDateString();
+}
 
 function sessionElapsedMs(snapshot: TrackingSnapshot): number {
     if (snapshot.status === 'running' && snapshot.runningSince !== null) {
@@ -43,13 +48,13 @@ export function getDailyBaselineMs(taskId: number): number {
     return dailyMs.get(taskId) ?? 0;
 }
 
-function baselineMs(task: WorkspaceTask, snapshot: TrackingSnapshot): number {
+function baselineMs(task: WorkspaceTask, snapshot: TrackingSnapshot | null): number {
     const trackedMs = task.trackedSecondsToday * 1000;
 
-    return task.id === snapshot.task.id ? Math.max(0, trackedMs - snapshot.durationMs) : trackedMs;
+    return task.id === snapshot?.task.id ? Math.max(0, trackedMs - snapshot.durationMs) : trackedMs;
 }
 
-export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
+export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
         if (dailyMs.has(task.id)) continue;
 
@@ -57,7 +62,7 @@ export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot):
     }
 }
 
-export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot): void {
+export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
         dailyMs.set(task.id, baselineMs(task, snapshot));
     }
@@ -66,4 +71,19 @@ export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot
 export function resetDailyElapsed(): void {
     dailyMs = new Map();
     lastSession = null;
+    day = null;
+}
+
+export function resetIfNewDay(): boolean {
+    const today = localDay();
+
+    if (day === today) return false;
+
+    const rolledOver = day !== null;
+
+    if (rolledOver) resetDailyElapsed();
+
+    day = today;
+
+    return rolledOver;
 }

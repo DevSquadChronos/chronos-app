@@ -1,19 +1,29 @@
 import { cn } from '@/renderer/lib/utils';
 
-export default function TrayMenuItem({ className, ...props }) {
+export default function TrayMenuItem({ shortcut, className, children, ...props }) {
     return (
         <button
             type="button"
             role="menuitem"
             tabIndex={-1}
+            aria-keyshortcuts={shortcut?.replace('⌘', 'Meta+')}
             className={cn(
-                'flex h-8 w-full items-center justify-between gap-1.5 rounded px-2 pl-4 text-left text-xs font-normal text-slate-600 transition-colors outline-none dark:text-slate-300',
-                'not-aria-disabled:hover:bg-indigo-50 not-aria-disabled:focus-visible:bg-indigo-50 dark:not-aria-disabled:hover:bg-indigo-400/20 dark:not-aria-disabled:focus-visible:bg-indigo-400/20',
-                'aria-expanded:bg-indigo-50 aria-[current=true]:bg-indigo-50 aria-[current=true]:font-medium aria-[current=true]:text-slate-700 dark:aria-expanded:bg-indigo-400/20 dark:aria-[current=true]:bg-indigo-400/20 dark:aria-[current=true]:text-slate-100',
-                'aria-disabled:cursor-default',
+                'group/item flex h-6 w-full shrink-0 items-center gap-1.5 rounded-[5px] px-2.5 text-left text-[13px] text-popover-foreground outline-none',
+                'not-aria-disabled:hover:bg-primary not-aria-disabled:hover:text-primary-foreground not-aria-disabled:focus-visible:bg-primary not-aria-disabled:focus-visible:text-primary-foreground',
+                'aria-disabled:cursor-default aria-disabled:text-muted-foreground',
                 className
             )}
             {...props}
-        />
+        >
+            {children}
+            {shortcut && (
+                <span
+                    aria-hidden="true"
+                    className="ml-auto shrink-0 pl-3 text-muted-foreground group-hover/item:text-primary-foreground/80 group-focus-visible/item:text-primary-foreground/80"
+                >
+                    {shortcut}
+                </span>
+            )}
+        </button>
     );
 }

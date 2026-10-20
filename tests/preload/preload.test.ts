@@ -35,6 +35,20 @@ describe('preload', () => {
         });
     });
 
+    it('exposes window.api.auth.signIn and cancelSignIn on their own channels, and nothing else to sign in (DTT-201)', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const auth = (exposed.api as { auth: Record<string, () => Promise<unknown>> }).auth;
+        await auth.signIn();
+        await auth.cancelSignIn();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('auth:sign-in');
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('auth:cancel-sign-in');
+        expect(auth.signInWithPassword).toBeUndefined();
+        expect(auth.signInWithGoogle).toBeUndefined();
+    });
+
     it('exposes window.api.organizations.list wired to the organizations:list channel', async () => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');
@@ -113,6 +127,7 @@ describe('preload', () => {
             'pause',
             'resume',
             'start',
+            'stop',
             'switchTask'
         ]);
         expect(tracking.invoke).toBeUndefined();
@@ -123,7 +138,8 @@ describe('preload', () => {
     it.each([
         ['getState', 'tracking:get-state'],
         ['pause', 'tracking:pause'],
-        ['resume', 'tracking:resume']
+        ['resume', 'tracking:resume'],
+        ['stop', 'tracking:stop']
     ])('wires tracking.%s to the %s channel', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');
@@ -242,6 +258,7 @@ describe('preload', () => {
         const idle = (exposed.api as { idle: Record<string, unknown> }).idle;
 
         expect(Object.keys(idle).sort()).toEqual([
+            'dismiss',
             'getPrompt',
             'notWorking',
             'onPromptChanged',
@@ -264,7 +281,8 @@ describe('preload', () => {
 
     it.each([
         ['working', 'idle:working'],
-        ['notWorking', 'idle:not-working']
+        ['notWorking', 'idle:not-working'],
+        ['dismiss', 'idle:dismiss']
     ])('sends the episode id with idle.%s', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');
@@ -423,8 +441,8 @@ describe('preload', () => {
             'getMenuState',
             'onMenuState',
             'onShown',
+            'openWindow',
             'quit',
-            'setFlyouts',
             'setHeight',
             'signOut'
         ]);
@@ -452,17 +470,6 @@ describe('preload', () => {
         await tray.setHeight(320);
 
         expect(ipcRenderer.invoke).toHaveBeenCalledWith('tray:set-height', { height: 320 });
-    });
-
-    it('wires tray.setFlyouts to tray:set-flyouts with the depth', async () => {
-        const { ipcRenderer } = await import('electron');
-        await import('@/preload/preload.ts');
-
-        const tray = (exposed.api as { tray: { setFlyouts: (depth: number) => Promise<void> } })
-            .tray;
-        await tray.setFlyouts(2);
-
-        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tray:set-flyouts', { depth: 2 });
     });
 
     it('strips the IPC event from pushed tray state and unsubscribes cleanly', async () => {
@@ -499,12 +506,12 @@ describe('preload', () => {
         const calls: number[] = [];
         const received: unknown[] = [];
         const tray = (
-            exposed.api as { tray: { onShown: (cb: (info: unknown) => void) => () => void } }
+            exposed.api as { tray: { onShown: (cb: (...args: unknown[]) => void) => () => void } }
         ).tray;
 
-        const unsubscribe = tray.onShown((info) => {
+        const unsubscribe = tray.onShown((...args) => {
             calls.push(1);
-            received.push(info);
+            received.push(args);
         });
 
         const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
@@ -514,10 +521,10 @@ describe('preload', () => {
 
         expect(channel).toBe('tray:on-shown');
 
-        handler({ sender: 'ipc-event' }, { flyoutSide: 'left' });
+        handler({ sender: 'ipc-event' }, null);
 
         expect(calls).toEqual([1]);
-        expect(received).toEqual([{ flyoutSide: 'left' }]);
+        expect(received).toEqual([[]]);
 
         unsubscribe();
 
@@ -526,7 +533,8 @@ describe('preload', () => {
     it.each([
         ['signOut', 'tray:sign-out'],
         ['quit', 'tray:quit'],
-        ['dismiss', 'tray:dismiss']
+        ['dismiss', 'tray:dismiss'],
+        ['openWindow', 'tray:open-window']
     ])('wires tray.%s to the %s channel without a payload', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');

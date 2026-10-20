@@ -3,10 +3,12 @@ import type { QueuedActivityReport } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSession } from '@/main/types/models';
-import { getTracking } from '@/main/services/tracking';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
 import { readSession } from '@/main/services/storage';
 import { getDb } from '@/main/services/db';
+import { intactRows, sealRow } from '@/main/services/integrity';
 import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isActivityQueuePaused,
     setActivityQueuePendingProvider
@@ -30,6 +32,7 @@ interface PendingActivityRow {
     mouse_activity_percent: number;
     keyboard_activity_percent: number;
     upload_attempts: number;
+    integrity: string | null;
 }
 
 function rowToEntry(row: PendingActivityRow): QueuedActivityReport {
@@ -51,7 +54,7 @@ export function getQueue(): readonly QueuedActivityReport[] {
         .prepare('SELECT * FROM activities ORDER BY rowid ASC')
         .all() as unknown as PendingActivityRow[];
 
-    return rows.map(rowToEntry);
+    return intactRows('activities', rows).map(rowToEntry);
 }
 
 setActivityQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
@@ -62,6 +65,10 @@ function removeQueueEntry(id: string): void {
 
 export function discardQueue(): void {
     getDb().prepare('DELETE FROM activities').run();
+}
+
+export function discardSessionEntries(clientSessionId: string): void {
+    getDb().prepare('DELETE FROM activities WHERE client_session_id = ?').run(clientSessionId);
 }
 
 function incrementUploadAttempts(id: string, uploadAttempts: number): void {
@@ -83,22 +90,36 @@ function persistReport(
     >
 ): void {
     try {
+        const id = randomUUID();
+        const integrity = sealRow('activities', {
+            id,
+            client_session_id: meta.clientSessionId,
+            organization_slug: meta.organizationSlug,
+            task_id: meta.taskId,
+            user_id: meta.userId,
+            captured_at: meta.capturedAt,
+            mouse_activity_percent: meta.mouseActivityPercent,
+            keyboard_activity_percent: meta.keyboardActivityPercent
+        });
+
         getDb()
             .prepare(
                 `INSERT INTO activities (
                     id, client_session_id, organization_slug, task_id, user_id,
-                    captured_at, mouse_activity_percent, keyboard_activity_percent, upload_attempts
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
+                    captured_at, mouse_activity_percent, keyboard_activity_percent,
+                    upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
             )
             .run(
-                randomUUID(),
+                id,
                 meta.clientSessionId,
                 meta.organizationSlug,
                 meta.taskId,
                 meta.userId,
                 meta.capturedAt,
                 meta.mouseActivityPercent,
-                meta.keyboardActivityPercent
+                meta.keyboardActivityPercent,
+                integrity
             );
     } catch (error) {
         console.error('[activity-report] failed to persist report', error);
@@ -112,10 +133,15 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isActivityQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
+        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+            continue;
+        }
+
         const result = await uploadActivityReport(stored.token, entry);
 
         if (result.ok) {
             removeQueueEntry(entry.id);
+            clearBackoff(entry.clientSessionId);
             continue;
         }
 
@@ -128,6 +154,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.errorKind === SYNC_FAILURE_KIND.REJECTED) {
             console.error('[activity-report] discarding rejected item', entry.id);
             removeQueueEntry(entry.id);
+            continue;
+        }
+
+        if (result.errorKind === SYNC_FAILURE_KIND.THROTTLED) {
+            noteThrottled(entry.clientSessionId);
             continue;
         }
 

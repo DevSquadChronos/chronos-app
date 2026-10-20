@@ -218,7 +218,7 @@ export default function TimelineTable() {
                                         row.running && 'text-live'
                                     )}
                                 >
-                                    {formatDurationShort(row.durationMs) || '0s'}
+                                    {formatDurationShort(row.durationMs) || '0m'}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     {row.projectId !== null && (
@@ -241,7 +241,7 @@ export default function TimelineTable() {
                             <TableCell className="font-extrabold text-ink">Total</TableCell>
                             <TableCell colSpan={3} />
                             <TableCell className="text-right font-extrabold tabular-nums text-ink">
-                                {formatDurationShort(totalMs) || '0s'}
+                                {formatDurationShort(totalMs) || '0m'}
                             </TableCell>
                             <TableCell />
                         </TableRow>

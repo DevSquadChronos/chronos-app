@@ -8,8 +8,6 @@ const PROMPT = {
     episodeId: EPISODE_ID,
     idleStartedAt: '2026-09-04T13:00:00.000Z',
     idleMs: 300_000,
-    expiresAt: Date.parse('2026-09-04T13:05:45.000Z'),
-    responseWindowMs: 60_000,
     task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
 };
 
@@ -21,6 +19,7 @@ function mockApi(prompt) {
             getPrompt: vi.fn().mockResolvedValue({ ok: true, prompt }),
             working: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             notWorking: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
+            dismiss: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onPromptChanged: vi.fn((callback) => {
                 listeners.push(callback);
                 return () => listeners.splice(listeners.indexOf(callback), 1);
@@ -84,37 +83,71 @@ describe('IdlePromptDialog', () => {
 
         expect(screen.getByRole('dialog')).toHaveTextContent('Offline sync');
         expect(screen.getByRole('dialog')).toHaveTextContent('Mobile App');
-        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:00');
+        expect(screen.getByRole('dialog')).toHaveTextContent("You've been idle for 00:05:00");
     });
 
-    it('counts the idle stretch up and the response window down while it waits', async () => {
+    it('counts the idle stretch up live, with no countdown', async () => {
         const bridge = mockApi(null);
 
         await renderDialog();
         await bridge.push(PROMPT);
 
-        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:00');
-        expect(screen.getByText('45')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('idle for 00:05:00');
 
         await act(async () => {
-            await vi.advanceTimersByTimeAsync(30_000);
+            await vi.advanceTimersByTimeAsync(1_000);
         });
 
-        expect(screen.getByRole('dialog')).toHaveTextContent('away for 00:05:30');
-        expect(screen.getByText('15')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toHaveTextContent('idle for 00:05:01');
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60 * 60_000);
+        });
+
+        expect(screen.getByRole('dialog')).toHaveTextContent('idle for 01:05:01');
+        expect(screen.getByRole('dialog')).not.toHaveTextContent(/runs out/i);
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     });
 
-    it('cannot be dismissed without answering', async () => {
+    it('stays open however long nobody answers', async () => {
         const bridge = mockApi(null);
 
         await renderDialog();
         await bridge.push(PROMPT);
 
-        expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
+        });
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(window.api.idle.working).not.toHaveBeenCalled();
+        expect(window.api.idle.notWorking).not.toHaveBeenCalled();
+        expect(window.api.idle.dismiss).not.toHaveBeenCalled();
+    });
+
+    it('ignores Escape, so only an explicit choice settles the prompt', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
 
         fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
         expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(window.api.idle.dismiss).not.toHaveBeenCalled();
+    });
+
+    it('dismisses the episode when the member closes the prompt', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /close/i }));
+        });
+
+        expect(window.api.idle.dismiss).toHaveBeenCalledWith(EPISODE_ID);
     });
 
     it.each([
@@ -160,7 +193,7 @@ describe('IdlePromptDialog', () => {
         });
     });
 
-    it('disappears when the response window closes without an answer', async () => {
+    it('disappears once main reports the prompt settled', async () => {
         const bridge = mockApi(null);
 
         await renderDialog();

@@ -8,7 +8,6 @@ const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
 const upserts: { periods: { startedAt: string; endedAt: string | null }[] }[] = [];
 const readTimeEntries = vi.fn();
 const entryIds = new Map<string, number>();
-let reportPeriods = true;
 
 function entryIdFor(startedAt: string): number {
     if (!entryIds.has(startedAt)) entryIds.set(startedAt, 100 + entryIds.size);
@@ -34,18 +33,7 @@ vi.mock('@/main/services/tracking/api', () => ({
     ) => {
         upserts.push({ periods: tracking.periods.map((period) => ({ ...period })) });
 
-        return {
-            ok: true,
-            value: {
-                timeEntryId: null,
-                periods: reportPeriods
-                    ? tracking.periods.map((period) => ({
-                          startedAt: period.startedAt,
-                          timeEntryId: entryIdFor(period.startedAt)
-                      }))
-                    : []
-            }
-        };
+        return { ok: true, value: undefined };
     }
 }));
 
@@ -54,7 +42,11 @@ vi.mock('@/main/services/time-entries', () => ({
 }));
 
 vi.mock('@/main/services/live-updates', () => ({ stopLiveConnection: vi.fn() }));
-vi.mock('@/main/services/idle', () => ({ startIdleWatch: vi.fn(), stopIdleWatch: vi.fn() }));
+vi.mock('@/main/services/idle', () => ({
+    startIdleWatch: vi.fn(),
+    stopIdleWatch: vi.fn(),
+    takePendingIdleInstant: vi.fn(() => null)
+}));
 vi.mock('@/main/services/screenshot', () => ({
     startCaptureTimer: vi.fn(),
     stopCaptureTimer: vi.fn()
@@ -101,8 +93,8 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         removeDbFiles();
         upserts.length = 0;
         entryIds.clear();
-        reportPeriods = true;
         readTimeEntries.mockReset();
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
     });
 
     afterEach(() => {
@@ -110,7 +102,7 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         removeDbFiles();
     });
 
-    async function trackThreePeriods() {
+    async function trackThreePeriods({ learn = true } = {}) {
         const win = { isDestroyed: () => false, webContents: { send: vi.fn() } };
         const ipc = await import('@/main/ipc/tracking');
         const handlers: Record<string, Handler> = {};
@@ -141,6 +133,18 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         await handlers['tracking:resume']({});
         await vi.advanceTimersByTimeAsync(20_000);
         await handlers['tracking:pause']({});
+
+        if (learn) {
+            const tracking = await import('@/main/services/tracking');
+            const periods = tracking.getTracking()!.periods;
+
+            readTimeEntries.mockResolvedValue({
+                ok: true,
+                value: periods.map((period) => entry(period))
+            });
+            await vi.advanceTimersByTimeAsync(30_000);
+            readTimeEntries.mockClear();
+        }
 
         return { ipc, handlers, win };
     }
@@ -185,7 +189,7 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         const { ipc, handlers, win } = await trackThreePeriods();
         await vi.advanceTimersByTimeAsync(5_000);
         await handlers['tracking:resume']({});
-        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(30_000);
         readTimeEntries.mockResolvedValue({ ok: true, value: [] });
 
         await ipc.reconcileTrackedPeriods(() => win as never, null);
@@ -227,17 +231,45 @@ describe('deleting time from the tracked session end to end (DTT-164)', () => {
         expect(restored.getTracking()?.periods).toHaveLength(3);
     });
 
-    it('removes nothing when the backend does not report entry ids for periods', async () => {
-        reportPeriods = false;
-        const { ipc, win } = await trackThreePeriods();
+    it('removes nothing for periods the backend has not recorded yet', async () => {
+        const { ipc, win } = await trackThreePeriods({ learn: false });
         readTimeEntries.mockResolvedValue({ ok: true, value: [] });
 
         await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
 
         const tracking = await import('@/main/services/tracking');
 
-        expect(readTimeEntries).not.toHaveBeenCalled();
+        expect(tracking.getAcceptedClosedPeriods()?.periods ?? []).toHaveLength(0);
         expect(tracking.getTracking()?.periods).toHaveLength(3);
+    });
+
+    it('learns the entries on its own 30 seconds after the last accepted upsert', async () => {
+        const { ipc, win } = await trackThreePeriods();
+        const tracking = await import('@/main/services/tracking');
+
+        expect(tracking.getAcceptedClosedPeriods()?.periods).toHaveLength(3);
+
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        expect(tracking.getTracking()).toBeNull();
+    });
+
+    it('does not read the entries while the backend may still be recording the last upsert', async () => {
+        const { ipc, handlers, win } = await trackThreePeriods();
+
+        await handlers['tracking:resume']({});
+        await handlers['tracking:pause']({});
+        readTimeEntries.mockClear();
+        readTimeEntries.mockResolvedValue({ ok: true, value: [] });
+
+        await ipc.reconcileTrackedPeriods(() => win as never, 'atlas-labs');
+
+        expect(readTimeEntries).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        expect(readTimeEntries).toHaveBeenCalledTimes(1);
     });
 
     it('keeps a period whose entry still exists even when its start was edited', async () => {

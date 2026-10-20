@@ -45,7 +45,7 @@ describe('TaskNode', () => {
     });
 
     it('marks an actively tracked task distinctly from a merely selected one', () => {
-        renderNode({ selected: true, tracked: true, dailyMs: 8_013_000 });
+        renderNode({ selected: true, tracked: true, running: true, dailyMs: 8_013_000 });
 
         const node = screen.getByRole('button', { name: /^Offline sync/ });
 
@@ -53,10 +53,28 @@ describe('TaskNode', () => {
         expect(node.textContent).toContain('02:13:33');
     });
 
+    it('shows the compact daily total instead of the live clock for a paused tracked task', () => {
+        renderNode({ tracked: true, running: false, dailyMs: 6_000 });
+
+        const node = screen.getByRole('button', { name: /^Offline sync/ });
+
+        expect(node).toHaveAttribute('data-tracked', 'true');
+        expect(node.textContent).toContain('<1m');
+        expect(node.textContent).not.toContain('00:00:06');
+    });
+
     it('shows the compact daily total for a task that is not actively tracked', () => {
         renderNode({ dailyMs: 46_000 });
 
-        expect(screen.getByRole('button', { name: /^Offline sync/ }).textContent).toContain('46s');
+        expect(screen.getByRole('button', { name: /^Offline sync/ }).textContent).toContain('<1m');
+    });
+
+    it('shows no daily total for an untracked task with no time today', () => {
+        renderNode({ dailyMs: 0 });
+
+        expect(screen.getByRole('button', { name: /^Offline sync/ }).textContent).toBe(
+            'Offline sync'
+        );
     });
 
     it('scrolls itself into view when it becomes selected', () => {
