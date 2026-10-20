@@ -5,6 +5,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerProjectHandlers } from './ipc/projects';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
@@ -19,9 +20,10 @@ import { retryPending as retryControlQueuePending } from './services/sync/contro
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
+    excludeIdleSpanFrom,
+    pauseTrackedSessionAt,
     reconcileTrackedPeriods,
     registerTrackingHandlers,
-    stopTrackingAfterIdle,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
@@ -30,12 +32,14 @@ import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
 import {
+    applyPersistedIdleEpisode,
     setIdleAttentionHandler,
     setIdleTransitions,
-    setIdleWindowProvider
+    setIdleWindowProvider,
+    takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
-import { handleSecondInstanceArgv, registerGoogleCallbackProtocol } from './services/google-oauth';
+import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
@@ -84,6 +88,11 @@ function createWindow(): BrowserWindow {
     });
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (event, url) => {
+        if (url !== win.webContents.getURL()) {
+            event.preventDefault();
+        }
+    });
 
     win.once('ready-to-show', () => win.show());
 
@@ -132,6 +141,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
@@ -139,11 +149,11 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
-    registerGoogleCallbackProtocol();
+    registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ stop: stopTrackingAfterIdle });
+    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -154,11 +164,11 @@ app.whenReady().then(() => {
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
+        await retryControlQueuePending();
         await refreshAndReconcileMonitoring().catch((error: unknown) => {
             console.error('[monitoring] setting refresh failed', error);
         });
         await Promise.all([
-            retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),
@@ -176,13 +186,14 @@ app.whenReady().then(() => {
 
     if (storedSession) {
         restoreTracking(storedSession.userId);
+        applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
     }
 
     void checkConnectivity().then(reconcileLiveConnection);
 
     mainWindow = createWindow();
-    initTray(() => mainWindow, showMainWindow);
+    initTray(() => mainWindow, pullAppToFront);
 
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) showMainWindow();
@@ -192,7 +203,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     destroyTray();
     stopMonitoring();
-    pauseTracking();
+    pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();
 });

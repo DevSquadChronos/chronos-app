@@ -1,9 +1,12 @@
 import { app, safeStorage } from 'electron';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { SignInMethod } from '@/contracts/auth';
 import type { Session } from '@/main/types/models';
+import { clearSigningKey } from '@/main/services/signing/key';
 
 const SESSION_FILE_NAME = 'session.dat';
+const SIGN_IN_METHODS: readonly SignInMethod[] = ['chronos', 'password', 'google'];
 
 function sessionFilePath(): string {
     return join(app.getPath('userData'), SESSION_FILE_NAME);
@@ -17,7 +20,7 @@ function isValidSession(value: unknown): value is Session {
         candidate.token.length > 0 &&
         typeof candidate.userId === 'string' &&
         typeof candidate.email === 'string' &&
-        (candidate.signInMethod === 'password' || candidate.signInMethod === 'google') &&
+        SIGN_IN_METHODS.includes(candidate.signInMethod as SignInMethod) &&
         typeof candidate.createdAt === 'string'
     );
 }
@@ -59,4 +62,6 @@ export function clearSession(): void {
             //
         }
     }
+
+    clearSigningKey();
 }

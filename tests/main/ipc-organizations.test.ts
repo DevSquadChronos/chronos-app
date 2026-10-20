@@ -20,8 +20,11 @@ vi.mock('@/main/services/workspace', () => ({
 }));
 
 vi.mock('@/main/services/monitoring', () => ({
-    setActiveOrganization: (...args: unknown[]) => setActiveOrganization(...args),
     refreshAndReconcileMonitoring: (...args: unknown[]) => refreshAndReconcileMonitoring(...args)
+}));
+
+vi.mock('@/main/services/active-organization', () => ({
+    setActiveOrganizationSlug: (...args: unknown[]) => setActiveOrganization(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;

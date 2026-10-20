@@ -1,5 +1,6 @@
 import { toBackendTimestamp } from '@/main/services/api';
 import { readSession } from '@/main/services/storage';
+import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { USB_ACTION, type MountedVolume, type UsbMonitorEvent } from '@/main/types/usb';
 import { isUsbMonitorRunning, startUsbMonitor, stopUsbMonitor } from './monitor';
 import {
@@ -18,7 +19,6 @@ interface CaptureContext {
     occurredAt: string;
 }
 
-let activeOrganizationSlug: string | null = null;
 const mountedVolumes = new Map<string, MountedVolume>();
 const capturesInFlight = new Map<string, Promise<void>>();
 const scansInFlight = new Map<string, AbortController>();
@@ -30,12 +30,13 @@ const ABORT_REASON = {
 
 function captureContext(): CaptureContext | null {
     const session = readSession();
+    const organizationSlug = getActiveOrganizationSlug();
 
-    if (!session || !activeOrganizationSlug) return null;
+    if (!session || !organizationSlug) return null;
 
     return {
         userId: session.userId,
-        organizationSlug: activeOrganizationSlug,
+        organizationSlug,
         occurredAt: toBackendTimestamp(new Date().toISOString())
     };
 }
@@ -151,10 +152,6 @@ function handleMonitorEvent(event: UsbMonitorEvent): void {
     if (context) track(event.deviceIdentifier, captureRemoved(volume, context));
 }
 
-export function setActiveOrganization(slug: string | null): void {
-    activeOrganizationSlug = slug;
-}
-
 export function stopUsbMonitoring(): void {
     stopUsbMonitor();
     mountedVolumes.clear();
@@ -164,10 +161,9 @@ export function stopUsbMonitoring(): void {
 
 export async function reconcileUsbMonitoring(): Promise<void> {
     const session = readSession();
+    const slug = getActiveOrganizationSlug();
     const shouldRun =
-        session !== null &&
-        activeOrganizationSlug !== null &&
-        isUsbMonitoringEnabled(session.userId, activeOrganizationSlug);
+        session !== null && slug !== null && isUsbMonitoringEnabled(session.userId, slug);
 
     if (shouldRun && !isUsbMonitorRunning()) {
         startUsbMonitor(handleMonitorEvent);
@@ -179,7 +175,7 @@ export async function reconcileUsbMonitoring(): Promise<void> {
 
 export async function applyUsbMonitoringSetting(): Promise<void> {
     const session = readSession();
-    const slug = activeOrganizationSlug;
+    const slug = getActiveOrganizationSlug();
 
     if (session && slug && !isUsbMonitoringEnabled(session.userId, slug)) {
         discardFor(session.userId, slug);

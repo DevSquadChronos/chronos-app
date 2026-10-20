@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteThrottled } from '@/main/services/sync/backoff';
 import { upsertTrackingSession } from '@/main/services/tracking/api';
 import type { TrackingSession } from '@/main/types/models';
+
+vi.mock('@/main/services/signing/key', () => ({
+    getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } }),
+    refreshSigningKey: async () => ({ kind: 'network-error' })
+}));
+
+vi.mock('@/main/services/sync/backoff', () => ({ noteThrottled: vi.fn() }));
 
 const fetchMock = vi.fn();
 
@@ -12,8 +20,19 @@ function jsonResponse(body: unknown, status = 200): Response {
     } as Response;
 }
 
-function sessionResponse(timeEntryId: number | null = 4110): unknown {
-    return { session: { id: 88, client_session_id: 'x', time_entry_id: timeEntryId } };
+function acceptedResponse(): Response {
+    return jsonResponse(
+        {
+            session: {
+                client_session_id: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+                task_id: 501,
+                started_at: '2026-09-04T13:00:00+00:00',
+                status: 'paused',
+                periods: [{ started_at: '2026-09-04T13:00:00Z', ended_at: '2026-09-04T13:25:00Z' }]
+            }
+        },
+        202
+    );
 }
 
 function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
@@ -34,7 +53,6 @@ function session(overrides: Partial<TrackingSession> = {}): TrackingSession {
             { startedAt: '2026-09-04T13:40:00.000Z', endedAt: '2026-09-04T14:05:00.000Z' }
         ],
         syncState: 'pending',
-        timeEntryId: null,
         ...overrides
     };
 }
@@ -46,6 +64,7 @@ function lastBody(): Record<string, unknown> {
 describe('tracking api', () => {
     beforeEach(() => {
         fetchMock.mockReset();
+        vi.mocked(noteThrottled).mockClear();
         vi.stubGlobal('fetch', fetchMock);
     });
 
@@ -54,7 +73,7 @@ describe('tracking api', () => {
     });
 
     it('posts the session to the organization scoped path with the bearer token', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session());
 
@@ -67,7 +86,7 @@ describe('tracking api', () => {
     });
 
     it('sends the whole session, in the backend contract shape', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session());
 
@@ -84,7 +103,7 @@ describe('tracking api', () => {
     });
 
     it('never sends a user id, the task title, or the project name', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session());
 
@@ -98,7 +117,7 @@ describe('tracking api', () => {
     });
 
     it('never sends a duration for the backend to trust', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session());
 
@@ -106,8 +125,37 @@ describe('tracking api', () => {
         expect(lastBody().duration_ms).toBeUndefined();
     });
 
+    it('signs the request', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await upsertTrackingSession('token-123', session());
+
+        const headers = fetchMock.mock.calls[0][1].headers;
+
+        expect(headers['X-Signature']).toMatch(/^v1=[0-9a-f]{64}$/);
+        expect(headers['X-Signature-Key-Id']).toBe('key-1');
+    });
+
+    it('keeps the session retryable on a 400 signature rejection', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 400));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+    });
+
+    it('keeps the session retryable on a 409 outdated key that survived a refresh', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 409));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+    });
+
     it('encodes the slug into the path', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session({ organizationSlug: 'atlas labs' }));
 
@@ -157,137 +205,73 @@ describe('tracking api', () => {
     });
 
     it('never sends an end timestamp for the session itself', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession('token-123', session());
 
         expect(lastBody()).not.toHaveProperty('ended_at');
     });
 
-    it('returns the time entry the backend opened for the running period', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse(4110)));
+    it('treats the 202 echo as accepted and returns nothing from it', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
             ok: true,
-            value: { timeEntryId: 4110, periods: [] }
-        });
-    });
-
-    it('returns null when the backend reports no open period', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse(null)));
-
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: true,
-            value: { timeEntryId: null, periods: [] }
-        });
-    });
-
-    it('returns the time entry of every period the backend projected', async () => {
-        fetchMock.mockResolvedValue(
-            jsonResponse({
-                session: {
-                    time_entry_id: null,
-                    periods: [
-                        { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 11 },
-                        { started_at: '2026-09-04T13:40:00.000Z', time_entry_id: 12 }
-                    ]
-                }
-            })
-        );
-
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: true,
-            value: {
-                timeEntryId: null,
-                periods: [
-                    { startedAt: '2026-09-04T13:00:00.000Z', timeEntryId: 11 },
-                    { startedAt: '2026-09-04T13:40:00.000Z', timeEntryId: 12 }
-                ]
-            }
-        });
-    });
-
-    it('keeps a period whose entry the backend did not report as having no entry', async () => {
-        fetchMock.mockResolvedValue(
-            jsonResponse({
-                session: {
-                    time_entry_id: null,
-                    periods: [{ started_at: '2026-09-04T13:00:00.000Z', time_entry_id: null }]
-                }
-            })
-        );
-
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: true,
-            value: {
-                timeEntryId: null,
-                periods: [{ startedAt: '2026-09-04T13:00:00.000Z', timeEntryId: null }]
-            }
-        });
-    });
-
-    it.each([
-        ['a period without a start', { time_entry_id: 11 }],
-        ['a period with a non-string start', { started_at: 5, time_entry_id: 11 }],
-        [
-            'a period with a non-numeric id',
-            { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 'x' }
-        ],
-        ['a period with a zero id', { started_at: '2026-09-04T13:00:00.000Z', time_entry_id: 0 }],
-        ['a period that is not an object', 'nope']
-    ])('drops %s and keeps the valid ones', async (_label, bad) => {
-        fetchMock.mockResolvedValue(
-            jsonResponse({
-                session: {
-                    time_entry_id: null,
-                    periods: [bad, { started_at: '2026-09-04T13:40:00.000Z', time_entry_id: 12 }]
-                }
-            })
-        );
-
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: true,
-            value: {
-                timeEntryId: null,
-                periods: [{ startedAt: '2026-09-04T13:40:00.000Z', timeEntryId: 12 }]
-            }
-        });
-    });
-
-    it.each([
-        ['an older backend with no periods field', { session: { time_entry_id: null } }],
-        ['periods that are not a list', { session: { time_entry_id: null, periods: 'nope' } }]
-    ])('reports no periods for %s', async (_label, body) => {
-        fetchMock.mockResolvedValue(jsonResponse(body));
-
-        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-            ok: true,
-            value: { timeEntryId: null, periods: [] }
+            value: undefined
         });
     });
 
     it.each([
         ['an empty body', {}],
-        ['a session without the field', { session: {} }],
-        ['a non-numeric id', { session: { time_entry_id: 'abc' } }],
-        ['a fractional id', { session: { time_entry_id: 1.5 } }],
-        ['a zero id', { session: { time_entry_id: 0 } }],
-        ['a negative id', { session: { time_entry_id: -3 } }],
-        ['a body that is not an object', 'nope']
-    ])(
-        'keeps the session synced with no time entry when the backend answers %s',
-        async (_label, body) => {
-            fetchMock.mockResolvedValue(jsonResponse(body));
+        ['a body that is not an object', 'nope'],
+        [
+            'the removed server fields',
+            { session: { id: 88, duration_seconds: 3000, time_entry_id: 4 } }
+        ]
+    ])('keeps the session accepted when the 202 carries %s', async (_label, body) => {
+        fetchMock.mockResolvedValue(jsonResponse(body, 202));
 
-            await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-                ok: true,
-                value: { timeEntryId: null, periods: [] }
-            });
-        }
-    );
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: undefined
+        });
+    });
+
+    it('keeps the session accepted when the 202 has no body at all', async () => {
+        fetchMock.mockResolvedValue({
+            ok: true,
+            status: 202,
+            json: async () => {
+                throw new SyntaxError('Unexpected end of JSON input');
+            }
+        } as unknown as Response);
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: true,
+            value: undefined
+        });
+    });
+
+    it('keeps the session retryable and backs it off on a 429', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 429));
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+        expect(noteThrottled).toHaveBeenCalledWith('0d6d7f8e-1a2b-4c3d-9e0f-112233445566');
+    });
+
+    it.each([500, 404, 422, 401, 400])('does not back the session off on a %i', async (status) => {
+        fetchMock.mockResolvedValue(jsonResponse({}, status));
+
+        await upsertTrackingSession('token-123', session());
+
+        expect(noteThrottled).not.toHaveBeenCalled();
+    });
 
     it('reports a running session with its last period still open', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(sessionResponse()));
+        fetchMock.mockResolvedValue(acceptedResponse());
 
         await upsertTrackingSession(
             'token-123',

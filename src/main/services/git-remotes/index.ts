@@ -1,6 +1,7 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { toBackendTimestamp } from '@/main/services/api';
+import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { isGitRemoteMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import type { GitCaptureContext, GitSidecarLine } from '@/main/types/git-remotes';
@@ -25,7 +26,6 @@ interface PendingRead {
     silent: boolean;
 }
 
-let activeOrganizationSlug: string | null = null;
 let starting: Promise<void> | null = null;
 let pendingFolderScans: string[] = [];
 let generation = 0;
@@ -39,12 +39,13 @@ function home(): string {
 
 function captureContext(): GitCaptureContext | null {
     const session = readSession();
+    const organizationSlug = getActiveOrganizationSlug();
 
-    if (!session || !activeOrganizationSlug) return null;
+    if (!session || !organizationSlug) return null;
 
     return {
         userId: session.userId,
-        organizationSlug: activeOrganizationSlug,
+        organizationSlug,
         occurredAt: toBackendTimestamp(new Date().toISOString())
     };
 }
@@ -211,16 +212,9 @@ async function rescanGrantedFolders(): Promise<void> {
 
 function shouldRun(): boolean {
     const session = readSession();
+    const slug = getActiveOrganizationSlug();
 
-    return (
-        session !== null &&
-        activeOrganizationSlug !== null &&
-        isGitRemoteMonitoringEnabled(session.userId, activeOrganizationSlug)
-    );
-}
-
-export function setActiveOrganization(slug: string | null): void {
-    activeOrganizationSlug = slug;
+    return session !== null && slug !== null && isGitRemoteMonitoringEnabled(session.userId, slug);
 }
 
 export function stopGitRemoteMonitoring(): void {
@@ -253,7 +247,7 @@ export async function reconcileGitRemoteMonitoring(): Promise<void> {
 
 export async function applyGitRemoteMonitoringSetting(): Promise<void> {
     const session = readSession();
-    const slug = activeOrganizationSlug;
+    const slug = getActiveOrganizationSlug();
 
     if (session && slug && !isGitRemoteMonitoringEnabled(session.userId, slug)) {
         discardFor(session.userId, slug);

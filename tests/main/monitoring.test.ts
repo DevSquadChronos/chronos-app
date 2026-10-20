@@ -3,13 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const readSession = vi.fn();
 const refreshMonitoringSettings = vi.fn();
 const usb = {
-    setActiveOrganization: vi.fn(),
     applyUsbMonitoringSetting: vi.fn(),
     reconcileUsbMonitoring: vi.fn(),
     stopUsbMonitoring: vi.fn()
 };
 const gitRemotes = {
-    setActiveOrganization: vi.fn(),
     applyGitRemoteMonitoringSetting: vi.fn(),
     reconcileGitRemoteMonitoring: vi.fn(),
     stopGitRemoteMonitoring: vi.fn()
@@ -29,7 +27,12 @@ vi.mock('@/main/services/git-remotes', () => gitRemotes);
 async function load() {
     vi.resetModules();
 
-    return import('@/main/services/monitoring');
+    const { setActiveOrganizationSlug } = await import('@/main/services/active-organization');
+
+    return {
+        ...(await import('@/main/services/monitoring')),
+        setActiveOrganization: setActiveOrganizationSlug
+    };
 }
 
 describe('monitoring', () => {
@@ -40,15 +43,6 @@ describe('monitoring', () => {
         usb.applyUsbMonitoringSetting.mockResolvedValue(undefined);
         gitRemotes.applyGitRemoteMonitoringSetting.mockResolvedValue(undefined);
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    });
-
-    it('forwards the active organization to both monitors', async () => {
-        const monitoring = await load();
-
-        monitoring.setActiveOrganization('atlas-labs');
-
-        expect(usb.setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
-        expect(gitRemotes.setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
     });
 
     it('refreshes the settings once, then applies them to both monitors', async () => {

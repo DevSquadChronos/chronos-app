@@ -22,6 +22,14 @@
     "build": {
         "appId": "com.devsquad.chronos-app",
         "productName": "Chronos",
+        "protocols": [
+            {
+                "name": "Chronos",
+                "schemes": [
+                    "dtt-app"
+                ]
+            }
+        ],
         "files": [
             "**/*",
             "!node_modules${/*}"

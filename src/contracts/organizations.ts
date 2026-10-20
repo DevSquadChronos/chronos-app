@@ -49,13 +49,68 @@ export interface WorkspaceTask {
     trackedSecondsToday: number;
     lastTrackedAt: string | null;
     requestedBy: WorkspaceTaskRequester | null;
+    pinnedToday: boolean;
 }
 
 export type ListTasksResult =
     { ok: true; tasks: WorkspaceTask[] } | { ok: false; error: TasksError };
 
+export const TASK_PIN_ERROR_CODE = {
+    ...TASKS_ERROR_CODE,
+    NOT_FOUND: 'not_found'
+} as const;
+
+export type TaskPinErrorCode = (typeof TASK_PIN_ERROR_CODE)[keyof typeof TASK_PIN_ERROR_CODE];
+
+export interface TaskPinError extends BaseError<TaskPinErrorCode> {}
+
+export type SetTaskPinnedResult =
+    { ok: true; taskId: number; pinnedToday: boolean } | { ok: false; error: TaskPinError };
+
+export interface ProjectSummary {
+    id: number;
+    name: string;
+}
+
+export type ListProjectsResult =
+    { ok: true; projects: ProjectSummary[] } | { ok: false; error: TasksError };
+
+export interface NewTaskDraft {
+    title: string;
+    projectId: number;
+    description?: string;
+    assignToMe: boolean;
+}
+
+export const TASK_CREATE_ERROR_CODE = {
+    ...TASKS_ERROR_CODE,
+    VALIDATION_FAILED: 'validation_failed'
+} as const;
+
+export type TaskCreateErrorCode =
+    (typeof TASK_CREATE_ERROR_CODE)[keyof typeof TASK_CREATE_ERROR_CODE];
+
+export interface TaskCreateFieldErrors {
+    title?: string;
+    projectId?: string;
+    description?: string;
+}
+
+export interface TaskCreateError extends BaseError<TaskCreateErrorCode> {
+    fields?: TaskCreateFieldErrors;
+}
+
+export type CreateTaskResult =
+    { ok: true; task: WorkspaceTask } | { ok: false; error: TaskCreateError };
+
 export interface TaskLocalOverlayEntry {
     taskId: number;
     lastTrackedAt: string | null;
     unsyncedTodaySeconds: number;
+}
+
+export interface RecentDayTotal {
+    taskId: number;
+    day: string;
+    trackedSeconds: number;
 }

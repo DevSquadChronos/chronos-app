@@ -20,6 +20,35 @@ const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const checkConnectivity = vi.fn();
+const retryControlQueue = vi.fn();
+const retryScreenshots = vi.fn();
+const retryActivityReports = vi.fn();
+const retryTimeReports = vi.fn();
+let heartbeatTick: (() => Promise<void>) | null = null;
+const takePendingIdleInstant = vi.fn();
+const applyPersistedIdleEpisode = vi.fn();
+const restoreTracking = vi.fn();
+const readSession = vi.fn();
+
+vi.mock('@/main/services/idle', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/idle')>(
+        '../../src/main/services/idle'
+    );
+
+    return {
+        ...actual,
+        takePendingIdleInstant: (...args: unknown[]) => takePendingIdleInstant(...args),
+        applyPersistedIdleEpisode: (...args: unknown[]) => applyPersistedIdleEpisode(...args)
+    };
+});
+
+vi.mock('@/main/services/storage', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/storage')>(
+        '../../src/main/services/storage'
+    );
+
+    return { ...actual, readSession: (...args: unknown[]) => readSession(...args) };
+});
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
@@ -40,9 +69,44 @@ vi.mock('@/main/services/sync/heartbeat', async () => {
 
     return {
         ...actual,
-        startHeartbeat: (...args: unknown[]) => startHeartbeat(...args),
-        checkConnectivity: (...args: unknown[]) => checkConnectivity(...args)
+        checkConnectivity: (...args: unknown[]) => checkConnectivity(...args),
+        startHeartbeat: (onTick: () => Promise<void>, intervalMs: number) => {
+            heartbeatTick = onTick;
+            return startHeartbeat(onTick, intervalMs);
+        }
     };
+});
+
+vi.mock('@/main/services/sync/control-queue', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/sync/control-queue')>(
+        '../../src/main/services/sync/control-queue'
+    );
+
+    return { ...actual, retryPending: (...args: unknown[]) => retryControlQueue(...args) };
+});
+
+vi.mock('@/main/services/screenshot', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/screenshot')>(
+        '../../src/main/services/screenshot'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryScreenshots(...args) };
+});
+
+vi.mock('@/main/services/activity-report', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/activity-report')>(
+        '../../src/main/services/activity-report'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryActivityReports(...args) };
+});
+
+vi.mock('@/main/services/time-report', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/time-report')>(
+        '../../src/main/services/time-report'
+    );
+
+    return { ...actual, retryQueuedUploads: (...args: unknown[]) => retryTimeReports(...args) };
 });
 
 vi.mock('@/main/services/usb/queue', async () => {
@@ -85,7 +149,8 @@ vi.mock('@/main/services/tracking', async () => {
     return {
         ...actual,
         pauseTracking: (...args: unknown[]) => pauseTracking(...args),
-        checkpointNow: (...args: unknown[]) => checkpointNow(...args)
+        checkpointNow: (...args: unknown[]) => checkpointNow(...args),
+        restoreTracking: (...args: unknown[]) => restoreTracking(...args)
     };
 });
 
@@ -111,6 +176,7 @@ vi.mock('electron', () => ({
             appEvents[event] = cb;
         }),
         quit: vi.fn(),
+        focus: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
         setAsDefaultProtocolClient: vi.fn()
@@ -130,7 +196,11 @@ vi.mock('electron', () => ({
                 webContents: {
                     openDevTools: vi.fn(),
                     setWindowOpenHandler: vi.fn(),
-                    send: vi.fn()
+                    send: vi.fn(),
+                    on: vi.fn(),
+                    getURL: vi
+                        .fn()
+                        .mockReturnValue('file:///Applications/Chronos.app/app/index.html')
                 }
             };
         }),
@@ -171,6 +241,23 @@ describe('main', () => {
         reconcileLiveConnection.mockReset();
         checkConnectivity.mockReset();
         checkConnectivity.mockResolvedValue(undefined);
+        heartbeatTick = null;
+        for (const retry of [
+            retryControlQueue,
+            retryScreenshots,
+            retryActivityReports,
+            retryTimeReports
+        ]) {
+            retry.mockReset();
+            retry.mockResolvedValue(undefined);
+        }
+        takePendingIdleInstant.mockReset();
+        takePendingIdleInstant.mockReturnValue(null);
+        applyPersistedIdleEpisode.mockReset();
+        restoreTracking.mockReset();
+        restoreTracking.mockReturnValue(null);
+        readSession.mockReset();
+        readSession.mockReturnValue(null);
 
         mkdirSync(DB_DIR, { recursive: true });
     });
@@ -181,6 +268,32 @@ describe('main', () => {
         }
     });
 
+    describe('sync heartbeat', () => {
+        async function boot() {
+            await import('@/main/main.ts');
+            await Promise.resolve();
+            await Promise.resolve();
+        }
+
+        it('retries the sessions before the data that depends on them', async () => {
+            const order: string[] = [];
+            retryControlQueue.mockImplementation(async () => {
+                order.push('sessions:start');
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                order.push('sessions:end');
+            });
+            retryScreenshots.mockImplementation(async () => void order.push('screenshots'));
+            retryActivityReports.mockImplementation(async () => void order.push('activity'));
+            retryTimeReports.mockImplementation(async () => void order.push('time'));
+
+            await boot();
+            await heartbeatTick!();
+
+            expect(order.slice(0, 2)).toEqual(['sessions:start', 'sessions:end']);
+            expect(order.slice(2).sort()).toEqual(['activity', 'screenshots', 'time']);
+        });
+    });
+
     it('initializes the menu bar Tray once the app is ready', async () => {
         await import('@/main/main.ts');
         await Promise.resolve();
@@ -188,6 +301,23 @@ describe('main', () => {
 
         expect(initTray).toHaveBeenCalledTimes(1);
         expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+    });
+
+    it('brings the app to the front when the tray opens the main window on macOS', async () => {
+        const platform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'darwin' });
+        const { app, BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        vi.mocked(app.focus).mockClear();
+
+        initTray.mock.calls[0][1]();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(app.focus).toHaveBeenCalledWith({ steal: true });
+        Object.defineProperty(process, 'platform', { value: platform });
     });
 
     it('destroys the Tray before pausing and syncing the session on quit', async () => {
@@ -240,6 +370,25 @@ describe('main', () => {
         appEvents['activate']({}, false);
 
         expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
+    });
+
+    it('keeps the main window on the app page and refuses any other navigation', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        const [, guard] = mainWindow.webContents.on.mock.calls.find(
+            ([event]: [string]) => event === 'will-navigate'
+        );
+
+        const away = { preventDefault: vi.fn() };
+        guard(away, 'https://evil.example.com/');
+        expect(away.preventDefault).toHaveBeenCalledTimes(1);
+
+        const same = { preventDefault: vi.fn() };
+        guard(same, 'file:///Applications/Chronos.app/app/index.html');
+        expect(same.preventDefault).not.toHaveBeenCalled();
     });
 
     it('registers the app:info IPC handler and returns app metadata', async () => {
@@ -391,5 +540,43 @@ describe('main', () => {
 
         finish();
         await vi.waitFor(() => expect(refreshDailyBaseline).toHaveBeenCalledWith('atlas-labs'));
+    });
+
+    it('pauses back at the idle start when the app quits with the idle prompt open', async () => {
+        const idleStart = { iso: '2026-09-04T12:55:00.000Z', mono: 500 };
+
+        takePendingIdleInstant.mockReturnValue(idleStart);
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(pauseTracking).toHaveBeenCalledWith(idleStart);
+    });
+
+    it('pauses at the quit instant when no idle prompt is open', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        appEvents['before-quit']();
+
+        expect(pauseTracking).toHaveBeenCalledWith(undefined);
+    });
+
+    it('applies an idle episode left open by a hard exit right after restoring the session', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(restoreTracking).toHaveBeenCalledWith('member-1');
+        expect(applyPersistedIdleEpisode).toHaveBeenCalledTimes(1);
+        expect(restoreTracking.mock.invocationCallOrder[0]).toBeLessThan(
+            applyPersistedIdleEpisode.mock.invocationCallOrder[0]
+        );
     });
 });

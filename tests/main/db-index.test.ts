@@ -42,6 +42,24 @@ describe('db lifecycle', () => {
         expect(tables).toEqual(expect.arrayContaining(['tracking_sessions', 'screenshots']));
     });
 
+    it('creates the idle_episodes table on first open and on an existing db', async () => {
+        const first = await loadDb();
+        first.getDb();
+
+        const { getDb } = await loadDb();
+        const columns = getDb()
+            .prepare('PRAGMA table_info(idle_episodes)')
+            .all()
+            .map((row) => row.name);
+
+        expect(columns).toEqual([
+            'client_session_id',
+            'episode_id',
+            'idle_started_at',
+            'created_at'
+        ]);
+    });
+
     it('creates the usb queue tables and their indexes', async () => {
         const { getDb } = await loadDb();
 
@@ -120,6 +138,101 @@ describe('db lifecycle', () => {
         const count = db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get();
 
         expect(count?.count).toBe(0);
+    });
+
+    describe('integrity column', () => {
+        const TABLES = ['tracking_sessions', 'screenshots', 'activities', 'tracked_time_reports'];
+
+        function columnsOf(
+            db: { prepare: (sql: string) => { all: () => unknown[] } },
+            table: string
+        ) {
+            return (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
+                (row) => row.name
+            );
+        }
+
+        it('creates every synced table with an integrity column', async () => {
+            const { getDb } = await loadDb();
+            const db = getDb();
+
+            for (const table of TABLES) expect(columnsOf(db, table)).toContain('integrity');
+        });
+
+        it('adds the column to a pre-existing queue table without dropping its rows', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE tracked_time_reports');
+            oldDb.exec(`CREATE TABLE tracked_time_reports (
+                id TEXT PRIMARY KEY,
+                client_session_id TEXT NOT NULL,
+                organization_slug TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                elapsed_ms INTEGER NOT NULL,
+                upload_attempts INTEGER NOT NULL DEFAULT 0
+            )`);
+            oldDb.exec(`INSERT INTO tracked_time_reports (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                elapsed_ms, upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 60000, 0)`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+
+            expect(columnsOf(db, 'tracked_time_reports')).toContain('integrity');
+            expect(
+                db.prepare('SELECT COUNT(*) AS count FROM tracked_time_reports').get()?.count
+            ).toBe(1);
+        });
+
+        it('adds the column to a pre-existing tracking_sessions table without dropping its rows', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE tracking_sessions');
+            oldDb.exec(`CREATE TABLE tracking_sessions (
+                client_session_id TEXT PRIMARY KEY,
+                organization_slug TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                task_title TEXT NOT NULL,
+                project_name TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('running', 'paused')),
+                started_at TEXT NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                periods_json TEXT NOT NULL,
+                sync_state TEXT NOT NULL CHECK (sync_state IN ('synced', 'pending', 'failed', 'rejected')),
+                is_current INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            )`);
+            oldDb.exec(`INSERT INTO tracking_sessions (
+                client_session_id, organization_slug, user_id, task_id, task_title,
+                project_name, status, started_at, duration_ms, periods_json, sync_state,
+                is_current, updated_at
+            ) VALUES ('s1', 'atlas-labs', 'member-1', 501, 'Offline sync', 'Mobile App',
+                'paused', '2026-09-04T13:00:00.000Z', 0, '[]', 'pending', 0,
+                '2026-09-04T13:00:00.000Z')`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+
+            expect(columnsOf(db, 'tracking_sessions')).toContain('integrity');
+            expect(db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get()?.count).toBe(
+                1
+            );
+        });
+
+        it('is idempotent on a table that already has the column', async () => {
+            const first = await loadDb();
+            first.getDb();
+
+            const second = await loadDb();
+
+            expect(() => second.getDb()).not.toThrow();
+        });
     });
 
     describe('drifted queue table repair', () => {

@@ -49,12 +49,36 @@ describe('api request', () => {
         expect(result).toEqual({ kind: 'http-error', status: 200 });
     });
 
+    it('treats a 202 with an empty body as success', async () => {
+        fetchMock.mockResolvedValue(emptyBodyResponse(202));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: undefined });
+    });
+
+    it('treats a 202 with a JSON body as success and returns the body', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ client_id: 'abc' }, 202));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: { client_id: 'abc' } });
+    });
+
     it('treats a 201 as success without attempting to parse a body, like 204', async () => {
         fetchMock.mockResolvedValue({ ok: true, status: 201 } as unknown as Response);
 
         const result = await api.post('/whatever');
 
         expect(result).toEqual({ kind: 'success', data: undefined });
+    });
+
+    it('reads the body of a 201 when it has one (DTT-167)', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ task: { id: 1 } }, 201));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'success', data: { task: { id: 1 } } });
     });
 
     it('treats a 204 as success without attempting to parse a body', async () => {
@@ -70,7 +94,15 @@ describe('api request', () => {
 
         const result = await api.post('/whatever');
 
-        expect(result).toEqual({ kind: 'http-error', status: 422 });
+        expect(result).toEqual({ kind: 'http-error', status: 422, data: { message: 'nope' } });
+    });
+
+    it('keeps no error body when a non-2xx response is not JSON (DTT-167)', async () => {
+        fetchMock.mockResolvedValue(emptyBodyResponse(500));
+
+        const result = await api.post('/whatever');
+
+        expect(result).toEqual({ kind: 'http-error', status: 500, data: undefined });
     });
 
     it('reports a network-error when fetch itself throws', async () => {
@@ -96,6 +128,30 @@ describe('api request', () => {
         expect(headers).not.toContain('origin');
         expect(headers).not.toContain('referer');
         expect(headers).toContain('authorization');
+    });
+
+    it('merges extra headers into the request', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/whatever', {
+            token: 'token-123',
+            body: { a: 1 },
+            headers: { 'X-Signature': 'v1=abc' }
+        });
+
+        const headers = fetchMock.mock.calls[0][1].headers;
+
+        expect(headers['X-Signature']).toBe('v1=abc');
+        expect(headers.Authorization).toBe('Bearer token-123');
+        expect(headers['Content-Type']).toBe('application/json');
+    });
+
+    it('sends a string body unchanged instead of serializing it again', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.post('/whatever', { body: '{"a":1}' });
+
+        expect(fetchMock.mock.calls[0][1].body).toBe('{"a":1}');
     });
 
     it('reports a redirect that landed on an HTML page as an http-error, never as success', async () => {

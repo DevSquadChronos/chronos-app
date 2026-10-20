@@ -7,6 +7,7 @@ import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { api, toBackendTimestamp } from '@/main/services/api';
+import { signedApi } from '@/main/services/signing/signed-api';
 
 interface MonitoringSettingsResponse {
     screenshotCapture: boolean;
@@ -23,6 +24,18 @@ function toIdleReminderMinutes(raw: unknown): number {
     }
 
     return raw;
+}
+
+function isMonitoringSettingsResponse(raw: unknown): raw is MonitoringSettingsResponse {
+    if (typeof raw !== 'object' || raw === null) return false;
+
+    const settings = raw as Record<string, unknown>;
+
+    return (
+        typeof settings.screenshotCapture === 'boolean' &&
+        typeof settings.screenshotInterval === 'number' &&
+        typeof settings.blurScreenshots === 'boolean'
+    );
 }
 
 function toMonitoringSettings(raw: MonitoringSettingsResponse): MonitoringSettings {
@@ -71,10 +84,10 @@ export async function uploadQueuedScreenshot(
     form.append('display_index', String(entry.displayIndex));
     form.append('client_id', entry.id);
 
-    const result = await api.post<{ monitoringSettings: MonitoringSettingsResponse } | undefined>(
-        path,
-        { token, body: form }
-    );
+    const result = await signedApi.post<{ monitoringSettings?: unknown } | undefined>(path, {
+        token,
+        body: form
+    });
 
     if (result.kind === 'network-error') {
         return { ok: false, errorKind: SYNC_FAILURE_KIND.RETRYABLE };
@@ -84,9 +97,11 @@ export async function uploadQueuedScreenshot(
         return { ok: false, errorKind: classifyHttpFailure(result.status) };
     }
 
-    if (result.data === undefined) {
+    const raw = result.data?.monitoringSettings;
+
+    if (!isMonitoringSettingsResponse(raw)) {
         return { ok: true };
     }
 
-    return { ok: true, settings: toMonitoringSettings(result.data.monitoringSettings) };
+    return { ok: true, settings: toMonitoringSettings(raw) };
 }

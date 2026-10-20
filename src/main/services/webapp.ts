@@ -2,6 +2,7 @@ import { shell } from 'electron';
 import { WEBAPP_ERROR_CODE, type WebAppError } from '@/contracts/webapp';
 import type { Outcome } from '@/main/types/global';
 import { apiBaseUrl } from './api';
+import { readTimeEntries } from './time-entries';
 import { listOrganizationTasks } from './workspace';
 
 function isHttpUrl(url: string): boolean {
@@ -21,7 +22,23 @@ async function openUrl(url: string): Promise<Outcome<true, WebAppError>> {
     return { ok: true, value: true };
 }
 
-function dashboardUrl(organizationSlug: string): string {
+async function latestEntryIdToday(
+    token: string,
+    organizationSlug: string,
+    taskId: number
+): Promise<number | null> {
+    const entriesResult = await readTimeEntries(token, organizationSlug);
+
+    if (!entriesResult.ok) return null;
+
+    const latest = entriesResult.value
+        .filter((entry) => entry.task?.id === taskId)
+        .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
+
+    return latest?.id ?? null;
+}
+
+function organizationUrl(organizationSlug: string): string {
     return `${apiBaseUrl()}/${encodeURIComponent(organizationSlug)}`;
 }
 
@@ -40,16 +57,10 @@ export async function openTimeEditPage(
         return { ok: false, error: { code: WEBAPP_ERROR_CODE.FORBIDDEN } };
     }
 
-    return openUrl(dashboardUrl(organizationSlug));
-}
+    const url = new URL(`${organizationUrl(organizationSlug)}/time/edit`);
+    const entryId = await latestEntryIdToday(token, organizationSlug, taskId);
 
-export async function openTaskCreatePage(
-    token: string,
-    organizationSlug: string
-): Promise<Outcome<true, WebAppError>> {
-    const tasksResult = await listOrganizationTasks(token, organizationSlug);
+    if (entryId !== null) url.searchParams.set('entry', String(entryId));
 
-    if (!tasksResult.ok) return tasksResult;
-
-    return openUrl(dashboardUrl(organizationSlug));
+    return openUrl(url.toString());
 }

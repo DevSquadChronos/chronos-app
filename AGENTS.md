@@ -121,15 +121,52 @@ Rules:
 - Ship main + preload + renderer + `contracts/` entry in the same change
 - Guard `will-navigate` / `setWindowOpenHandler`; validate before `shell.openExternal`
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `sync:get-status` /
+Current surface: `app:info` → `window.api.getAppInfo()`; `auth:sign-in` / `auth:cancel-sign-in`
+→ `window.api.auth.signIn()` / `cancelSignIn()` (Sign in with Chronos, DTT-201: main opens the
+browser on dtt-admin `/auth/desktop/authorize` with `state` + PKCE S256, takes the
+`dtt-app://auth/callback` deep link, redeems the code at `POST /api/auth/desktop/token`; one
+attempt at a time, 5-minute timeout, main-window sender only; the token, code and verifier never
+reach the renderer); `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
+`tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
+`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
+`projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
 USB and git remote events belong to — no USB or repository data ever crosses into the renderer);
 `git-remotes:get-status` / `git-remotes:on-status-changed` / `git-remotes:open-privacy-settings` →
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
+
+Sync signing: every sync request carrying tracked data (session upsert, time report, activity
+report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
+It adds `X-Signature` / `X-Signature-Key-Id` (HMAC-SHA256 with the per-user key from
+`GET /api/auth/signing-key`). The key lives only in main, encrypted in `signing-key.dat`
+(`safeStorage`; Linux `basic_text` counts as unavailable), and `clearSession()` removes it. A `409`
+triggers one key refresh and resend. `400`/`409` signature rejections classify as `SIGNATURE`: the item
+is kept and retried, never dropped (the time-report attempt cap skips them). Never use `401`/`403` for
+them (signs the user out) — see `specs/enhancement-DTT-192/contracts/signing-http.md`.
+
+Local row integrity: `tracking_sessions`, `tracked_time_reports`, `activities` and `screenshots`
+carry an `integrity` column — an HMAC (`src/main/services/integrity/`) over the synced fields only
+(`INTEGRITY_FIELDS` in `src/main/constants/integrity.ts`), keyed by a random local key in
+`integrity-key.dat` (`safeStorage`, kept across sign-out). Any code that writes those fields MUST go
+through `sealRow` and any read that feeds sync MUST go through `intactRows` / `verifyRow`; a row that
+fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
+Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
+
+Async tracking sync: the backend answers every tracked-data request with `202 Accepted` (queued, not
+yet recorded; `GET /time-entries` and `/time-summary` may lag ~30 s). `202` is success even with an
+empty body (`services/api.ts`). Never read server-computed fields from the upsert answer — sessions
+are keyed by `client_session_id`; reconcile learns each period's entry id from `GET /time-entries`
+(`matchPeriodEntries`) and waits `RECONCILE_SETTLE_MS` after the last accepted upsert. A time report
+is never resent after `202`; resend only after a network failure or `5xx`. `429` is `THROTTLED`: the
+item is kept and its session backs off exponentially (`services/sync/backoff.ts`), never counting
+toward the time-report discard cap. Per session the upsert goes first: dependents (time report,
+activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a rejected upsert purges
+its queued dependents. Release this app before or with the backend change (an old app resends time
+reports on `202`).
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
@@ -169,7 +206,25 @@ share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per
   snapshot — so an unrelated state push can't restart the phase
 - A `selected`-driven `.focus()` effect (e.g. task rows) must skip when
   `document.activeElement` is a live text input — a filtered list can remount an
-  already-selected node and steal focus from what the user is typing
+  already-selected node and steal focus from what the user is typing; reuse
+  `hooks/use-focus-when-selected.js` rather than re-implementing it
+- Expanded sidebar order (DTT-160): search → Today → Recently timed → Projects; section
+  headings share `components/sidebar/SectionHeading.jsx` (pin always a sibling of the row
+  button)
+- New task (DTT-167): `components/sidebar/NewTaskDialog.jsx` is rendered once at the root of
+  `Sidebar` (never inside the base/overlay asides) and driven by the workspace `newTask`
+  slice; "+ New task", Enter on a search with no matches (`taskList.noMatches`) and the
+  "No tasks found." line open it. shadcn `select`/`textarea`/`checkbox` were added — the CLI
+  tried to install an npm package named `cn` and import from it; always point new shadcn
+  files at `@/renderer/lib/utils` and keep `package.json` unchanged
+- Today plan (DTT-165): Today lists only tasks Chronos reports as `pinnedToday`; Recently
+  timed leaves them out (limit applied after). Pins toggle optimistically through
+  `hooks/use-task-pins.js` (one request in flight per task, last click wins). The order
+  lives in `localStorage` `chronos-today-order:<slug>` (`{ day, taskIds }`, ids only) and
+  starts fresh each local day; `hooks/use-day-key.js` (midnight + 5 s, window focus)
+  refetches the task list at the day change. Drag uses native HTML5 DnD with Today as the
+  only drop target (`hooks/use-today-drag.js`); rows animate via `hooks/use-row-flip.js`
+  (skipped under reduced motion)
 
 ## Style
 

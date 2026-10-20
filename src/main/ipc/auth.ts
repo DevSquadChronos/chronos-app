@@ -1,14 +1,17 @@
-import type { BrowserWindow, IpcMain } from 'electron';
-import { z } from 'zod';
+import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import {
-    exchangeGoogleCode,
+    exchangeAuthorizationCode,
     revokeSession,
-    signInWithPassword,
     toSessionSummary,
     validateSession
 } from '@/main/services/auth';
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
-import { abandonTracking, listPendingSessions, restoreTracking } from '@/main/services/tracking';
+import {
+    abandonTracking,
+    listPendingSessions,
+    pauseTracking,
+    restoreTracking
+} from '@/main/services/tracking';
 import {
     discardQueue as discardScreenshotQueue,
     getQueue as getScreenshotQueue,
@@ -29,14 +32,15 @@ import {
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
 import { isOnline } from '@/main/services/sync/heartbeat';
-import { stopIdleWatch } from '@/main/services/idle';
-import { GOOGLE_CALLBACK_ERROR, startGoogleSignInFlow } from '@/main/services/google-oauth';
-import { resumeAllSync } from '@/main/services/sync/account';
+import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
 import {
-    reconcileMonitoring,
-    setActiveOrganization,
-    stopMonitoring
-} from '@/main/services/monitoring';
+    applyPersistedIdleEpisode,
+    stopIdleWatch,
+    takePendingIdleInstant
+} from '@/main/services/idle';
+import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
+import { resumeAllSync } from '@/main/services/sync/account';
+import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import {
     countPendingEvents as countPendingUsbEvents,
@@ -59,18 +63,10 @@ import {
     AUTH_ERROR_CODE,
     SIGN_OUT_ERROR_CODE,
     type AuthError,
-    type AuthErrorCode,
     type GetSessionResult,
     type SignInResult,
     type SignOutResult
 } from '@/contracts/auth';
-
-const signInWithPasswordSchema = z.object({
-    email: z.email(),
-    password: z.string().min(1)
-});
-
-const googleAuthorizationCodeSchema = z.string().min(1);
 
 function pendingSyncCount(): number {
     return (
@@ -104,9 +100,45 @@ function unknownError(): AuthError {
     return { code: AUTH_ERROR_CODE.UNKNOWN_ERROR };
 }
 
+function isMainWindowSender(
+    event: IpcMainInvokeEvent,
+    getWindow: () => BrowserWindow | null
+): boolean {
+    const win = getWindow();
+    return win !== null && !win.isDestroyed() && event.sender === win.webContents;
+}
+
+async function signInWithChronos(getWindow: () => BrowserWindow | null): Promise<SignInResult> {
+    const callback = await startSignIn();
+
+    switch (callback.kind) {
+        case 'cancelled':
+            return { ok: false, error: { code: AUTH_ERROR_CODE.SIGN_IN_CANCELLED } };
+        case 'failed':
+            return { ok: false, error: { code: AUTH_ERROR_CODE.SIGN_IN_FAILED } };
+        case 'open-failed':
+            return { ok: false, error: unknownError() };
+    }
+
+    const result = await exchangeAuthorizationCode(callback.code, callback.codeVerifier);
+    if (!result.ok) {
+        console.error('[auth] sign-in code redemption failed', result.error.code);
+        return { ok: false, error: result.error };
+    }
+
+    if (!writeSession(result.value)) {
+        return { ok: false, error: unknownError() };
+    }
+
+    resumeSyncAfterSignIn(result.value.userId, getWindow);
+
+    return { ok: true, session: toSessionSummary(result.value) };
+}
+
 function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | null): void {
     resumeAllSync();
     restoreTracking(userId);
+    applyPersistedIdleEpisode();
     syncRestoredTracking(getWindow);
     void reconcileMonitoring();
     reconcileLiveConnection();
@@ -117,10 +149,15 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     stopCaptureTimer();
     stopActivityReportTimer();
+
+    const idleStart = takePendingIdleInstant();
+
+    if (idleStart) pauseTracking(idleStart);
+
     abandonTracking();
     stopIdleWatch();
     stopMonitoring();
-    setActiveOrganization(null);
+    setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
     clearMonitoringSettings();
     clearSession();
@@ -143,8 +180,8 @@ export async function attemptSignOut(
     }
 
     if (pendingSyncCount() > 0) {
+        await retryControlQueuePending();
         await Promise.all([
-            retryControlQueuePending(),
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),
@@ -175,60 +212,18 @@ export async function attemptSignOut(
 }
 
 export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
-    ipc.handle(
-        'auth:sign-in-with-password',
-        async (_event, payload: unknown): Promise<SignInResult> => {
-            const parsed = signInWithPasswordSchema.safeParse(payload);
-
-            if (!parsed.success) {
-                return { ok: false, error: unknownError() };
-            }
-
-            const { email, password } = parsed.data;
-            const result = await signInWithPassword(email, password);
-            if (!result.ok) {
-                return { ok: false, error: result.error };
-            }
-
-            if (!writeSession(result.value)) {
-                return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
-            }
-
-            resumeSyncAfterSignIn(result.value.userId, getWindow);
-
-            return { ok: true, session: toSessionSummary(result.value) };
-        }
-    );
-
-    ipc.handle('auth:sign-in-with-google', async (): Promise<SignInResult> => {
-        const callback = await startGoogleSignInFlow();
-
-        if (callback.error) {
-            const code: AuthErrorCode =
-                callback.error === GOOGLE_CALLBACK_ERROR.NO_ACCOUNT
-                    ? AUTH_ERROR_CODE.GOOGLE_NO_ACCOUNT
-                    : AUTH_ERROR_CODE.GOOGLE_CANCELLED;
-            return { ok: false, error: { code } };
+    ipc.handle('auth:sign-in', async (event): Promise<SignInResult> => {
+        if (!isMainWindowSender(event, getWindow)) {
+            return { ok: false, error: unknownError() };
         }
 
-        const authorizationCode = googleAuthorizationCodeSchema.safeParse(callback.code);
+        return signInWithChronos(getWindow);
+    });
 
-        if (!authorizationCode.success) {
-            return { ok: false, error: { code: AUTH_ERROR_CODE.GOOGLE_CANCELLED } };
+    ipc.handle('auth:cancel-sign-in', async (event): Promise<void> => {
+        if (isMainWindowSender(event, getWindow)) {
+            cancelSignIn();
         }
-
-        const result = await exchangeGoogleCode(authorizationCode.data);
-        if (!result.ok) {
-            return { ok: false, error: result.error };
-        }
-
-        if (!writeSession(result.value)) {
-            return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
-        }
-
-        resumeSyncAfterSignIn(result.value.userId, getWindow);
-
-        return { ok: true, session: toSessionSummary(result.value) };
     });
 
     ipc.handle('auth:sign-out', async (): Promise<SignOutResult> => attemptSignOut(getWindow));

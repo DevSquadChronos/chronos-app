@@ -23,9 +23,9 @@ export interface TrayIpcDeps {
     getPopupWebContents: () => WebContents | null;
     buildState: () => Promise<TrayMenuState>;
     setHeight: (height: number) => void;
-    setFlyouts: (depth: number) => void;
     hidePopup: () => void;
     dismissPopup: () => void;
+    openWindow: () => void;
     signOut: () => Promise<void>;
     quit: () => void;
 }

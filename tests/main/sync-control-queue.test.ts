@@ -141,6 +141,23 @@ describe('control queue', () => {
         expect(order).toEqual(['older', 'newer']);
     });
 
+    it('retryPending skips a session that is backed off and still retries the others', async () => {
+        const queue = await loadQueue();
+        const { noteThrottled } = await import('@/main/services/sync/backoff');
+        const handler = vi.fn().mockResolvedValue(undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        insertRow(queue.db, { clientSessionId: 'session-a' });
+        insertRow(queue.db, { clientSessionId: 'session-b', isCurrent: 0 });
+        noteThrottled('session-a');
+
+        queue.setRetryHandler(handler);
+        await queue.retryPending();
+
+        const ids = handler.mock.calls.map(([session]) => session.clientSessionId);
+        expect(ids).toEqual(['session-b']);
+    });
+
     it('does nothing when nothing is pending', async () => {
         const queue = await loadQueue();
         const handler = vi.fn();

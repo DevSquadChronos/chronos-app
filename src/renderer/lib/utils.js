@@ -1,23 +1,36 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { startOfDay } from '@/helpers/periods';
 
-export { formatCountdown, formatElapsed } from '@/helpers/duration';
+export { formatCountdown, formatElapsed, formatElapsedCompact } from '@/helpers/duration';
 
 export function cn(...inputs) {
     return twMerge(clsx(inputs));
 }
 
 export function formatDurationShort(ms) {
-    if (!Number.isFinite(ms) || ms < 1000) return '';
+    if (!Number.isFinite(ms) || ms <= 0) return '';
+    if (ms < 60_000) return '<1m';
 
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const totalMinutes = Math.floor(ms / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
 
     if (hours > 0) return `${hours}h ${minutes}m`;
-    if (minutes > 0) return `${minutes}m`;
 
-    return `${totalSeconds}s`;
+    return `${minutes}m`;
+}
+
+const DAY_MS = 86_400_000;
+
+export function formatLastTimed(iso, now = new Date()) {
+    const date = new Date(iso);
+    const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
+
+    if (days === 1) return 'Yesterday';
+    if (days > 1 && days < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
+
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 function getInitial(name) {

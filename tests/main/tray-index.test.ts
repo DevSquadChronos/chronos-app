@@ -18,7 +18,7 @@ const dismissPopup = vi.fn();
 const pushPopupState = vi.fn();
 const showPopup = vi.fn();
 const setPopupHeight = vi.fn();
-const setPopupFlyouts = vi.fn();
+const getActiveOrganizationSlug = vi.fn();
 const getPopupWebContents = vi.fn();
 const popUpContextMenu = vi.fn();
 const quit = vi.fn();
@@ -28,7 +28,7 @@ const trayImages: Array<{ path: string }> = [];
 const trayTitles: string[] = [];
 
 const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
-const menuState = { signedIn: true, status: 'running', projects: [] };
+const menuState = { signedIn: true, status: 'running', today: [], recent: [], tasks: [] };
 
 class FakeTray {
     static instances: FakeTray[] = [];
@@ -101,6 +101,10 @@ vi.mock('@/main/services/tracking/daily-elapsed', async (importOriginal) => {
     };
 });
 
+vi.mock('@/main/services/active-organization', () => ({
+    getActiveOrganizationSlug: () => getActiveOrganizationSlug()
+}));
+
 vi.mock('@/main/native/tray/menu-state', () => ({
     buildTrayMenuState: (...args: unknown[]) => buildTrayMenuState(...args)
 }));
@@ -120,7 +124,6 @@ vi.mock('@/main/native/tray/popup', () => ({
     isPopupVisible: (...args: unknown[]) => isPopupVisible(...args),
     pushPopupState: (...args: unknown[]) => pushPopupState(...args),
     setPopupHeight: (...args: unknown[]) => setPopupHeight(...args),
-    setPopupFlyouts: (...args: unknown[]) => setPopupFlyouts(...args),
     showPopup: (...args: unknown[]) => showPopup(...args)
 }));
 
@@ -135,6 +138,17 @@ function snapshot(overrides: Record<string, unknown> = {}) {
         runningSince: Date.now(),
         syncState: 'pending',
         ...overrides
+    };
+}
+
+function workspaceTask(id: number, trackedSecondsToday: number) {
+    return {
+        id,
+        title: `Task ${id}`,
+        project: { id: 2, name: 'Mobile App' },
+        trackedSecondsToday,
+        lastTrackedAt: null,
+        requestedBy: null
     };
 }
 
@@ -168,7 +182,7 @@ describe('tray index on macOS (DTT-191)', () => {
             pushPopupState,
             showPopup,
             setPopupHeight,
-            setPopupFlyouts,
+            getActiveOrganizationSlug,
             getPopupWebContents,
             popUpContextMenu,
             quit,
@@ -185,6 +199,7 @@ describe('tray index on macOS (DTT-191)', () => {
         isPopupVisible.mockReturnValue(false);
         dismissedByBlurRecently.mockReturnValue(false);
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
+        getActiveOrganizationSlug.mockReturnValue(null);
     });
 
     afterEach(() => {
@@ -204,14 +219,23 @@ describe('tray index on macOS (DTT-191)', () => {
             'dismissPopup',
             'getPopupWebContents',
             'hidePopup',
+            'openWindow',
             'quit',
-            'setFlyouts',
             'setHeight',
             'signOut'
         ]);
 
         deps.quit();
         expect(quit).toHaveBeenCalled();
+    });
+
+    it('opens the main window through the openWindow dependency', async () => {
+        const openWindow = vi.fn();
+        await setup('darwin', openWindow);
+
+        registerTrayHandlers.mock.calls[0][1].openWindow();
+
+        expect(openWindow).toHaveBeenCalledTimes(1);
     });
 
     it('opens the popup under the icon on click instead of the native menu', async () => {
@@ -344,6 +368,75 @@ describe('tray index on macOS (DTT-191)', () => {
         expect(noteSessionChange.mock.calls.length).toBeGreaterThanOrEqual(3);
         expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:03`);
         expect(new Set(trayTitles).size).toBeGreaterThanOrEqual(3);
+    });
+
+    it('keeps the daily totals when tracking stops while signed in', async () => {
+        const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
+        await setup('darwin');
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+        daily.seedDailyMs([workspaceTask(502, 120)], null);
+        getSnapshot.mockReturnValue(null);
+
+        emitTrackingStateChanged(null, null);
+
+        expect(daily.getDailyBaselineMs(502)).toBe(120_000);
+    });
+
+    it('forgets the daily totals once signed out', async () => {
+        const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
+        await setup('darwin');
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+        daily.seedDailyMs([workspaceTask(502, 120)], null);
+        getSnapshot.mockReturnValue(null);
+        readSession.mockReturnValue(null);
+
+        emitTrackingStateChanged(null, null);
+
+        expect(daily.getDailyBaselineMs(502)).toBe(0);
+    });
+
+    it('reseeds the daily totals from the active organization while stopped', async () => {
+        getSnapshot.mockReturnValue(null);
+        getActiveOrganizationSlug.mockReturnValue('orbit-works');
+        listOrganizationTasks.mockResolvedValue({ ok: true, value: [workspaceTask(502, 90)] });
+        const { refreshDailyBaseline } = await setup('darwin');
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+
+        refreshDailyBaseline('orbit-works');
+
+        await vi.waitFor(() => expect(daily.getDailyBaselineMs(502)).toBe(90_000));
+        expect(listOrganizationTasks).toHaveBeenCalledWith('t', 'orbit-works');
+    });
+
+    it('skips the reseed when the refreshed organization is not the active one', async () => {
+        getSnapshot.mockReturnValue(null);
+        getActiveOrganizationSlug.mockReturnValue('orbit-works');
+        const { refreshDailyBaseline } = await setup('darwin');
+
+        refreshDailyBaseline('atlas-labs');
+        await Promise.resolve();
+
+        expect(listOrganizationTasks).not.toHaveBeenCalled();
+    });
+
+    it('drops the daily totals and the task cache when the local date changes', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 0));
+        getSnapshot.mockReturnValue(null);
+        const { tray } = await setup('darwin');
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+        const { loadTasks } = await import('@/main/native/tray/tasks');
+        daily.seedDailyMs([workspaceTask(502, 120)], null);
+        await loadTasks(() => null, 'atlas-labs');
+        await loadTasks(() => null, 'atlas-labs');
+        expect(listOrganizationTasks).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(new Date(2026, 9, 14, 0, 0, 30));
+        await tray.listeners.click();
+        await loadTasks(() => null, 'atlas-labs');
+
+        expect(daily.getDailyBaselineMs(502)).toBe(0);
+        expect(listOrganizationTasks).toHaveBeenCalledTimes(2);
     });
 
     it('destroys the popup and unregisters the handlers on destroy', async () => {

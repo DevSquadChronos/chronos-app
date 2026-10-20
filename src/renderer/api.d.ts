@@ -8,6 +8,11 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
+    RecentDayTotal,
+    SetTaskPinnedResult,
+    CreateTaskResult,
+    ListProjectsResult,
+    NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
@@ -17,18 +22,14 @@ import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/id
 import type { SyncStatus } from '@/contracts/sync';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type { TrayMenuState, TrayShownInfo } from '@/contracts/tray';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type {
-    WebAppOpenResult,
-    WebAppOpenTaskCreateInput,
-    WebAppOpenTimeEditInput
-} from '@/contracts/webapp';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
-    signInWithPassword: (email: string, password: string) => Promise<SignInResult>;
-    signInWithGoogle: () => Promise<SignInResult>;
+    signIn: () => Promise<SignInResult>;
+    cancelSignIn: () => Promise<void>;
     signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
@@ -43,6 +44,17 @@ export interface OrganizationsApi {
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
     localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
+    recentDayTotals: (organizationSlug: string) => Promise<RecentDayTotal[]>;
+    setPinned: (
+        organizationSlug: string,
+        taskId: number,
+        pinned: boolean
+    ) => Promise<SetTaskPinnedResult>;
+    create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface ProjectsApi {
+    list: (organizationSlug: string) => Promise<ListProjectsResult>;
 }
 
 export interface TimeSummaryApi {
@@ -59,6 +71,7 @@ export interface TrackingApi {
     start: (input: StartTrackingInput) => Promise<TrackingResult>;
     pause: () => Promise<TrackingResult>;
     resume: () => Promise<TrackingResult>;
+    stop: () => Promise<TrackingResult>;
     switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
 }
@@ -67,6 +80,7 @@ export interface IdleApi {
     getPrompt: () => Promise<GetIdlePromptResult>;
     working: (episodeId: string) => Promise<IdleResult>;
     notWorking: (episodeId: string) => Promise<IdleResult>;
+    dismiss: (episodeId: string) => Promise<IdleResult>;
     onPromptChanged: (callback: (prompt: IdlePrompt | null) => void) => () => void;
 }
 
@@ -98,8 +112,8 @@ export interface PermissionsApi {
 export interface TrayApi {
     getMenuState: () => Promise<TrayMenuState>;
     onMenuState: (callback: (state: TrayMenuState) => void) => () => void;
-    onShown: (callback: (info: TrayShownInfo) => void) => () => void;
-    setFlyouts: (depth: number) => Promise<void>;
+    onShown: (callback: () => void) => () => void;
+    openWindow: () => Promise<void>;
     signOut: () => Promise<void>;
     quit: () => Promise<void>;
     setHeight: (height: number) => Promise<void>;
@@ -108,13 +122,13 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
-    openTaskCreate: (input: WebAppOpenTaskCreateInput) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {
     getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
     auth: AuthApi;
     organizations: OrganizationsApi;
+    projects: ProjectsApi;
     tasks: TasksApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;

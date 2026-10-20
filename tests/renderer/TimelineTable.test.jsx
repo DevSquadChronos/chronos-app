@@ -129,10 +129,33 @@ describe('TimelineTable', () => {
         expect(within(row).getByText('4m')).toBeInTheDocument();
     });
 
-    it('renders a duration under a second as 0s rather than blank', async () => {
+    it('renders a zero duration as 0m rather than blank', async () => {
         await renderTable({ entries: [{ ...ENTRIES[0], trackedSeconds: 0 }] });
 
-        expect(screen.getByText('0s')).toBeInTheDocument();
+        expect(screen.getByText('0m')).toBeInTheDocument();
+    });
+
+    it('renders a tracked duration under a minute as <1m', async () => {
+        await renderTable({ entries: [{ ...ENTRIES[0], trackedSeconds: 30 }] });
+
+        const row = screen.getByText('New hours section').closest('tr');
+
+        expect(within(row).getByText('<1m')).toBeInTheDocument();
+        expect(row.textContent).not.toMatch(/\d+s\b/);
+    });
+
+    it('renders a running row under a minute as <1m', async () => {
+        const runningSince = new Date(2026, 8, 22, 11, 59, 30).getTime();
+        await renderTable({
+            entries: [
+                { ...ENTRIES[0], startedAt: new Date(runningSince).toISOString(), endedAt: null }
+            ],
+            tracking: trackingSnapshot({ runningSince })
+        });
+
+        const row = screen.getByText(/running/i).closest('tr');
+
+        expect(within(row).getByText('<1m')).toBeInTheDocument();
     });
 
     it('marks a running row as running instead of showing an end time', async () => {

@@ -60,7 +60,12 @@ function flush(): Promise<void> {
 async function loadService() {
     vi.resetModules();
 
-    return import('@/main/services/usb');
+    const { setActiveOrganizationSlug } = await import('@/main/services/active-organization');
+
+    return {
+        ...(await import('@/main/services/usb')),
+        setActiveOrganization: setActiveOrganizationSlug
+    };
 }
 
 async function startedService() {

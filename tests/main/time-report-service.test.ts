@@ -13,6 +13,10 @@ const readSession = vi.fn();
 const pauseAllSync = vi.fn();
 const uploadTimeReport = vi.fn();
 const elapsedOfOpenPeriodMs = vi.fn();
+const isSessionSynced = vi.fn();
+const isBackedOff = vi.fn();
+const noteThrottled = vi.fn();
+const clearBackoff = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -20,7 +24,8 @@ vi.mock('electron', () => ({
 
 vi.mock('@/main/services/tracking', () => ({
     getTracking: (...args: unknown[]) => getTracking(...args),
-    elapsedOfOpenPeriodMs: (...args: unknown[]) => elapsedOfOpenPeriodMs(...args)
+    elapsedOfOpenPeriodMs: (...args: unknown[]) => elapsedOfOpenPeriodMs(...args),
+    isSessionSynced: (...args: unknown[]) => isSessionSynced(...args)
 }));
 
 vi.mock('@/main/services/storage', () => ({
@@ -29,6 +34,12 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/sync/account', () => ({
     pauseAllSync: (...args: unknown[]) => pauseAllSync(...args)
+}));
+
+vi.mock('@/main/services/sync/backoff', () => ({
+    isBackedOff: (...args: unknown[]) => isBackedOff(...args),
+    noteThrottled: (...args: unknown[]) => noteThrottled(...args),
+    clearBackoff: (...args: unknown[]) => clearBackoff(...args)
 }));
 
 vi.mock('@/main/services/time-report/api', () => ({
@@ -110,7 +121,13 @@ describe('time report service', () => {
         pauseAllSync.mockReset();
         uploadTimeReport.mockReset();
         elapsedOfOpenPeriodMs.mockReset();
+        isSessionSynced.mockReset();
+        isSessionSynced.mockReturnValue(true);
+        isBackedOff.mockReset();
+        noteThrottled.mockReset();
+        clearBackoff.mockReset();
 
+        isBackedOff.mockReturnValue(false);
         getTracking.mockReturnValue(null);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         uploadTimeReport.mockResolvedValue({ ok: true });
@@ -334,6 +351,152 @@ describe('time report service', () => {
             ]);
         });
 
+        it('never resends a report the backend accepted', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadTimeReport.mockResolvedValue({ ok: true });
+
+            await timeReport.retryQueuedUploads();
+            await timeReport.retryQueuedUploads();
+            await timeReport.retryQueuedUploads();
+
+            expect(uploadTimeReport).toHaveBeenCalledTimes(1);
+            expect(timeReport.getQueue()).toHaveLength(0);
+        });
+
+        it('resends a report after a failure with no response, then stops once accepted', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadTimeReport
+                .mockResolvedValueOnce({ ok: false, errorKind: 'retryable' })
+                .mockResolvedValueOnce({ ok: true });
+
+            await timeReport.retryQueuedUploads();
+            await timeReport.retryQueuedUploads();
+            await timeReport.retryQueuedUploads();
+
+            expect(uploadTimeReport).toHaveBeenCalledTimes(2);
+            expect(timeReport.getQueue()).toHaveLength(0);
+        });
+
+        it('keeps a throttled report queued, backs its session off and does not count the attempt', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 3 }));
+            uploadTimeReport.mockResolvedValue({ ok: false, errorKind: 'throttled' });
+
+            await timeReport.retryQueuedUploads();
+
+            expect(noteThrottled).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(timeReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 3 })
+            ]);
+        });
+
+        it('never discards a report that keeps being throttled', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
+            uploadTimeReport.mockResolvedValue({ ok: false, errorKind: 'throttled' });
+
+            for (let cycle = 0; cycle < 12; cycle += 1) await timeReport.retryQueuedUploads();
+
+            expect(timeReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 9 })
+            ]);
+        });
+
+        it('skips the reports of a session that is backed off, leaving them queued', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            isBackedOff.mockReturnValue(true);
+
+            await timeReport.retryQueuedUploads();
+
+            expect(isBackedOff).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(uploadTimeReport).not.toHaveBeenCalled();
+            expect(timeReport.getQueue()).toHaveLength(1);
+        });
+
+        it('clears the backoff of a session once one of its reports is accepted', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            uploadTimeReport.mockResolvedValue({ ok: true });
+
+            await timeReport.retryQueuedUploads();
+
+            expect(clearBackoff).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+        });
+
+        it('uploads other sessions while one is backed off', async () => {
+            const timeReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ id: 'report-1', clientSessionId: 'session-a' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'session-b' }));
+            isBackedOff.mockImplementation((id: unknown) => id === 'session-a');
+
+            await timeReport.retryQueuedUploads();
+
+            expect(uploadTimeReport).toHaveBeenCalledTimes(1);
+            expect(uploadTimeReport).toHaveBeenCalledWith(
+                'token-123',
+                expect.objectContaining({ id: 'report-2' })
+            );
+        });
+
+        it('holds the reports of a session the backend has not accepted yet, leaving them queued', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            isSessionSynced.mockReturnValue(false);
+
+            await timeReport.retryQueuedUploads();
+
+            expect(isSessionSynced).toHaveBeenCalledWith('a1b2c3d4-1a2b-4c3d-9e0f-112233445566');
+            expect(uploadTimeReport).not.toHaveBeenCalled();
+            expect(timeReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 0 })
+            ]);
+        });
+
+        it('sends the reports of accepted sessions while another session is still held', async () => {
+            const timeReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ id: 'report-1', clientSessionId: 'session-a' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'session-b' }));
+            isSessionSynced.mockImplementation((id: unknown) => id === 'session-b');
+
+            await timeReport.retryQueuedUploads();
+
+            expect(uploadTimeReport).toHaveBeenCalledTimes(1);
+            expect(uploadTimeReport).toHaveBeenCalledWith(
+                'token-123',
+                expect.objectContaining({ id: 'report-2' })
+            );
+        });
+
+        it('sends the reports of a session once it has been accepted', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+            isSessionSynced.mockReturnValue(false);
+
+            await timeReport.retryQueuedUploads();
+            isSessionSynced.mockReturnValue(true);
+            await timeReport.retryQueuedUploads();
+
+            expect(uploadTimeReport).toHaveBeenCalledTimes(1);
+            expect(timeReport.getQueue()).toHaveLength(0);
+        });
+
+        it('discards only the reports of the given session', async () => {
+            const timeReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ id: 'report-1', clientSessionId: 'session-a' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'session-b' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-3', clientSessionId: 'session-a' }));
+
+            timeReport.discardSessionEntries('session-a');
+
+            expect(timeReport.getQueue().map((entry) => entry.id)).toEqual(['report-2']);
+        });
+
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {
             const timeReport = await loadService();
             insertPendingReport(await getDb(), queuedEntry());
@@ -359,6 +522,18 @@ describe('time report service', () => {
             await timeReport.retryQueuedUploads();
 
             expect(timeReport.getQueue()).toHaveLength(0);
+        });
+
+        it('keeps an item past the max attempts while the failure is a signature rejection', async () => {
+            const timeReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
+            uploadTimeReport.mockResolvedValue({ ok: false, errorKind: 'signature' });
+
+            await timeReport.retryQueuedUploads();
+
+            expect(timeReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', uploadAttempts: 10 })
+            ]);
         });
 
         it('discards an item immediately when the server rejects it as invalid', async () => {

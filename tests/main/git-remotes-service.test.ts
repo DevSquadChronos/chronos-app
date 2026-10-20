@@ -72,7 +72,12 @@ async function settle(): Promise<void> {
 async function loadService() {
     vi.resetModules();
 
-    return import('@/main/services/git-remotes');
+    const { setActiveOrganizationSlug } = await import('@/main/services/active-organization');
+
+    return {
+        ...(await import('@/main/services/git-remotes')),
+        setActiveOrganization: setActiveOrganizationSlug
+    };
 }
 
 function handlers(call = 0): GitRemoteMonitorHandlers {

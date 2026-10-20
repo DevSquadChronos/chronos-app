@@ -30,6 +30,10 @@ export default function useIdlePrompt() {
         notWorking: useCallback(
             (episodeId) => answer((id) => window.api?.idle?.notWorking(id), episodeId),
             [answer]
+        ),
+        dismiss: useCallback(
+            (episodeId) => answer((id) => window.api?.idle?.dismiss(id), episodeId),
+            [answer]
         )
     };
 }
