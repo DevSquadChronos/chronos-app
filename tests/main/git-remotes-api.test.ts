@@ -13,6 +13,17 @@ function response(status: number, body: unknown = {}): Response {
     } as unknown as Response;
 }
 
+function emptyResponse(status: number): Response {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        statusText: '',
+        json: async () => {
+            throw new SyntaxError('Unexpected end of JSON input');
+        }
+    } as unknown as Response;
+}
+
 function event(overrides: Partial<QueuedGitRemoteEvent> = {}): QueuedGitRemoteEvent {
     return {
         id: '5d7c1a4e-9b2f-4c3a-8e1d-2f6b7a9c0d11',
@@ -46,7 +57,7 @@ describe('git remotes api', () => {
     });
 
     it('posts a changed event with previous_url to the org-scoped path', async () => {
-        fetchMock.mockResolvedValue(response(201));
+        fetchMock.mockResolvedValue(emptyResponse(202));
 
         await postGitRemoteEvent('token-123', event());
 
@@ -66,7 +77,7 @@ describe('git remotes api', () => {
     });
 
     it.each(['added', 'removed'] as const)('omits previous_url for %s', async (action) => {
-        fetchMock.mockResolvedValue(response(201));
+        fetchMock.mockResolvedValue(emptyResponse(202));
 
         await postGitRemoteEvent('token-123', event({ action, previousUrl: null }));
 
@@ -76,6 +87,7 @@ describe('git remotes api', () => {
     it.each([
         [200, GIT_REMOTE_SEND_OUTCOME.ACCEPTED],
         [201, GIT_REMOTE_SEND_OUTCOME.ACCEPTED],
+        [202, GIT_REMOTE_SEND_OUTCOME.ACCEPTED],
         [401, GIT_REMOTE_SEND_OUTCOME.UNAUTHORIZED],
         [403, GIT_REMOTE_SEND_OUTCOME.FORBIDDEN],
         [404, GIT_REMOTE_SEND_OUTCOME.NOT_FOUND],
@@ -86,6 +98,14 @@ describe('git remotes api', () => {
         fetchMock.mockResolvedValue(response(status));
 
         await expect(postGitRemoteEvent('token-123', event())).resolves.toBe(outcome);
+    });
+
+    it('treats a 202 without a body as accepted', async () => {
+        fetchMock.mockResolvedValue(emptyResponse(202));
+
+        await expect(postGitRemoteEvent('token-123', event())).resolves.toBe(
+            GIT_REMOTE_SEND_OUTCOME.ACCEPTED
+        );
     });
 
     it('treats a network error as retryable', async () => {
