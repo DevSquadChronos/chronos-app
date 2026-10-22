@@ -26,9 +26,11 @@ const ENTRIES = [
 
 const ADJACENT_ENTRIES = [ENTRIES[0], { ...ENTRIES[1], startedAt: ENTRIES[0].endedAt }];
 
+const SESSION_ID = '0d6d7f8e-1a2b-4c3d-9e0f-112233445566';
+
 function trackingSnapshot(overrides = {}) {
     return {
-        sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+        sessionId: SESSION_ID,
         organizationSlug: 'acme',
         task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
         status: 'running',
@@ -148,7 +150,12 @@ describe('TimelineTable', () => {
         const runningSince = new Date(2026, 8, 22, 11, 59, 30).getTime();
         await renderTable({
             entries: [
-                { ...ENTRIES[0], startedAt: new Date(runningSince).toISOString(), endedAt: null }
+                {
+                    ...ENTRIES[0],
+                    startedAt: new Date(runningSince).toISOString(),
+                    endedAt: null,
+                    clientSessionId: SESSION_ID
+                }
             ],
             tracking: trackingSnapshot({ runningSince })
         });
@@ -160,7 +167,7 @@ describe('TimelineTable', () => {
 
     it('marks a running row as running instead of showing an end time', async () => {
         await renderTable({
-            entries: [{ ...ENTRIES[0], endedAt: null }],
+            entries: [{ ...ENTRIES[0], endedAt: null, clientSessionId: SESSION_ID }],
             tracking: trackingSnapshot()
         });
 
@@ -168,6 +175,35 @@ describe('TimelineTable', () => {
 
         expect(within(row).queryByText('7:58')).not.toBeInTheDocument();
         expect(within(row).getByText(/running/i)).toBeInTheDocument();
+    });
+
+    it('shows a switch at once while the list still has the previous task open (DTT-211)', async () => {
+        const switchedAt = new Date(2026, 8, 22, 11, 30).getTime();
+        await renderTable({
+            entries: [
+                {
+                    ...ENTRIES[1],
+                    startedAt: new Date(2026, 8, 22, 11, 0).toISOString(),
+                    endedAt: null,
+                    trackedSeconds: 30
+                }
+            ],
+            tracking: trackingSnapshot({
+                sessionId: 'next-session',
+                startedAt: new Date(switchedAt).toISOString(),
+                runningSince: switchedAt
+            })
+        });
+
+        expect(screen.getAllByText(/^running$/i)).toHaveLength(1);
+
+        const previous = screen.getByText('UI Audit').closest('tr');
+        const current = screen.getByText('Offline sync').closest('tr');
+
+        expect(within(previous).getByText('11:30')).toBeInTheDocument();
+        expect(within(previous).queryByText(/running/i)).not.toBeInTheDocument();
+        expect(within(current).getByText(/running/i)).toBeInTheDocument();
+        expect(within(current).getByText('30m')).toBeInTheDocument();
     });
 
     it('renders a dash in the task cell when the entry has no task', async () => {

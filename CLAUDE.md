@@ -152,6 +152,15 @@ activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a r
 its queued dependents. Release this app before or with the backend change (an old app resends time
 reports on `202`).
 
+Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
+`services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed
+sessions, the live session in any sync state, and closed sessions already accepted (`202`) but
+not yet recorded — kept in memory (`listAwaitingRecordToday`, 10 min TTL, cleared by
+`abandonTracking()`) until the server returns them. Only the current session's open row runs in
+the renderer (`clientSessionId === sessionId`); any other open entry is closed at the next row.
+The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
+`TimeEntryChanged` broadcast.
+
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
 JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.

@@ -16,6 +16,16 @@ function entry(overrides = {}) {
     };
 }
 
+function tracking(overrides = {}) {
+    return {
+        sessionId: 'session-b',
+        status: 'running',
+        runningSince: new Date(2026, 8, 22, 12, 40).getTime(),
+        task: { id: 908, title: 'Release notes', projectName: 'Claude Design' },
+        ...overrides
+    };
+}
+
 function build(entries, options = {}) {
     return buildTimelineRows(entries, { dayStart: DAY_START, now: NOW, ...options });
 }
@@ -81,10 +91,11 @@ describe('buildTimelineRows', () => {
                 entry({
                     endedAt: null,
                     trackedSeconds: 60,
-                    startedAt: new Date(2026, 8, 22, 12, 40).toISOString()
+                    startedAt: new Date(2026, 8, 22, 12, 40).toISOString(),
+                    clientSessionId: 'session-b'
                 })
             ],
-            { runningSince: new Date(2026, 8, 22, 12, 40).getTime() }
+            { tracking: tracking() }
         );
 
         const row = rows.at(-1);
@@ -94,11 +105,145 @@ describe('buildTimelineRows', () => {
         expect(row.durationMs).toBe(20 * 60_000);
     });
 
-    it('falls back to the stored seconds for an open entry with no running clock', () => {
+    it('closes an open entry with no running clock after its stored seconds', () => {
         const rows = build([entry({ endedAt: null, trackedSeconds: 60 })]);
 
         expect(rows.at(-1).running).toBe(false);
+        expect(rows.at(-1).endedAt).toBe(new Date(2026, 8, 22, 7, 55).toISOString());
         expect(rows.at(-1).durationMs).toBe(60_000);
+    });
+
+    describe('current session (DTT-211)', () => {
+        it('never runs the current clock on an open entry of another session', () => {
+            const rows = build(
+                [
+                    entry({
+                        id: 10,
+                        startedAt: new Date(2026, 8, 22, 12, 0).toISOString(),
+                        endedAt: null,
+                        trackedSeconds: 30
+                    }),
+                    entry({
+                        id: -2,
+                        startedAt: new Date(2026, 8, 22, 12, 40).toISOString(),
+                        endedAt: null,
+                        trackedSeconds: 0,
+                        clientSessionId: 'session-b'
+                    })
+                ],
+                { tracking: tracking() }
+            );
+            const tracked = rows.filter((row) => row.kind === 'tracked');
+
+            expect(tracked.map((row) => [row.id, row.running])).toEqual([
+                [10, false],
+                [-2, true]
+            ]);
+            expect(tracked[0].endedAt).toBe(new Date(2026, 8, 22, 12, 40).toISOString());
+            expect(tracked[0].durationMs).toBe(40 * 60_000);
+        });
+
+        it('adds the current session when the list has not caught up with it yet', () => {
+            const rows = build(
+                [
+                    entry({
+                        id: 10,
+                        startedAt: new Date(2026, 8, 22, 12, 0).toISOString(),
+                        endedAt: null,
+                        trackedSeconds: 30,
+                        clientSessionId: 'session-a'
+                    })
+                ],
+                { tracking: tracking() }
+            );
+            const tracked = rows.filter((row) => row.kind === 'tracked');
+
+            expect(tracked).toHaveLength(2);
+            expect(tracked[0]).toMatchObject({ id: 10, running: false });
+            expect(tracked[0].endedAt).toBe(new Date(2026, 8, 22, 12, 40).toISOString());
+            expect(tracked[1]).toMatchObject({
+                id: 'live:session-b',
+                startedAt: new Date(2026, 8, 22, 12, 40).toISOString(),
+                endedAt: null,
+                projectId: null,
+                projectName: 'Claude Design',
+                taskTitle: 'Release notes',
+                durationMs: 20 * 60_000,
+                running: true
+            });
+        });
+
+        it('does not add the current session twice when the list already has it', () => {
+            const rows = build(
+                [
+                    entry({
+                        id: 11,
+                        startedAt: new Date(2026, 8, 22, 12, 40).toISOString(),
+                        endedAt: null,
+                        trackedSeconds: 0,
+                        clientSessionId: 'session-b'
+                    })
+                ],
+                { tracking: tracking() }
+            );
+
+            expect(rows.filter((row) => row.kind === 'tracked').map((row) => row.id)).toEqual([11]);
+        });
+
+        it('runs nothing while the current session is paused', () => {
+            const rows = build(
+                [
+                    entry({
+                        startedAt: new Date(2026, 8, 22, 12, 0).toISOString(),
+                        endedAt: new Date(2026, 8, 22, 12, 30).toISOString(),
+                        clientSessionId: 'session-b'
+                    })
+                ],
+                { tracking: tracking({ status: 'paused', runningSince: null }) }
+            );
+
+            expect(rows.some((row) => row.running)).toBe(false);
+            expect(rows.filter((row) => row.kind === 'tracked')).toHaveLength(1);
+        });
+
+        it('places gaps between local and recorded rows alike', () => {
+            const rows = build([
+                entry({
+                    id: 10,
+                    startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 9, 0).toISOString()
+                }),
+                entry({
+                    id: -1,
+                    startedAt: new Date(2026, 8, 22, 9, 30).toISOString(),
+                    endedAt: new Date(2026, 8, 22, 10, 0).toISOString(),
+                    project: { id: null, name: 'Claude Design' },
+                    clientSessionId: 'session-a'
+                })
+            ]);
+
+            expect(rows.map((row) => [row.kind, row.id])).toEqual([
+                ['tracked', 10],
+                ['gap', `gap:${new Date(2026, 8, 22, 9, 0).getTime()}`],
+                ['tracked', -1]
+            ]);
+        });
+
+        it('counts the current session when placing gaps', () => {
+            const rows = build(
+                [
+                    entry({
+                        id: 1,
+                        startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+                        endedAt: new Date(2026, 8, 22, 12, 0).toISOString()
+                    })
+                ],
+                { tracking: tracking() }
+            );
+
+            expect(rows.map((row) => row.kind)).toEqual(['tracked', 'gap', 'tracked']);
+            expect(rows[1].endedAt).toBe(new Date(2026, 8, 22, 12, 40).toISOString());
+        });
     });
 
     it('gives every row a distinct key', () => {
@@ -270,10 +415,11 @@ describe('buildTimelineRows', () => {
                 [
                     entry({
                         startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
-                        endedAt: null
+                        endedAt: null,
+                        clientSessionId: 'session-b'
                     })
                 ],
-                { runningSince: new Date(2026, 8, 22, 0, 0).getTime() }
+                { tracking: tracking({ runningSince: new Date(2026, 8, 22, 0, 0).getTime() }) }
             );
 
             expect(rows.at(-1).kind).toBe('tracked');

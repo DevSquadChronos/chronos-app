@@ -37,6 +37,18 @@ export interface AcceptedPeriod extends RunningPeriod {
     timeEntryId: number;
 }
 
+export interface AwaitingRecordSession {
+    clientSessionId: string;
+    userId: string;
+    organizationSlug: string;
+    taskId: number;
+    taskTitle: string;
+    projectName: string;
+    startedAt: string;
+    periods: RunningPeriod[];
+    acceptedAt: number;
+}
+
 export interface TrackingSession {
     clientSessionId: string;
     userId: string;
