@@ -27,6 +27,7 @@ import type { SyncStatus } from '@/contracts/sync';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { OpenTaskInput } from '@/contracts/alerts';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -164,6 +165,11 @@ contextBridge.exposeInMainWorld('api', {
     timeData: {
         onChanged: (callback: (change: TimeDataChange) => void): (() => void) =>
             subscribe('time-data:on-changed', callback)
+    },
+
+    alerts: {
+        onOpenTask: (callback: (input: OpenTaskInput) => void): (() => void) =>
+            subscribe('alerts:open-task', callback)
     },
 
     tray: {

@@ -64,3 +64,7 @@ export async function openTimeEditPage(
 
     return openUrl(url.toString());
 }
+
+export async function openDashboard(organizationSlug: string): Promise<Outcome<true, WebAppError>> {
+    return openUrl(organizationUrl(organizationSlug));
+}

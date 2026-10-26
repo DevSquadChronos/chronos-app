@@ -14,6 +14,9 @@ import { registerWebAppHandlers } from './ipc/webapp';
 import { emitSyncStatusChanged } from './ipc/sync-events';
 import { emitTimeDataChanged } from './ipc/time-data-events';
 import { emitSessionInvalidated } from './ipc/auth-events';
+import { emitOpenTask } from './ipc/alerts-events';
+import { configureAlertNotifications, showAlertNotification } from './native/notifications';
+import { openDashboard } from './services/webapp';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
@@ -151,6 +154,13 @@ app.whenReady().then(() => {
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
     setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
+    configureAlertNotifications({
+        onOpenTask: (input) => {
+            pullAppToFront();
+            emitOpenTask(mainWindow, input);
+        },
+        onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
+    });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -158,6 +168,7 @@ app.whenReady().then(() => {
                 refreshDailyBaseline(organizationSlug)
             );
         },
+        onAlertNotification: (payload) => showAlertNotification(payload),
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
     startHeartbeat(async () => {
