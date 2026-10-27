@@ -382,4 +382,34 @@ describe('timebox monitor', () => {
 
         expect(kinds()).toEqual(['limit']);
     });
+
+    it('keeps a shown warning pending when the limit fires before it is reported', async () => {
+        report.mockResolvedValue('retry');
+        const { monitor } = await load(timebox());
+        snapshot = running();
+        monitor.reevaluate();
+
+        await vi.advanceTimersByTimeAsync(11 * MINUTE);
+        expect(kinds()).toEqual(['warning', 'limit']);
+
+        report.mockReset();
+        report.mockResolvedValue('reported');
+        await monitor.retryReports();
+
+        expect(report.mock.calls.map(([, , kind]) => kind)).toEqual(['warning', 'limit']);
+    });
+
+    it('caps the armed delay for an All time timebox beyond the timer range', async () => {
+        const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+        const { monitor } = await load(timebox({ counts: 'all_time', limitSeconds: 1000 * 3600 }), {
+            trackedSecondsToday: 0,
+            trackedSecondsAllTime: 0
+        });
+        snapshot = running(0);
+
+        monitor.reevaluate();
+
+        const delays = setTimeoutSpy.mock.calls.map(([, delay]) => delay);
+        expect(delays).toEqual([2_147_483_647]);
+    });
 });

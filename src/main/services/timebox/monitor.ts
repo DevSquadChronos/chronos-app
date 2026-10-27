@@ -26,6 +26,8 @@ export interface TimeboxMonitorDeps {
 }
 
 const DAY_ROLLOVER_MS = 5_000;
+// Node turns any longer setTimeout delay into 1 ms, which would spin the monitor.
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 let deps: TimeboxMonitorDeps | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -107,9 +109,11 @@ function fire(
     if (kind === TIMEBOX_ALERT_KIND.LIMIT && entry.timebox.warnBeforeLimit) {
         const warningKey = keyFor(entry, TIMEBOX_ALERT_KIND.WARNING, today);
 
-        fired.add(firedId(warningKey));
-        recordShown(warningKey);
-        markReported(warningKey);
+        if (!hasShown(warningKey)) {
+            fired.add(firedId(warningKey));
+            recordShown(warningKey);
+            markReported(warningKey);
+        }
     }
 
     const paused = pauses ? deps.pause() : false;
@@ -180,7 +184,7 @@ function evaluate(): void {
 
     if (delays.length === 0) return;
 
-    timer = setTimeout(evaluate, Math.max(0, Math.min(...delays)));
+    timer = setTimeout(evaluate, Math.max(0, Math.min(MAX_TIMEOUT_MS, ...delays)));
 }
 
 export function configureTimeboxMonitor(next: TimeboxMonitorDeps): void {
