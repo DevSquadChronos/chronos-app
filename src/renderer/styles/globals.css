@@ -263,3 +263,12 @@
         min-width: 0 !important;
     }
 }
+
+@keyframes toast-drain {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}

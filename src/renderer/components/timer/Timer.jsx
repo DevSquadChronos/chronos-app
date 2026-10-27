@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import TimerPanel from '@/renderer/components/timer/TimerPanel';
 import StatCards from '@/renderer/components/timer/StatCards';
 import TimelineTable from '@/renderer/components/timer/TimelineTable';
+import TimeboxSheet from '@/renderer/components/timer/TimeboxSheet';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
@@ -39,6 +40,7 @@ export default function Timer() {
                 </div>
             </div>
 
+            <TimeboxSheet />
             <CommandPalette />
             <ShortcutsOverlay />
         </div>

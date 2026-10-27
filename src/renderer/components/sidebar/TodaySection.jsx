@@ -1,6 +1,7 @@
 import { Pin, Plus } from 'lucide-react';
 import { formatDurationShort } from '@/renderer/lib/utils';
 import { formatElapsedCompact } from '@/helpers/duration';
+import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
@@ -31,7 +32,7 @@ function headingMeta(pinnedCount, totalMs) {
 }
 
 export default function TodaySection() {
-    const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
+    const { taskList, taskSelection, todayPlan, newTask, timebox } = useTimerWorkspace();
     const { searchTerm, dailyMs } = taskList;
     const { selectedItem, trackedTaskId, selectTodayTask } = taskSelection;
     const { tasks, pinnedCount, totalMs, isPinned, togglePin, notice, drag } = todayPlan;
@@ -52,6 +53,13 @@ export default function TodaySection() {
 
     function timeLabelFor(task) {
         const daily = dailyMs[task.id] ?? 0;
+
+        if (task.timebox) {
+            const usedMs = timebox.usedMs(task);
+            const tracked = usedMs >= MIN_SHOWN_MS ? formatDurationShort(usedMs) : '—';
+
+            return `${tracked} / ${formatTimeboxMinutes(task.timebox.limitSeconds / 60)}`;
+        }
 
         if (task.id === trackedTaskId) return formatElapsedCompact(daily);
 
