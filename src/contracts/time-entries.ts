@@ -17,6 +17,7 @@ export interface TimelineEntry {
     trackedSeconds: number;
     project: TimelineEntryProject;
     task: TimelineEntryTask | null;
+    clientSessionId: string | null;
 }
 
 export type ListTimeEntriesResult =
