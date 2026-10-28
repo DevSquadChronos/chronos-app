@@ -31,6 +31,7 @@ export const workspaceTaskSchema = z
     .object({
         id: idSchema,
         title: nameSchema,
+        jira_key: z.string().min(1).nullable().catch(null),
         project: z.object({ id: idSchema, name: nameSchema }),
         tracked_seconds_today: z.number().int().min(0).catch(0),
         requested_by: z
@@ -41,12 +42,14 @@ export const workspaceTaskSchema = z
     })
     .transform(
         ({
+            jira_key: jiraKey,
             tracked_seconds_today: trackedSecondsToday,
             requested_by: requestedBy,
             pinned_today: pinnedToday,
             ...task
         }): WorkspaceTask => ({
             ...task,
+            jiraKey,
             trackedSecondsToday,
             lastTrackedAt: null,
             requestedBy,

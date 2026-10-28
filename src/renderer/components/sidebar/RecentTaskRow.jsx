@@ -1,4 +1,5 @@
 import { memo, useRef } from 'react';
+import { taskLabel } from '@/helpers/task-label';
 import { cn } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import PinButton from './PinButton';
@@ -70,7 +71,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
                 tabIndex={selected ? 0 : -1}
                 aria-pressed={selected}
                 data-tracked={tracked ? 'true' : undefined}
-                title={`${task.title} · ${task.project.name}`}
+                title={`${taskLabel(task)} · ${task.project.name}`}
                 onClick={() => onSelect(task)}
                 className={cn(
                     'flex min-w-0 flex-1 items-center justify-between gap-2 rounded px-2 py-1.5 text-left transition-colors outline-none hover:bg-indigo-50 focus-visible:bg-indigo-50 dark:hover:bg-indigo-400/20 dark:focus-visible:bg-indigo-400/20',
@@ -87,7 +88,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
                                 : 'text-slate-700 dark:text-slate-200'
                         )}
                     >
-                        {task.title}
+                        {taskLabel(task)}
                     </span>
                     <span className="truncate text-xs text-slate-400 dark:text-slate-500">
                         {task.project.name}

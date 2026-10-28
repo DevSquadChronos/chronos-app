@@ -31,6 +31,7 @@ function task(id: number, projectId = 10): WorkspaceTask {
     return {
         id,
         title: `Task ${id}`,
+        jiraKey: null,
         project: { id: projectId, name: `Project ${projectId}` },
         trackedSecondsToday: id * 60,
         lastTrackedAt: null,
@@ -153,6 +154,17 @@ describe('buildTrayMenuState (DTT-181)', () => {
             { id: 4, title: 'Task 4', projectName: 'Project 20' }
         ]);
         expect(state).not.toHaveProperty('projects');
+    });
+
+    it('labels a jira task with its key', async () => {
+        loadTasks.mockResolvedValue({ ok: true, value: [{ ...task(1), jiraKey: 'MOB-1' }] });
+        const { buildTrayMenuState } = await import('@/main/native/tray/menu-state');
+
+        const state = await buildTrayMenuState(null, () => null, true);
+
+        expect(state.tasks).toEqual([
+            { id: 1, title: 'MOB-1 · Task 1', projectName: 'Project 10' }
+        ]);
     });
 
     it('builds today and recently timed from the daily totals and the local history', async () => {

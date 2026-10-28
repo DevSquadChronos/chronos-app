@@ -1,4 +1,5 @@
 import { memo, useRef } from 'react';
+import { taskLabel } from '@/helpers/task-label';
 import { cn, formatDurationShort, formatElapsed } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import PinButton from './PinButton';
@@ -66,7 +67,7 @@ const TaskNode = memo(function TaskNode({
                             : 'font-normal text-slate-600 dark:text-slate-300'
                     )}
                 >
-                    {task.title}
+                    {taskLabel(task)}
                 </span>
 
                 <span className="flex shrink-0 items-center gap-2">
