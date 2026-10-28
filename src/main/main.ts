@@ -165,12 +165,8 @@ app.whenReady().then(() => {
         await refreshAndReconcileUsb().catch((error: unknown) => {
             console.error('[usb] setting refresh failed', error);
         });
-        await Promise.all([
-            retryQueuedUploads(),
-            retryQueuedActivityUploads(),
-            flushUsbQueue(),
-            retryQueuedTimeReportUploads()
-        ]);
+        await retryQueuedActivityUploads();
+        await Promise.all([retryQueuedUploads(), flushUsbQueue(), retryQueuedTimeReportUploads()]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);
     onSyncStateChanged(() => {

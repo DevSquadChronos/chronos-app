@@ -172,7 +172,8 @@ export async function attemptSignOut(
 
     if (pendingSyncCount() > 0) {
         await retryControlQueuePending();
-        await Promise.all([retryQueuedUploads(), retryQueuedActivityUploads(), flushUsbQueue()]);
+        await retryQueuedActivityUploads();
+        await Promise.all([retryQueuedUploads(), flushUsbQueue()]);
     }
 
     const remaining = pendingSyncCount();

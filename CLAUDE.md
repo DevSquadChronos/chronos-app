@@ -152,6 +152,14 @@ activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a r
 its queued dependents. Release this app before or with the backend change (an old app resends time
 reports on `202`).
 
+Activity raw counts (DTT-221): each activity sample also carries `keystrokes` / `mouse_movements`,
+the delta since the previous sample (sidecar cumulative `CGEventSourceCounterForEventType`, drained
+per sample, capped at 1,000,000; `null` when the sidecar gave no counts — never `0`). The server sums
+a screenshot's window only from samples that reached it first: the capture flushes the open sample
+(`reportBeforeCapture`, skipped when it covers less than one 10 s sample so it never sends a near-empty one),
+the heartbeat uploads activity before screenshots, and a queued screenshot waits while
+`hasPendingActivity` finds a sample of its session at or before its `captured_at`.
+
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
 second process in `usb` mode (`ChronosActivityTracker usb`, DiskArbitration + IOKit) whose
 JSON lines feed a volume snapshot and the `usb_events` / `usb_volume_files` offline queue.

@@ -9,6 +9,8 @@ export interface QueuedActivityReport {
     capturedAt: string;
     mouseActivityPercent: number;
     keyboardActivityPercent: number;
+    keystrokes: number | null;
+    mouseMovements: number | null;
     uploadAttempts: number;
 }
 

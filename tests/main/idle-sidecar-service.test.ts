@@ -361,4 +361,70 @@ describe('idle sidecar service', () => {
             });
         });
     });
+
+    describe('event counts', () => {
+        async function startWithChild() {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            return { child, service };
+        }
+
+        function emitCounters(child: FakeChild, keystrokes: number, mouseMovements: number) {
+            emitLine(child.stdout, {
+                mouseIdleMs: 0,
+                keyboardIdleMs: 0,
+                keystrokes,
+                mouseMovements
+            });
+        }
+
+        it('counts the events since the first reading, not the running total', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 1_004, 50_030);
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 10, mouseMovements: 100 });
+        });
+
+        it('starts from zero after the counts are consumed', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+            service.consumeEventCounts();
+
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 0, mouseMovements: 0 });
+        });
+
+        it('reports null when the sidecar sent no counts since the last read', async () => {
+            const { child, service } = await startWithChild();
+
+            emitLine(child.stdout, { mouseIdleMs: 0, keyboardIdleMs: 0 });
+            await flush();
+
+            expect(service.consumeEventCounts()).toBeNull();
+        });
+
+        it('never counts backwards when the system counter restarts', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 3, 7);
+            emitCounters(child, 5, 9);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 2, mouseMovements: 2 });
+        });
+    });
 });

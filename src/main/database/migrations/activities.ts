@@ -8,6 +8,8 @@ export const ACTIVITIES_MIGRATION: readonly string[] = [
         captured_at TEXT NOT NULL,
         mouse_activity_percent INTEGER NOT NULL,
         keyboard_activity_percent INTEGER NOT NULL,
+        keystrokes INTEGER,
+        mouse_movements INTEGER,
         upload_attempts INTEGER NOT NULL DEFAULT 0,
         integrity TEXT
     )`,
