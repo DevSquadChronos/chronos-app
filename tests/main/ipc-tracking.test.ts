@@ -222,6 +222,32 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:stop']).toBeTypeOf('function');
     });
 
+    it('asks for a timeline refresh once the backend has had time to record (DTT-211)', async () => {
+        vi.useFakeTimers();
+
+        try {
+            startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:start']({}, VALID_START);
+            await vi.advanceTimersByTimeAsync(29_999);
+
+            expect(win.webContents.send).not.toHaveBeenCalledWith(
+                'time-data:on-changed',
+                expect.anything()
+            );
+
+            await vi.advanceTimersByTimeAsync(1);
+
+            expect(win.webContents.send).toHaveBeenCalledWith('time-data:on-changed', {
+                organizationSlug: 'atlas-labs'
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('watches for idleness from the moment tracking starts', async () => {
         startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 

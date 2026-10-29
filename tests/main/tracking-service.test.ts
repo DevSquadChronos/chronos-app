@@ -612,6 +612,113 @@ describe('tracking service', () => {
         });
     });
 
+    describe('sessions awaiting their record (DTT-211)', () => {
+        async function switchedAway() {
+            const service = await loadService();
+            const first = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(20 * 60_000);
+            service.switchTracking({ ...START, taskId: 502, taskTitle: 'Next' }, 'member-1');
+
+            return { service, id: first.clientSessionId };
+        }
+
+        it('keeps a closed session in memory once the backend accepts it', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+
+            expect(service.isSessionSynced(id)).toBe(true);
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([
+                expect.objectContaining({
+                    clientSessionId: id,
+                    taskId: 501,
+                    taskTitle: 'Offline sync',
+                    projectName: 'Mobile App',
+                    periods: [
+                        {
+                            startedAt: '2026-09-04T13:00:00.000Z',
+                            endedAt: '2026-09-04T13:20:00.000Z'
+                        }
+                    ]
+                })
+            ]);
+        });
+
+        it('does not keep the live session, nor a session still waiting to sync', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(service.getTracking()!.clientSessionId, 'synced');
+            service.setSyncState(id, 'failed');
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('only lists sessions of the asked member and organization', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+
+            expect(service.listAwaitingRecordToday('member-2', 'atlas-labs')).toEqual([]);
+            expect(service.listAwaitingRecordToday('member-1', 'other-org')).toEqual([]);
+        });
+
+        it('drops a session once its time to live is over', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+            vi.advanceTimersByTime(10 * 60_000 + 1);
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('drops a session that started before today', async () => {
+            vi.setSystemTime(new Date(2026, 8, 4, 23, 50));
+
+            const service = await loadService();
+            const { clientSessionId: id } = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(5 * 60_000);
+            service.switchTracking({ ...START, taskId: 502, taskTitle: 'Next' }, 'member-1');
+            service.setSyncState(id, 'synced');
+            vi.advanceTimersByTime(6 * 60_000);
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('forgets the sessions the backend has recorded', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+            service.forgetAwaitingRecord([id]);
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('forgets every session when tracking is abandoned, as on sign-out', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+            service.abandonTracking();
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('forgets every session on sign-out even with nothing being tracked', async () => {
+            const { service, id } = await switchedAway();
+
+            service.setSyncState(id, 'synced');
+            service.stopTracking();
+            service.abandonTracking();
+
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+    });
+
     describe('daily baseline', () => {
         it('attaches the seeded prior-today baseline to every snapshot, for tray and renderer alike', async () => {
             const service = await loadService();

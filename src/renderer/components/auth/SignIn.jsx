@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
-import { Button } from '@/renderer/components/ui/button';
+import { CircleAlert, ExternalLink } from 'lucide-react';
 import { Spinner } from '@/renderer/components/ui/spinner';
-import SignInBrandHeader from '@/renderer/components/auth/SignInBrandHeader';
-import SignInFooter from '@/renderer/components/auth/SignInFooter';
+import { cn } from '@/renderer/lib/utils';
 import SignInSidebar from '@/renderer/components/auth/SignInSidebar';
+import SignInThemeToggle from '@/renderer/components/auth/SignInThemeToggle';
 
 const ERROR_COPY = {
     sign_in_cancelled: 'Sign-in was not completed. Please try again.',
@@ -13,6 +12,16 @@ const ERROR_COPY = {
     session_expired: 'Your session has expired. Please sign in again.',
     unknown_error: 'Something went wrong. Please try again.'
 };
+
+// Native buttons: the shadcn `Button` variants force `rounded-sm!` from `@layer components`,
+// which no utility can override (earlier layers win for !important).
+const PILL =
+    'inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-transparent text-sm font-semibold transition-[background-color,box-shadow,filter,transform] duration-[120ms] outline-none focus-visible:ring-2 focus-visible:ring-tekhelet-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:translate-y-px dark:focus-visible:ring-electric dark:focus-visible:ring-offset-[#111A2E] [&_svg]:size-4';
+
+const QUIET_HOVER = 'hover:bg-[#F3F0F7] dark:hover:bg-white/8';
+
+const GRID_LINES =
+    'linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)';
 
 function errorMessage(code) {
     return ERROR_COPY[code] ?? ERROR_COPY.unknown_error;
@@ -56,81 +65,96 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
     }
 
     return (
-        <main className="relative isolate flex h-screen items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-b from-indigo-50 via-indigo-100 to-indigo-200 p-6 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950">
+        <main className="relative isolate flex h-screen overflow-x-hidden overflow-y-auto bg-[linear-gradient(180deg,#F6F4F9_0%,#DCD0EE_100%)] px-4 pt-16 pb-8 font-display text-sm text-oxford antialiased min-[900px]:px-8 min-[900px]:py-10 dark:bg-[radial-gradient(70%_60%_at_100%_0%,rgba(95,32,135,0.35),transparent_70%),linear-gradient(180deg,#120B2C,#0B0F22)] dark:text-[#F2F0F7]">
             <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent_55%)]"
-                style={{
-                    backgroundImage:
-                        'repeating-linear-gradient(to right, rgba(164,152,228,0.6), rgba(164,152,228,0.6) 2px, transparent 2px, transparent 128px), repeating-linear-gradient(to bottom, rgba(164,152,228,0.6), rgba(164,152,228,0.6) 2px, transparent 2px, transparent 128px)'
-                }}
+                className="pointer-events-none absolute inset-0 -z-10 bg-size-[86px_86px] [--grid-line:rgba(95,32,135,0.07)] [mask-image:linear-gradient(180deg,#000_0%,transparent_30%)] dark:[--grid-line:rgba(212,196,234,0.06)]"
+                style={{ backgroundImage: GRID_LINES }}
             />
 
-            <div className="relative flex w-full max-w-5xl overflow-hidden rounded-3xl shadow-2xl">
+            <SignInThemeToggle />
+
+            <div className="m-auto grid w-[min(100%,1126px)] overflow-hidden rounded-[20px] border border-[#C9BEDB] bg-white shadow-[0_32px_64px_-32px_rgba(42,11,110,0.35)] min-[900px]:grid-cols-[minmax(0,460fr)_minmax(0,666fr)] dark:border-[rgba(212,196,234,0.14)] dark:bg-[rgba(17,26,46,0.72)] dark:shadow-[0_32px_64px_-24px_rgba(0,0,0,0.6)] dark:backdrop-blur-[18px]">
                 <SignInSidebar />
 
-                <div className="flex w-full flex-col justify-center gap-5 bg-white px-8 pt-10 pb-8 sm:px-14 sm:py-20 dark:bg-slate-950">
-                    <SignInBrandHeader />
-
-                    <div className="flex flex-col gap-1.5">
-                        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                <section
+                    aria-labelledby="sign-in-title"
+                    className="grid place-items-center px-6 pt-9 pb-10 min-[900px]:px-12 min-[900px]:py-14"
+                >
+                    <div className="flex w-[min(100%,432px)] flex-col">
+                        <span className="text-[11px] font-bold tracking-[0.14em] text-tekhelet uppercase dark:text-[#C9B3EE]">
+                            Sign in
+                        </span>
+                        <h1
+                            id="sign-in-title"
+                            className="mt-1.5 mb-1 text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]"
+                        >
                             Welcome back
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
+                        </h1>
+                        <p className="text-[#4A5168] dark:text-[#B8BCCB]">
                             Sign in to your Chronos workspace.
                         </p>
-                    </div>
 
-                    <div className="flex flex-col gap-5">
-                        {message && (
-                            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                                {message}
-                            </p>
-                        )}
-
-                        {waiting ? (
-                            <div className="flex flex-col gap-3">
+                        <div className="mt-7 flex flex-col gap-4">
+                            {message && (
                                 <p
-                                    role="status"
-                                    className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
+                                    role="alert"
+                                    className="flex items-start gap-1.5 text-[13px] text-[#B42318] dark:text-[#FDA29B]"
                                 >
-                                    <Spinner />
-                                    Finish signing in in your browser
+                                    <CircleAlert className="mt-px size-4 shrink-0" />
+                                    {message}
                                 </p>
-                                <Button
+                            )}
+
+                            {waiting ? (
+                                <div className="flex flex-col gap-3">
+                                    <p
+                                        role="status"
+                                        className="flex items-center justify-center gap-2 text-[#4A5168] dark:text-[#B8BCCB]"
+                                    >
+                                        <Spinner />
+                                        Finish signing in in your browser
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            PILL,
+                                            QUIET_HOVER,
+                                            'border-[#8E86A3] dark:border-[#7D86A8]'
+                                        )}
+                                        onClick={handleSignIn}
+                                    >
+                                        <ExternalLink />
+                                        Reopen browser
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            PILL,
+                                            QUIET_HOVER,
+                                            'text-[#4A5168] dark:text-[#B8BCCB]'
+                                        )}
+                                        onClick={handleCancel}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
                                     type="button"
-                                    variant="outline"
-                                    size="lg"
-                                    className="w-full"
+                                    className={cn(
+                                        PILL,
+                                        'bg-linear-135/srgb from-tekhelet-2 via-tekhelet via-55% to-violet-deep text-white hover:brightness-110'
+                                    )}
                                     onClick={handleSignIn}
                                 >
                                     <ExternalLink />
-                                    Reopen browser
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    className="w-full"
-                                    onClick={handleCancel}
-                                >
-                                    Cancel
-                                </Button>
-                            </div>
-                        ) : (
-                            <Button
-                                type="button"
-                                size="lg"
-                                className="w-full"
-                                onClick={handleSignIn}
-                            >
-                                <ExternalLink />
-                                Sign in with Chronos
-                            </Button>
-                        )}
-
-                        <SignInFooter />
+                                    Sign in with Chronos
+                                </button>
+                            )}
+                        </div>
                     </div>
-                </div>
+                </section>
             </div>
         </main>
     );

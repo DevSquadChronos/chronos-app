@@ -8,6 +8,8 @@ const openExternal = vi.fn();
 const openProjectPage = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
 const getTracking = vi.fn();
+const listAwaitingRecordToday = vi.fn();
+const forgetAwaitingRecord = vi.fn();
 const stopLiveConnection = vi.fn();
 
 vi.mock('electron', () => ({
@@ -27,7 +29,9 @@ vi.mock('@/main/services/time-entries', () => ({
 
 vi.mock('@/main/services/tracking', () => ({
     listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args),
-    getTracking: (...args: unknown[]) => getTracking(...args)
+    getTracking: (...args: unknown[]) => getTracking(...args),
+    listAwaitingRecordToday: (...args: unknown[]) => listAwaitingRecordToday(...args),
+    forgetAwaitingRecord: (...args: unknown[]) => forgetAwaitingRecord(...args)
 }));
 
 vi.mock('@/main/services/live-updates', () => ({
@@ -43,7 +47,8 @@ const ENTRIES = [
         endedAt: '2026-09-22T10:58:00.000Z',
         trackedSeconds: 180,
         project: { id: 12, name: '[sparta] Claude Design' },
-        task: { id: 907, title: 'New hours section' }
+        task: { id: 907, title: 'New hours section' },
+        clientSessionId: null
     }
 ];
 
@@ -77,8 +82,11 @@ describe('time entries IPC', () => {
         openExternal.mockReset();
         listClosedUnsyncedToday.mockReset();
         getTracking.mockReset();
+        listAwaitingRecordToday.mockReset();
+        forgetAwaitingRecord.mockReset();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         listClosedUnsyncedToday.mockReturnValue([]);
+        listAwaitingRecordToday.mockReturnValue([]);
         getTracking.mockReturnValue(null);
     });
 
@@ -200,6 +208,7 @@ describe('time entries IPC', () => {
         });
         listClosedUnsyncedToday.mockReturnValue([
             {
+                clientSessionId: 'session-a',
                 taskId: 501,
                 taskTitle: 'Offline sync',
                 projectName: 'Mobile App',
@@ -223,7 +232,8 @@ describe('time entries IPC', () => {
                 endedAt: '2026-09-28T09:05:00.000Z',
                 trackedSeconds: 300,
                 project: { id: null, name: 'Mobile App' },
-                task: { id: 501, title: 'Offline sync' }
+                task: { id: 501, title: 'Offline sync' },
+                clientSessionId: 'session-a'
             }
         ]);
         expect(clearSession).not.toHaveBeenCalled();
@@ -233,6 +243,7 @@ describe('time entries IPC', () => {
         readTimeEntries.mockResolvedValue({ ok: true, value: ENTRIES });
         listClosedUnsyncedToday.mockReturnValue([
             {
+                clientSessionId: 'session-a',
                 taskId: 501,
                 taskTitle: 'Offline sync',
                 projectName: 'Mobile App',
@@ -258,6 +269,7 @@ describe('time entries IPC', () => {
         readTimeEntries.mockResolvedValue({ ok: true, value: [] });
         listClosedUnsyncedToday.mockReturnValue([
             {
+                clientSessionId: 'session-a',
                 taskId: 501,
                 taskTitle: 'Offline sync',
                 projectName: 'Mobile App',
@@ -280,6 +292,7 @@ describe('time entries IPC', () => {
             error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
         });
         getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
             organizationSlug: 'atlas-labs',
             taskId: 501,
             taskTitle: 'Offline sync',
@@ -301,34 +314,214 @@ describe('time entries IPC', () => {
                 endedAt: null,
                 trackedSeconds: 0,
                 project: { id: null, name: 'Mobile App' },
-                task: { id: 501, title: 'Offline sync' }
+                task: { id: 501, title: 'Offline sync' },
+                clientSessionId: 'session-b'
             }
         ]);
     });
 
-    it('trusts the backend once the live session has synced, instead of duplicating it', async () => {
+    it('keeps the live session once it has synced, before the backend records it (DTT-211)', async () => {
         readTimeEntries.mockResolvedValue({ ok: true, value: ENTRIES });
         getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
             organizationSlug: 'atlas-labs',
             taskId: 501,
             taskTitle: 'Offline sync',
             projectName: 'Mobile App',
             syncState: 'synced',
-            periods: [{ startedAt: '2026-09-28T09:00:00.000Z', endedAt: null }]
+            periods: [{ startedAt: '2026-09-22T11:00:00.000Z', endedAt: null }]
         });
 
         const handlers = await register(createWindow());
         const result = (await handlers['time-entries:list'](
             {},
             { organizationSlug: 'atlas-labs' }
-        )) as { ok: true; entries: unknown[] };
+        )) as { ok: true; entries: { id: number; endedAt: string | null }[] };
 
-        expect(result.entries).toEqual(ENTRIES);
+        expect(result.entries.map((entry) => [entry.id, entry.endedAt])).toEqual([
+            [4821, ENTRIES[0].endedAt],
+            [-1, null]
+        ]);
+    });
+
+    it('shows a switch at once while the backend still has the previous task open (DTT-211)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 4830,
+                    startedAt: '2026-09-22T11:00:00.000Z',
+                    endedAt: null,
+                    trackedSeconds: 30,
+                    project: { id: 12, name: 'Mobile App' },
+                    task: { id: 501, title: 'Offline sync' },
+                    clientSessionId: null
+                }
+            ]
+        });
+        listAwaitingRecordToday.mockReturnValue([
+            {
+                clientSessionId: 'session-a',
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-22T11:00:00.000Z', endedAt: '2026-09-22T11:20:00.000Z' }
+                ]
+            }
+        ]);
+        getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
+            organizationSlug: 'atlas-labs',
+            taskId: 502,
+            taskTitle: 'Release notes',
+            projectName: 'Mobile App',
+            syncState: 'synced',
+            periods: [{ startedAt: '2026-09-22T11:20:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = await handlers['time-entries:list']({}, { organizationSlug: 'atlas-labs' });
+
+        expect(listAwaitingRecordToday).toHaveBeenCalledWith('member-1', 'atlas-labs');
+        expect(result).toEqual({
+            ok: true,
+            entries: [
+                {
+                    id: 4830,
+                    startedAt: '2026-09-22T11:00:00.000Z',
+                    endedAt: '2026-09-22T11:20:00.000Z',
+                    trackedSeconds: 1200,
+                    project: { id: 12, name: 'Mobile App' },
+                    task: { id: 501, title: 'Offline sync' },
+                    clientSessionId: 'session-a'
+                },
+                {
+                    id: -2,
+                    startedAt: '2026-09-22T11:20:00.000Z',
+                    endedAt: null,
+                    trackedSeconds: 0,
+                    project: { id: null, name: 'Mobile App' },
+                    task: { id: 502, title: 'Release notes' },
+                    clientSessionId: 'session-b'
+                }
+            ]
+        });
+    });
+
+    it('replaces local rows with the recorded ones and forgets the recorded sessions (DTT-211)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: true,
+            value: [
+                {
+                    id: 4830,
+                    startedAt: '2026-09-22T11:00:00.000Z',
+                    endedAt: '2026-09-22T11:20:00.000Z',
+                    trackedSeconds: 1200,
+                    project: { id: 12, name: 'Mobile App' },
+                    task: { id: 501, title: 'Offline sync' },
+                    clientSessionId: null
+                },
+                {
+                    id: 4831,
+                    startedAt: '2026-09-22T11:20:00.000Z',
+                    endedAt: null,
+                    trackedSeconds: 60,
+                    project: { id: 12, name: 'Mobile App' },
+                    task: { id: 502, title: 'Release notes' },
+                    clientSessionId: null
+                }
+            ]
+        });
+        listAwaitingRecordToday.mockReturnValue([
+            {
+                clientSessionId: 'session-a',
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-22T11:00:00.000Z', endedAt: '2026-09-22T11:20:00.000Z' }
+                ]
+            }
+        ]);
+        getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
+            organizationSlug: 'atlas-labs',
+            taskId: 502,
+            taskTitle: 'Release notes',
+            projectName: 'Mobile App',
+            syncState: 'synced',
+            periods: [{ startedAt: '2026-09-22T11:20:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: { id: number; clientSessionId: string | null }[] };
+
+        expect(result.entries.map((entry) => [entry.id, entry.clientSessionId])).toEqual([
+            [4830, null],
+            [4831, 'session-b']
+        ]);
+        expect(forgetAwaitingRecord).toHaveBeenCalledWith(['session-a']);
+    });
+
+    it('shows every local period when offline, sorted and without duplicates (DTT-211)', async () => {
+        readTimeEntries.mockResolvedValue({
+            ok: false,
+            error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
+        });
+        listClosedUnsyncedToday.mockReturnValue([
+            {
+                clientSessionId: 'session-c',
+                taskId: 503,
+                taskTitle: 'Pending',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-22T11:30:00.000Z', endedAt: '2026-09-22T11:40:00.000Z' }
+                ]
+            }
+        ]);
+        listAwaitingRecordToday.mockReturnValue([
+            {
+                clientSessionId: 'session-a',
+                taskId: 501,
+                taskTitle: 'Offline sync',
+                projectName: 'Mobile App',
+                periods: [
+                    { startedAt: '2026-09-22T11:00:00.000Z', endedAt: '2026-09-22T11:20:00.000Z' }
+                ]
+            }
+        ]);
+        getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
+            organizationSlug: 'atlas-labs',
+            taskId: 502,
+            taskTitle: 'Release notes',
+            projectName: 'Mobile App',
+            syncState: 'pending',
+            periods: [{ startedAt: '2026-09-22T11:45:00.000Z', endedAt: null }]
+        });
+
+        const handlers = await register(createWindow());
+        const result = (await handlers['time-entries:list'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        )) as { ok: true; entries: { clientSessionId: string; endedAt: string | null }[] };
+
+        expect(result.ok).toBe(true);
+        expect(result.entries.map((entry) => [entry.clientSessionId, entry.endedAt])).toEqual([
+            ['session-a', '2026-09-22T11:20:00.000Z'],
+            ['session-c', '2026-09-22T11:40:00.000Z'],
+            ['session-b', null]
+        ]);
     });
 
     it('ignores the live session when it belongs to a different organization', async () => {
         readTimeEntries.mockResolvedValue({ ok: true, value: [] });
         getTracking.mockReturnValue({
+            clientSessionId: 'session-b',
             organizationSlug: 'other-org',
             taskId: 501,
             taskTitle: 'Offline sync',

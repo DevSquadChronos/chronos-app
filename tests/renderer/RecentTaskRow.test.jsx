@@ -38,6 +38,12 @@ describe('RecentTaskRow', () => {
         );
     });
 
+    it('shows the jira key before the title of a jira task', () => {
+        renderRow({ task: { ...TASK, title: 'Login screen', jiraKey: 'MOB-1' } });
+
+        expect(screen.getByText('MOB-1 · Login screen')).toBeInTheDocument();
+    });
+
     it('offers the full task and project on hover', () => {
         renderRow();
 
