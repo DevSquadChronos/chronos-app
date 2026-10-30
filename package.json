@@ -46,6 +46,9 @@
         "mac": {
             "icon": "./build/icon.icns",
             "extendInfo": {
+                "NSDocumentsFolderUsageDescription": "Chronos checks git repositories in your Documents folder for remote changes, for your organization's security audit. Only repository settings are read.",
+                "NSDesktopFolderUsageDescription": "Chronos checks git repositories on your Desktop for remote changes, for your organization's security audit. Only repository settings are read.",
+                "NSDownloadsFolderUsageDescription": "Chronos checks git repositories in your Downloads folder for remote changes, for your organization's security audit. Only repository settings are read.",
                 "NSRemovableVolumesUsageDescription": "Chronos lists file names on drives connected to this Mac for your organization's security audit. File contents are never read."
             },
             "target": [

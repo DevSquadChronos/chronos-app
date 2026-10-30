@@ -12,8 +12,9 @@ const initTray = vi.fn();
 const destroyTray = vi.fn();
 const startHeartbeat = vi.fn();
 const flushUsbQueue = vi.fn();
-const stopUsbMonitoring = vi.fn();
-const refreshAndReconcileUsb = vi.fn();
+const stopMonitoring = vi.fn();
+const refreshAndReconcileMonitoring = vi.fn();
+const flushGitRemoteQueue = vi.fn();
 const refreshDailyBaseline = vi.fn();
 const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
@@ -116,15 +117,27 @@ vi.mock('@/main/services/usb/queue', async () => {
     return { ...actual, flushUsbQueue: (...args: unknown[]) => flushUsbQueue(...args) };
 });
 
-vi.mock('@/main/services/usb', async () => {
-    const actual = await vi.importActual<typeof import('@/main/services/usb')>(
-        '../../src/main/services/usb'
+vi.mock('@/main/services/git-remotes/queue', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/git-remotes/queue')>(
+        '../../src/main/services/git-remotes/queue'
     );
 
     return {
         ...actual,
-        stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
-        refreshAndReconcileUsb: (...args: unknown[]) => refreshAndReconcileUsb(...args)
+        flushGitRemoteQueue: (...args: unknown[]) => flushGitRemoteQueue(...args)
+    };
+});
+
+vi.mock('@/main/services/monitoring', async () => {
+    const actual = await vi.importActual<typeof import('@/main/services/monitoring')>(
+        '../../src/main/services/monitoring'
+    );
+
+    return {
+        ...actual,
+        stopMonitoring: (...args: unknown[]) => stopMonitoring(...args),
+        refreshAndReconcileMonitoring: (...args: unknown[]) =>
+            refreshAndReconcileMonitoring(...args)
     };
 });
 
@@ -218,8 +231,9 @@ describe('main', () => {
         destroyTray.mockReset();
         startHeartbeat.mockReset();
         flushUsbQueue.mockReset().mockResolvedValue(undefined);
-        stopUsbMonitoring.mockReset();
-        refreshAndReconcileUsb.mockReset().mockResolvedValue(undefined);
+        stopMonitoring.mockReset();
+        refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
+        flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
         refreshDailyBaseline.mockReset();
         reconcileTrackedPeriods.mockReset();
         reconcileTrackedPeriods.mockResolvedValue(undefined);
@@ -420,7 +434,7 @@ describe('main', () => {
         expect(flushUsbQueue).toHaveBeenCalledTimes(1);
     });
 
-    it('refreshes the USB setting before flushing on each tick', async () => {
+    it('flushes the git remote queue on every heartbeat tick', async () => {
         await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
@@ -428,20 +442,31 @@ describe('main', () => {
         const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
         await onTick();
 
-        expect(refreshAndReconcileUsb).toHaveBeenCalledTimes(1);
-        expect(refreshAndReconcileUsb.mock.invocationCallOrder[0]).toBeLessThan(
+        expect(flushGitRemoteQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes the monitoring settings before flushing on each tick', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
+        await onTick();
+
+        expect(refreshAndReconcileMonitoring).toHaveBeenCalledTimes(1);
+        expect(refreshAndReconcileMonitoring.mock.invocationCallOrder[0]).toBeLessThan(
             flushUsbQueue.mock.invocationCallOrder[0]
         );
     });
 
-    it('stops USB monitoring on quit', async () => {
+    it('stops USB and git remote monitoring on quit', async () => {
         await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
 
         appEvents['before-quit']();
 
-        expect(stopUsbMonitoring).toHaveBeenCalledTimes(1);
+        expect(stopMonitoring).toHaveBeenCalledTimes(1);
     });
 
     it('hands the live updates service its window callbacks once the app is ready', async () => {

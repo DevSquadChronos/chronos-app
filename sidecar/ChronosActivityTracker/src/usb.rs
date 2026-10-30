@@ -1,10 +1,8 @@
 use std::collections::HashSet;
 use std::ffi::{c_char, c_void, CStr};
-use std::io::{self, Read, Write};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::thread;
 
 use objc2_core_foundation::{
     kCFRunLoopDefaultMode, CFArray, CFBoolean, CFDictionary, CFNumber, CFRetained, CFRunLoop,
@@ -25,6 +23,8 @@ use objc2_io_kit::{
     IOBSDNameMatching, IOObjectRelease, IORegistryEntrySearchCFProperty,
     IOServiceGetMatchingService,
 };
+
+use crate::{emit, exit_when_stdin_closes, json_string};
 
 const INITIAL_PASS_SECONDS: f64 = 1.0;
 const DISK_IMAGE_MODEL: &str = "Disk Image";
@@ -56,24 +56,6 @@ pub fn is_external_storage(info: &VolumeInfo) -> bool {
         && info.network != Some(true)
         && info.model.as_deref() != Some(DISK_IMAGE_MODEL)
         && info.protocol.as_deref() != Some(VIRTUAL_PROTOCOL)
-}
-
-pub fn json_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
-
-    out.push('"');
-
-    for ch in value.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-
-    out.push('"');
-    out
 }
 
 fn json_opt_string(value: &Option<String>) -> String {
@@ -111,13 +93,6 @@ pub fn unmounted_line(device_identifier: &str) -> String {
         "{{\"type\":\"unmounted\",\"deviceIdentifier\":{}}}",
         json_string(device_identifier)
     )
-}
-
-fn emit(line: &str) {
-    let stdout = io::stdout();
-    let mut handle = stdout.lock();
-    let _ = writeln!(handle, "{}", line);
-    let _ = handle.flush();
 }
 
 unsafe fn lookup<'a>(description: &'a CFDictionary, key: &CFString) -> Option<&'a CFType> {
@@ -304,20 +279,6 @@ unsafe extern "C-unwind" fn disk_disappeared(disk: NonNull<DADisk>, _context: *m
     if let Some(name) = bsd_name_of(disk.as_ref()) {
         report_unmounted(&name);
     }
-}
-
-fn exit_when_stdin_closes() {
-    thread::spawn(|| {
-        let mut buffer = [0u8; 64];
-        let mut stdin = io::stdin();
-
-        loop {
-            match stdin.read(&mut buffer) {
-                Ok(0) | Err(_) => std::process::exit(0),
-                Ok(_) => continue,
-            }
-        }
-    });
 }
 
 pub fn run() {
