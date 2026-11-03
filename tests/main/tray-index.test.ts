@@ -33,6 +33,7 @@ const menuState = { signedIn: true, status: 'running', today: [], recent: [], ta
 class FakeTray {
     static instances: FakeTray[] = [];
     listeners: Record<string, () => void | Promise<void>> = {};
+    titles: string[] = [];
 
     constructor() {
         FakeTray.instances.push(this);
@@ -43,6 +44,7 @@ class FakeTray {
     }
     setTitle(title: string): void {
         trayTitles.push(title);
+        this.titles.push(title);
     }
     setToolTip(): void {}
     getBounds() {
@@ -457,6 +459,31 @@ describe('tray index on macOS (DTT-191)', () => {
 
         expect(buildTrayMenuState).toHaveBeenCalled();
         expect(pushPopupState).toHaveBeenCalledWith(menuState);
+    });
+
+    it('rolls the day over for a paused session with no ticker, so yesterday drops from the title and baseline (DTT-226)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 30));
+        getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+        daily.resetDailyElapsed();
+        daily.reseedDailyMs([workspaceTask(501, 30 * 60)], null);
+        const { tray, destroyTray } = await setup('darwin');
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(tray.titles.at(-1)).toContain('· 30:00');
+
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(daily.getDailyBaselineMs(501)).toBe(0);
+        expect(tray.titles.at(-1)).toContain('· 00:00');
+
+        destroyTray();
+        const titleCount = tray.titles.length;
+        await vi.advanceTimersByTimeAsync(120_000);
+
+        expect(tray.titles.length).toBe(titleCount);
     });
 
     it('destroys the popup and unregisters the handlers on destroy', async () => {
