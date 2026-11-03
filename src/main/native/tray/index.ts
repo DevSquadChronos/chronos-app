@@ -90,6 +90,7 @@ function rollOverDay(): void {
 
     seedAttempted = new Set();
     clearTaskCache();
+    emitTrackingStateChanged(getWindow(), getSnapshot());
 }
 
 function retrySeedingOnceOnline(): void {

@@ -439,6 +439,26 @@ describe('tray index on macOS (DTT-191)', () => {
         expect(listOrganizationTasks).toHaveBeenCalledTimes(2);
     });
 
+    it('pushes fresh tracking state once the running ticker crosses local midnight, even offline (DTT-226)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 50));
+        getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
+        await setup('darwin');
+        await vi.advanceTimersByTimeAsync(0);
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+        isPopupVisible.mockReturnValue(true);
+        buildTrayMenuState.mockClear();
+
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(buildTrayMenuState).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(buildTrayMenuState).toHaveBeenCalled();
+        expect(pushPopupState).toHaveBeenCalledWith(menuState);
+    });
+
     it('destroys the popup and unregisters the handlers on destroy', async () => {
         const { destroyTray } = await setup('darwin');
 
