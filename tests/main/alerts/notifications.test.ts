@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, rmSync } from 'node:fs';
+import type { AlertNotificationPayload } from '@/contracts/alerts';
+
+interface FakeInstance {
+    opts: { title: string; body: string };
+    listeners: Record<string, () => void>;
+}
+
+const { notifications, FakeNotification, DIR } = vi.hoisted(() => {
+    const notifications: FakeInstance[] = [];
+
+    class FakeNotification {
+        opts: { title: string; body: string };
+        listeners: Record<string, () => void> = {};
+
+        constructor(opts: { title: string; body: string }) {
+            this.opts = opts;
+            notifications.push(this);
+        }
+
+        on(event: string, cb: () => void) {
+            this.listeners[event] = cb;
+
+            return this;
+        }
+
+        show() {}
+
+        static isSupported() {
+            return true;
+        }
+    }
+
+    return { notifications, FakeNotification, DIR: '/tmp/dtt-app-test-alerts-notif' };
+});
+
+vi.mock('electron', () => ({ app: { getPath: () => DIR }, Notification: FakeNotification }));
+
+async function loadModule() {
+    return import('@/main/native/notifications');
+}
+
+const taskPayload: AlertNotificationPayload = {
+    id: 'alert-task-1',
+    kind: 'hours_on_task',
+    title: 'Hourly check-in',
+    body: 'You have added 2h to Design system audit.',
+    organizationSlug: 'devsquad-rmfl',
+    taskId: 42
+};
+
+beforeEach(() => {
+    notifications.length = 0;
+    rmSync(DIR, { recursive: true, force: true });
+    mkdirSync(DIR, { recursive: true });
+    vi.resetModules();
+});
+
+afterEach(() => rmSync(DIR, { recursive: true, force: true }));
+
+describe('showAlertNotification', () => {
+    it('fires an OS notification and routes a task kind to onOpenTask', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+        const onOpenChronos = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos });
+        showAlertNotification(taskPayload);
+
+        expect(notifications).toHaveLength(1);
+        expect(notifications[0].opts).toEqual({
+            title: 'Hourly check-in',
+            body: 'You have added 2h to Design system audit.'
+        });
+
+        notifications[0].listeners.click();
+
+        expect(onOpenTask).toHaveBeenCalledWith({ organizationSlug: 'devsquad-rmfl', taskId: 42 });
+        expect(onOpenChronos).not.toHaveBeenCalled();
+    });
+
+    it('routes task_estimate to onOpenTask', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos: vi.fn() });
+        showAlertNotification({ ...taskPayload, id: 'est-1', kind: 'task_estimate', taskId: 7 });
+        notifications[0].listeners.click();
+
+        expect(onOpenTask).toHaveBeenCalledWith({ organizationSlug: 'devsquad-rmfl', taskId: 7 });
+    });
+
+    it('routes idle_time to onOpenChronos', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+        const onOpenChronos = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos });
+        showAlertNotification({
+            id: 'idle-1',
+            kind: 'idle_time',
+            title: 'Too much idle time',
+            body: 'Idle is 22% of today.',
+            organizationSlug: 'devsquad-rmfl'
+        });
+        notifications[0].listeners.click();
+
+        expect(onOpenChronos).toHaveBeenCalledWith('devsquad-rmfl');
+        expect(onOpenTask).not.toHaveBeenCalled();
+    });
+
+    it('does not fire a second notification for a duplicate id', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+
+        configureAlertNotifications({ onOpenTask: vi.fn(), onOpenChronos: vi.fn() });
+        showAlertNotification(taskPayload);
+        showAlertNotification(taskPayload);
+
+        expect(notifications).toHaveLength(1);
+    });
+
+    it('skips when OS notifications are unsupported', async () => {
+        const spy = vi.spyOn(FakeNotification, 'isSupported').mockReturnValue(false);
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+
+        configureAlertNotifications({ onOpenTask: vi.fn(), onOpenChronos: vi.fn() });
+        showAlertNotification(taskPayload);
+
+        expect(notifications).toHaveLength(0);
+        spy.mockRestore();
+    });
+});
