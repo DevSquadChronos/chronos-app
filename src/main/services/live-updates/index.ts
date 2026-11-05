@@ -8,8 +8,10 @@ import { isOnline } from '@/main/services/sync/heartbeat';
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/live-updates';
 import type { LiveUpdatesHandlers } from '@/main/types/live-updates';
+import { parseAlertNotification } from './alert-notification';
 
 const TIME_ENTRY_CHANGED_EVENT = '.time-entry.changed';
+const ALERT_NOTIFICATION_EVENT = '.alert.notification';
 const BROADCAST_AUTH_PATH = '/api/broadcasting/auth';
 
 const messageSchema = z.object({
@@ -223,6 +225,11 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
                     if (connection?.echo === echo) handleMessage(payload);
                 })
             )
+            .listen(ALERT_NOTIFICATION_EVENT, (payload: unknown) =>
+                guard('handle alert', () => {
+                    if (connection?.echo === echo) handleAlertNotification(payload);
+                })
+            )
             .subscribed(() => guard('subscribed', () => onSubscribed(echo)));
 
         connection = {
@@ -251,6 +258,17 @@ function handleMessage(payload: unknown): void {
     const { organization } = message.data;
 
     guard('notify refresh', () => handlers?.onChanged(organization));
+}
+
+function handleAlertNotification(payload: unknown): void {
+    const parsed = parseAlertNotification(payload);
+
+    if (!parsed) {
+        console.warn('[alerts] ignored malformed notification');
+        return;
+    }
+
+    guard('notify alert', () => handlers?.onAlertNotification(parsed));
 }
 
 export function configureLiveUpdates(next: LiveUpdatesHandlers): void {

@@ -477,6 +477,7 @@ describe('main', () => {
         expect(configureLiveUpdates).toHaveBeenCalledTimes(1);
         expect(configureLiveUpdates).toHaveBeenCalledWith({
             onChanged: expect.any(Function),
+            onAlertNotification: expect.any(Function),
             onSessionInvalid: expect.any(Function)
         });
     });

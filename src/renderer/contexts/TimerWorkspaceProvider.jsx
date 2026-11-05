@@ -316,6 +316,53 @@ export function useTimerWorkspaceState() {
 
     const selectTaskFromToday = useCallback((task) => selectTask('today', task), [selectTask]);
 
+    const pendingOpenRef = useRef(null);
+
+    const focusTaskById = useCallback(
+        (taskId) => {
+            const task = tasks.find((candidate) => candidate.id === taskId);
+
+            if (!task) return false;
+
+            const section = isPinned(task.id)
+                ? 'today'
+                : recentlyTimedTasks.some((candidate) => candidate.id === task.id)
+                  ? 'recently-timed'
+                  : 'projects';
+
+            setSelectedItem({ section, taskId: task.id });
+            setSelectedTask(task);
+
+            return true;
+        },
+        [tasks, isPinned, recentlyTimedTasks]
+    );
+
+    useEffect(
+        () =>
+            window.api?.alerts?.onOpenTask?.(({ organizationSlug, taskId }) => {
+                if (organizationSlug === activeOrganizationSlug) {
+                    if (!focusTaskById(taskId)) {
+                        pendingOpenRef.current = { organizationSlug, taskId };
+                    }
+
+                    return;
+                }
+
+                pendingOpenRef.current = { organizationSlug, taskId };
+                void window.api?.organizations?.setActive?.(organizationSlug);
+            }),
+        [activeOrganizationSlug, focusTaskById]
+    );
+
+    useEffect(() => {
+        const pending = pendingOpenRef.current;
+
+        if (!pending || pending.organizationSlug !== activeOrganizationSlug) return;
+
+        if (focusTaskById(pending.taskId)) pendingOpenRef.current = null;
+    }, [tasks, activeOrganizationSlug, focusTaskById]);
+
     const recentlyTimedIds = useMemo(
         () => (searchTerm || !recentlyTimedKey ? [] : recentlyTimedKey.split(',').map(Number)),
         [searchTerm, recentlyTimedKey]
