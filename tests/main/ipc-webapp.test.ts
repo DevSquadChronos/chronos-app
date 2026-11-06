@@ -177,4 +177,15 @@ describe('webApp ipc handlers', () => {
 
         expect(handlers['webApp:open-task-create']).toBeUndefined();
     });
+
+    describe('openDashboard (Open Chronos)', () => {
+        it('opens the Chronos dashboard page for the organization', async () => {
+            const { openDashboard } = await import('@/main/services/webapp');
+
+            const result = await openDashboard('acme');
+
+            expect(result.ok).toBe(true);
+            expect(openExternal).toHaveBeenCalledWith('https://app.example.com/acme/dashboard');
+        });
+    });
 });
