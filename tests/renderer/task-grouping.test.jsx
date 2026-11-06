@@ -28,6 +28,23 @@ describe('filterTasksForTree', () => {
         expect(matching.map((task) => task.title)).toEqual(['Offline sync']);
     });
 
+    it('keeps a jira task matched by its key', () => {
+        const matching = filterTasksForTree(
+            [
+                ...TASKS,
+                {
+                    id: 504,
+                    title: 'Login screen',
+                    jiraKey: 'MOB-12',
+                    project: { id: 9, name: 'Atlas Redesign' }
+                }
+            ],
+            'mob-12'
+        );
+
+        expect(matching.map((task) => task.title)).toEqual(['Login screen']);
+    });
+
     it('keeps every task of a project whose name matches, even ones whose own title does not', () => {
         const matching = filterTasksForTree(TASKS, 'mobile');
 

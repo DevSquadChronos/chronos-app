@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
 import { readSession } from '@/main/services/storage';
-import { refreshAndReconcileUsb } from '@/main/services/usb';
+import { refreshAndReconcileMonitoring } from '@/main/services/monitoring';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { withSession } from './with-session';
 import {
@@ -48,7 +48,7 @@ export function registerOrganizationHandlers(
             }
 
             setActiveOrganizationSlug(slug);
-            void refreshAndReconcileUsb();
+            void refreshAndReconcileMonitoring();
 
             return { ok: true };
         }

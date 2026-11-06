@@ -16,7 +16,6 @@ import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
 import { cn, formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { startOfDay } from '@/helpers/periods';
-import { TRACKING_STATUS } from '@/contracts/tracking';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
@@ -103,10 +102,7 @@ export default function TimelineTable() {
     const rows = buildTimelineRows(entries ?? [], {
         dayStart: startOfDay(new Date()).getTime(),
         now: Date.now(),
-        runningSince:
-            tracksActiveOrganization && tracking.status === TRACKING_STATUS.RUNNING
-                ? tracking.runningSince
-                : null
+        tracking: tracksActiveOrganization ? tracking : null
     });
     const totalMs = rows.reduce((total, row) => total + row.durationMs, 0);
 

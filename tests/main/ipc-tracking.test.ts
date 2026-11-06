@@ -222,6 +222,32 @@ describe('tracking IPC', () => {
         expect(handlers['tracking:stop']).toBeTypeOf('function');
     });
 
+    it('asks for a timeline refresh once the backend has had time to record (DTT-211)', async () => {
+        vi.useFakeTimers();
+
+        try {
+            startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:start']({}, VALID_START);
+            await vi.advanceTimersByTimeAsync(29_999);
+
+            expect(win.webContents.send).not.toHaveBeenCalledWith(
+                'time-data:on-changed',
+                expect.anything()
+            );
+
+            await vi.advanceTimersByTimeAsync(1);
+
+            expect(win.webContents.send).toHaveBeenCalledWith('time-data:on-changed', {
+                organizationSlug: 'atlas-labs'
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('watches for idleness from the moment tracking starts', async () => {
         startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
@@ -431,26 +457,33 @@ describe('tracking IPC', () => {
     });
 
     it('passes a valid payload through and answers with the snapshot', async () => {
-        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+        vi.useFakeTimers();
+        vi.setSystemTime(1_757_000_060_000);
 
-        const handlers = await register(createWindow());
-        const result = await handlers['tracking:start']({}, VALID_START);
+        try {
+            startTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
-        expect(startTracking).toHaveBeenCalledWith(VALID_START, 'member-1');
-        expect(result).toEqual({
-            ok: true,
-            tracking: {
-                sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-                organizationSlug: 'atlas-labs',
-                task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
-                status: 'running',
-                startedAt: '2026-09-04T13:00:00.000Z',
-                durationMs: 0,
-                runningSince: 1_757_000_000_000,
-                syncState: 'pending',
-                dailyBaselineMs: 0
-            }
-        });
+            const handlers = await register(createWindow());
+            const result = await handlers['tracking:start']({}, VALID_START);
+
+            expect(startTracking).toHaveBeenCalledWith(VALID_START, 'member-1');
+            expect(result).toEqual({
+                ok: true,
+                tracking: {
+                    sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+                    organizationSlug: 'atlas-labs',
+                    task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+                    status: 'running',
+                    startedAt: '2026-09-04T13:00:00.000Z',
+                    durationMs: 0,
+                    runningSince: 1_757_000_000_000,
+                    syncState: 'pending',
+                    dailyBaselineMs: 0
+                }
+            });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('never leaks the monotonic origin or the raw periods over the bridge', async () => {

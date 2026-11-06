@@ -112,12 +112,13 @@ vi.mock('@/main/services/api', () => ({
 }));
 
 const onChanged = vi.fn();
+const onAlertNotification = vi.fn();
 const onSessionInvalid = vi.fn();
 
 async function loadService() {
     vi.resetModules();
     const service = await import('@/main/services/live-updates');
-    service.configureLiveUpdates({ onChanged, onSessionInvalid });
+    service.configureLiveUpdates({ onChanged, onAlertNotification, onSessionInvalid });
     return service;
 }
 
@@ -131,6 +132,10 @@ function echo(): FakeEcho {
 
 function deliver(payload: unknown): void {
     echo().listeners['.time-entry.changed'](payload);
+}
+
+function deliverAlert(payload: unknown): void {
+    echo().listeners['.alert.notification'](payload);
 }
 
 function authorize(channelName = 'private-users.7') {
@@ -163,6 +168,7 @@ beforeEach(() => {
         isOnline,
         apiPost,
         onChanged,
+        onAlertNotification,
         onSessionInvalid,
         getCACertificates,
         setDefaultCACertificates
@@ -197,7 +203,34 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         expect(echo().config.broadcaster).toBe('reverb');
         expect(echo().config.client).toBe(pusher());
         expect(echo().channels).toEqual(['users.7']);
-        expect(Object.keys(echo().listeners)).toEqual(['.time-entry.changed']);
+        expect(Object.keys(echo().listeners)).toEqual([
+            '.time-entry.changed',
+            '.alert.notification'
+        ]);
+    });
+
+    it('validates alert notifications and forwards only well-formed ones (DTT-214)', async () => {
+        const { reconcileLiveConnection } = await loadService();
+
+        reconcileLiveConnection();
+
+        deliverAlert({
+            id: 'alert-1',
+            kind: 'hours_on_task',
+            title: 'Hourly check-in',
+            body: 'You have added 2h.',
+            organizationSlug: 'acme',
+            taskId: 7
+        });
+
+        expect(onAlertNotification).toHaveBeenCalledTimes(1);
+        expect(onAlertNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'alert-1', kind: 'hours_on_task', taskId: 7 })
+        );
+
+        deliverAlert({ kind: 'nope' });
+
+        expect(onAlertNotification).toHaveBeenCalledTimes(1);
     });
 
     it('builds the client from the per-environment config with the public key only', async () => {

@@ -33,5 +33,10 @@ export function filterTasksForTree(tasks, search) {
 
     if (!term) return tasks;
 
-    return tasks.filter((task) => contains(task.title, term) || contains(task.project.name, term));
+    return tasks.filter(
+        (task) =>
+            contains(task.title, term) ||
+            contains(task.jiraKey ?? '', term) ||
+            contains(task.project.name, term)
+    );
 }

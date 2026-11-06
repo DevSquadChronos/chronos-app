@@ -26,6 +26,12 @@ describe('TaskNode', () => {
         expect(screen.getByRole('button', { name: /^Offline sync/ })).toBeInTheDocument();
     });
 
+    it('shows the jira key before the title of a jira task', () => {
+        renderNode({ task: { ...TASK, title: 'Login screen', jiraKey: 'MOB-1' } });
+
+        expect(screen.getByRole('button', { name: /^MOB-1 · Login screen/ })).toBeInTheDocument();
+    });
+
     it('reports itself picked when clicked', () => {
         const onSelect = vi.fn();
         renderNode({ onSelect });

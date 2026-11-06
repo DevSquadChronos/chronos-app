@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SignIn from '@/renderer/components/auth/SignIn';
+import { WithColorScheme } from './test-utils/providers';
 
 function deferred() {
     let resolve;
@@ -22,6 +23,14 @@ function mockApi(...attempts) {
     return window.api.auth;
 }
 
+function renderSignIn(props) {
+    return render(
+        <WithColorScheme>
+            <SignIn {...props} />
+        </WithColorScheme>
+    );
+}
+
 function clickSignIn() {
     fireEvent.click(screen.getByRole('button', { name: /sign in with chronos/i }));
 }
@@ -32,18 +41,22 @@ describe('SignIn (DTT-201)', () => {
         delete window.api;
     });
 
-    it('renders the brand header and footer', () => {
+    it('renders the brand panel and the sign-in panel', () => {
         mockApi();
-        render(<SignIn />);
+        renderSignIn();
 
+        expect(screen.getByRole('img', { name: 'Chronos' })).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { name: 'Every hour, accounted for.' })
+        ).toBeInTheDocument();
+        expect(screen.getByText('Built for teams like DevSquad')).toBeInTheDocument();
+        expect(screen.getByText('Sign in')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
-        expect(screen.getAllByText('Chronos').length).toBeGreaterThan(0);
-        expect(screen.getByText(/need help\?/i)).toBeInTheDocument();
     });
 
     it('offers only Sign in with Chronos: no credential fields, no Google button', () => {
         mockApi();
-        render(<SignIn />);
+        renderSignIn();
 
         expect(screen.getByRole('button', { name: /sign in with chronos/i })).toBeInTheDocument();
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -54,14 +67,14 @@ describe('SignIn (DTT-201)', () => {
 
     it('shows the session-expired notice it is given', () => {
         mockApi();
-        render(<SignIn initialMessage="Your session has expired. Please sign in again." />);
+        renderSignIn({ initialMessage: 'Your session has expired. Please sign in again.' });
 
         expect(screen.getByRole('alert')).toHaveTextContent('Your session has expired.');
     });
 
     it('waits for the browser with Reopen browser and Cancel while the attempt is pending', async () => {
         const auth = mockApi(deferred());
-        render(<SignIn />);
+        renderSignIn();
 
         clickSignIn();
 
@@ -77,7 +90,7 @@ describe('SignIn (DTT-201)', () => {
     it('hands the session to onSignedIn on success', async () => {
         mockApi({ ok: true, session: { email: 'member@example.com' } });
         const onSignedIn = vi.fn();
-        render(<SignIn onSignedIn={onSignedIn} />);
+        renderSignIn({ onSignedIn });
 
         clickSignIn();
 
@@ -89,7 +102,7 @@ describe('SignIn (DTT-201)', () => {
     it('returns to the sign-in screen without a message on Cancel and drops the stale result', async () => {
         const pending = deferred();
         const auth = mockApi(pending);
-        render(<SignIn />);
+        renderSignIn();
 
         clickSignIn();
         fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
@@ -107,7 +120,7 @@ describe('SignIn (DTT-201)', () => {
         const second = deferred();
         const auth = mockApi(first, second);
         const onSignedIn = vi.fn();
-        render(<SignIn onSignedIn={onSignedIn} />);
+        renderSignIn({ onSignedIn });
 
         clickSignIn();
         fireEvent.click(screen.getByRole('button', { name: /reopen browser/i }));
@@ -128,7 +141,7 @@ describe('SignIn (DTT-201)', () => {
         ['unknown_error', 'Something went wrong. Please try again.']
     ])('shows the %s message and returns to the sign-in screen', async (code, message) => {
         mockApi({ ok: false, error: { code } });
-        render(<SignIn />);
+        renderSignIn();
 
         clickSignIn();
 
@@ -138,7 +151,7 @@ describe('SignIn (DTT-201)', () => {
 
     it('shows the generic message when the bridge call throws', async () => {
         mockApi({ reject: new Error('bridge down') });
-        render(<SignIn />);
+        renderSignIn();
 
         clickSignIn();
 
@@ -151,12 +164,57 @@ describe('SignIn (DTT-201)', () => {
 
     it('clears an earlier message when a new attempt starts', async () => {
         mockApi({ ok: false, error: { code: 'sign_in_failed' } }, deferred());
-        render(<SignIn />);
+        renderSignIn();
 
         clickSignIn();
         await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
         clickSignIn();
 
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    describe('theme switch (DTT-203)', () => {
+        afterEach(() => {
+            localStorage.removeItem('chronos-dark-mode');
+            document.documentElement.classList.remove('dark');
+        });
+
+        it('switches to dark mode and stores the shared theme preference', () => {
+            mockApi();
+            renderSignIn();
+
+            const toggle = screen.getByRole('button', { name: 'Switch to dark mode' });
+            expect(toggle).toHaveTextContent('Dark mode');
+
+            fireEvent.click(toggle);
+
+            expect(document.documentElement.classList.contains('dark')).toBe(true);
+            expect(localStorage.getItem('chronos-dark-mode')).toBe('dark');
+            expect(screen.getByRole('button', { name: 'Switch to light mode' })).toHaveTextContent(
+                'Light mode'
+            );
+        });
+
+        it('starts in the stored dark theme', () => {
+            localStorage.setItem('chronos-dark-mode', 'dark');
+            mockApi();
+            renderSignIn();
+
+            expect(screen.getByRole('button', { name: 'Switch to light mode' })).toHaveTextContent(
+                'Light mode'
+            );
+        });
+
+        it('keeps the waiting state when the theme changes', () => {
+            mockApi(deferred());
+            renderSignIn();
+
+            clickSignIn();
+            fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+
+            expect(screen.getByRole('status')).toHaveTextContent(
+                'Finish signing in in your browser'
+            );
+        });
     });
 });

@@ -55,6 +55,7 @@ import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { emitSessionInvalidated } from './auth-events';
 import { withSession } from './with-session';
 import { emitTrackingStateChanged } from './tracking-events';
+import { emitTimeDataChanged } from './time-data-events';
 import type { Outcome } from '@/main/types/global';
 import type { Instant, TrackingSession } from '@/main/types/models';
 import {
@@ -110,6 +111,7 @@ function scheduleSettledReconcile(
 
     settledReconcileTimer = setTimeout(() => {
         settledReconcileTimer = null;
+        emitTimeDataChanged(getWindow(), { organizationSlug });
         void reconcileTrackedPeriods(getWindow, organizationSlug);
     }, RECONCILE_SETTLE_MS);
 }

@@ -7,6 +7,7 @@ import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { getDailyBaselineMs, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { startOfDay } from '@/helpers/periods';
+import { taskLabel } from '@/helpers/task-label';
 import { buildTaskSections } from './recent';
 import { loadTasks } from './tasks';
 
@@ -22,7 +23,7 @@ function toSession(snapshot: TrackingSnapshot): TraySession {
 }
 
 function toTrayTask(task: WorkspaceTask): TrayTask {
-    return { id: task.id, title: task.title, projectName: task.project.name };
+    return { id: task.id, title: taskLabel(task), projectName: task.project.name };
 }
 
 function localRecency(): Map<number, string> {
