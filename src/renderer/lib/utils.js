@@ -2,7 +2,12 @@ import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { startOfDay } from '@/helpers/periods';
 
-export { formatCountdown, formatElapsed, formatElapsedCompact } from '@/helpers/duration';
+export {
+    formatCountdown,
+    formatElapsed,
+    formatElapsedCompact,
+    formatRunningShort
+} from '@/helpers/duration';
 
 export function cn(...inputs) {
     return twMerge(clsx(inputs));

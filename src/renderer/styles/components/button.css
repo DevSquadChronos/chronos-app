@@ -3,7 +3,7 @@
     .btn-neutral,
     .btn-danger,
     .btn-secondary {
-        @apply rounded-sm! [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05)]!;
+        @apply rounded-full! [box-shadow:inset_0px_1px_0px_0px_rgba(255,255,255,0.15)]!;
     }
 
     .btn-primary,
@@ -13,17 +13,20 @@
     }
 
     .btn-primary {
-        @apply bg-indigo-700;
+        @apply bg-brand-tekhelet;
     }
-    .btn-primary:hover {
-        @apply bg-indigo-800;
+    .btn-primary:not(.btn-outline, .btn-ghost, .btn-link) {
+        background-image: var(--material-button-gradient);
+    }
+    .btn-primary:not(.btn-outline, .btn-ghost, .btn-link):hover {
+        filter: brightness(1.1);
     }
     .btn-primary:focus-visible {
         @apply border-transparent [box-shadow:0px_1px_2px_0px_rgba(15,23,42,0.05),inset_0px_1px_0px_1px_rgba(255,255,255,0.15),inset_0px_-1px_0px_1px_rgba(15,23,42,0.05),0px_0px_0px_2px_#ffffff,0px_0px_0px_4px_#816edd]!;
     }
 
     .btn-neutral {
-        @apply bg-slate-800 dark:bg-white dark:text-slate-900;
+        @apply bg-brand-oxford dark:bg-white dark:text-brand-oxford;
     }
     .btn-neutral:hover {
         @apply bg-slate-950 dark:bg-white/90;
@@ -56,7 +59,7 @@
     .btn-neutral:disabled,
     .btn-danger:disabled,
     .btn-secondary:disabled {
-        @apply border border-slate-300 bg-slate-100 text-slate-300 opacity-80! shadow-none! dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500;
+        @apply border border-border bg-sunken bg-none text-ink-muted opacity-80! shadow-none! filter-none;
     }
 
     .btn-outline {

@@ -91,9 +91,35 @@ describe('StatCards', () => {
         expect(screen.getAllByText('0m').length).toBeGreaterThanOrEqual(2);
     });
 
-    it('leaves the daily goal line off the today card', async () => {
-        await renderCards();
+    it.each([
+        [0, '0% of 8h daily goal', '0'],
+        [4 * 3600, '50% of 8h daily goal', '50'],
+        [9 * 3600, '113% of 8h daily goal', '100']
+    ])(
+        'shows progress toward the 8h daily goal for %is tracked today (DTT-204)',
+        async (todaySeconds, meta, barValue) => {
+            await renderCards({ summary: { ...SUMMARY, todaySeconds } });
 
+            expect(screen.getByText(meta)).toBeInTheDocument();
+            expect(
+                screen.getByRole('progressbar', { name: 'Worked today progress' })
+            ).toHaveAttribute('aria-valuenow', barValue);
+        }
+    );
+
+    it('counts the live session toward the daily goal (DTT-204)', async () => {
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 0 },
+            tracking: trackingSnapshot({ durationMs: 2 * 3_600_000 })
+        });
+
+        expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+    });
+
+    it('leaves the goal bar off while the figures are unavailable (DTT-204)', async () => {
+        await renderCards({ getMock: vi.fn().mockResolvedValue({ ok: false, error: {} }) });
+
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
         expect(screen.queryByText(/daily goal/i)).not.toBeInTheDocument();
     });
 

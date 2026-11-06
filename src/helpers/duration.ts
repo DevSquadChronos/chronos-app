@@ -30,6 +30,13 @@ export function formatElapsedCompact(ms: number): string {
         : `${pad(minutes)}:${pad(seconds)}`;
 }
 
+export function formatRunningShort(ms: number): string {
+    const { hours, minutes, seconds } = splitDuration(ms);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+
+    return hours > 0 ? `${hours}h${pad(minutes)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
 export function formatCountdown(ms: number): string {
     const safeMs = Number.isFinite(ms) && ms > 0 ? ms : 0;
     const totalSeconds = Math.ceil(safeMs / 1000);

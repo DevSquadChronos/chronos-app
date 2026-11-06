@@ -1,8 +1,6 @@
 import { TRACKING_STATUS } from '@/contracts/tracking';
 
-export const TIMELINE_ROW_KIND = { TRACKED: 'tracked', GAP: 'gap' };
-
-const SHORTEST_VISIBLE_GAP_MS = 60_000;
+const PROJECT_COLOR_COUNT = 6;
 
 function isRunning(entry, tracking) {
     return (
@@ -57,7 +55,6 @@ function trackedRow(entry, dayStart, tracking, now) {
     const running = isRunning(entry, tracking);
 
     return {
-        kind: TIMELINE_ROW_KIND.TRACKED,
         id: entry.id,
         startedAt: new Date(startedAt).toISOString(),
         endedAt: entry.endedAt,
@@ -71,16 +68,6 @@ function trackedRow(entry, dayStart, tracking, now) {
     };
 }
 
-function gapRow(fromMs, toMs) {
-    return {
-        kind: TIMELINE_ROW_KIND.GAP,
-        id: `gap:${fromMs}`,
-        startedAt: new Date(fromMs).toISOString(),
-        endedAt: new Date(toMs).toISOString(),
-        durationMs: toMs - fromMs
-    };
-}
-
 export function buildTimelineRows(entries, { dayStart, now, tracking = null } = {}) {
     const ordered = closeStaleOpenEntries(
         [...withCurrentSession(entries, tracking)].sort(
@@ -88,25 +75,12 @@ export function buildTimelineRows(entries, { dayStart, now, tracking = null } = 
         ),
         tracking
     );
-    const rows = [];
 
-    let coveredUntil = dayStart;
+    return ordered
+        .map((entry) => trackedRow(entry, dayStart, tracking, now))
+        .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+}
 
-    for (const entry of ordered) {
-        const row = trackedRow(entry, dayStart, tracking, now);
-        const startedAt = Date.parse(row.startedAt);
-
-        if (startedAt - coveredUntil >= SHORTEST_VISIBLE_GAP_MS) {
-            rows.push(gapRow(coveredUntil, startedAt));
-        }
-
-        rows.push(row);
-
-        coveredUntil = Math.max(
-            coveredUntil,
-            row.endedAt === null ? Number.POSITIVE_INFINITY : Date.parse(row.endedAt)
-        );
-    }
-
-    return rows;
+export function projectColor(projectId) {
+    return `var(--series-${(projectId % PROJECT_COLOR_COUNT) + 1})`;
 }

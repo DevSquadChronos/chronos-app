@@ -25,11 +25,13 @@ import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 
+const MAX_TOASTS = 3;
+
 export function useTimerWorkspaceState() {
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
-    const { tracking: trackingState, elapsedMs, switchTask, resume } = tracking;
+    const { tracking: trackingState, elapsedMs, start, switchTask, resume } = tracking;
 
     const [summaryToken, setSummaryToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
@@ -90,6 +92,21 @@ export function useTimerWorkspaceState() {
         });
     }, [fetchedTasks, localOverlayByTaskId]);
 
+    const [toastItems, setToastItems] = useState([]);
+    const toastIdRef = useRef(0);
+
+    const notify = useCallback((title, tone) => {
+        toastIdRef.current += 1;
+        const toast = { id: toastIdRef.current, title, tone };
+
+        setToastItems((current) => [...current, toast].slice(-MAX_TOASTS));
+    }, []);
+
+    const dismissToast = useCallback(
+        (id) => setToastItems((current) => current.filter((toast) => toast.id !== id)),
+        []
+    );
+
     const [newTaskState, setNewTaskState] = useState({
         open: false,
         initialName: '',
@@ -99,6 +116,7 @@ export function useTimerWorkspaceState() {
     useEffect(() => {
         setSearch('');
         setNewTaskState((current) => (current.open ? { ...current, open: false } : current));
+        setToastItems([]);
     }, [activeOrganizationSlug]);
 
     const searchTerm = search.trim();
@@ -115,11 +133,15 @@ export function useTimerWorkspaceState() {
         })
     );
 
+    const confirmPin = useCallback(
+        (_taskId, pinned) => notify(pinned ? 'Pinned to today' : 'Unpinned', 'neutral'),
+        [notify]
+    );
     const {
         isPinned,
         setPinned,
         notice: pinNotice
-    } = useTaskPins(activeOrganizationSlug, tasks, patchTask);
+    } = useTaskPins(activeOrganizationSlug, tasks, patchTask, { onConfirmed: confirmPin });
     const { order: todayOrder, saveOrder: saveTodayOrder } = useTodayOrder(
         activeOrganizationSlug,
         dayKey
@@ -239,10 +261,18 @@ export function useTimerWorkspaceState() {
             saveTodayOrder(insertInOrder(currentIds, result.task.id));
             if (newTaskState.fromSearch) setSearch('');
             setNewTaskState((current) => ({ ...current, open: false }));
+            notify('Task created and pinned', 'success');
 
             return result;
         },
-        [activeOrganizationSlug, pinnedIdsKey, addTask, saveTodayOrder, newTaskState.fromSearch]
+        [
+            activeOrganizationSlug,
+            pinnedIdsKey,
+            addTask,
+            saveTodayOrder,
+            newTaskState.fromSearch,
+            notify
+        ]
     );
 
     const newTask = {
@@ -281,27 +311,41 @@ export function useTimerWorkspaceState() {
         trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
 
+    const startingRef = useRef(false);
+
     const selectTask = useCallback(
         (section, task) => {
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
 
-            if (!trackingState || !activeOrganizationSlug) return;
+            if (!activeOrganizationSlug) return;
 
-            if (trackingState.task.id === task.id) {
+            if (trackingState?.task.id === task.id) {
                 if (trackingState.status === TRACKING_STATUS.PAUSED) void resume();
 
                 return;
             }
 
-            void switchTask({
+            const input = {
                 organizationSlug: activeOrganizationSlug,
                 taskId: task.id,
                 taskTitle: task.title,
                 projectName: task.project.name
+            };
+
+            if (trackingState) {
+                void switchTask(input);
+                return;
+            }
+
+            if (startingRef.current) return;
+
+            startingRef.current = true;
+            void start(input).finally(() => {
+                startingRef.current = false;
             });
         },
-        [trackingState, activeOrganizationSlug, switchTask, resume]
+        [trackingState, activeOrganizationSlug, start, switchTask, resume]
     );
 
     const selectTaskFromProjects = useCallback(
@@ -440,7 +484,8 @@ export function useTimerWorkspaceState() {
         taskList,
         taskSelection,
         todayPlan,
-        newTask
+        newTask,
+        toasts: { items: toastItems, dismiss: dismissToast }
     };
 }
 

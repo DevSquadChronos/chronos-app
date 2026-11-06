@@ -6,23 +6,10 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
     return (
         <div
             className={cn(
-                'relative isolate flex h-[68px] shrink-0 items-center justify-between overflow-hidden bg-indigo-950 py-4',
+                'relative isolate flex h-16 shrink-0 items-center justify-between overflow-hidden py-4',
                 collapsed ? 'px-2' : 'px-5'
             )}
         >
-            <div
-                aria-hidden
-                className="absolute -top-[171px] left-[170px] -z-10 size-[380px] rounded-full bg-indigo-700 opacity-55 blur-[40px]"
-            />
-            <div
-                aria-hidden
-                className="absolute top-[409px] -left-[110px] -z-10 size-[240px] rounded-full bg-indigo-600 opacity-40 blur-[28px]"
-            />
-            <div
-                aria-hidden
-                className="absolute top-[339px] left-[300px] -z-10 size-[120px] rounded-full bg-indigo-500 opacity-25 blur-[20px]"
-            />
-
             {collapsed ? (
                 <button
                     type="button"
@@ -41,7 +28,7 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
                             type="button"
                             aria-label={toggleLabel}
                             onClick={onToggle}
-                            className="flex size-7 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+                            className="flex size-8 shrink-0 items-center justify-center rounded-full text-sidenav-icon transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
                         >
                             <PanelLeftIcon strokeWidth={1.5} className="size-5" />
                         </button>

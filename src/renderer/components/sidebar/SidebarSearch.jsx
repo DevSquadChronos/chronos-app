@@ -10,8 +10,8 @@ export default function SidebarSearch({ ref }) {
     if (status === LOAD_STATUS.EMPTY) return null;
 
     return (
-        <div className="relative px-3 py-5">
-            <Search className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative px-3 pt-1 pb-4">
+            <Search className="pointer-events-none absolute top-[calc(50%-6px)] left-7 size-4 -translate-y-1/2 text-sidenav-icon" />
             <Input
                 ref={ref}
                 type="text"
@@ -24,14 +24,14 @@ export default function SidebarSearch({ ref }) {
                     event.preventDefault();
                     newTask.openNewTask(searchTerm, true);
                 }}
-                className="py-2 pr-9 pl-9"
+                className="h-10 border-sidenav-field-border bg-sidenav-field pr-10 pl-10 text-sm text-white placeholder:text-sidenav-text-faint focus-visible:border-brand-thistle focus-visible:ring-brand-thistle/25 dark:bg-sidenav-field"
             />
             {value && (
                 <button
                     type="button"
                     aria-label="Clear search"
                     onClick={() => onChange('')}
-                    className="absolute top-1/2 right-6 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute top-[calc(50%-6px)] right-6 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-sidenav-icon transition-colors hover:bg-white/10 hover:text-white"
                 >
                     <X className="size-4" />
                 </button>

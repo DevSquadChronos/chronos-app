@@ -2,8 +2,8 @@ import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
 import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
 import TimerControl from '@/renderer/components/timer/TimerControl';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { cn } from '@/renderer/lib/utils';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
-import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import useScreenshotWarning from '@/renderer/hooks/use-screenshot-warning';
 import useSyncStatus from '@/renderer/hooks/use-sync-status';
 import { TIMER_STATUS } from '@/renderer/lib/status';
@@ -45,30 +45,38 @@ function panelMessage(error, tracking, screenshotWarning) {
     return trackingMessage(tracking) ?? (screenshotWarning ? SCREENSHOT_WARNING_MESSAGE : null);
 }
 
-function panelStatus(tracking, selectedTask) {
+function panelStatus(tracking) {
     if (tracking?.status === TRACKING_STATUS.RUNNING) return TIMER_STATUS.RUNNING;
     if (tracking?.status === TRACKING_STATUS.PAUSED) return TIMER_STATUS.PAUSED;
 
-    return selectedTask ? TIMER_STATUS.READY : TIMER_STATUS.IDLE;
+    return TIMER_STATUS.IDLE;
+}
+
+function panelSubtitle(tracking, inTodaysPlan) {
+    if (!tracking) return 'Pick a task on the left to start the timer';
+
+    return inTodaysPlan
+        ? `${tracking.task.projectName} · In today’s plan`
+        : tracking.task.projectName;
 }
 
 export default function TimerPanel() {
-    const { tracking: trackingSlice, taskSelection, taskList } = useTimerWorkspace();
+    const { tracking: trackingSlice, taskSelection, taskList, todayPlan } = useTimerWorkspace();
     const { tracking, elapsedMs, error, pause, resume } = trackingSlice;
-    const { selectedTask, trackedTaskId } = taskSelection;
-    const { handleStart } = useKeyboardShortcutsContext();
+    const { trackedTaskId } = taskSelection;
     const screenshotWarning = useScreenshotWarning();
     const syncStatus = useSyncStatus();
 
-    const panelTaskId = trackedTaskId ?? selectedTask?.id ?? null;
-    const requestedBy = taskList.tasks.find((task) => task.id === panelTaskId)?.requestedBy ?? null;
+    const requestedBy =
+        taskList.tasks.find((task) => task.id === trackedTaskId)?.requestedBy ?? null;
 
-    const status = panelStatus(tracking, selectedTask);
+    const status = panelStatus(tracking);
     const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
-    const title = tracking ? tracking.task.title : (selectedTask?.title ?? 'No task selected');
-    const subtitle = tracking
-        ? tracking.task.projectName
-        : (selectedTask?.project.name ?? 'Pick a task to start the timer');
+    const title = tracking ? tracking.task.title : 'No task selected';
+    const subtitle = panelSubtitle(
+        tracking,
+        trackedTaskId !== null && todayPlan.isPinned(trackedTaskId)
+    );
 
     const message = panelMessage(error, tracking, screenshotWarning);
     const syncMessage = syncStatusMessage(syncStatus);
@@ -76,36 +84,54 @@ export default function TimerPanel() {
     return (
         <section
             aria-label="Timer"
-            className="flex flex-col items-center gap-6 rounded-xl border border-border bg-card px-8 py-8 text-center shadow-sm"
+            data-running={status === TIMER_STATUS.RUNNING ? 'true' : undefined}
+            className={cn(
+                'relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-line-strong bg-card px-8 py-8 text-center',
+                status === TIMER_STATUS.RUNNING && 'bg-hero-live'
+            )}
         >
+            {status === TIMER_STATUS.RUNNING && (
+                <span
+                    aria-hidden="true"
+                    className="bg-hero-live-line absolute inset-x-0 top-0 h-[3px]"
+                />
+            )}
+
             <div className="flex w-full min-w-0 flex-col items-center gap-3">
                 <TimerStatusBadge status={status} />
 
                 <div className="w-full min-w-0">
-                    <h1 className="truncate text-lg font-semibold">{title}</h1>
-                    <p className="truncate text-base text-muted-foreground">{subtitle}</p>
+                    <h2
+                        title={title}
+                        className="truncate text-[22px] leading-tight font-extrabold tracking-[-0.01em] text-ink"
+                    >
+                        {title}
+                    </h2>
+                    <p title={subtitle} className="mt-1 truncate text-sm text-ink-muted">
+                        {subtitle}
+                    </p>
                 </div>
             </div>
 
             <TimerDisplay ms={displayMs} />
 
-            <TimerControl status={status} onStart={handleStart} onPause={pause} onResume={resume} />
+            <TimerControl status={status} onPause={pause} onResume={resume} />
 
             {requestedBy && (
                 <div className="flex items-center gap-2">
                     <UserAvatar user={requestedBy} size="sm" />
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-ink-muted">
                         Requested by{' '}
-                        <span className="font-medium text-foreground">{requestedBy.name}</span>
+                        <span className="font-semibold text-ink">{requestedBy.name}</span>
                     </p>
                 </div>
             )}
 
             {(message || syncMessage) && (
                 <div className="flex flex-col items-center gap-1">
-                    {message && <p className="text-sm text-destructive">{message}</p>}
+                    {message && <p className="text-sm text-danger-ink">{message}</p>}
                     {syncMessage && (
-                        <p className="text-xs font-medium text-muted-foreground" role="status">
+                        <p className="text-xs font-semibold text-ink-muted" role="status">
                             {syncMessage}
                         </p>
                     )}

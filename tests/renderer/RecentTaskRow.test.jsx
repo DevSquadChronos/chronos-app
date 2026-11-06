@@ -132,7 +132,7 @@ describe('RecentTaskRow', () => {
 
         expect(screen.getByText('1h 58m')).toBeInTheDocument();
         expect(screen.queryByText('Yesterday')).not.toBeInTheDocument();
-        expect(screen.getByText('Notion sync spike')).toHaveClass('font-medium');
+        expect(screen.getByText('Notion sync spike')).toHaveClass('font-semibold');
     });
 
     it('carries its row id for animations', () => {

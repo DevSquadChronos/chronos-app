@@ -54,6 +54,7 @@ function mockApi({ tasks = TASKS, totals = [], setPinned } = {}) {
             setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
+            start: vi.fn().mockReturnValue(new Promise(() => {})),
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onStateChanged: vi.fn(() => () => {})
         }
