@@ -13,7 +13,7 @@ import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcu
 import { TRACKING_STATUS } from '@/contracts/tracking';
 
 export default function CommandPalette() {
-    const { scheme, toggleScheme } = useColorScheme();
+    const { preference, systemDark, setPreference } = useColorScheme();
     const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
     const { tracking, pause, resume } = trackingSlice;
     const { selectedTask } = taskSelection;
@@ -71,9 +71,22 @@ export default function CommandPalette() {
             onRun: handleOpenTaskCreate
         },
         {
-            id: 'toggle-theme',
-            label: scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
-            onRun: toggleScheme
+            id: 'theme-light',
+            label: 'Use light theme',
+            disabled: preference === 'light',
+            onRun: () => setPreference('light')
+        },
+        {
+            id: 'theme-dark',
+            label: 'Use dark theme',
+            disabled: preference === 'dark',
+            onRun: () => setPreference('dark')
+        },
+        {
+            id: 'theme-system',
+            label: `Use system theme (${systemDark ? 'dark' : 'light'})`,
+            disabled: preference === 'system',
+            onRun: () => setPreference('system')
         },
         {
             id: 'toggle-sidebar',

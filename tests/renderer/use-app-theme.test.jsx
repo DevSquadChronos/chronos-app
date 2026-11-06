@@ -60,14 +60,15 @@ describe('useAppTheme', () => {
         document.documentElement.classList.remove('dark');
     });
 
-    it('follows the system appearance when the app has no stored theme', () => {
-        const system = mockMedia(false);
+    it('uses Light when no theme is stored, even on a dark system', () => {
+        const system = mockMedia(true);
 
         render(<Probe />);
         expect(isDark()).toBe(false);
 
+        act(() => system.change(false));
         act(() => system.change(true));
-        expect(isDark()).toBe(true);
+        expect(isDark()).toBe(false);
     });
 
     it('applies the app theme stored as dark even when the system is light', () => {
@@ -113,15 +114,39 @@ describe('useAppTheme', () => {
         expect(isDark()).toBe(false);
     });
 
-    it('goes back to the system appearance when the stored theme is cleared', () => {
+    it('goes back to Light when the stored theme is cleared', () => {
+        localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+        mockMedia(true);
+
+        render(<Probe />);
+        expect(isDark()).toBe(true);
+
+        localStorage.removeItem(THEME_STORAGE_KEY);
+        act(() => announce(null));
+
+        expect(isDark()).toBe(false);
+    });
+
+    it('follows the system appearance when the stored theme is system', () => {
+        localStorage.setItem(THEME_STORAGE_KEY, 'system');
+        const system = mockMedia(false);
+
+        render(<Probe />);
+        expect(isDark()).toBe(false);
+
+        act(() => system.change(true));
+        expect(isDark()).toBe(true);
+    });
+
+    it('follows system chosen in another window of the app', () => {
         localStorage.setItem(THEME_STORAGE_KEY, 'light');
         mockMedia(true);
 
         render(<Probe />);
         expect(isDark()).toBe(false);
 
-        localStorage.removeItem(THEME_STORAGE_KEY);
-        act(() => announce(null));
+        localStorage.setItem(THEME_STORAGE_KEY, 'system');
+        act(() => announce(THEME_STORAGE_KEY));
 
         expect(isDark()).toBe(true);
     });
