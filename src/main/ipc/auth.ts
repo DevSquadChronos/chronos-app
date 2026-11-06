@@ -32,6 +32,7 @@ import {
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
 import { isOnline } from '@/main/services/sync/heartbeat';
+import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
 import {
     applyPersistedIdleEpisode,
     stopIdleWatch,
@@ -39,7 +40,6 @@ import {
 } from '@/main/services/idle';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import { resumeAllSync } from '@/main/services/sync/account';
-import { reconcileUsbMonitoring, stopUsbMonitoring } from '@/main/services/usb';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import { forgetTimeboxState } from '@/main/services/timebox';
@@ -49,7 +49,13 @@ import {
     flushUsbQueue
 } from '@/main/services/usb/queue';
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
-import { clearUsbSettings } from '@/main/services/usb/settings';
+import {
+    countPendingEvents as countPendingGitRemoteEvents,
+    discardAll as discardGitRemoteQueue,
+    flushGitRemoteQueue
+} from '@/main/services/git-remotes/queue';
+import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
+import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
@@ -68,7 +74,8 @@ function pendingSyncCount(): number {
         listPendingSessions().length +
         getScreenshotQueue().length +
         getActivityQueue().length +
-        countPendingUsbEvents()
+        countPendingUsbEvents() +
+        countPendingGitRemoteEvents()
     );
 }
 
@@ -77,7 +84,8 @@ function isSyncPausedForAccount(): boolean {
         isControlQueuePaused() ||
         isMediaQueuePaused() ||
         isActivityQueuePaused() ||
-        isUsbQueuePaused()
+        isUsbQueuePaused() ||
+        isGitRemoteQueuePaused()
     );
 }
 
@@ -86,6 +94,7 @@ function discardAllPendingSync(): void {
     discardScreenshotQueue();
     discardActivityQueue();
     discardUsbQueue();
+    discardGitRemoteQueue();
 }
 
 function unknownError(): AuthError {
@@ -132,7 +141,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     restoreTracking(userId);
     applyPersistedIdleEpisode();
     syncRestoredTracking(getWindow);
-    void reconcileUsbMonitoring();
+    void reconcileMonitoring();
     reconcileLiveConnection();
 }
 
@@ -148,11 +157,11 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     abandonTracking();
     stopIdleWatch();
-    stopUsbMonitoring();
+    stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
     forgetTimeboxState();
-    clearUsbSettings();
+    clearMonitoringSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
     stopLiveConnection();
@@ -174,7 +183,12 @@ export async function attemptSignOut(
 
     if (pendingSyncCount() > 0) {
         await retryControlQueuePending();
-        await Promise.all([retryQueuedUploads(), retryQueuedActivityUploads(), flushUsbQueue()]);
+        await Promise.all([
+            retryQueuedUploads(),
+            retryQueuedActivityUploads(),
+            flushUsbQueue(),
+            flushGitRemoteQueue()
+        ]);
     }
 
     const remaining = pendingSyncCount();

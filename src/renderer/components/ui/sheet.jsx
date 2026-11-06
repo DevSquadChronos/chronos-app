@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { cn } from '@/renderer/lib/utils';
 import { XIcon } from 'lucide-react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
+
+import { cn } from '@/renderer/lib/utils';
 
 function Sheet({ ...props }) {
     return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -24,7 +25,7 @@ function SheetOverlay({ className, ...props }) {
         <SheetPrimitive.Overlay
             data-slot="sheet-overlay"
             className={cn(
-                'fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+                'fixed inset-0 z-50 bg-brand-oxford/55 backdrop-blur-[6px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
                 className
             )}
             {...props}
@@ -38,6 +39,7 @@ function SheetContent({ className, children, side = 'right', showCloseButton = t
             <SheetOverlay />
             <SheetPrimitive.Content
                 data-slot="sheet-content"
+                data-side={side}
                 className={cn(
                     'fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500',
                     side === 'right' &&
@@ -54,7 +56,7 @@ function SheetContent({ className, children, side = 'right', showCloseButton = t
             >
                 {children}
                 {showCloseButton && (
-                    <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
+                    <SheetPrimitive.Close className="absolute top-5 right-5 flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none">
                         <XIcon className="size-4" />
                         <span className="sr-only">Close</span>
                     </SheetPrimitive.Close>

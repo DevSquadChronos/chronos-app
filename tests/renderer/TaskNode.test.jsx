@@ -26,6 +26,12 @@ describe('TaskNode', () => {
         expect(screen.getByRole('button', { name: /^Offline sync/ })).toBeInTheDocument();
     });
 
+    it('shows the jira key before the title of a jira task', () => {
+        renderNode({ task: { ...TASK, title: 'Login screen', jiraKey: 'MOB-1' } });
+
+        expect(screen.getByRole('button', { name: /^MOB-1 · Login screen/ })).toBeInTheDocument();
+    });
+
     it('reports itself picked when clicked', () => {
         const onSelect = vi.fn();
         renderNode({ onSelect });
@@ -50,7 +56,7 @@ describe('TaskNode', () => {
         const node = screen.getByRole('button', { name: /^Offline sync/ });
 
         expect(node).toHaveAttribute('data-tracked', 'true');
-        expect(node.textContent).toContain('02:13:33');
+        expect(node.textContent).toContain('2h13');
     });
 
     it('shows the compact daily total instead of the live clock for a paused tracked task', () => {
@@ -60,7 +66,7 @@ describe('TaskNode', () => {
 
         expect(node).toHaveAttribute('data-tracked', 'true');
         expect(node.textContent).toContain('<1m');
-        expect(node.textContent).not.toContain('00:00:06');
+        expect(node.textContent).not.toContain('00:06');
     });
 
     it('shows the compact daily total for a task that is not actively tracked', () => {

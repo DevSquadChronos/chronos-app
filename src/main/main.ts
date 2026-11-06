@@ -61,8 +61,10 @@ import {
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
-import { refreshAndReconcileUsb, stopUsbMonitoring } from './services/usb';
+import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
+import { flushGitRemoteQueue } from './services/git-remotes/queue';
+import { registerGitRemotesHandlers } from './ipc/git-remotes';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -206,6 +208,7 @@ app.whenReady().then(() => {
     registerIdleHandlers(ipcMain);
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
+    registerGitRemotesHandlers(ipcMain, () => mainWindow);
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
@@ -231,13 +234,14 @@ app.whenReady().then(() => {
     });
     startHeartbeat(async () => {
         await retryControlQueuePending();
-        await refreshAndReconcileUsb().catch((error: unknown) => {
-            console.error('[usb] setting refresh failed', error);
+        await refreshAndReconcileMonitoring().catch((error: unknown) => {
+            console.error('[monitoring] setting refresh failed', error);
         });
         await Promise.all([
             retryQueuedUploads(),
             retryQueuedActivityUploads(),
             flushUsbQueue(),
+            flushGitRemoteQueue(),
             retryQueuedTimeReportUploads(),
             retryTimeboxReports()
         ]);
@@ -268,7 +272,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
     destroyTray();
-    stopUsbMonitoring();
+    stopMonitoring();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

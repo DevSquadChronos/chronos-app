@@ -178,6 +178,7 @@ describe('workspace service', () => {
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 8_013,
+                        jiraKey: null,
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
@@ -284,6 +285,7 @@ describe('workspace service', () => {
                         title: 'Offline sync',
                         project: { id: 7, name: 'Mobile App' },
                         trackedSecondsToday: 0,
+                        jiraKey: null,
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
@@ -292,6 +294,31 @@ describe('workspace service', () => {
                     }
                 ]
             });
+        });
+
+        it('maps the jira key of a task that came from jira', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 501,
+                            title: 'Login screen',
+                            jira_key: 'MOB-1',
+                            project: { id: 7, name: 'Mobile App' }
+                        },
+                        {
+                            id: 502,
+                            title: 'Offline sync',
+                            jira_key: 42,
+                            project: { id: 7, name: 'Mobile App' }
+                        }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value.map((task) => task.jiraKey)).toEqual(['MOB-1', null]);
         });
 
         it('maps the member who requested the task', async () => {

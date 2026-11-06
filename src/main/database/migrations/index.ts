@@ -3,6 +3,7 @@ import { SCREENSHOTS_MIGRATION } from './screenshots';
 import { ACTIVITIES_MIGRATION } from './activities';
 import { USB_MIGRATION } from './usb';
 import { TRACKED_TIME_REPORTS_MIGRATION } from './tracked-time-reports';
+import { GIT_REMOTES_MIGRATION } from './git-remotes';
 import { IDLE_EPISODES_MIGRATION } from './idle-episodes';
 
 export const MIGRATIONS: readonly string[] = [
@@ -11,5 +12,6 @@ export const MIGRATIONS: readonly string[] = [
     ...ACTIVITIES_MIGRATION,
     ...USB_MIGRATION,
     ...TRACKED_TIME_REPORTS_MIGRATION,
+    ...GIT_REMOTES_MIGRATION,
     ...IDLE_EPISODES_MIGRATION
 ];

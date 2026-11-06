@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Plus, SearchX } from 'lucide-react';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { Button } from '@/renderer/components/ui/button.jsx';
 import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
@@ -9,7 +10,7 @@ import ProjectNode from './ProjectNode';
 import SectionHeading from './SectionHeading';
 
 function SidebarMessage({ children }) {
-    return <p className="px-6 py-4 text-sm text-muted-foreground">{children}</p>;
+    return <p className="px-6 py-4 text-sm text-sidenav-text-faint">{children}</p>;
 }
 
 function SidebarTreeSkeleton() {
@@ -101,7 +102,7 @@ export default function SidebarTree() {
     if (status === LOAD_STATUS.ERROR) {
         return (
             <div className="flex flex-col items-start gap-2 px-6 py-4">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-sidenav-text-faint">
                     We couldn&apos;t load your projects.
                 </p>
                 <Button type="button" variant="outline" size="sm" onClick={onRetry}>
@@ -113,22 +114,21 @@ export default function SidebarTree() {
 
     if (searchTerm && projects.length === 0) {
         return (
-            <div className="flex flex-col items-center gap-1 px-6 py-6 text-center">
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-100">
-                    No tasks found.
+            <div className="mx-3 mt-2 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-sidenav-field-border px-5 py-7 text-center">
+                <span className="flex size-10 items-center justify-center rounded-full bg-white/[0.08] text-sidenav-text-muted">
+                    <SearchX className="size-5" aria-hidden="true" />
+                </span>
+                <p className="text-sm font-bold text-sidenav-text">No tasks found</p>
+                <p className="text-xs break-words text-sidenav-text-faint">
+                    Create “{searchTerm}” as a new task.
                 </p>
                 <button
                     type="button"
                     onClick={() => newTask.openNewTask(searchTerm, true)}
-                    className="rounded px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-indigo-50 hover:text-foreground dark:hover:bg-indigo-400/20"
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-sidenav-field-border bg-white/[0.08] px-3.5 py-1.5 text-xs font-bold text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-brand-electric"
                 >
-                    Press{' '}
-                    <kbd className="mx-0.5 inline-flex h-5 items-center rounded border border-b-2 border-border bg-card px-1.5 font-mono text-[11px] text-foreground">
-                        Enter
-                    </kbd>{' '}
-                    to create{' '}
-                    <span className="font-medium break-words text-foreground">“{searchTerm}”</span>{' '}
-                    as a new task.
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    Create task
                 </button>
             </div>
         );
@@ -136,7 +136,7 @@ export default function SidebarTree() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <SectionHeading title="Projects" meta={`· ${projects.length}`} />
+            <SectionHeading title="Projects" meta={`· ${projects.length}`} rule />
 
             {projects.map((project) => (
                 <ProjectNode

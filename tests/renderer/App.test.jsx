@@ -60,34 +60,26 @@ describe('App', () => {
         expect((await screen.findAllByText('member@example.com')).length).toBeGreaterThan(0);
     });
 
-    async function openProfileMenu() {
-        fireEvent.keyDown(await screen.findByRole('button', { name: /member@example.com/i }), {
-            key: 'ArrowDown'
-        });
-        return screen.findByRole('menu');
-    }
-
-    it('toggles dark mode from the profile menu', async () => {
+    it('toggles dark mode from the sidebar footer (DTT-204)', async () => {
         render(<App />);
-        await openProfileMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /switch to dark mode/i }));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
     });
 
     it('persists the dark mode choice across remounts', async () => {
         const { unmount } = render(<App />);
-        await openProfileMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /switch to dark mode/i }));
         unmount();
 
         render(<App />);
-        await openProfileMenu();
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(
+            await screen.findByRole('button', { name: /switch to light mode/i })
+        ).toBeInTheDocument();
         expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
@@ -100,9 +92,10 @@ describe('App', () => {
         vi.stubGlobal('matchMedia', matchMediaMock);
 
         render(<App />);
-        await openProfileMenu();
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(
+            await screen.findByRole('button', { name: /switch to light mode/i })
+        ).toBeInTheDocument();
 
         vi.unstubAllGlobals();
     });

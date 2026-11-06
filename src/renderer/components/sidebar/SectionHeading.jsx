@@ -1,9 +1,20 @@
-export default function SectionHeading({ title, meta, action }) {
+import { cn } from '@/renderer/lib/utils';
+
+export default function SectionHeading({ title, meta, action, rule = false }) {
     return (
-        <div className="mb-1 flex items-center justify-between gap-2 border-b border-border px-3 pt-1 pb-2">
-            <h2 className="flex min-w-0 items-baseline gap-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+        <div
+            className={cn(
+                'mb-1 flex items-center justify-between gap-2 px-3 pb-1.5',
+                rule ? 'mt-1 border-t border-sidenav-rule pt-4' : 'pt-1'
+            )}
+        >
+            <h2 className="flex min-w-0 items-baseline gap-1.5 text-xs font-bold tracking-[0.08em] text-sidenav-text-eyebrow uppercase">
                 <span>{title}</span>
-                {meta && <span className="font-normal tracking-normal normal-case">{meta}</span>}
+                {meta && (
+                    <span className="truncate font-semibold tracking-normal text-sidenav-text-faint normal-case">
+                        {meta}
+                    </span>
+                )}
             </h2>
 
             {action}

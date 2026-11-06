@@ -136,6 +136,30 @@ describe('NewTaskDialog', () => {
         expect(within(dialog()).getByRole('button', { name: 'Create task' })).toBeInTheDocument();
     });
 
+    it('opens as a side panel that slides in from the right (DTT-204)', async () => {
+        mockApi();
+        await renderDialog();
+        await open();
+
+        expect(dialog()).toHaveAttribute('data-slot', 'sheet-content');
+        expect(dialog()).toHaveAttribute('data-side', 'right');
+    });
+
+    it.each([
+        ['Escape', () => fireEvent.keyDown(document.activeElement, { key: 'Escape' })],
+        ['Close', () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }))],
+        ['Cancel', () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))]
+    ])('closes on %s without creating anything (DTT-204)', async (_label, dismiss) => {
+        mockApi();
+        await renderDialog();
+        await open();
+
+        await act(async () => dismiss());
+
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(window.api.tasks.create).not.toHaveBeenCalled();
+    });
+
     it('lists the projects Chronos returns, in order', async () => {
         mockApi();
         await renderDialog();

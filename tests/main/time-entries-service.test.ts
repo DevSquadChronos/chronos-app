@@ -59,7 +59,8 @@ describe('time entries service', () => {
                     endedAt: '2026-09-22T10:58:00.000Z',
                     trackedSeconds: 180,
                     project: { id: 12, name: '[sparta] Claude Design' },
-                    task: { id: 907, title: 'New hours section' }
+                    task: { id: 907, title: 'New hours section' },
+                    clientSessionId: null
                 },
                 {
                     id: 4822,
@@ -67,7 +68,8 @@ describe('time entries service', () => {
                     endedAt: null,
                     trackedSeconds: 620,
                     project: { id: 12, name: '[sparta] Claude Design' },
-                    task: null
+                    task: null,
+                    clientSessionId: null
                 }
             ]
         });

@@ -24,6 +24,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
@@ -188,6 +189,16 @@ contextBridge.exposeInMainWorld('api', {
 
         onStateChanged: (callback: (status: SyncStatus) => void): (() => void) =>
             subscribe('sync:on-state-changed', callback)
+    },
+
+    gitRemotes: {
+        getStatus: (): Promise<GitRemotesStatus> => ipcRenderer.invoke('git-remotes:get-status'),
+
+        onStatusChanged: (callback: (status: GitRemotesStatus) => void): (() => void) =>
+            subscribe('git-remotes:on-status-changed', callback),
+
+        openPrivacySettings: (): Promise<void> =>
+            ipcRenderer.invoke('git-remotes:open-privacy-settings')
     },
 
     timeData: {

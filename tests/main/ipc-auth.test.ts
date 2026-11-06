@@ -37,11 +37,15 @@ const countPendingUsbEvents = vi.fn();
 const flushUsbQueue = vi.fn();
 const discardUsbQueue = vi.fn();
 const isUsbQueuePaused = vi.fn();
-const stopUsbMonitoring = vi.fn();
-const reconcileUsbMonitoring = vi.fn();
+const stopMonitoring = vi.fn();
+const reconcileMonitoring = vi.fn();
+const countPendingGitRemoteEvents = vi.fn();
+const flushGitRemoteQueue = vi.fn();
+const discardGitRemoteQueue = vi.fn();
+const isGitRemoteQueuePaused = vi.fn();
 const setActiveOrganization = vi.fn();
 const forgetKnownOrganizations = vi.fn();
-const clearUsbSettings = vi.fn();
+const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
 
@@ -123,17 +127,28 @@ vi.mock('@/main/services/usb/queue', () => ({
     discardAll: (...args: unknown[]) => discardUsbQueue(...args)
 }));
 
-vi.mock('@/main/services/usb', () => ({
-    stopUsbMonitoring: (...args: unknown[]) => stopUsbMonitoring(...args),
-    reconcileUsbMonitoring: (...args: unknown[]) => reconcileUsbMonitoring(...args)
+vi.mock('@/main/services/git-remotes/queue', () => ({
+    countPendingEvents: (...args: unknown[]) => countPendingGitRemoteEvents(...args),
+    flushGitRemoteQueue: (...args: unknown[]) => flushGitRemoteQueue(...args),
+    discardAll: (...args: unknown[]) => discardGitRemoteQueue(...args)
+}));
+
+vi.mock('@/main/services/sync/git-remote-queue', () => ({
+    resumeAccountSync: vi.fn(),
+    isGitRemoteQueuePaused: (...args: unknown[]) => isGitRemoteQueuePaused(...args)
+}));
+
+vi.mock('@/main/services/monitoring', () => ({
+    stopMonitoring: (...args: unknown[]) => stopMonitoring(...args),
+    reconcileMonitoring: (...args: unknown[]) => reconcileMonitoring(...args)
 }));
 
 vi.mock('@/main/services/active-organization', () => ({
     setActiveOrganizationSlug: (...args: unknown[]) => setActiveOrganization(...args)
 }));
 
-vi.mock('@/main/services/usb/settings', () => ({
-    clearUsbSettings: (...args: unknown[]) => clearUsbSettings(...args)
+vi.mock('@/main/services/monitoring-settings', () => ({
+    clearMonitoringSettings: (...args: unknown[]) => clearMonitoringSettings(...args)
 }));
 
 vi.mock('@/main/services/workspace', () => ({
@@ -235,11 +250,15 @@ describe('auth IPC (DTT-103)', () => {
         flushUsbQueue.mockReset().mockResolvedValue(undefined);
         discardUsbQueue.mockReset();
         isUsbQueuePaused.mockReset().mockReturnValue(false);
-        stopUsbMonitoring.mockReset();
-        reconcileUsbMonitoring.mockReset().mockResolvedValue(undefined);
+        stopMonitoring.mockReset();
+        reconcileMonitoring.mockReset().mockResolvedValue(undefined);
+        countPendingGitRemoteEvents.mockReset().mockReturnValue(0);
+        flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
+        discardGitRemoteQueue.mockReset();
+        isGitRemoteQueuePaused.mockReset().mockReturnValue(false);
         setActiveOrganization.mockReset();
         forgetKnownOrganizations.mockReset();
-        clearUsbSettings.mockReset();
+        clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
 
@@ -303,10 +322,10 @@ describe('auth IPC (DTT-103)', () => {
             );
         });
 
-        it('reconciles USB monitoring and then the live connection, after tracking is restored', async () => {
+        it('reconciles USB and git remote monitoring and then the live connection, after tracking is restored', async () => {
             await signIn();
 
-            expect(reconcileUsbMonitoring).toHaveBeenCalledTimes(1);
+            expect(reconcileMonitoring).toHaveBeenCalledTimes(1);
             expect(reconcileLiveConnection).toHaveBeenCalledTimes(1);
             expect(syncRestoredTracking.mock.invocationCallOrder[0]).toBeLessThan(
                 reconcileLiveConnection.mock.invocationCallOrder[0]
@@ -674,15 +693,15 @@ describe('auth IPC (DTT-103)', () => {
             expect(retryQueuedActivityUploads).not.toHaveBeenCalled();
         });
 
-        it('stops USB monitoring and forgets the active organization with the session', async () => {
+        it('stops USB and git remote monitoring and forgets the active organization with the session', async () => {
             const handlers = await register(createWindow());
 
             await handlers['auth:sign-out']({}, {});
 
-            expect(stopUsbMonitoring).toHaveBeenCalledTimes(1);
+            expect(stopMonitoring).toHaveBeenCalledTimes(1);
             expect(setActiveOrganization).toHaveBeenCalledWith(null);
             expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
-            expect(clearUsbSettings).toHaveBeenCalledTimes(1);
+            expect(clearMonitoringSettings).toHaveBeenCalledTimes(1);
         });
 
         it('counts pending USB events (not file rows) toward the block', async () => {
@@ -716,6 +735,39 @@ describe('auth IPC (DTT-103)', () => {
 
             await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
             expect(discardUsbQueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('counts pending git remote events toward the block', async () => {
+            countPendingGitRemoteEvents.mockReturnValue(3);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 3 }
+            });
+        });
+
+        it('drains the git remote queue before deciding', async () => {
+            countPendingGitRemoteEvents.mockReturnValue(1);
+            flushGitRemoteQueue.mockImplementation(async () => {
+                countPendingGitRemoteEvents.mockReturnValue(0);
+            });
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(flushGitRemoteQueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('discards the git remote queue when sync is paused for an account-level reason', async () => {
+            countPendingGitRemoteEvents.mockReturnValue(1);
+            isGitRemoteQueuePaused.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(discardGitRemoteQueue).toHaveBeenCalledTimes(1);
         });
     });
 });

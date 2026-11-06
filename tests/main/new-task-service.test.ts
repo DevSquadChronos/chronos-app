@@ -146,6 +146,7 @@ describe('new task service', () => {
                     title: 'Pair with Ana',
                     project: { id: 7, name: 'Chronos' },
                     trackedSecondsToday: 0,
+                    jiraKey: null,
                     lastTrackedAt: null,
                     requestedBy: { id: 15, name: 'Victor Lima', avatar: null },
                     pinnedToday: true,

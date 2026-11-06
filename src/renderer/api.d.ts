@@ -20,6 +20,7 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -114,6 +115,12 @@ export interface SyncApi {
     onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
 }
 
+export interface GitRemotesApi {
+    getStatus: () => Promise<GitRemotesStatus>;
+    onStatusChanged: (callback: (status: GitRemotesStatus) => void) => () => void;
+    openPrivacySettings: () => Promise<void>;
+}
+
 export interface TimeDataApi {
     onChanged: (callback: (change: TimeDataChange) => void) => () => void;
 }
@@ -151,6 +158,7 @@ export interface WindowApi {
     idle: IdleApi;
     screenshot: ScreenshotApi;
     sync: SyncApi;
+    gitRemotes: GitRemotesApi;
     timeData: TimeDataApi;
     permissions: PermissionsApi;
     tray: TrayApi;

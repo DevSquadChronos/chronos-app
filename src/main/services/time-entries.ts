@@ -37,7 +37,8 @@ function toEntries(data: unknown): TimelineEntry[] {
                 endedAt: parsed.data.ended_at,
                 trackedSeconds: parsed.data.tracked_seconds,
                 project: parsed.data.project,
-                task: parsed.data.task
+                task: parsed.data.task,
+                clientSessionId: null
             }
         ];
     });

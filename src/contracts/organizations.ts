@@ -46,6 +46,7 @@ export interface WorkspaceTaskRequester {
 export interface WorkspaceTask {
     id: number;
     title: string;
+    jiraKey: string | null;
     project: WorkspaceTaskProject;
     trackedSecondsToday: number;
     lastTrackedAt: string | null;

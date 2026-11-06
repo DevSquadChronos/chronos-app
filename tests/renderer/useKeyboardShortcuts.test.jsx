@@ -106,6 +106,37 @@ describe('useKeyboardShortcuts', () => {
         expect(onStart).not.toHaveBeenCalled();
     });
 
+    it('keeps Enter from also clicking the focused task row, so the task starts once (DTT-204)', () => {
+        const onStart = vi.fn();
+        render(<Harness selectedTaskId={42} onStart={onStart} />);
+
+        const event = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true
+        });
+        fireEvent(window, event);
+
+        expect(onStart).toHaveBeenCalledTimes(1);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('never starts tracking while the highlight moves (DTT-204)', () => {
+        const onStart = vi.fn();
+        render(
+            <Harness
+                selectedTaskId={42}
+                onStart={onStart}
+                onNavigateTask={vi.fn().mockReturnValue(true)}
+            />
+        );
+
+        press('ArrowDown');
+        press('ArrowUp');
+
+        expect(onStart).not.toHaveBeenCalled();
+    });
+
     it('pauses a running session on Space', () => {
         const onPause = vi.fn();
         render(<Harness tracking={{ status: 'running', task: { id: 10 } }} onPause={onPause} />);

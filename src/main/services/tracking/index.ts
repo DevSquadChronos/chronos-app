@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow, verifyRow } from '@/main/services/integrity';
 import type { Outcome } from '@/main/types/global';
-import type { AcceptedPeriod, Instant, RunningPeriod, TrackingSession } from '@/main/types/models';
+import type {
+    AcceptedPeriod,
+    AwaitingRecordSession,
+    Instant,
+    RunningPeriod,
+    TrackingSession
+} from '@/main/types/models';
 import {
     TRACKING_ERROR_CODE,
     TRACKING_STATUS,
@@ -15,6 +21,7 @@ import {
 } from '@/contracts/tracking';
 import { getDailyBaselineMs } from '@/main/services/tracking/daily-elapsed';
 import { startOfDay } from '@/helpers/periods';
+import { AWAITING_RECORD_TTL_MS } from '@/main/constants/reconcile';
 
 const CHECKPOINT_INTERVAL_MS = 15_000;
 
@@ -42,6 +49,7 @@ let accepted: {
 } | null = null;
 let upsertAccepted: { sessionId: string; at: number } | null = null;
 let checkpointTimer: ReturnType<typeof setInterval> | null = null;
+let awaitingRecord: AwaitingRecordSession[] = [];
 
 function failure(code: TrackingError['code']): Outcome<TrackingSession, TrackingError> {
     return { ok: false, error: { code } };
@@ -214,12 +222,28 @@ export function getTracking(): TrackingSession | null {
     return tracking;
 }
 
-function adjustmentMsOf(value: TrackingSession): number {
+function adjustmentMsOf(value: TrackingSession, todayStartMs: number): number {
     if (accepted?.sessionId !== value.clientSessionId) return 0;
 
     let total = 0;
 
-    for (const adjustment of accepted.adjustments.values()) total += adjustment;
+    for (const [startedAt, adjustment] of accepted.adjustments) {
+        if (Date.parse(startedAt) >= todayStartMs) total += adjustment;
+    }
+
+    return total;
+}
+
+function earlierDaysMsOf(value: TrackingSession, todayStartMs: number): number {
+    let total = 0;
+
+    for (const period of value.periods) {
+        if (period.endedAt === null) continue;
+
+        const endedAtMs = Math.min(Date.parse(period.endedAt), todayStartMs);
+
+        total += Math.max(0, endedAtMs - Date.parse(period.startedAt));
+    }
 
     return total;
 }
@@ -227,14 +251,18 @@ function adjustmentMsOf(value: TrackingSession): number {
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
     if (!value) return null;
 
+    const todayStartMs = startOfDay(new Date()).getTime();
+    const excludedMs = earlierDaysMsOf(value, todayStartMs) + adjustmentMsOf(value, todayStartMs);
+
     return {
         sessionId: value.clientSessionId,
         organizationSlug: value.organizationSlug,
         task: { id: value.taskId, title: value.taskTitle, projectName: value.projectName },
         status: value.status,
         startedAt: value.startedAt,
-        durationMs: Math.max(0, value.durationMs - adjustmentMsOf(value)),
-        runningSince: value.runningSince,
+        durationMs: Math.max(0, value.durationMs - excludedMs),
+        runningSince:
+            value.runningSince === null ? null : Math.max(value.runningSince, todayStartMs),
         syncState: value.syncState,
         dailyBaselineMs: getDailyBaselineMs(value.taskId)
     };
@@ -283,6 +311,7 @@ export function setSyncState(
     if (!row) return null;
 
     if (syncState === TRACKING_SYNC_STATE.SYNCED && row.is_current === 0) {
+        awaitRecord(row);
         deleteRow(clientSessionId);
     } else {
         db.prepare(
@@ -294,6 +323,53 @@ export function setSyncState(
 
     tracking.syncState = syncState;
     return tracking;
+}
+
+function awaitRecord(row: TrackedSessionRow): void {
+    if (!verifyRow('tracking_sessions', row)) return;
+
+    const session = rowToSession(row);
+
+    awaitingRecord = [
+        ...awaitingRecord.filter((item) => item.clientSessionId !== session.clientSessionId),
+        {
+            clientSessionId: session.clientSessionId,
+            userId: session.userId,
+            organizationSlug: session.organizationSlug,
+            taskId: session.taskId,
+            taskTitle: session.taskTitle,
+            projectName: session.projectName,
+            startedAt: session.startedAt,
+            periods: session.periods.filter((period) => period.endedAt !== null),
+            acceptedAt: Date.now()
+        }
+    ];
+}
+
+export function listAwaitingRecordToday(
+    userId: string,
+    organizationSlug: string
+): AwaitingRecordSession[] {
+    const now = Date.now();
+    const todayStart = startOfDay(new Date(now)).getTime();
+
+    awaitingRecord = awaitingRecord.filter(
+        (item) =>
+            now - item.acceptedAt <= AWAITING_RECORD_TTL_MS &&
+            Date.parse(item.startedAt) >= todayStart
+    );
+
+    return awaitingRecord.filter(
+        (item) => item.userId === userId && item.organizationSlug === organizationSlug
+    );
+}
+
+export function forgetAwaitingRecord(clientSessionIds: string[]): void {
+    if (clientSessionIds.length === 0) return;
+
+    const recorded = new Set(clientSessionIds);
+
+    awaitingRecord = awaitingRecord.filter((item) => !recorded.has(item.clientSessionId));
 }
 
 function closeOpenPeriod(target: TrackingSession, at: Instant): void {
@@ -448,6 +524,8 @@ export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSessio
 }
 
 export function abandonTracking(): TrackingSession | null {
+    awaitingRecord = [];
+
     if (!tracking) return null;
 
     writeCheckpoint();

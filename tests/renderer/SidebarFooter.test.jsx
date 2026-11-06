@@ -65,35 +65,47 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with Settings, the theme toggle, and Log out', async () => {
+    it('opens a menu with Settings and Log out, without the theme item (DTT-204)', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
         expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument();
-        expect(screen.getByRole('menuitem', { name: /switch to dark mode/i })).toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
     });
 
-    it('toggles the theme and keeps the menu open so the flipped label is visible', async () => {
+    it('toggles the theme from its own row above the account (DTT-204)', async () => {
         mockApi();
         await renderFooter();
-        await openMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        const toggle = screen.getByRole('button', { name: /switch to dark mode/i });
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
-        expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(toggle).toHaveTextContent('Dark mode');
+
+        fireEvent.click(toggle);
+
         expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(screen.getByRole('button', { name: /switch to light mode/i })).toHaveTextContent(
+            'Light mode'
+        );
     });
 
     it('labels the toggle by the current theme', async () => {
         localStorage.setItem(THEME_STORAGE_KEY, 'dark');
         mockApi();
         await renderFooter();
-        await openMenu();
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
+    });
+
+    it('keeps an icon-only toggle in the collapsed rail (DTT-204)', async () => {
+        mockApi();
+        await renderFooter({ compact: true });
+
+        const toggle = screen.getByRole('button', { name: /switch to dark mode/i });
+
+        expect(toggle).not.toHaveTextContent('Dark mode');
     });
 
     it('opens the sign-out confirmation from the menu', async () => {

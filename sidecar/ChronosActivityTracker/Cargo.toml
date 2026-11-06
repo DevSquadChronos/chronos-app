@@ -30,6 +30,10 @@ objc2-disk-arbitration = { version = "0.3", default-features = false, features =
     "DASession",
     "libc",
 ] }
+objc2-core-services = { version = "0.3", default-features = false, features = [
+    "std",
+    "FSEvents",
+] }
 objc2-io-kit = { version = "0.3", default-features = false, features = [
     "std",
     "libc",

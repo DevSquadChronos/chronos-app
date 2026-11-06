@@ -20,6 +20,7 @@ export interface MonitoringSettings {
     blurScreenshots: boolean;
     idleReminderMinutes: number;
     usbMonitoring: boolean;
+    gitRemoteMonitoring: boolean;
 }
 
 export interface UploadScreenshotResult {
