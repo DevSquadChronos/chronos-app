@@ -16,23 +16,23 @@ export function themeOptionLabel(value, systemDark) {
     return value === 'dark' ? 'Dark' : 'Light';
 }
 
-const groupVariants = cva('inline-flex items-center gap-0.5 rounded-lg p-0.5', {
+const groupVariants = cva('inline-flex items-center gap-0.5 rounded-full p-0.5', {
     variants: {
         variant: {
-            sidenav: 'bg-white/6',
-            surface: 'bg-white/70 dark:bg-white/6'
+            sidenav: 'bg-white/8',
+            surface: 'bg-white/70 dark:bg-white/8'
         }
     },
     defaultVariants: { variant: 'sidenav' }
 });
 
 const itemVariants = cva(
-    'inline-flex size-7 items-center justify-center rounded-md transition-colors duration-[120ms] outline-none focus-visible:ring-2',
+    'inline-flex h-[30px] w-[34px] items-center justify-center rounded-full transition-colors duration-[120ms] outline-none focus-visible:ring-2',
     {
         variants: {
             variant: {
                 sidenav:
-                    'text-sidenav-icon hover:bg-white/8 hover:text-white focus-visible:ring-brand-electric data-[state=on]:bg-white data-[state=on]:text-oxford',
+                    'text-sidenav-text-muted hover:bg-white/8 hover:text-white focus-visible:ring-brand-electric data-[state=on]:bg-white/15 data-[state=on]:text-white',
                 surface:
                     'text-[#4A5168] hover:text-oxford focus-visible:ring-tekhelet-2 data-[state=on]:bg-white data-[state=on]:text-oxford data-[state=on]:shadow-sm dark:text-[#B8BCCB] dark:hover:text-[#F2F0F7] dark:focus-visible:ring-electric dark:data-[state=on]:bg-white/12 dark:data-[state=on]:text-[#F2F0F7]'
             }

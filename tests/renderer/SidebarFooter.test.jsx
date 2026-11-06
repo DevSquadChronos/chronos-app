@@ -101,29 +101,28 @@ describe('SidebarFooter', () => {
         expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('offers the three themes from a menu in the collapsed rail (DTT-242)', async () => {
+    it('cycles Light, Dark and System from one button in the collapsed rail (DTT-242)', async () => {
         localStorage.setItem(THEME_STORAGE_KEY, 'dark');
         mockApi();
         await renderFooter({ compact: true });
 
         expect(screen.queryByRole('radiogroup', { name: 'Theme' })).not.toBeInTheDocument();
 
-        fireEvent.keyDown(screen.getByRole('button', { name: 'Theme: Dark' }), {
-            key: 'ArrowDown'
-        });
-        const menu = await screen.findByRole('menu');
-        const items = within(menu).getAllByRole('menuitemradio');
-
-        expect(items.map((item) => item.textContent)).toEqual(['Light', 'Dark', 'System (light)']);
-        expect(within(menu).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
-            'aria-checked',
-            'true'
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Theme: Dark. Change to System (light)' })
         );
 
-        fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Light' }));
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
 
-        expect(document.documentElement.classList.contains('dark')).toBe(false);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Theme: System (light). Change to Light' })
+        );
+
         expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
+        expect(
+            screen.getByRole('button', { name: 'Theme: Light. Change to Dark' })
+        ).toHaveAttribute('title', 'Theme: Light');
     });
 
     it('opens the sign-out confirmation from the menu', async () => {
