@@ -1,5 +1,6 @@
 import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
 import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
+import TimeboxButton from '@/renderer/components/timer/TimeboxButton';
 import TimerControl from '@/renderer/components/timer/TimerControl';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
@@ -61,7 +62,8 @@ export default function TimerPanel() {
     const syncStatus = useSyncStatus();
 
     const panelTaskId = trackedTaskId ?? selectedTask?.id ?? null;
-    const requestedBy = taskList.tasks.find((task) => task.id === panelTaskId)?.requestedBy ?? null;
+    const panelTask = taskList.tasks.find((task) => task.id === panelTaskId) ?? null;
+    const requestedBy = panelTask?.requestedBy ?? null;
 
     const status = panelStatus(tracking, selectedTask);
     const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
@@ -76,8 +78,10 @@ export default function TimerPanel() {
     return (
         <section
             aria-label="Timer"
-            className="flex flex-col items-center gap-6 rounded-xl border border-border bg-card px-8 py-8 text-center shadow-sm"
+            className="relative flex flex-col items-center gap-6 rounded-xl border border-border bg-card px-8 py-8 text-center shadow-sm"
         >
+            <TimeboxButton task={panelTask} />
+
             <div className="flex w-full min-w-0 flex-col items-center gap-3">
                 <TimerStatusBadge status={status} />
 

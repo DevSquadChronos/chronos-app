@@ -42,6 +42,7 @@ import { resumeAllSync } from '@/main/services/sync/account';
 import { reconcileUsbMonitoring, stopUsbMonitoring } from '@/main/services/usb';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
+import { forgetTimeboxState } from '@/main/services/timebox';
 import {
     countPendingEvents as countPendingUsbEvents,
     discardAll as discardUsbQueue,
@@ -150,6 +151,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopUsbMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
+    forgetTimeboxState();
     clearUsbSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);
