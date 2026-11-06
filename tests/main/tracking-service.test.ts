@@ -748,6 +748,88 @@ describe('tracking service', () => {
         });
     });
 
+    describe('today-scoped snapshot (DTT-226)', () => {
+        it('reports nothing for today when the paused session only ran on an earlier day', async () => {
+            vi.setSystemTime(new Date(2026, 10, 1, 10, 0));
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(13 * 60_000);
+            service.pauseTracking();
+            vi.setSystemTime(new Date(2026, 10, 2, 11, 39));
+
+            const snapshot = service.getSnapshot();
+
+            expect(service.getTracking()?.durationMs).toBe(13 * 60_000);
+            expect(snapshot?.durationMs).toBe(0);
+            expect(snapshot?.runningSince).toBeNull();
+        });
+
+        it('counts only the time resumed today, not the earlier day of the same session', async () => {
+            vi.setSystemTime(new Date(2026, 10, 1, 10, 0));
+            const service = await loadService();
+            const dailyElapsed = await import('@/main/services/tracking/daily-elapsed');
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(13 * 60_000);
+            service.pauseTracking();
+            vi.setSystemTime(new Date(2026, 10, 2, 11, 39));
+            service.resumeTracking();
+            vi.advanceTimersByTime(34_000);
+
+            const snapshot = service.getSnapshot()!;
+
+            expect(snapshot.durationMs).toBe(0);
+            expect(snapshot.runningSince).toBe(new Date(2026, 10, 2, 11, 39).getTime());
+            expect(dailyElapsed.totalElapsedMs(snapshot)).toBe(34_000);
+        });
+
+        it('keeps the periods of today and drops the ones of earlier days', async () => {
+            vi.setSystemTime(new Date(2026, 10, 1, 10, 0));
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(10 * 60_000);
+            service.pauseTracking();
+            vi.setSystemTime(new Date(2026, 10, 2, 9, 0));
+            service.resumeTracking();
+            vi.advanceTimersByTime(5 * 60_000);
+            service.pauseTracking();
+
+            expect(service.getSnapshot()?.durationMs).toBe(5 * 60_000);
+        });
+
+        it('restarts the count at local midnight for a session running across it', async () => {
+            vi.setSystemTime(new Date(2026, 10, 1, 23, 50));
+            const service = await loadService();
+            const dailyElapsed = await import('@/main/services/tracking/daily-elapsed');
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(15 * 60_000);
+
+            const snapshot = service.getSnapshot()!;
+
+            expect(snapshot.runningSince).toBe(new Date(2026, 10, 2, 0, 0).getTime());
+            expect(dailyElapsed.totalElapsedMs(snapshot)).toBe(5 * 60_000);
+        });
+
+        it('keeps the whole session when every period is from today', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(60_000);
+            service.pauseTracking();
+            vi.advanceTimersByTime(60_000);
+            service.resumeTracking();
+            vi.advanceTimersByTime(30_000);
+
+            const snapshot = service.getSnapshot()!;
+
+            expect(snapshot.durationMs).toBe(60_000);
+            expect(snapshot.runningSince).toBe(new Date('2026-09-04T13:02:00.000Z').getTime());
+        });
+    });
+
     describe('checkpoint', () => {
         it('writes the open session to the db when it starts', async () => {
             const service = await loadService();

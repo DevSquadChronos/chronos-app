@@ -47,10 +47,12 @@ import {
 import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 
 const TICK_MS = 1000;
+const DAY_CHECK_MS = 60_000;
 const isMac: boolean = process.platform === 'darwin';
 
 let tray: Tray | null = null;
 let ticker: ReturnType<typeof setTimeout> | null = null;
+let dayCheck: ReturnType<typeof setInterval> | null = null;
 let boundGetWindow: (() => BrowserWindow | null) | null = null;
 let boundOpenWindow: (() => void) | null = null;
 let seedRequest: Promise<void> | null = null;
@@ -90,6 +92,7 @@ function rollOverDay(): void {
 
     seedAttempted = new Set();
     clearTaskCache();
+    emitTrackingStateChanged(getWindow(), getSnapshot());
 }
 
 function retrySeedingOnceOnline(): void {
@@ -326,12 +329,17 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
     });
     unsubscribeFromSyncState = onSyncStateChanged(retrySeedingOnceOnline);
     refreshDisplay();
+    // A paused or idle tray has no ticker to roll the day over; an interval (not a midnight timeout) still fires soon after sleep.
+    dayCheck = setInterval(refreshDisplay, DAY_CHECK_MS);
 
     return tray;
 }
 
 export function destroyTray(): void {
     stopTicker();
+
+    if (dayCheck) clearInterval(dayCheck);
+    dayCheck = null;
 
     if (isMac) {
         destroyPopup();

@@ -31,8 +31,8 @@
             }
         ],
         "files": [
-            "**/*",
-            "!node_modules${/*}"
+            "dist/**/*",
+            "package.json"
         ],
         "directories": {
             "output": "release"

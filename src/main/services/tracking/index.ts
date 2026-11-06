@@ -222,12 +222,28 @@ export function getTracking(): TrackingSession | null {
     return tracking;
 }
 
-function adjustmentMsOf(value: TrackingSession): number {
+function adjustmentMsOf(value: TrackingSession, todayStartMs: number): number {
     if (accepted?.sessionId !== value.clientSessionId) return 0;
 
     let total = 0;
 
-    for (const adjustment of accepted.adjustments.values()) total += adjustment;
+    for (const [startedAt, adjustment] of accepted.adjustments) {
+        if (Date.parse(startedAt) >= todayStartMs) total += adjustment;
+    }
+
+    return total;
+}
+
+function earlierDaysMsOf(value: TrackingSession, todayStartMs: number): number {
+    let total = 0;
+
+    for (const period of value.periods) {
+        if (period.endedAt === null) continue;
+
+        const endedAtMs = Math.min(Date.parse(period.endedAt), todayStartMs);
+
+        total += Math.max(0, endedAtMs - Date.parse(period.startedAt));
+    }
 
     return total;
 }
@@ -235,14 +251,18 @@ function adjustmentMsOf(value: TrackingSession): number {
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
     if (!value) return null;
 
+    const todayStartMs = startOfDay(new Date()).getTime();
+    const excludedMs = earlierDaysMsOf(value, todayStartMs) + adjustmentMsOf(value, todayStartMs);
+
     return {
         sessionId: value.clientSessionId,
         organizationSlug: value.organizationSlug,
         task: { id: value.taskId, title: value.taskTitle, projectName: value.projectName },
         status: value.status,
         startedAt: value.startedAt,
-        durationMs: Math.max(0, value.durationMs - adjustmentMsOf(value)),
-        runningSince: value.runningSince,
+        durationMs: Math.max(0, value.durationMs - excludedMs),
+        runningSince:
+            value.runningSince === null ? null : Math.max(value.runningSince, todayStartMs),
         syncState: value.syncState,
         dailyBaselineMs: getDailyBaselineMs(value.taskId)
     };
