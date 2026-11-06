@@ -433,3 +433,12 @@
 @utility bg-hero-live-line {
     background-image: var(--material-hero-live-line);
 }
+
+@keyframes toast-drain {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}

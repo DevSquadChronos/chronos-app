@@ -211,6 +211,7 @@ vi.mock('electron', () => ({
             handlers[channel] = cb;
         })
     },
+    powerMonitor: { on: vi.fn() },
     shell: {
         openExternal: vi.fn().mockResolvedValue(undefined)
     },

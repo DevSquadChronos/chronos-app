@@ -26,6 +26,12 @@ import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type {
+    RemoveTimeboxResult,
+    SaveTimeboxResult,
+    TimeboxAlert,
+    TimeboxDraft
+} from '@/contracts/timebox';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -51,6 +57,21 @@ export interface TasksApi {
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
     create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface TimeboxApi {
+    create: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    update: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    remove: (organizationSlug: string, taskId: number) => Promise<RemoveTimeboxResult>;
+    onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
 }
 
 export interface ProjectsApi {
@@ -130,6 +151,7 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
+    timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;

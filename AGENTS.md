@@ -137,6 +137,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `git-remotes:get-status` / `git-remotes:on-status-changed` / `git-remotes:open-privacy-settings` →
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
+`timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
@@ -190,6 +191,18 @@ made while monitoring runs are reported: every start (and every sidecar respawn)
 silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git remote settings
 share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
 `src/main/services/monitoring.ts`.
+
+Timebox (DTT-220) lives in `src/main/services/timebox/`: `listOrganizationTasks` fills an in-memory
+cache, and `monitor.ts` arms one timeout to the running task's next moment (10 minutes left, then the
+limit), re-evaluated on tracking changes, list refreshes, saves, `powerMonitor` resume and the local day
+change. Time used is `dailyBaselineMs + session elapsed` (plus time before today for All time), the same
+figure the Timer hero shows (`src/helpers/timebox.ts`). A fired moment pauses the timer when asked, shows an
+OS notification with a Pause/Resume action (`native/notifications/timebox.ts`) and pushes the in-app toast,
+is recorded in `timebox-notifications.json` (deleted on sign-out) so it never repeats, and is reported with
+`POST …/timebox/notifications`, retried on the heartbeat. The renderer shows it in the Timer hero
+(`TimeboxButton`), the Set timebox sidesheet (`TimeboxSheet`, shadcn `sheet`/`radio-group`/`checkbox`/
+`toggle-group`), the Today plan row ("1h 46m / 3h") and the in-house toast stack (`ToastProvider`,
+`components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
 
 ## Renderer conventions
 
