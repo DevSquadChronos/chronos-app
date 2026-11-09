@@ -68,3 +68,9 @@ export async function openTimeEditPage(
 export async function openDashboard(organizationSlug: string): Promise<Outcome<true, WebAppError>> {
     return openUrl(`${organizationUrl(organizationSlug)}/dashboard`);
 }
+
+export async function openIntegrationsPage(
+    organizationSlug: string
+): Promise<Outcome<true, WebAppError>> {
+    return openUrl(`${organizationUrl(organizationSlug)}/settings/integrations`);
+}

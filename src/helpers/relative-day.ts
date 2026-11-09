@@ -20,3 +20,13 @@ export function formatRelativeDay(iso: string, now: Date = new Date()): string {
 
     return `${days} days ago`;
 }
+
+export function formatClock(iso: string): string {
+    const date = new Date(iso);
+
+    return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function formatEventDay(iso: string, now: Date = new Date()): string {
+    return startOfDay(new Date(iso)) > startOfDay(now) ? 'Tomorrow' : 'Today';
+}

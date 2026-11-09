@@ -5,6 +5,7 @@ import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
+import { registerCalendarHandlers } from './ipc/calendar';
 import { registerProjectHandlers } from './ipc/projects';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
@@ -144,6 +145,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerCalendarHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);

@@ -16,6 +16,7 @@ import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
 import { cn, formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { startOfDay } from '@/helpers/periods';
+import { formatClock } from '@/helpers/relative-day';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
@@ -30,12 +31,6 @@ const COLUMNS = [
     { label: 'Total', numeric: true },
     { label: 'Action', hidden: true }
 ];
-
-function clockTime(iso) {
-    const date = new Date(iso);
-
-    return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
 
 function entriesLabel(count) {
     if (count === 0) return 'No entries yet';
@@ -203,10 +198,10 @@ export default function TimelineTable() {
                                     {row.taskTitle ?? '—'}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {clockTime(row.startedAt)}
+                                    {formatClock(row.startedAt)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {row.endedAt === null ? '—' : clockTime(row.endedAt)}
+                                    {row.endedAt === null ? '—' : formatClock(row.endedAt)}
                                 </TableCell>
                                 <TableCell
                                     className={cn(

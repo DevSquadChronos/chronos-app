@@ -12,6 +12,7 @@ import RecentlyTimedSection from './RecentlyTimedSection';
 import TodaySection from './TodaySection';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
+import CalendarSection from './CalendarSection';
 import SidebarFooter from './SidebarFooter';
 import NewTaskDialog from './NewTaskDialog';
 
@@ -138,6 +139,8 @@ export default function Sidebar({ ref }) {
                         <RecentlyTimedSection />
 
                         <SidebarTree />
+
+                        <CalendarSection />
                     </div>
                 </ScrollArea>
 

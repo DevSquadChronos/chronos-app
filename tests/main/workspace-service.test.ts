@@ -180,7 +180,8 @@ describe('workspace service', () => {
                         jiraKey: null,
                         lastTrackedAt: null,
                         requestedBy: null,
-                        pinnedToday: false
+                        pinnedToday: false,
+                        calendarEventId: null
                     }
                 ]
             });
@@ -285,10 +286,48 @@ describe('workspace service', () => {
                         jiraKey: null,
                         lastTrackedAt: null,
                         requestedBy: null,
-                        pinnedToday: false
+                        pinnedToday: false,
+                        calendarEventId: null
                     }
                 ]
             });
+        });
+
+        it('maps the calendar event a task was created from', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 812,
+                            title: 'Daily standup',
+                            project: { id: 57, name: 'Google Calendar' },
+                            calendar_event_id: '7kq0abc_20261106T123000Z'
+                        },
+                        {
+                            id: 813,
+                            title: 'Bad id',
+                            project: { id: 57, name: 'Google Calendar' },
+                            calendar_event_id: 42
+                        },
+                        {
+                            id: 814,
+                            title: 'Empty id',
+                            project: { id: 7, name: 'Mobile App' },
+                            calendar_event_id: ''
+                        },
+                        { id: 815, title: 'Normal task', project: { id: 7, name: 'Mobile App' } }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value.map((task) => task.calendarEventId)).toEqual([
+                '7kq0abc_20261106T123000Z',
+                null,
+                null,
+                null
+            ]);
         });
 
         it('maps the jira key of a task that came from jira', async () => {

@@ -51,6 +51,7 @@ export interface WorkspaceTask {
     lastTrackedAt: string | null;
     requestedBy: WorkspaceTaskRequester | null;
     pinnedToday: boolean;
+    calendarEventId: string | null;
 }
 
 export type ListTasksResult =

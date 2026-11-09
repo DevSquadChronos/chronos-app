@@ -7,6 +7,8 @@ export function groupTasksByProject(tasks) {
     const byProjectId = new Map();
 
     for (const task of tasks) {
+        if (task.calendarEventId) continue;
+
         let group = byProjectId.get(task.project.id);
 
         if (!group) {

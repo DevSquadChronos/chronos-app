@@ -39,7 +39,15 @@ export default function SidebarTree() {
     const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, runningTaskId, autoExpandProjectId, selectTask } =
         taskSelection;
-    const { status, error: errorCode, projects, searchTerm, dailyMs, retry: onRetry } = taskList;
+    const {
+        status,
+        error: errorCode,
+        projects,
+        searchTerm,
+        noMatches,
+        dailyMs,
+        retry: onRetry
+    } = taskList;
     const isSelected = selectedItem?.section === 'projects';
     const selectedTaskId = isSelected ? selectedItem.taskId : null;
     const sectionAutoExpandProjectId = isSelected ? autoExpandProjectId : null;
@@ -113,6 +121,8 @@ export default function SidebarTree() {
     }
 
     if (searchTerm && projects.length === 0) {
+        if (!noMatches) return null;
+
         return (
             <div className="mx-3 mt-2 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-sidenav-field-border px-5 py-7 text-center">
                 <span className="flex size-10 items-center justify-center rounded-full bg-white/[0.08] text-sidenav-text-muted">

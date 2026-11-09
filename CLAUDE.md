@@ -124,6 +124,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
+`calendar:list-events` → `window.api.calendar.listEvents()` (DTT-178: the user's timed events for the local today and tomorrow from `GET /api/calendar/events`; main drops all-day events and the Google account, keeps the served event ids for the create check and forgets them at sign-out; `connected: false` → connect prompt) and `calendar:create-event-task` → `window.api.calendar.createEventTask()` (find-or-create the event's task, `POST …/calendar/events/{id}/task`; strict zod, known organizations and served event ids only); `webApp:open-integrations` → `window.api.webApp.openIntegrations()` (Chronos Integrations page, URL built in main). Tasks carry `calendarEventId`; event tasks live in Chronos's hidden "Google Calendar" project and never show in the Projects tree or the tray menu groups;
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
@@ -207,9 +208,14 @@ share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per
   `document.activeElement` is a live text input — a filtered list can remount an
   already-selected node and steal focus from what the user is typing; reuse
   `hooks/use-focus-when-selected.js` rather than re-implementing it
-- Expanded sidebar order (DTT-160): search → Today → Recently timed → Projects; section
-  headings share `components/sidebar/SectionHeading.jsx` (pin always a sibling of the row
-  button)
+- Expanded sidebar order (DTT-160): search → Today → Recently timed → Projects → Calendar
+  (DTT-178); section headings share `components/sidebar/SectionHeading.jsx` (pin always a
+  sibling of the row button)
+- Calendar (DTT-178): `hooks/use-calendar-events.js` polls on mount, window focus, day change
+  and every 15 min, keeping the last events on failure; `hooks/use-calendar-plan.js` joins
+  events with tasks (`calendarEventId`), hides pinned or tracked-today events outside search,
+  and turns an event into a task before start / pin / drag (drag id `calendar:<eventId>`,
+  routed by the provider's `onPinAt`). Rows reuse `RecentTaskRow`
 - New task (DTT-167): `components/sidebar/NewTaskDialog.jsx` is rendered once at the root of
   `Sidebar` (never inside the base/overlay asides) and driven by the workspace `newTask`
   slice; "+ New task", Enter on a search with no matches (`taskList.noMatches`) and the

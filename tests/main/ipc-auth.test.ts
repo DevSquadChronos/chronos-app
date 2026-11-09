@@ -45,6 +45,7 @@ const discardGitRemoteQueue = vi.fn();
 const isGitRemoteQueuePaused = vi.fn();
 const setActiveOrganization = vi.fn();
 const forgetKnownOrganizations = vi.fn();
+const forgetKnownCalendarEvents = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
@@ -155,6 +156,10 @@ vi.mock('@/main/services/workspace', () => ({
     forgetKnownOrganizations: (...args: unknown[]) => forgetKnownOrganizations(...args)
 }));
 
+vi.mock('@/main/services/calendar-events', () => ({
+    forgetKnownCalendarEvents: (...args: unknown[]) => forgetKnownCalendarEvents(...args)
+}));
+
 vi.mock('@/main/services/sync/heartbeat', () => ({
     isOnline: (...args: unknown[]) => isOnline(...args)
 }));
@@ -258,6 +263,7 @@ describe('auth IPC (DTT-103)', () => {
         isGitRemoteQueuePaused.mockReset().mockReturnValue(false);
         setActiveOrganization.mockReset();
         forgetKnownOrganizations.mockReset();
+        forgetKnownCalendarEvents.mockReset();
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
@@ -701,6 +707,7 @@ describe('auth IPC (DTT-103)', () => {
             expect(stopMonitoring).toHaveBeenCalledTimes(1);
             expect(setActiveOrganization).toHaveBeenCalledWith(null);
             expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
+            expect(forgetKnownCalendarEvents).toHaveBeenCalledTimes(1);
             expect(clearMonitoringSettings).toHaveBeenCalledTimes(1);
         });
 

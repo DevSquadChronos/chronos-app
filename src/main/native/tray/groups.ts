@@ -9,6 +9,8 @@ export function groupTasksByProject(tasks: WorkspaceTask[]): ProjectGroup[] {
     const byProjectId = new Map<number, ProjectGroup>();
 
     for (const task of tasks) {
+        if (task.calendarEventId) continue;
+
         let group = byProjectId.get(task.project.id);
 
         if (!group) {

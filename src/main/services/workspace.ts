@@ -38,7 +38,8 @@ export const workspaceTaskSchema = z
             .object({ id: idSchema, name: nameSchema, avatar: z.string().nullable().catch(null) })
             .nullable()
             .catch(null),
-        pinned_today: z.boolean().catch(false)
+        pinned_today: z.boolean().catch(false),
+        calendar_event_id: z.string().min(1).nullable().catch(null)
     })
     .transform(
         ({
@@ -46,6 +47,7 @@ export const workspaceTaskSchema = z
             tracked_seconds_today: trackedSecondsToday,
             requested_by: requestedBy,
             pinned_today: pinnedToday,
+            calendar_event_id: calendarEventId,
             ...task
         }): WorkspaceTask => ({
             ...task,
@@ -53,7 +55,8 @@ export const workspaceTaskSchema = z
             trackedSecondsToday,
             lastTrackedAt: null,
             requestedBy,
-            pinnedToday
+            pinnedToday,
+            calendarEventId
         })
     );
 

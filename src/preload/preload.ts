@@ -28,6 +28,7 @@ import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
 import type { OpenTaskInput } from '@/contracts/alerts';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
@@ -91,6 +92,17 @@ contextBridge.exposeInMainWorld('api', {
 
         create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
             ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
+    },
+
+    calendar: {
+        listEvents: (): Promise<ListCalendarEventsResult> =>
+            ipcRenderer.invoke('calendar:list-events'),
+
+        createEventTask: (
+            organizationSlug: string,
+            eventId: string
+        ): Promise<CreateEventTaskResult> =>
+            ipcRenderer.invoke('calendar:create-event-task', { organizationSlug, eventId })
     },
 
     timeSummary: {
@@ -206,6 +218,9 @@ contextBridge.exposeInMainWorld('api', {
 
     webApp: {
         openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-time-edit', input)
+            ipcRenderer.invoke('webApp:open-time-edit', input),
+
+        openIntegrations: (organizationSlug: string): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-integrations', { organizationSlug })
     }
 });

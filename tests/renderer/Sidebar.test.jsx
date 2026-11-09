@@ -34,6 +34,9 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
         tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: TASKS }) },
+        calendar: {
+            listEvents: vi.fn().mockResolvedValue({ ok: true, connected: true, events: [] })
+        },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onStateChanged: vi.fn(() => () => {})
@@ -79,7 +82,7 @@ describe('Sidebar', () => {
         expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
     });
 
-    it('orders the expanded sidebar as search, Today, Recently timed, then Projects', async () => {
+    it('orders the expanded sidebar as search, Today, Recently timed, Projects, then Calendar', async () => {
         setViewportWidth(1280);
         window.api.tasks.list.mockResolvedValue({
             ok: true,
@@ -92,11 +95,40 @@ describe('Sidebar', () => {
             .getAllByRole('heading', { level: 2 })
             .map((heading) => heading.textContent.toLowerCase());
 
-        expect(headings).toEqual(['today', 'recently timed', 'projects· 1']);
+        expect(headings).toEqual([
+            'today',
+            'recently timed',
+            'projects· 1',
+            'calendargoogle calendar'
+        ]);
         expect(
             search.compareDocumentPosition(screen.getByRole('heading', { name: /today/i })) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
+    });
+
+    it('shows a matching calendar event instead of No tasks found (DTT-178)', async () => {
+        setViewportWidth(1280);
+        window.api.calendar.listEvents.mockResolvedValue({
+            ok: true,
+            connected: true,
+            events: [
+                {
+                    id: 'a1',
+                    name: 'Sprint planning',
+                    startsAt: '2026-11-06T15:30:00.000Z',
+                    endsAt: '2026-11-06T16:30:00.000Z'
+                }
+            ]
+        });
+        await renderSidebar();
+
+        fireEvent.change(screen.getByPlaceholderText('Search projects & tasks'), {
+            target: { value: 'sprint' }
+        });
+
+        expect(screen.getByTitle('Sprint planning · Google Calendar')).toBeInTheDocument();
+        expect(screen.queryByText('No tasks found')).not.toBeInTheDocument();
     });
 
     it('gives the row animations the wrapper holding all three sections (DTT-165)', async () => {

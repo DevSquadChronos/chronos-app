@@ -26,6 +26,7 @@ import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -51,6 +52,11 @@ export interface TasksApi {
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
     create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface CalendarApi {
+    listEvents: () => Promise<ListCalendarEventsResult>;
+    createEventTask: (organizationSlug: string, eventId: string) => Promise<CreateEventTaskResult>;
 }
 
 export interface ProjectsApi {
@@ -122,6 +128,7 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
+    openIntegrations: (organizationSlug: string) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {
@@ -130,6 +137,7 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
+    calendar: CalendarApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
