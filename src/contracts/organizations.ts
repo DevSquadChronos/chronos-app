@@ -1,4 +1,5 @@
 import { BASE_ERROR_CODE, type BaseError } from './errors';
+import type { Timebox } from './timebox';
 
 export interface OrganizationSummary {
     id: number;
@@ -52,6 +53,8 @@ export interface WorkspaceTask {
     requestedBy: WorkspaceTaskRequester | null;
     pinnedToday: boolean;
     calendarEventId: string | null;
+    trackedSecondsAllTime: number;
+    timebox: Timebox | null;
 }
 
 export type ListTasksResult =

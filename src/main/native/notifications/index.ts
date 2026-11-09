@@ -46,3 +46,4 @@ export function showAlertNotification(payload: AlertNotificationPayload): void {
     notification.on('click', () => routeAction(payload));
     notification.show();
 }
+export { showTimeboxNotification, type TimeboxNotificationHandlers } from './timebox';

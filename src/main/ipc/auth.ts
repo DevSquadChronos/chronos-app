@@ -43,6 +43,7 @@ import { resumeAllSync } from '@/main/services/sync/account';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import { forgetKnownCalendarEvents } from '@/main/services/calendar-events';
+import { forgetTimeboxState } from '@/main/services/timebox';
 import {
     countPendingEvents as countPendingUsbEvents,
     discardAll as discardUsbQueue,
@@ -161,6 +162,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
     forgetKnownCalendarEvents();
+    forgetTimeboxState();
     clearMonitoringSettings();
     clearSession();
     emitTrackingStateChanged(getWindow(), null);

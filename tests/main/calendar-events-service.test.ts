@@ -245,7 +245,9 @@ describe('calendar events service', () => {
             tracked_seconds_today: 0,
             requested_by: null,
             pinned_today: false,
-            calendar_event_id: '7kq0abc_20261106T123000Z'
+            calendar_event_id: '7kq0abc_20261106T123000Z',
+            tracked_seconds_all_time: 0,
+            timebox: null
         };
 
         it('asks Chronos for the task of the event in the organization', async () => {
@@ -277,7 +279,9 @@ describe('calendar events service', () => {
                     lastTrackedAt: null,
                     requestedBy: null,
                     pinnedToday: false,
-                    calendarEventId: '7kq0abc_20261106T123000Z'
+                    calendarEventId: '7kq0abc_20261106T123000Z',
+                    trackedSecondsAllTime: 0,
+                    timebox: null
                 }
             });
         });

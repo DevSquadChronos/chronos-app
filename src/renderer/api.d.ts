@@ -27,6 +27,12 @@ import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
+import type {
+    RemoveTimeboxResult,
+    SaveTimeboxResult,
+    TimeboxAlert,
+    TimeboxDraft
+} from '@/contracts/timebox';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -57,6 +63,21 @@ export interface TasksApi {
 export interface CalendarApi {
     listEvents: () => Promise<ListCalendarEventsResult>;
     createEventTask: (organizationSlug: string, eventId: string) => Promise<CreateEventTaskResult>;
+}
+
+export interface TimeboxApi {
+    create: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    update: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    remove: (organizationSlug: string, taskId: number) => Promise<RemoveTimeboxResult>;
+    onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
 }
 
 export interface ProjectsApi {
@@ -138,6 +159,7 @@ export interface WindowApi {
     projects: ProjectsApi;
     tasks: TasksApi;
     calendar: CalendarApi;
+    timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;

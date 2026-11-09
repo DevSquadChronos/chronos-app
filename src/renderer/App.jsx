@@ -4,12 +4,14 @@ import AppShell from '@/renderer/components/layout/AppShell';
 import ScreenRecordingPermissionGate from '@/renderer/components/permissions/ScreenRecordingPermissionGate';
 import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 import Timer from '@/renderer/components/timer/Timer';
+import ToastStack from '@/renderer/components/toast/ToastStack';
 import { AuthProvider, useAuthState, useAuth } from '@/renderer/contexts/AuthProvider';
 import { ColorSchemeProvider, useColorSchemeState } from '@/renderer/contexts/ColorSchemeProvider';
 import {
     OrganizationsProvider,
     useOrganizationsState
 } from '@/renderer/contexts/OrganizationsProvider';
+import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 import {
     TimerWorkspaceProvider,
     useTimerWorkspaceState
@@ -56,8 +58,17 @@ function AppContent() {
 function SignedInWorkspace({ platform }) {
     return (
         <OrganizationsProvider value={useOrganizationsState()}>
-            <TimerWorkspaceLayer platform={platform} />
+            <ToastLayer platform={platform} />
         </OrganizationsProvider>
+    );
+}
+
+function ToastLayer({ platform }) {
+    return (
+        <ToastProvider value={useToastsState()}>
+            <TimerWorkspaceLayer platform={platform} />
+            <ToastStack />
+        </ToastProvider>
     );
 }
 

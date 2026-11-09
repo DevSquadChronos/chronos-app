@@ -6,10 +6,13 @@ import {
     type TasksErrorCode,
     type WorkspaceTask
 } from '@/contracts/organizations';
+import type { Timebox } from '@/contracts/timebox';
 import type { Outcome } from '@/main/types/global';
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath, toOutcome } from './api';
 import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
+import { localDayKey } from '@/helpers/relative-day';
+import { replaceTimeboxes } from './timebox/cache';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -27,6 +30,26 @@ const organizationSummarySchema = z
         isCurrent
     }));
 
+export const timeboxSchema = z
+    .object({
+        task_id: idSchema,
+        limit_seconds: z.number().int().positive(),
+        counts: z.enum(['today', 'all_time']),
+        on_limit: z.enum(['notify', 'notify_and_pause']),
+        warn_before_limit: z.boolean(),
+        warning_sent: z.boolean().catch(false),
+        limit_sent: z.boolean().catch(false)
+    })
+    .transform((timebox): Timebox => ({
+        taskId: timebox.task_id,
+        limitSeconds: timebox.limit_seconds,
+        counts: timebox.counts,
+        onLimit: timebox.on_limit,
+        warnBeforeLimit: timebox.warn_before_limit,
+        warningSent: timebox.warning_sent,
+        limitSent: timebox.limit_sent
+    }));
+
 export const workspaceTaskSchema = z
     .object({
         id: idSchema,
@@ -39,7 +62,9 @@ export const workspaceTaskSchema = z
             .nullable()
             .catch(null),
         pinned_today: z.boolean().catch(false),
-        calendar_event_id: z.string().min(1).nullable().catch(null)
+        calendar_event_id: z.string().min(1).nullable().catch(null),
+        tracked_seconds_all_time: z.number().int().min(0).catch(0),
+        timebox: timeboxSchema.nullable().catch(null)
     })
     .transform(
         ({
@@ -48,6 +73,8 @@ export const workspaceTaskSchema = z
             requested_by: requestedBy,
             pinned_today: pinnedToday,
             calendar_event_id: calendarEventId,
+            tracked_seconds_all_time: trackedSecondsAllTime,
+            timebox,
             ...task
         }): WorkspaceTask => ({
             ...task,
@@ -56,7 +83,9 @@ export const workspaceTaskSchema = z
             lastTrackedAt: null,
             requestedBy,
             pinnedToday,
-            calendarEventId
+            calendarEventId,
+            trackedSecondsAllTime,
+            timebox
         })
     );
 
@@ -130,10 +159,14 @@ export async function listOrganizationTasks(
         { token }
     );
 
-    return toOutcome(result, {
+    const outcome = toOutcome(result, {
         value: (data) =>
             parseValidEntries(tasksEnvelopeSchema.parse(data).tasks, workspaceTaskSchema),
         networkError: TASKS_ERROR_CODE.NETWORK_ERROR,
         httpError: httpErrorCode
     });
+
+    if (outcome.ok) replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+
+    return outcome;
 }

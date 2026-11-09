@@ -150,7 +150,9 @@ describe('new task service', () => {
                     lastTrackedAt: null,
                     requestedBy: { id: 15, name: 'Victor Lima', avatar: null },
                     pinnedToday: true,
-                    calendarEventId: null
+                    calendarEventId: null,
+                    trackedSecondsAllTime: 0,
+                    timebox: null
                 }
             });
         });

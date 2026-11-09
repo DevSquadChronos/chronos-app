@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
+import { clearTimeboxCache, getCachedTimebox } from '@/main/services/timebox/cache';
 
 const fetchMock = vi.fn();
 
@@ -181,7 +182,9 @@ describe('workspace service', () => {
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
-                        calendarEventId: null
+                        calendarEventId: null,
+                        trackedSecondsAllTime: 0,
+                        timebox: null
                     }
                 ]
             });
@@ -287,7 +290,9 @@ describe('workspace service', () => {
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
-                        calendarEventId: null
+                        calendarEventId: null,
+                        trackedSecondsAllTime: 0,
+                        timebox: null
                     }
                 ]
             });
@@ -474,5 +479,97 @@ describe('workspace service', () => {
                 });
             }
         );
+    });
+    describe('timeboxes on the task list', () => {
+        const task = {
+            id: 812,
+            title: 'Design system audit',
+            project: { id: 4, name: 'Website' },
+            tracked_seconds_today: 6360,
+            tracked_seconds_all_time: 41220
+        };
+
+        const timebox = {
+            task_id: 812,
+            limit_seconds: 10800,
+            counts: 'today',
+            on_limit: 'notify_and_pause',
+            pauses_timer: true,
+            warn_before_limit: true,
+            warning_sent: false,
+            limit_sent: true,
+            tracked_seconds: 6360,
+            remaining_seconds: 4440
+        };
+
+        beforeEach(() => clearTimeboxCache());
+
+        it('maps the timebox to camelCase and leaves out the server countdown', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [{ ...task, timebox }] }));
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value[0]).toMatchObject({
+                trackedSecondsAllTime: 41220,
+                timebox: {
+                    taskId: 812,
+                    limitSeconds: 10800,
+                    counts: 'today',
+                    onLimit: 'notify_and_pause',
+                    warnBeforeLimit: true,
+                    warningSent: false,
+                    limitSent: true
+                }
+            });
+            expect(result.ok && Object.keys(result.value[0].timebox ?? {}).sort()).toEqual([
+                'counts',
+                'limitSeconds',
+                'limitSent',
+                'onLimit',
+                'taskId',
+                'warnBeforeLimit',
+                'warningSent'
+            ]);
+        });
+
+        it('maps a missing timebox to null and a missing all-time total to 0', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({ tasks: [{ ...task, tracked_seconds_all_time: undefined }] })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value[0]).toMatchObject({
+                trackedSecondsAllTime: 0,
+                timebox: null
+            });
+        });
+
+        it.each([
+            ['an unknown counts', { ...timebox, counts: 'week' }],
+            ['an unknown on_limit', { ...timebox, on_limit: 'beep' }],
+            ['a fractional limit', { ...timebox, limit_seconds: 90.5 }],
+            ['a string', 'soon']
+        ])('keeps the task without a timebox for %s', async (_label, value) => {
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [{ ...task, timebox: value }] }));
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value).toHaveLength(1);
+            expect(result.ok && result.value[0].timebox).toBeNull();
+        });
+
+        it('fills the main-side timebox cache for the organization', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ tasks: [{ ...task, timebox }] }));
+
+            await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(getCachedTimebox('atlas-labs', 812)).toMatchObject({
+                taskTitle: 'Design system audit',
+                trackedSecondsToday: 6360,
+                trackedSecondsAllTime: 41220,
+                timebox: { limitSeconds: 10800 }
+            });
+        });
     });
 });
