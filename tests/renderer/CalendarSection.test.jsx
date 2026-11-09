@@ -125,6 +125,31 @@ describe('CalendarSection (DTT-178)', () => {
         ]);
     });
 
+    it('says the events are already pinned or timed when none is left to list', async () => {
+        const eventTask = (id, calendarEventId, overrides) => ({
+            ...TASKS[0],
+            id,
+            title: `Event task ${id}`,
+            project: { id: 57, name: 'Google Calendar' },
+            calendarEventId,
+            ...overrides
+        });
+        mockApi({
+            tasks: [
+                ...TASKS,
+                eventTask(812, 'a1', { pinnedToday: true }),
+                eventTask(813, 'b2', { trackedSecondsToday: 600 })
+            ]
+        });
+        await renderSection();
+
+        expect(screen.getByText('All caught up')).toBeInTheDocument();
+        expect(
+            screen.getByText('Your events for today and tomorrow are already pinned or timed.')
+        ).toBeInTheDocument();
+        expect(screen.queryByText('No upcoming events')).not.toBeInTheDocument();
+    });
+
     it('says there are no upcoming events when the calendar is empty', async () => {
         mockApi({ calendar: { ok: true, connected: true, events: [] } });
         await renderSection();

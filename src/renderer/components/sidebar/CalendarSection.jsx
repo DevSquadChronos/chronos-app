@@ -30,7 +30,7 @@ function ConnectButton({ onClick }) {
 }
 
 function Body({ calendar }) {
-    const { status, openIntegrations } = calendar;
+    const { status, hasEvents, openIntegrations } = calendar;
 
     if (status === CALENDAR_STATUS.NOT_CONNECTED) {
         return (
@@ -45,6 +45,15 @@ function Body({ calendar }) {
 
     if (status === CALENDAR_STATUS.ERROR) {
         return <EmptyBlock title="Couldn't load your calendar" body="We'll try again shortly." />;
+    }
+
+    if (status === CALENDAR_STATUS.READY && hasEvents) {
+        return (
+            <EmptyBlock
+                title="All caught up"
+                body="Your events for today and tomorrow are already pinned or timed."
+            />
+        );
     }
 
     if (status === CALENDAR_STATUS.READY) {

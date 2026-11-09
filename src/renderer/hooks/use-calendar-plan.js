@@ -156,5 +156,13 @@ export default function useCalendarPlan({
         if (organizationSlug) void window.api?.webApp?.openIntegrations?.(organizationSlug);
     }, [organizationSlug]);
 
-    return { status, rows, select, togglePin: pin, pinAt, openIntegrations };
+    return {
+        status,
+        rows,
+        hasEvents: events.length > 0,
+        select,
+        togglePin: pin,
+        pinAt,
+        openIntegrations
+    };
 }
