@@ -8,6 +8,7 @@ import {
     TimerWorkspaceProvider,
     useTimerWorkspaceState
 } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 import {
     KeyboardShortcutsProvider,
     useKeyboardShortcutsState
@@ -33,10 +34,16 @@ function TimerWorkspaceLayer({ children }) {
     );
 }
 
+export function WithToasts({ children }) {
+    return <ToastProvider value={useToastsState()}>{children}</ToastProvider>;
+}
+
 export function WithTimerWorkspace({ children }) {
     return (
         <WithOrganizations>
-            <TimerWorkspaceLayer>{children}</TimerWorkspaceLayer>
+            <WithToasts>
+                <TimerWorkspaceLayer>{children}</TimerWorkspaceLayer>
+            </WithToasts>
         </WithOrganizations>
     );
 }

@@ -29,6 +29,12 @@ import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 import type { OpenTaskInput } from '@/contracts/alerts';
+import type {
+    RemoveTimeboxResult,
+    SaveTimeboxResult,
+    TimeboxAlert,
+    TimeboxDraft
+} from '@/contracts/timebox';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -91,6 +97,28 @@ contextBridge.exposeInMainWorld('api', {
 
         create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
             ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
+    },
+
+    timebox: {
+        create: (
+            organizationSlug: string,
+            taskId: number,
+            draft: TimeboxDraft
+        ): Promise<SaveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:create', { organizationSlug, taskId, ...draft }),
+
+        update: (
+            organizationSlug: string,
+            taskId: number,
+            draft: TimeboxDraft
+        ): Promise<SaveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:update', { organizationSlug, taskId, ...draft }),
+
+        remove: (organizationSlug: string, taskId: number): Promise<RemoveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:remove', { organizationSlug, taskId }),
+
+        onAlert: (callback: (alert: TimeboxAlert) => void): (() => void) =>
+            subscribe('timebox:on-alert', callback)
     },
 
     timeSummary: {

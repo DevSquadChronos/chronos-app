@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
 import { resolve } from 'path';
 import { getDb } from './services/db';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
@@ -6,6 +6,9 @@ import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerTaskHandlers } from './ipc/tasks';
 import { registerProjectHandlers } from './ipc/projects';
+import { registerTimeboxHandlers } from './ipc/timebox';
+import { emitTimeboxAlert } from './ipc/timebox-events';
+import { addTrackingStateListener } from './ipc/tracking-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
@@ -15,7 +18,18 @@ import { emitSyncStatusChanged } from './ipc/sync-events';
 import { emitTimeDataChanged } from './ipc/time-data-events';
 import { emitSessionInvalidated } from './ipc/auth-events';
 import { emitOpenTask } from './ipc/alerts-events';
-import { configureAlertNotifications, showAlertNotification } from './native/notifications';
+import {
+    configureAlertNotifications,
+    showAlertNotification,
+    showTimeboxNotification
+} from './native/notifications';
+import {
+    configureTimeboxMonitor,
+    reevaluate as reevaluateTimeboxes,
+    retryReports as retryTimeboxReports
+} from './services/timebox/monitor';
+import { setTimeboxesReplacedListener } from './services/timebox/cache';
+import { recordTimeboxShown } from './services/timebox/api';
 import { openDashboard } from './services/webapp';
 import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
@@ -24,13 +38,16 @@ import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
     excludeIdleSpanFrom,
+    pauseTrackedSession,
     pauseTrackedSessionAt,
     reconcileTrackedPeriods,
     registerTrackingHandlers,
+    resumeTrackedSession,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
-import { checkpointNow, pauseTracking, restoreTracking } from './services/tracking';
+import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
@@ -131,6 +148,45 @@ function pullAppToFront(): void {
     if (isMac) app.focus({ steal: true });
 }
 
+function isTrackedTask(taskId: number, status: string): boolean {
+    const snapshot = getSnapshot();
+
+    return snapshot?.task.id === taskId && snapshot.status === status;
+}
+
+function configureTimeboxes(): void {
+    const getWindow = () => mainWindow;
+
+    configureTimeboxMonitor({
+        notify: (alert) =>
+            showTimeboxNotification(alert, {
+                onPause: (taskId) => {
+                    if (isTrackedTask(taskId, TRACKING_STATUS.RUNNING)) {
+                        pauseTrackedSession(getWindow, null);
+                    }
+                },
+                onResume: (taskId) => {
+                    if (isTrackedTask(taskId, TRACKING_STATUS.PAUSED)) {
+                        resumeTrackedSession(getWindow);
+                    }
+                },
+                onOpen: pullAppToFront
+            }),
+        emitAlert: (alert) => emitTimeboxAlert(mainWindow, alert),
+        pause: () => pauseTrackedSession(getWindow, null).ok,
+        report: async (organizationSlug, taskId, kind) => {
+            const session = readSession();
+
+            if (!session) return 'session_expired';
+
+            return recordTimeboxShown(session.token, organizationSlug, taskId, kind);
+        }
+    });
+    addTrackingStateListener(() => reevaluateTimeboxes());
+    setTimeboxesReplacedListener(reevaluateTimeboxes);
+    powerMonitor.on('resume', reevaluateTimeboxes);
+}
+
 app.whenReady().then(() => {
     getDb();
 
@@ -145,6 +201,7 @@ app.whenReady().then(() => {
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
+    registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
@@ -164,6 +221,7 @@ app.whenReady().then(() => {
         },
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
+    configureTimeboxes();
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -184,7 +242,8 @@ app.whenReady().then(() => {
             retryQueuedActivityUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
-            retryQueuedTimeReportUploads()
+            retryQueuedTimeReportUploads(),
+            retryTimeboxReports()
         ]);
         emitSyncStatusChanged(mainWindow, getSyncStatus());
     }, syncHeartbeatIntervalMs);
