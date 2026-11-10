@@ -57,6 +57,13 @@ buildSync({
     minify: !dev
 });
 
+buildSync({
+    entryPoints: ['src/cli/index.ts'],
+    outfile: 'dist/cli.cjs',
+    ...options,
+    minify: !dev
+});
+
 copyFileSync('build/icon.png', 'dist/icon.png');
 
 mkdirSync('dist/tray', { recursive: true });

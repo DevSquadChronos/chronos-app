@@ -289,7 +289,7 @@ export function applyTrackingSwitch(
 
     recordTaskTracked(opened.taskId);
 
-    if (!wasRunning) {
+    if (!wasRunning && opened.status === TRACKING_STATUS.RUNNING) {
         startTracked();
     } else if (closed) {
         reportNowFor(closed);
@@ -367,6 +367,39 @@ export function stopTrackedSession(getWindow: () => BrowserWindow | null): Track
     return { ok: true, tracking: null };
 }
 
+export function startTrackedTask(
+    input: StartTrackingInput,
+    getWindow: () => BrowserWindow | null
+): TrackingResult {
+    const stored = readSession();
+
+    if (!stored) {
+        return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+    }
+
+    const result = applyTrackingTransition(() => startTracking(input, stored.userId), getWindow);
+
+    if (result.ok) {
+        startTracked();
+        recordTaskTracked(input.taskId);
+    }
+
+    return result;
+}
+
+export function switchTrackedTask(
+    input: StartTrackingInput,
+    getWindow: () => BrowserWindow | null
+): TrackingResult {
+    const stored = readSession();
+
+    if (!stored) {
+        return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
+    }
+
+    return applyTrackingSwitch(input, stored.userId, getWindow);
+}
+
 export function registerTrackingHandlers(
     ipc: IpcMain,
     getWindow: () => BrowserWindow | null
@@ -394,21 +427,7 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
-        const stored = readSession();
-
-        if (!stored) {
-            return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
-        }
-
-        const result = applyTrackingTransition(
-            () => startTracking(parsed.data, stored.userId),
-            getWindow
-        );
-        if (result.ok) {
-            startTracked();
-            recordTaskTracked(parsed.data.taskId);
-        }
-        return result;
+        return startTrackedTask(parsed.data, getWindow);
     });
 
     ipc.handle('tracking:switch', async (_event, payload: unknown): Promise<TrackingResult> => {
@@ -418,13 +437,7 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.UNKNOWN_ERROR } };
         }
 
-        const stored = readSession();
-
-        if (!stored) {
-            return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
-        }
-
-        return applyTrackingSwitch(parsed.data, stored.userId, getWindow);
+        return switchTrackedTask(parsed.data, getWindow);
     });
 
     ipc.handle('tracking:pause', async (): Promise<TrackingResult> => {

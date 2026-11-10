@@ -766,6 +766,20 @@ describe('tracking IPC', () => {
             expect(startTimeReportTimer).toHaveBeenCalledTimes(1);
         });
 
+        it('leaves the tracked timers off when switching to the task that is already paused', async () => {
+            const paused = trackingSession({ status: 'paused', runningSince: null });
+            getTracking.mockReturnValue(paused);
+            switchTracking.mockReturnValue({ ok: true, value: { closed: null, opened: paused } });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch']({}, { ...VALID_START, taskId: paused.taskId });
+
+            expect(startCaptureTimer).not.toHaveBeenCalled();
+            expect(startIdleWatch).not.toHaveBeenCalled();
+            expect(startActivityReportTimer).not.toHaveBeenCalled();
+            expect(startTimeReportTimer).not.toHaveBeenCalled();
+        });
+
         it('closes the previous task at the idle start when switching with the prompt open', async () => {
             getTracking.mockReturnValueOnce(trackingSession());
             takePendingIdleInstant.mockReturnValue(IDLE_START);

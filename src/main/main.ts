@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
-import { resolve } from 'path';
+import { join, resolve } from 'path';
 import { getDb } from './services/db';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { registerOrganizationHandlers } from './ipc/organizations';
@@ -10,6 +10,9 @@ import { registerTimeboxHandlers } from './ipc/timebox';
 import { emitTimeboxAlert } from './ipc/timebox-events';
 import { addTrackingStateListener } from './ipc/tracking-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
+import { localEntriesToday } from './services/tracking/local-entries';
+import { getScreenRecordingStatus } from './services/permissions/screen-recording';
+import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
@@ -43,9 +46,13 @@ import {
     reconcileTrackedPeriods,
     registerTrackingHandlers,
     resumeTrackedSession,
+    startTrackedTask,
+    stopTrackedSession,
+    switchTrackedTask,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
+import { withSession } from './ipc/with-session';
 import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
@@ -65,6 +72,10 @@ import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monito
 import { flushUsbQueue } from './services/usb/queue';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { createCliCommandHandler } from './services/cli/commands';
+import { startCliServer, stopCliServer } from './services/cli/server';
+import { installCliLink } from './services/cli/install';
+import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -222,13 +233,15 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    const refreshTimeData = (organizationSlug: string | null): void => {
+        emitTimeDataChanged(mainWindow, { organizationSlug });
+        void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
+            refreshDailyBaseline(organizationSlug)
+        );
+    };
+
     configureLiveUpdates({
-        onChanged: (organizationSlug) => {
-            emitTimeDataChanged(mainWindow, { organizationSlug });
-            void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
-                refreshDailyBaseline(organizationSlug)
-            );
-        },
+        onChanged: refreshTimeData,
         onAlertNotification: (payload) => showAlertNotification(payload),
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
@@ -264,6 +277,26 @@ app.whenReady().then(() => {
 
     mainWindow = createWindow();
     initTray(() => mainWindow, pullAppToFront);
+    if (isMac) {
+        startCliServer(
+            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
+            createCliCommandHandler({
+                withSession: (read) => withSession(() => mainWindow, read),
+                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+                localEntriesToday,
+                notifyTimeDataChanged: refreshTimeData,
+                isSignedIn: () => readSession() !== null,
+                sessionUserId: () => readSession()?.userId ?? null,
+                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+            })
+        );
+
+        if (app.isPackaged) installCliLink(process.resourcesPath);
+    }
 
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) showMainWindow();
@@ -271,6 +304,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    stopCliServer();
     destroyTray();
     stopMonitoring();
     pauseTracking(takePendingIdleInstant() ?? undefined);

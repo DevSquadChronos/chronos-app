@@ -41,6 +41,10 @@
             {
                 "from": "dist/sidecar",
                 "to": "sidecar"
+            },
+            {
+                "from": "bin",
+                "to": "bin"
             }
         ],
         "mac": {

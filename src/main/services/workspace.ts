@@ -147,13 +147,14 @@ export async function listOrganizations(
 
 export async function listOrganizationTasks(
     token: string,
-    organizationSlug: string
+    organizationSlug: string,
+    timeoutMs?: number
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
     const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
     const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
-        { token }
+        { token, ...(timeoutMs ? { timeoutMs } : {}) }
     );
 
     const outcome = toOutcome(result, {

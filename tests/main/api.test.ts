@@ -179,4 +179,116 @@ describe('toBackendTimestamp', () => {
     it('spells UTC as an offset when there are no milliseconds', () => {
         expect(toBackendTimestamp('2026-10-05T17:03:12Z')).toBe('2026-10-05T17:03:12+00:00');
     });
+
+    describe('timeouts', () => {
+        function abortable(): (url: string, init: RequestInit) => Promise<Response> {
+            return (_url, init) =>
+                new Promise((_resolve, reject) => {
+                    init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+                });
+        }
+
+        it('reports a request that never answers as timed out', async () => {
+            fetchMock.mockImplementation(abortable());
+
+            await expect(api.get('/slow', { timeoutMs: 20 })).resolves.toEqual({
+                kind: 'network-error',
+                timedOut: true
+            });
+        });
+
+        it('reports a timeout while reading the answer as timed out, not as success or an error', async () => {
+            fetchMock.mockImplementation((_url: string, init: RequestInit) =>
+                Promise.resolve({
+                    ok: true,
+                    status: 201,
+                    statusText: 'Created',
+                    json: () =>
+                        new Promise((_resolve, reject) => {
+                            init.signal?.addEventListener('abort', () =>
+                                reject(init.signal?.reason)
+                            );
+                        })
+                } as unknown as Response)
+            );
+
+            await expect(api.post('/entries', { timeoutMs: 20, body: {} })).resolves.toEqual({
+                kind: 'network-error',
+                timedOut: true
+            });
+        });
+
+        it('sends no signal when no timeout is asked for', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+            await api.get('/fast');
+
+            expect(fetchMock.mock.calls[0][1].signal).toBeUndefined();
+        });
+    });
+});
+
+describe('api request, answer cut off', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('treats a CLI answer cut off mid-body as a dropped line, not as success or an error', async () => {
+        for (const status of [200, 201]) {
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                status,
+                statusText: 'OK',
+                json: async () => {
+                    throw new TypeError('terminated');
+                }
+            } as unknown as Response);
+
+            await expect(api.post('/entries', { body: {}, timeoutMs: 1000 })).resolves.toEqual({
+                kind: 'network-error'
+            });
+        }
+    });
+
+    it('keeps the app sync rule: a queued 202 cut off mid-body is still accepted, so it is never resent', async () => {
+        fetchMock.mockResolvedValue({
+            ok: true,
+            status: 202,
+            statusText: 'Accepted',
+            json: async () => {
+                throw new TypeError('terminated');
+            }
+        } as unknown as Response);
+
+        await expect(api.patch('/tracking/sessions/x/time', { body: {} })).resolves.toEqual({
+            kind: 'success',
+            data: undefined
+        });
+        await expect(
+            api.patch('/tracking/sessions/x/time', { body: {}, timeoutMs: 1000 })
+        ).resolves.toEqual({ kind: 'success', data: undefined });
+    });
+
+    it('keeps the app behaviour for a cut-off 200 or 201 when no timeout is asked for', async () => {
+        for (const [status, expected] of [
+            [200, { kind: 'http-error', status: 200 }],
+            [201, { kind: 'success', data: undefined }]
+        ] as const) {
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                status,
+                statusText: 'OK',
+                json: async () => {
+                    throw new TypeError('terminated');
+                }
+            } as unknown as Response);
+
+            await expect(api.post('/tasks', { body: {} })).resolves.toEqual(expected);
+        }
+    });
 });

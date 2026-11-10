@@ -53,8 +53,14 @@ export async function exchangeAuthorizationCode(
     }
 }
 
-export async function validateSession(token: string): Promise<Outcome<BackendMember, AuthError>> {
-    const result = await api.get<{ member: BackendMember }>('/api/auth/me', { token });
+export async function validateSession(
+    token: string,
+    timeoutMs?: number
+): Promise<Outcome<BackendMember, AuthError>> {
+    const result = await api.get<{ member: BackendMember }>('/api/auth/me', {
+        token,
+        ...(timeoutMs ? { timeoutMs } : {})
+    });
 
     switch (result.kind) {
         case 'success':

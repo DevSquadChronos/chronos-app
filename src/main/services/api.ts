@@ -9,6 +9,7 @@ export interface ApiRequestOptions {
     body?: unknown;
     token?: string;
     headers?: Record<string, string>;
+    timeoutMs?: number;
 }
 
 export function apiBaseUrl(): string {
@@ -41,10 +42,24 @@ export function toOutcome<Data, Value, Code extends string>(
     }
 }
 
+class BodyTimeoutError extends Error {}
+
+class BodyDroppedError extends Error {}
+
+function isTimeout(error: unknown): boolean {
+    return error instanceof Error && error.name === 'TimeoutError';
+}
+
+function isCutOff(error: unknown): boolean {
+    return error instanceof TypeError && error.message === 'terminated';
+}
+
 async function readJson(response: Response): Promise<unknown> {
     try {
         return await response.json();
-    } catch {
+    } catch (error) {
+        if (isTimeout(error)) throw new BodyTimeoutError();
+
         return undefined;
     }
 }
@@ -60,6 +75,7 @@ async function request<T>(
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
             method,
+            ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
@@ -76,11 +92,34 @@ async function request<T>(
         });
     } catch (error) {
         console.error('[api]', method, path, 'network error', error);
-        return { kind: 'network-error' };
+        return isTimeout(error)
+            ? { kind: 'network-error', timedOut: true }
+            : { kind: 'network-error' };
     }
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
+    }
+
+    try {
+        return await readResponse<T>(response, options.timeoutMs !== undefined);
+    } catch (error) {
+        if (error instanceof BodyTimeoutError) {
+            console.error('[api]', method, path, 'timed out reading the answer');
+            return { kind: 'network-error', timedOut: true };
+        }
+
+        if (error instanceof BodyDroppedError) {
+            console.error('[api]', method, path, 'the answer was cut off');
+            return { kind: 'network-error' };
+        }
+
+        throw error;
+    }
+}
+
+async function readResponse<T>(response: Response, strictBody: boolean): Promise<BackendResult<T>> {
+    if (!response.ok) {
         return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
 
@@ -88,17 +127,17 @@ async function request<T>(
         return { kind: 'success', data: undefined as T };
     }
 
-    if (response.status === 201) {
-        return { kind: 'success', data: (await readJson(response)) as T };
-    }
-
     try {
         const data = (await response.json()) as T;
         return { kind: 'success', data };
-    } catch {
-        if (response.status === 202) {
-            return { kind: 'success', data: undefined as T };
-        }
+    } catch (error) {
+        if (response.status === 202) return { kind: 'success', data: undefined as T };
+
+        if (isTimeout(error)) throw new BodyTimeoutError();
+
+        if (strictBody && isCutOff(error)) throw new BodyDroppedError();
+
+        if (response.status === 201) return { kind: 'success', data: undefined as T };
 
         return { kind: 'http-error', status: response.status };
     }
