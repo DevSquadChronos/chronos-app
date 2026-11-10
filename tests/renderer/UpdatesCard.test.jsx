@@ -46,6 +46,7 @@ describe('UpdatesCard', () => {
     it('disables the check button and shows Checking while checking', async () => {
         mockApi({ state: 'idle', version: null, percent: null, message: null });
         render(<UpdatesCard />);
+        await act(async () => {});
 
         push({ state: 'checking', version: null, percent: null, message: null });
 
@@ -56,6 +57,7 @@ describe('UpdatesCard', () => {
     it('shows Restart to update only once downloaded and installs on click', async () => {
         mockApi({ state: 'idle', version: null, percent: null, message: null });
         render(<UpdatesCard />);
+        await act(async () => {});
 
         expect(screen.queryByRole('button', { name: /restart to update/i })).toBeNull();
 
