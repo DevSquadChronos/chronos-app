@@ -35,6 +35,7 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { AppInfo, UpdateStatus } from '@/contracts/update';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -45,8 +46,18 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 }
 
 contextBridge.exposeInMainWorld('api', {
-    getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
-        ipcRenderer.invoke('app:info'),
+    getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
+
+    updates: {
+        getStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updates:get-status'),
+
+        check: (): Promise<UpdateStatus> => ipcRenderer.invoke('updates:check'),
+
+        quitAndInstall: (): Promise<void> => ipcRenderer.invoke('updates:quit-and-install'),
+
+        onStatusChanged: (callback: (status: UpdateStatus) => void): (() => void) =>
+            subscribe('updates:on-status-changed', callback)
+    },
 
     auth: {
         signIn: (): Promise<SignInResult> => ipcRenderer.invoke('auth:sign-in'),

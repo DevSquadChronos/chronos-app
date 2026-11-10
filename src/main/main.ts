@@ -65,6 +65,17 @@ import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monito
 import { flushUsbQueue } from './services/usb/queue';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { registerUpdateHandlers } from './ipc/updates';
+import { emitUpdateStatusChanged } from './ipc/update-events';
+import {
+    getUpdateStatus,
+    onUpdateStateChanged,
+    takeDownloadedNotification
+} from './services/updates/store';
+import { initUpdater, startUpdateScheduler } from './services/updates/updater';
+import { showUpdateReadyNotification } from './native/notifications/updates';
+import { UPDATE_STATE } from '@/contracts/update';
+import { APP_COPYRIGHT } from './constants/app';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -193,7 +204,8 @@ app.whenReady().then(() => {
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
         version: app.getVersion(),
-        platform: process.platform
+        platform: process.platform,
+        copyright: APP_COPYRIGHT
     }));
 
     registerAuthHandlers(ipcMain, () => mainWindow);
@@ -209,6 +221,7 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
+    registerUpdateHandlers(ipcMain, () => mainWindow);
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
@@ -251,6 +264,23 @@ app.whenReady().then(() => {
         emitSyncStatusChanged(mainWindow, getSyncStatus());
         reconcileLiveConnection();
     });
+
+    initUpdater();
+    onUpdateStateChanged(() => {
+        const status = getUpdateStatus();
+
+        emitUpdateStatusChanged(mainWindow, status);
+
+        if (
+            status.state === UPDATE_STATE.DOWNLOADED &&
+            status.version &&
+            takeDownloadedNotification(status.version)
+        ) {
+            showUpdateReadyNotification(status.version, { onOpen: pullAppToFront });
+        }
+    });
+
+    if (app.isPackaged) startUpdateScheduler();
 
     const storedSession = readSession();
 

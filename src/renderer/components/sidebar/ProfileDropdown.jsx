@@ -1,6 +1,7 @@
 import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
+import SettingsDialog from '@/renderer/components/settings/SettingsDialog';
 import { cn } from '@/renderer/lib/utils';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
 import {
@@ -62,10 +63,14 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuItem onSelect={() => {}}>
-                    <Settings />
-                    Settings
-                </DropdownMenuItem>
+                <SettingsDialog
+                    trigger={
+                        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                            <Settings />
+                            Settings
+                        </DropdownMenuItem>
+                    }
+                />
 
                 <DropdownMenuSeparator />
 
