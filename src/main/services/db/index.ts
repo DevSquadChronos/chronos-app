@@ -31,6 +31,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'captured_at',
         'mouse_activity_percent',
         'keyboard_activity_percent',
+        'keystrokes',
+        'mouse_movements',
         'upload_attempts',
         'integrity'
     ],
