@@ -280,13 +280,7 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
         avatar: validation.value.avatar === undefined ? stored.avatar : validation.value.avatar
     };
 
-    if (
-        refreshed.email !== stored.email ||
-        refreshed.name !== stored.name ||
-        refreshed.avatar !== stored.avatar
-    ) {
-        writeSession(refreshed);
-    }
+    writeSession(refreshed);
 
     emitSessionUpdated(win, toSessionSummary(refreshed));
 }
