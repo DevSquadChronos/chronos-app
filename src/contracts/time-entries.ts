@@ -18,7 +18,6 @@ export interface TimelineEntry {
     project: TimelineEntryProject;
     task: TimelineEntryTask | null;
     clientSessionId: string | null;
-    version?: string;
 }
 
 export type ListTimeEntriesResult =

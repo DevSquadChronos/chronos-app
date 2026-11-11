@@ -9,7 +9,7 @@ import {
 import type { TimelineEntry } from '@/contracts/time-entries';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import { splitDuration } from '@/helpers/duration';
-import { zonedClock, zonedDate } from '@/helpers/zoned-time';
+import { localClock, localDate } from '@/helpers/calendar';
 
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
 
@@ -32,16 +32,6 @@ export function activePercent(activity: PeriodActivity): number | null {
 
     return Math.round((active / measured) * 100);
 }
-
-const FIELD_LABELS: Record<string, string> = {
-    started_at: '--from',
-    ended_at: '--to',
-    task_id: '--task',
-    project_id: '--task',
-    new_task_title: '--task',
-    reason: '--reason',
-    date: '--date'
-};
 
 function taskTodayMs(tracking: TrackingSnapshot, now: number): number {
     const open = tracking.runningSince === null ? 0 : Math.max(0, now - tracking.runningSince);
@@ -68,12 +58,11 @@ function todayLine(status: CliStatus): string {
     return `Today: ${formatDuration(status.todaySeconds)} (${clean(status.organization)})`;
 }
 
-function entryLine(entry: TimelineEntry, timeZone: string): string {
-    const clock = (iso: string): string => zonedClock(iso, timeZone);
+function entryLine(entry: TimelineEntry): string {
+    const clock = localClock;
     const nextDay =
         entry.endedAt !== null &&
-        zonedDate(new Date(entry.endedAt), timeZone) !==
-            zonedDate(new Date(entry.startedAt), timeZone);
+        localDate(new Date(entry.endedAt)) !== localDate(new Date(entry.startedAt));
     const end = entry.endedAt ? `${clock(entry.endedAt)}${nextDay ? ' (+1d)' : ''}` : 'now  ';
     const task = clean(entry.task?.title ?? '(no task)');
     const id = entry.id > 0 ? `#${entry.id}` : 'not synced yet';
@@ -142,7 +131,7 @@ export function formatResult(
             ].join('\n');
         }
         case 'entries': {
-            const { entries, date, timezone, offline } = result.entries;
+            const { entries, date, offline } = result.entries;
             const notice = offline ? ['Chronos is offline: showing only time not synced yet.'] : [];
 
             if (entries.length === 0) return [...notice, `No entries on ${date}.`].join('\n');
@@ -151,21 +140,15 @@ export function formatResult(
 
             return [
                 ...notice,
-                ...entries.map((entry) => entryLine(entry, timezone)),
-                `Total ${formatDuration(total)} on ${clean(date)} (${clean(timezone)})`
+                ...entries.map(entryLine),
+                `Total ${formatDuration(total)} on ${clean(date)}`
             ].join('\n');
         }
-        case 'entry':
-            return `Saved: ${entryLine(result.entry, result.timezone)}`;
     }
 }
 
 export function formatError(error: CliError): string {
     const lines = [clean(error.message ?? `Error: ${error.code}`)];
-
-    for (const [field, message] of Object.entries(error.fields ?? {})) {
-        lines.push(`  ${FIELD_LABELS[field] ?? clean(field)}: ${clean(message)}`);
-    }
 
     for (const candidate of error.candidates ?? []) {
         lines.push(

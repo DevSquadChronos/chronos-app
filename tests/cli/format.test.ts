@@ -124,13 +124,12 @@ describe('cli format', () => {
             entries: {
                 organization: 'atlas-labs',
                 date: '2026-11-10',
-                timezone: 'America/Sao_Paulo',
                 offline: false,
                 entries: [
                     {
                         id: 4821,
-                        startedAt: '2026-11-10T12:00:00.000Z',
-                        endedAt: '2026-11-10T13:30:00.000Z',
+                        startedAt: new Date(2026, 10, 10, 9, 0).toISOString(),
+                        endedAt: new Date(2026, 10, 10, 10, 30).toISOString(),
                         trackedSeconds: 5400,
                         project: { id: 1, name: 'Chronos' },
                         task: { id: 42, title: 'Fix login' },
@@ -141,20 +140,7 @@ describe('cli format', () => {
         });
 
         expect(output).toBe(
-            '09:00–10:30   1h 30m  Chronos / Fix login  #4821\nTotal 1h 30m on 2026-11-10 (America/Sao_Paulo)'
-        );
-    });
-
-    it('prints field errors under the flag names and task candidates', () => {
-        expect(
-            formatError({
-                code: 'task_ambiguous',
-                message: '"login" matches 2 tasks. Use the task id.',
-                candidates: [{ id: 42, title: 'Fix login', projectName: 'Chronos', jiraKey: null }],
-                fields: { started_at: 'Overlaps 9:00 AM – 10:00 AM (Chronos)' }
-            })
-        ).toBe(
-            '"login" matches 2 tasks. Use the task id.\n  --from: Overlaps 9:00 AM – 10:00 AM (Chronos)\n      42  Chronos / Fix login'
+            '09:00–10:30   1h 30m  Chronos / Fix login  #4821\nTotal 1h 30m on 2026-11-10'
         );
     });
 
@@ -165,7 +151,6 @@ describe('cli format', () => {
                 entries: {
                     organization: 'atlas-labs',
                     date: '2026-11-10',
-                    timezone: 'UTC',
                     offline: true,
                     entries: []
                 }
@@ -216,24 +201,6 @@ describe('cli format', () => {
                 tasks: [{ id: 44, title: 'Write docs', projectName: 'Chronos', jiraKey: 'DTT-255' }]
             })
         ).toBe('    44  DTT-255  Chronos / Write docs');
-    });
-
-    it('marks an entry that ends on the next day', () => {
-        expect(
-            formatResult('entry', {
-                kind: 'entry',
-                timezone: 'UTC',
-                entry: {
-                    id: 7,
-                    startedAt: '2026-11-09T23:00:00.000Z',
-                    endedAt: '2026-11-10T01:00:00.000Z',
-                    trackedSeconds: 7200,
-                    project: { id: 1, name: 'Chronos' },
-                    task: { id: 42, title: 'Fix login' },
-                    clientSessionId: null
-                }
-            })
-        ).toBe('Saved: 23:00–01:00 (+1d)   2h 00m  Chronos / Fix login  #7');
     });
 
     it('strips terminal control codes from everything the server sends', () => {

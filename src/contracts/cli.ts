@@ -13,9 +13,7 @@ export const CLI_COMMAND = {
     PAUSE: 'pause',
     RESUME: 'resume',
     HOURS: 'hours',
-    ENTRIES: 'entries',
-    ADD: 'add',
-    EDIT: 'edit'
+    ENTRIES: 'entries'
 } as const;
 
 export type CliCommand = (typeof CLI_COMMAND)[keyof typeof CLI_COMMAND];
@@ -26,11 +24,7 @@ export const CLI_ERROR_CODE = {
     NO_ORGANIZATION: 'no_organization',
     TASK_NOT_FOUND: 'task_not_found',
     TASK_AMBIGUOUS: 'task_ambiguous',
-    ENTRY_NOT_FOUND: 'entry_not_found',
-    VALIDATION_FAILED: 'validation_failed',
     NOT_TRACKING: 'not_tracking',
-    TIMED_OUT: 'timed_out',
-    UNSUPPORTED: 'unsupported',
     QUITTING: 'quitting',
     SCREEN_RECORDING_REQUIRED: 'screen_recording_required',
     NETWORK_ERROR: 'network_error',
@@ -52,27 +46,7 @@ export type CliTrackingNote = 'already_tracking' | 'resumed';
 export interface CliError {
     code: CliErrorCode;
     message?: string;
-    fields?: Record<string, string>;
     candidates?: CliTaskMatch[];
-}
-
-export interface CliEntryDraft {
-    task: string;
-    date?: string;
-    from: string;
-    to: string;
-    reason: string;
-    overwrite: boolean;
-}
-
-export interface CliEntryChanges {
-    entryId: number;
-    date?: string;
-    task?: string;
-    from?: string;
-    to?: string;
-    reason: string;
-    overwrite: boolean;
 }
 
 export type CliRequest = { organization?: string } & (
@@ -85,8 +59,6 @@ export type CliRequest = { organization?: string } & (
     | { command: typeof CLI_COMMAND.RESUME }
     | { command: typeof CLI_COMMAND.HOURS }
     | { command: typeof CLI_COMMAND.ENTRIES; date?: string }
-    | ({ command: typeof CLI_COMMAND.ADD } & CliEntryDraft)
-    | ({ command: typeof CLI_COMMAND.EDIT } & CliEntryChanges)
 );
 
 export interface PeriodActivity {
@@ -118,7 +90,6 @@ export interface CliHours {
 export interface CliEntries {
     organization: string;
     date: string;
-    timezone: string;
     offline: boolean;
     entries: TimelineEntry[];
 }
@@ -128,7 +99,6 @@ export type CliResult =
     | { kind: 'tasks'; tasks: CliTaskMatch[] }
     | { kind: 'tracking'; tracking: TrackingSnapshot | null; note?: CliTrackingNote }
     | { kind: 'hours'; hours: CliHours }
-    | { kind: 'entries'; entries: CliEntries }
-    | { kind: 'entry'; entry: TimelineEntry; timezone: string };
+    | { kind: 'entries'; entries: CliEntries };
 
 export type CliResponse = { ok: true; result: CliResult } | { ok: false; error: CliError };

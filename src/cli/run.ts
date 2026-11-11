@@ -10,9 +10,7 @@ export const NOT_RUNNING_MESSAGE = "Chronos isn't running. Open it with: open -a
 const USAGE_ERRORS = new Set<string>([
     CLI_ERROR_CODE.BAD_REQUEST,
     CLI_ERROR_CODE.TASK_NOT_FOUND,
-    CLI_ERROR_CODE.TASK_AMBIGUOUS,
-    CLI_ERROR_CODE.ENTRY_NOT_FOUND,
-    CLI_ERROR_CODE.VALIDATION_FAILED
+    CLI_ERROR_CODE.TASK_AMBIGUOUS
 ]);
 
 interface Output {

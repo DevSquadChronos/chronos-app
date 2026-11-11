@@ -233,15 +233,13 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
-    const refreshTimeData = (organizationSlug: string | null): void => {
-        emitTimeDataChanged(mainWindow, { organizationSlug });
-        void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
-            refreshDailyBaseline(organizationSlug)
-        );
-    };
-
     configureLiveUpdates({
-        onChanged: refreshTimeData,
+        onChanged: (organizationSlug) => {
+            emitTimeDataChanged(mainWindow, { organizationSlug });
+            void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
+                refreshDailyBaseline(organizationSlug)
+            );
+        },
         onAlertNotification: (payload) => showAlertNotification(payload),
         onSessionInvalid: () => emitSessionInvalidated(mainWindow)
     });
@@ -288,7 +286,6 @@ app.whenReady().then(() => {
                 pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
                 resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
                 localEntriesToday,
-                notifyTimeDataChanged: refreshTimeData,
                 isSignedIn: () => readSession() !== null,
                 sessionUserId: () => readSession()?.userId ?? null,
                 canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED

@@ -55,7 +55,7 @@ describe('cli run', () => {
         const { sink } = io();
         const validation: CliResponse = {
             ok: false,
-            error: { code: 'validation_failed', message: 'No.' }
+            error: { code: 'task_not_found', message: 'No task matches "nope".' }
         };
         const signedOut: CliResponse = {
             ok: false,
@@ -64,12 +64,7 @@ describe('cli run', () => {
 
         await expect(runCli(['launch'], sink, vi.fn(), () => ['/s'])).resolves.toBe(EXIT.USAGE);
         await expect(
-            runCli(
-                ['add', '1', '--from', '09:00', '--to', '10:00', '--reason', 'x'],
-                sink,
-                vi.fn().mockResolvedValue(validation),
-                () => '/s'
-            )
+            runCli(['start', 'nope'], sink, vi.fn().mockResolvedValue(validation), () => ['/s'])
         ).resolves.toBe(EXIT.USAGE);
         await expect(
             runCli(['status'], sink, vi.fn().mockResolvedValue(signedOut), () => ['/s'])

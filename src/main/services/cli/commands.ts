@@ -2,8 +2,6 @@ import { z } from 'zod';
 import {
     CLI_COMMAND,
     CLI_ERROR_CODE,
-    type CliEntryChanges,
-    type CliEntryDraft,
     type CliError,
     type CliRequest,
     type CliResponse,
@@ -20,22 +18,14 @@ import {
 } from '@/contracts/tracking';
 import type { TimelineEntry } from '@/contracts/time-entries';
 import type { BaseError } from '@/contracts/errors';
-import {
-    isCalendarDate,
-    isValidTimeZone,
-    zonedDate,
-    zonedDayWindow,
-    zonedInstant
-} from '@/helpers/zoned-time';
+import { isCalendarDate, localDate, localDayWindow } from '@/helpers/calendar';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { validateSession } from '@/main/services/auth';
 import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
 import { readTimeReport, readTimeSummary } from '@/main/services/time-summary';
 import { CLI_REQUEST_TIMEOUT_MS } from '@/main/constants/cli';
-import { createTimeEntry, readTimeEntries, updateTimeEntry } from '@/main/services/time-entries';
+import { readTimeEntries } from '@/main/services/time-entries';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import type { TimeEntryWrite, TimeEntryWriteError } from '@/main/types/time-entries';
 import type { Outcome } from '@/main/types/global';
 import type { CliDeps } from '@/main/types/cli';
 
@@ -48,9 +38,6 @@ const organizationSchema = z
     .regex(/^[a-z0-9][a-z0-9-]*$/);
 const taskSchema = z.string().trim().min(1).max(255);
 const dateSchema = z.string().refine(isCalendarDate);
-const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-const endClockSchema = z.union([clockSchema, z.literal('24:00')]);
-const reasonSchema = z.string().trim().min(1).max(500);
 
 const requestSchema = z.discriminatedUnion('command', [
     z.object({ command: z.literal(CLI_COMMAND.STATUS) }),
@@ -61,34 +48,7 @@ const requestSchema = z.discriminatedUnion('command', [
     z.object({ command: z.literal(CLI_COMMAND.PAUSE) }),
     z.object({ command: z.literal(CLI_COMMAND.RESUME) }),
     z.object({ command: z.literal(CLI_COMMAND.HOURS) }),
-    z.object({ command: z.literal(CLI_COMMAND.ENTRIES), date: dateSchema.optional() }),
-    z
-        .object({
-            command: z.literal(CLI_COMMAND.ADD),
-            task: taskSchema,
-            date: dateSchema.optional(),
-            from: clockSchema,
-            to: endClockSchema,
-            reason: reasonSchema,
-            overwrite: z.boolean()
-        })
-        .refine((add) => add.to > add.from),
-    z
-        .object({
-            command: z.literal(CLI_COMMAND.EDIT),
-            entryId: z.number().int().positive(),
-            date: dateSchema.optional(),
-            task: taskSchema.optional(),
-            from: clockSchema.optional(),
-            to: endClockSchema.optional(),
-            reason: reasonSchema,
-            overwrite: z.boolean()
-        })
-        .refine(
-            (edit) =>
-                (edit.from !== undefined || edit.to !== undefined || edit.task !== undefined) &&
-                (edit.from === undefined || edit.to === undefined || edit.to > edit.from)
-        )
+    z.object({ command: z.literal(CLI_COMMAND.ENTRIES), date: dateSchema.optional() })
 ]);
 
 const envelopeSchema = z.object({ organization: organizationSchema.optional() }).loose();
@@ -146,41 +106,6 @@ function fromTracking(result: TrackingResult, note?: CliTrackingNote): Done {
         : fromBaseError(result.error);
 }
 
-function fromWriteError(error: TimeEntryWriteError): Failure {
-    switch (error.code) {
-        case 'validation_failed': {
-            const { version, ...fields } = error.fields ?? {};
-
-            return fail(CLI_ERROR_CODE.VALIDATION_FAILED, {
-                message: version
-                    ? 'This entry changed somewhere else. Run `chronos entries` and try again.'
-                    : 'Chronos did not accept the entry.',
-                fields
-            });
-        }
-        case 'not_found':
-            return fail(CLI_ERROR_CODE.ENTRY_NOT_FOUND, { message: 'That entry was not found.' });
-        case 'timed_out':
-        case TASKS_ERROR_CODE.NETWORK_ERROR:
-            return fail(CLI_ERROR_CODE.TIMED_OUT, {
-                message:
-                    'Chronos could not confirm the entry was saved. Run `chronos entries` before you try again.'
-            });
-        case 'unsupported':
-            return fail(CLI_ERROR_CODE.UNSUPPORTED, {
-                message: 'This Chronos server does not support manual entries from the CLI yet.'
-            });
-        case TASKS_ERROR_CODE.FORBIDDEN:
-            return fail(CLI_ERROR_CODE.FORBIDDEN, { message: "You can't change this entry." });
-        case 'organization_missing':
-            return fail(CLI_ERROR_CODE.FORBIDDEN, {
-                message: 'That organization is no longer available. Open Chronos to refresh it.'
-            });
-        default:
-            return fromBaseError(error);
-    }
-}
-
 function toMatch(task: WorkspaceTask): CliTaskMatch {
     return {
         id: task.id,
@@ -206,10 +131,6 @@ export function matchTasks(tasks: WorkspaceTask[], query: string): WorkspaceTask
     if (exact.length > 0) return exact;
 
     return tasks.filter((task) => task.title.toLowerCase().includes(needle));
-}
-
-function machineTimeZone(): string {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
 function withLiveSeconds(entries: TimelineEntry[], now: number): TimelineEntry[] {
@@ -240,7 +161,6 @@ function liveTodaySeconds(storedSeconds: number, organization: string): number {
 
 export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Promise<CliResponse> {
     let cacheOwner: string | null = null;
-    let lastProfileTimeZone: string | null = null;
     const lastTasks = new Map<string, WorkspaceTask[]>();
 
     function forgetOtherUsers(): void {
@@ -249,37 +169,7 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
         if (owner === cacheOwner) return;
 
         cacheOwner = owner;
-        lastProfileTimeZone = null;
         lastTasks.clear();
-    }
-
-    async function profileTimeZone(strict = false): Promise<Outcome<string, CliError>> {
-        const result = await deps.withSession((token) =>
-            validateSession(token, CLI_REQUEST_TIMEOUT_MS)
-        );
-
-        if (result.ok) {
-            const timeZone = result.value.timezone;
-
-            if (timeZone && isValidTimeZone(timeZone)) {
-                lastProfileTimeZone = timeZone;
-
-                return { ok: true, value: timeZone };
-            }
-        } else if (result.error.code === TASKS_ERROR_CODE.SESSION_EXPIRED) {
-            return fromBaseError(result.error);
-        }
-
-        if (lastProfileTimeZone) return { ok: true, value: lastProfileTimeZone };
-
-        if (strict) {
-            return fail(CLI_ERROR_CODE.NETWORK_ERROR, {
-                message:
-                    'Chronos could not load the timezone of your profile, so it saved nothing. Try again.'
-            });
-        }
-
-        return { ok: true, value: machineTimeZone() };
     }
 
     async function organizationTasks(
@@ -361,32 +251,16 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
         return fromTracking(current ? deps.switchTrackedTask(input) : deps.startTrackedTask(input));
     }
 
-    async function serverEntries(
-        organization: string,
-        date: string,
-        timeZone: string
-    ): Promise<Outcome<TimelineEntry[], CliError>> {
+    async function listEntries(organization: string, date: string): Promise<Done> {
+        const window = localDayWindow(date);
+        const isToday = date === localDate(new Date());
+        const local = isToday ? deps.localEntriesToday(organization) : [];
         const result = await deps.withSession((token) =>
-            readTimeEntries(
-                token,
-                organization,
-                zonedDayWindow(date, timeZone),
-                CLI_REQUEST_TIMEOUT_MS
-            )
+            readTimeEntries(token, organization, window, CLI_REQUEST_TIMEOUT_MS)
         );
-
-        return result.ok ? result : fromBaseError(result.error);
-    }
-
-    async function listEntries(
-        organization: string,
-        date: string,
-        timeZone: string
-    ): Promise<Done> {
-        const window = zonedDayWindow(date, timeZone);
-        const isToday = date === zonedDate(new Date(), timeZone);
-        const local = isToday ? deps.localEntriesToday(organization, window) : [];
-        const server = await serverEntries(organization, date, timeZone);
+        const server: Outcome<TimelineEntry[], CliError> = result.ok
+            ? result
+            : fromBaseError(result.error);
         const offline = !server.ok && server.error.code === CLI_ERROR_CODE.NETWORK_ERROR;
 
         if (!server.ok && (!offline || !isToday)) return server;
@@ -403,129 +277,11 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
                 entries: {
                     organization,
                     date,
-                    timezone: timeZone,
                     offline,
                     entries: withLiveSeconds(merged, Date.now())
                 }
             }
         };
-    }
-
-    async function write(
-        organization: string,
-        timeZone: string,
-        send: (token: string) => Promise<Outcome<TimelineEntry, TimeEntryWriteError>>
-    ): Promise<Done> {
-        const result = await deps.withSession(send);
-
-        if (!result.ok) return fromWriteError(result.error);
-
-        deps.notifyTimeDataChanged(organization);
-
-        return { ok: true, value: { kind: 'entry', entry: result.value, timezone: timeZone } };
-    }
-
-    async function add(
-        organization: string,
-        timeZone: string,
-        draft: CliEntryDraft
-    ): Promise<Done> {
-        const task = await resolveTask(organization, draft.task);
-
-        if (!task.ok) return task;
-
-        const date = draft.date ?? zonedDate(new Date(), timeZone);
-        const entry: TimeEntryWrite = {
-            date,
-            startedAt: zonedInstant(date, draft.from, timeZone),
-            endedAt: zonedInstant(date, draft.to, timeZone),
-            projectId: task.value.project.id,
-            taskId: task.value.id,
-            reason: draft.reason,
-            overwrite: draft.overwrite
-        };
-
-        return write(organization, timeZone, (token) =>
-            createTimeEntry(token, organization, entry, CLI_REQUEST_TIMEOUT_MS)
-        );
-    }
-
-    async function edit(
-        organization: string,
-        timeZone: string,
-        changes: CliEntryChanges
-    ): Promise<Done> {
-        const date = changes.date ?? zonedDate(new Date(), timeZone);
-        const window = zonedDayWindow(date, timeZone);
-        const entries = await serverEntries(organization, date, timeZone);
-
-        if (!entries.ok) return entries;
-
-        const current = entries.value.find((entry) => entry.id === changes.entryId);
-
-        if (!current || current.endedAt === null || current.project.id === null) {
-            return fail(CLI_ERROR_CODE.ENTRY_NOT_FOUND, {
-                message: `Entry ${changes.entryId} was not found on ${date}, or it is still running.`
-            });
-        }
-
-        if (!current.version) {
-            return fail(CLI_ERROR_CODE.UNSUPPORTED, {
-                message: 'This Chronos server does not support editing entries from the CLI yet.'
-            });
-        }
-
-        let projectId = current.project.id;
-        let taskId = current.task?.id ?? null;
-
-        if (changes.task) {
-            const task = await resolveTask(organization, changes.task);
-
-            if (!task.ok) return task;
-
-            projectId = task.value.project.id;
-            taskId = task.value.id;
-        }
-
-        if (taskId === null) {
-            return fail(CLI_ERROR_CODE.VALIDATION_FAILED, {
-                message: 'This entry has no task. Pass --task.'
-            });
-        }
-
-        const endedAt = changes.to ? zonedInstant(date, changes.to, timeZone) : current.endedAt;
-
-        if (Date.parse(endedAt) > Date.parse(window.to)) {
-            return fail(CLI_ERROR_CODE.VALIDATION_FAILED, {
-                message: `Entry ${changes.entryId} ends after ${date}. Pass --to with a time on that day (24:00 at the latest).`
-            });
-        }
-
-        const entry: TimeEntryWrite = {
-            date,
-            startedAt: changes.from
-                ? zonedInstant(date, changes.from, timeZone)
-                : current.startedAt,
-            endedAt,
-            projectId,
-            taskId,
-            reason: changes.reason,
-            overwrite: changes.overwrite,
-            version: current.version
-        };
-
-        return write(organization, timeZone, (token) =>
-            updateTimeEntry(token, organization, changes.entryId, entry, CLI_REQUEST_TIMEOUT_MS)
-        );
-    }
-
-    async function withTimeZone(
-        run: (timeZone: string) => Promise<Done>,
-        strict = false
-    ): Promise<Done> {
-        const timeZone = await profileTimeZone(strict);
-
-        return timeZone.ok ? run(timeZone.value) : timeZone;
     }
 
     async function status(organization: string | null): Promise<Done> {
@@ -621,7 +377,7 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
                         kind: 'hours',
                         hours: {
                             organization,
-                            timezone: machineTimeZone(),
+                            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
                             summary: {
                                 ...summary,
                                 todaySeconds: liveTodaySeconds(summary.todaySeconds, organization)
@@ -632,17 +388,7 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
                 };
             }
             case CLI_COMMAND.ENTRIES:
-                return withTimeZone((timeZone) =>
-                    listEntries(
-                        organization,
-                        request.date ?? zonedDate(new Date(), timeZone),
-                        timeZone
-                    )
-                );
-            case CLI_COMMAND.ADD:
-                return withTimeZone((timeZone) => add(organization, timeZone, request), true);
-            case CLI_COMMAND.EDIT:
-                return withTimeZone((timeZone) => edit(organization, timeZone, request), true);
+                return listEntries(organization, request.date ?? localDate(new Date()));
             default:
                 return control(request, organization);
         }

@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    createTimeEntry,
-    openProjectPage,
-    readTimeEntries,
-    updateTimeEntry
-} from '@/main/services/time-entries';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 
 const fetchMock = vi.fn();
@@ -208,6 +203,14 @@ describe('time entries service', () => {
             error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
         });
     });
+
+    it('passes a timeout through when one is asked for', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [] }));
+
+        await readTimeEntries('token-123', 'atlas-labs', { from: 'a', to: 'b' }, 20_000);
+
+        expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    });
 });
 
 describe('openProjectPage', () => {
@@ -234,179 +237,5 @@ describe('openProjectPage', () => {
 
         expect(url.protocol).toBe('http:');
         expect(url.host).toBe('localhost:8000');
-    });
-});
-
-describe('time entries service, manual entries', () => {
-    beforeEach(() => {
-        fetchMock.mockReset();
-        vi.stubGlobal('fetch', fetchMock);
-    });
-
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
-    const WRITE = {
-        date: '2026-09-22',
-        startedAt: '2026-09-22T10:54:00.000Z',
-        endedAt: '2026-09-22T10:58:00.000Z',
-        projectId: 12,
-        taskId: 907,
-        reason: 'Forgot the timer',
-        overwrite: false
-    };
-
-    it('posts a new entry and maps the answer', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ entry: ENTRY }, 201));
-
-        const result = await createTimeEntry('token-123', 'atlas-labs', WRITE);
-        const [url, init] = fetchMock.mock.calls[0];
-
-        expect(url).toContain('/api/organizations/atlas-labs/time-entries');
-        expect(init.method).toBe('POST');
-        expect(JSON.parse(init.body)).toEqual({
-            date: '2026-09-22',
-            started_at: '2026-09-22T10:54:00.000Z',
-            ended_at: '2026-09-22T10:58:00.000Z',
-            project_id: 12,
-            task_id: 907,
-            reason: 'Forgot the timer',
-            overwrite: false
-        });
-        expect(result).toMatchObject({ ok: true, value: { id: 4821, trackedSeconds: 180 } });
-    });
-
-    it('replaces an existing entry with PUT', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ entry: ENTRY }));
-
-        await updateTimeEntry('token-123', 'atlas-labs', 4821, WRITE);
-        const [url, init] = fetchMock.mock.calls[0];
-
-        expect(url).toContain('/api/organizations/atlas-labs/time-entries/4821');
-        expect(init.method).toBe('PUT');
-    });
-
-    it('returns the first message of each invalid field', async () => {
-        fetchMock.mockResolvedValue(
-            jsonResponse(
-                { errors: { started_at: ['Overlaps 9:00 AM – 10:00 AM (Chronos)', 'other'] } },
-                422
-            )
-        );
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE)).resolves.toEqual({
-            ok: false,
-            error: {
-                code: 'validation_failed',
-                fields: { started_at: 'Overlaps 9:00 AM – 10:00 AM (Chronos)' }
-            }
-        });
-    });
-
-    it('treats a 404 on edit as not found', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ message: 'No query results for model.' }, 404));
-
-        await expect(updateTimeEntry('token-123', 'atlas-labs', 1, WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'not_found' }
-        });
-    });
-
-    it('maps a network failure', async () => {
-        fetchMock.mockRejectedValue(new TypeError('offline'));
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
-        });
-    });
-
-    it('keeps the entry version and sends it back on edit', async () => {
-        fetchMock.mockResolvedValueOnce(
-            jsonResponse({ entries: [{ ...ENTRY, version: '2026-09-22T10:58:01.000Z' }] })
-        );
-        fetchMock.mockResolvedValueOnce(jsonResponse({ entry: ENTRY }));
-
-        const read = await readTimeEntries('token-123', 'atlas-labs');
-
-        expect(read).toMatchObject({ ok: true, value: [{ version: '2026-09-22T10:58:01.000Z' }] });
-
-        await updateTimeEntry('token-123', 'atlas-labs', 4821, {
-            ...WRITE,
-            version: '2026-09-22T10:58:01.000Z'
-        });
-
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body).version).toBe(
-            '2026-09-22T10:58:01.000Z'
-        );
-    });
-
-    it('tells a timeout apart from being offline', async () => {
-        fetchMock.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'TimeoutError' }));
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE, 20_000)).resolves.toEqual({
-            ok: false,
-            error: { code: 'timed_out' }
-        });
-    });
-
-    it('recognises a server without the manual entry endpoints', async () => {
-        fetchMock.mockResolvedValueOnce(
-            jsonResponse({ message: 'The route could not be found.' }, 404)
-        );
-        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Method not allowed.' }, 405));
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'unsupported' }
-        });
-        await expect(updateTimeEntry('token-123', 'atlas-labs', 1, WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'unsupported' }
-        });
-    });
-
-    it('tells a removed organization apart from a missing endpoint', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ message: '' }, 404));
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'organization_missing' }
-        });
-    });
-
-    it('says "could not confirm" when the server answered 2xx with an unreadable entry', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ unexpected: true }, 201));
-
-        await expect(createTimeEntry('token-123', 'atlas-labs', WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'timed_out' }
-        });
-    });
-
-    it('says "could not confirm" when an edit answered 200 with an unreadable body', async () => {
-        fetchMock.mockResolvedValue({
-            ok: true,
-            status: 200,
-            statusText: 'OK',
-            json: async () => {
-                throw new SyntaxError('Unexpected token <');
-            }
-        } as unknown as Response);
-
-        await expect(updateTimeEntry('token-123', 'atlas-labs', 4821, WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'timed_out' }
-        });
-    });
-
-    it('reads an empty 404 on edit as a missing entry, not a missing organization', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ message: '' }, 404));
-
-        await expect(updateTimeEntry('token-123', 'atlas-labs', 4821, WRITE)).resolves.toEqual({
-            ok: false,
-            error: { code: 'not_found' }
-        });
     });
 });

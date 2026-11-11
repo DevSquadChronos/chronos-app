@@ -16,7 +16,6 @@ export interface BackendMember {
     email: string;
     name?: string | null;
     avatar?: string | null;
-    timezone?: string;
 }
 
 export interface BackendTokenResponse {

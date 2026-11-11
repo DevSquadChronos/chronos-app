@@ -2,7 +2,6 @@ import type { BaseError } from '@/contracts/errors';
 import type { TasksError } from '@/contracts/organizations';
 import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
 import type { TimelineEntry } from '@/contracts/time-entries';
-import type { PeriodWindow } from '@/helpers/periods';
 import type { Outcome } from './global';
 
 export interface CliDeps {
@@ -14,8 +13,7 @@ export interface CliDeps {
     stopTrackedSession: () => TrackingResult;
     pauseTrackedSession: () => TrackingResult;
     resumeTrackedSession: () => TrackingResult;
-    localEntriesToday: (organizationSlug: string, window?: PeriodWindow) => TimelineEntry[];
-    notifyTimeDataChanged: (organizationSlug: string) => void;
+    localEntriesToday: (organizationSlug: string) => TimelineEntry[];
     isSignedIn: () => boolean;
     sessionUserId: () => string | null;
     canTrack: () => boolean;
