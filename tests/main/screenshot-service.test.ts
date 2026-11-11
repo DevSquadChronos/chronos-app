@@ -22,6 +22,8 @@ const isSessionSynced = vi.fn();
 const isBackedOff = vi.fn();
 const noteThrottled = vi.fn();
 const clearBackoff = vi.fn();
+const hasPendingActivity = vi.fn();
+const reportBeforeCapture = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -55,6 +57,11 @@ vi.mock('@/main/services/sync/backoff', () => ({
     isBackedOff: (...args: unknown[]) => isBackedOff(...args),
     noteThrottled: (...args: unknown[]) => noteThrottled(...args),
     clearBackoff: (...args: unknown[]) => clearBackoff(...args)
+}));
+
+vi.mock('@/main/services/activity-report', () => ({
+    hasPendingActivity: (...args: unknown[]) => hasPendingActivity(...args),
+    reportBeforeCapture: (...args: unknown[]) => reportBeforeCapture(...args)
 }));
 
 vi.mock('@/main/services/screenshot/api', () => ({
@@ -174,6 +181,9 @@ describe('screenshot service', () => {
         noteThrottled.mockReset();
         clearBackoff.mockReset();
         isBackedOff.mockReturnValue(false);
+        hasPendingActivity.mockReset();
+        hasPendingActivity.mockReturnValue(false);
+        reportBeforeCapture.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getTracking.mockReturnValue(null);
@@ -313,6 +323,23 @@ describe('screenshot service', () => {
             expect(existsSync(queue[1].filePath)).toBe(true);
         });
 
+        it('flushes the open activity sample of the session before capturing', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(reportBeforeCapture).toHaveBeenCalledWith(
+                expect.objectContaining({ clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566' })
+            );
+            expect(reportBeforeCapture.mock.invocationCallOrder[0]).toBeLessThan(
+                captureAllDisplays.mock.invocationCallOrder[0]
+            );
+        });
+
         it('stops capturing immediately once the timer is stopped (pause)', async () => {
             getTracking.mockReturnValue(trackingSession());
             uploadQueuedScreenshot.mockResolvedValue({ ok: false });
@@ -427,6 +454,21 @@ describe('screenshot service', () => {
 
             await screenshot.retryQueuedUploads();
 
+            expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
+            expect(screenshot.getQueue()).toHaveLength(1);
+        });
+
+        it('holds a screenshot while activity of its window is still queued', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            hasPendingActivity.mockReturnValue(true);
+
+            await screenshot.retryQueuedUploads();
+
+            expect(hasPendingActivity).toHaveBeenCalledWith(
+                'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+                '2026-09-04T13:00:00.000Z'
+            );
             expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
             expect(screenshot.getQueue()).toHaveLength(1);
         });

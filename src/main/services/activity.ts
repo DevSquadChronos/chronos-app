@@ -1,17 +1,21 @@
-import { consumeActivitySampleSignal } from '@/main/services/idle-sidecar';
+import { consumeActivitySampleSignal, consumeEventCounts } from '@/main/services/idle-sidecar';
 
 const SAMPLE_INTERVAL_MS = 10_000;
 const ACTIVE_THRESHOLD_MS = SAMPLE_INTERVAL_MS;
+const MAX_EVENT_COUNT = 1_000_000;
 
 export interface IntervalActivity {
     mousePercent: number;
     keyboardPercent: number;
+    keystrokes: number | null;
+    mouseMovements: number | null;
 }
 
 let mouseActiveSamples = 0;
 let keyboardActiveSamples = 0;
 let sampledSamples = 0;
 let lastSampleMono: number | null = null;
+let intervalStartMono: number | null = null;
 let sampleTimer: ReturnType<typeof setInterval> | null = null;
 
 function clearCounters(): void {
@@ -19,6 +23,7 @@ function clearCounters(): void {
     keyboardActiveSamples = 0;
     sampledSamples = 0;
     lastSampleMono = null;
+    intervalStartMono = null;
 }
 
 function elapsedSamples(now: number): number {
@@ -43,6 +48,8 @@ export function startActivitySampling(): void {
     stopActivitySampling();
 
     lastSampleMono = performance.now();
+    intervalStartMono = lastSampleMono;
+    consumeEventCounts();
     sampleTimer = setInterval(sample, SAMPLE_INTERVAL_MS);
 }
 
@@ -55,7 +62,15 @@ export function stopActivitySampling(): void {
     clearCounters();
 }
 
+export function hasFullSample(): boolean {
+    return (
+        intervalStartMono !== null && performance.now() - intervalStartMono >= SAMPLE_INTERVAL_MS
+    );
+}
+
 export function takeIntervalActivity(): IntervalActivity | null {
+    const counts = consumeEventCounts();
+
     if (sampledSamples === 0) return null;
 
     const mousePercent = Math.round((mouseActiveSamples / sampledSamples) * 100);
@@ -65,6 +80,12 @@ export function takeIntervalActivity(): IntervalActivity | null {
     keyboardActiveSamples = 0;
     sampledSamples = 0;
     lastSampleMono = performance.now();
+    intervalStartMono = lastSampleMono;
 
-    return { mousePercent, keyboardPercent };
+    return {
+        mousePercent,
+        keyboardPercent,
+        keystrokes: counts && Math.min(counts.keystrokes, MAX_EVENT_COUNT),
+        mouseMovements: counts && Math.min(counts.mouseMovements, MAX_EVENT_COUNT)
+    };
 }

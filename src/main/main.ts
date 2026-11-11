@@ -237,9 +237,9 @@ app.whenReady().then(() => {
         await refreshAndReconcileMonitoring().catch((error: unknown) => {
             console.error('[monitoring] setting refresh failed', error);
         });
+        await retryQueuedActivityUploads();
         await Promise.all([
             retryQueuedUploads(),
-            retryQueuedActivityUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
             retryQueuedTimeReportUploads(),

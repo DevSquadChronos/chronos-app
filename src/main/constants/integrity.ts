@@ -26,7 +26,9 @@ export const INTEGRITY_FIELDS = {
         'user_id',
         'captured_at',
         'mouse_activity_percent',
-        'keyboard_activity_percent'
+        'keyboard_activity_percent',
+        'keystrokes',
+        'mouse_movements'
     ],
     screenshots: [
         'id',

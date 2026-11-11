@@ -10,6 +10,11 @@ export interface IdleSignal {
     source: 'sidecar' | 'fallback';
 }
 
+export interface EventCounts {
+    keystrokes: number;
+    mouseMovements: number;
+}
+
 interface MinWindow {
     mouseIdleMs: number;
     keyboardIdleMs: number;
@@ -23,6 +28,8 @@ const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
 let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
+let lastCounters: EventCounts | null = null;
+let pendingCounts: EventCounts | null = null;
 let sidecarFailed = false;
 let failureReported = false;
 let stopped = true;
@@ -61,6 +68,7 @@ function reportGivenUp(): void {
 function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
+    lastCounters = null;
 }
 
 function trackMin(
@@ -76,9 +84,31 @@ function trackMin(
     };
 }
 
+function countSince(previous: number | undefined, current: number): number {
+    return previous === undefined ? 0 : Math.max(0, current - previous);
+}
+
+function trackCounts(keystrokes: unknown, mouseMovements: unknown): void {
+    if (typeof keystrokes !== 'number' || typeof mouseMovements !== 'number') return;
+
+    pendingCounts = {
+        keystrokes:
+            (pendingCounts?.keystrokes ?? 0) + countSince(lastCounters?.keystrokes, keystrokes),
+        mouseMovements:
+            (pendingCounts?.mouseMovements ?? 0) +
+            countSince(lastCounters?.mouseMovements, mouseMovements)
+    };
+    lastCounters = { keystrokes, mouseMovements };
+}
+
 function handleLine(line: string): void {
     try {
-        const parsed = JSON.parse(line) as { mouseIdleMs?: unknown; keyboardIdleMs?: unknown };
+        const parsed = JSON.parse(line) as {
+            mouseIdleMs?: unknown;
+            keyboardIdleMs?: unknown;
+            keystrokes?: unknown;
+            mouseMovements?: unknown;
+        };
 
         if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number')
             return;
@@ -89,6 +119,7 @@ function handleLine(line: string): void {
             parsed.mouseIdleMs,
             parsed.keyboardIdleMs
         );
+        trackCounts(parsed.keystrokes, parsed.mouseMovements);
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
@@ -218,4 +249,12 @@ export function consumeActivitySampleSignal(): IdleSignal {
     }
 
     return fallbackSignal();
+}
+
+export function consumeEventCounts(): EventCounts | null {
+    const counts = pendingCounts;
+
+    pendingCounts = null;
+
+    return counts;
 }
