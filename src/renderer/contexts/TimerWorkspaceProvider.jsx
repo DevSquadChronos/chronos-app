@@ -23,13 +23,20 @@ import {
 } from '@/renderer/lib/task-grouping';
 import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
+import { formatTimeboxMinutes, timeboxAlertText, timeboxUsedMs } from '@/helpers/timebox';
+import { AlarmClock, Hourglass } from 'lucide-react';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useToasts } from '@/renderer/contexts/ToastProvider';
+
+const MAX_TOASTS = 3;
 
 export function useTimerWorkspaceState() {
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
-    const { tracking: trackingState, elapsedMs, switchTask, resume } = tracking;
+    const { tracking: trackingState, elapsedMs, start, switchTask, resume, pause } = tracking;
+    const toasts = useToasts();
 
     const [summaryToken, setSummaryToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
@@ -90,15 +97,34 @@ export function useTimerWorkspaceState() {
         });
     }, [fetchedTasks, localOverlayByTaskId]);
 
+    const [toastItems, setToastItems] = useState([]);
+    const toastIdRef = useRef(0);
+
+    const notify = useCallback((title, tone) => {
+        toastIdRef.current += 1;
+        const toast = { id: toastIdRef.current, title, tone };
+
+        setToastItems((current) => [...current, toast].slice(-MAX_TOASTS));
+    }, []);
+
+    const dismissToast = useCallback(
+        (id) => setToastItems((current) => current.filter((toast) => toast.id !== id)),
+        []
+    );
+
     const [newTaskState, setNewTaskState] = useState({
         open: false,
         initialName: '',
         fromSearch: false
     });
 
+    const [timeboxSheet, setTimeboxSheet] = useState({ open: false, taskId: null });
+
     useEffect(() => {
         setSearch('');
         setNewTaskState((current) => (current.open ? { ...current, open: false } : current));
+        setTimeboxSheet((current) => (current.open ? { ...current, open: false } : current));
+        setToastItems([]);
     }, [activeOrganizationSlug]);
 
     const searchTerm = search.trim();
@@ -115,11 +141,15 @@ export function useTimerWorkspaceState() {
         })
     );
 
+    const confirmPin = useCallback(
+        (_taskId, pinned) => notify(pinned ? 'Pinned to today' : 'Unpinned', 'neutral'),
+        [notify]
+    );
     const {
         isPinned,
         setPinned,
         notice: pinNotice
-    } = useTaskPins(activeOrganizationSlug, tasks, patchTask);
+    } = useTaskPins(activeOrganizationSlug, tasks, patchTask, { onConfirmed: confirmPin });
     const { order: todayOrder, saveOrder: saveTodayOrder } = useTodayOrder(
         activeOrganizationSlug,
         dayKey
@@ -239,10 +269,18 @@ export function useTimerWorkspaceState() {
             saveTodayOrder(insertInOrder(currentIds, result.task.id));
             if (newTaskState.fromSearch) setSearch('');
             setNewTaskState((current) => ({ ...current, open: false }));
+            notify('Task created and pinned', 'success');
 
             return result;
         },
-        [activeOrganizationSlug, pinnedIdsKey, addTask, saveTodayOrder, newTaskState.fromSearch]
+        [
+            activeOrganizationSlug,
+            pinnedIdsKey,
+            addTask,
+            saveTodayOrder,
+            newTaskState.fromSearch,
+            notify
+        ]
     );
 
     const newTask = {
@@ -281,27 +319,41 @@ export function useTimerWorkspaceState() {
         trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
 
+    const startingRef = useRef(false);
+
     const selectTask = useCallback(
         (section, task) => {
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
 
-            if (!trackingState || !activeOrganizationSlug) return;
+            if (!activeOrganizationSlug) return;
 
-            if (trackingState.task.id === task.id) {
+            if (trackingState?.task.id === task.id) {
                 if (trackingState.status === TRACKING_STATUS.PAUSED) void resume();
 
                 return;
             }
 
-            void switchTask({
+            const input = {
                 organizationSlug: activeOrganizationSlug,
                 taskId: task.id,
                 taskTitle: task.title,
                 projectName: task.project.name
+            };
+
+            if (trackingState) {
+                void switchTask(input);
+                return;
+            }
+
+            if (startingRef.current) return;
+
+            startingRef.current = true;
+            void start(input).finally(() => {
+                startingRef.current = false;
             });
         },
-        [trackingState, activeOrganizationSlug, switchTask, resume]
+        [trackingState, activeOrganizationSlug, start, switchTask, resume]
     );
 
     const selectTaskFromProjects = useCallback(
@@ -315,6 +367,53 @@ export function useTimerWorkspaceState() {
     );
 
     const selectTaskFromToday = useCallback((task) => selectTask('today', task), [selectTask]);
+
+    const pendingOpenRef = useRef(null);
+
+    const focusTaskById = useCallback(
+        (taskId) => {
+            const task = tasks.find((candidate) => candidate.id === taskId);
+
+            if (!task) return false;
+
+            const section = isPinned(task.id)
+                ? 'today'
+                : recentlyTimedTasks.some((candidate) => candidate.id === task.id)
+                  ? 'recently-timed'
+                  : 'projects';
+
+            setSelectedItem({ section, taskId: task.id });
+            setSelectedTask(task);
+
+            return true;
+        },
+        [tasks, isPinned, recentlyTimedTasks]
+    );
+
+    useEffect(
+        () =>
+            window.api?.alerts?.onOpenTask?.(({ organizationSlug, taskId }) => {
+                if (organizationSlug === activeOrganizationSlug) {
+                    if (!focusTaskById(taskId)) {
+                        pendingOpenRef.current = { organizationSlug, taskId };
+                    }
+
+                    return;
+                }
+
+                pendingOpenRef.current = { organizationSlug, taskId };
+                void window.api?.organizations?.setActive?.(organizationSlug);
+            }),
+        [activeOrganizationSlug, focusTaskById]
+    );
+
+    useEffect(() => {
+        const pending = pendingOpenRef.current;
+
+        if (!pending || pending.organizationSlug !== activeOrganizationSlug) return;
+
+        if (focusTaskById(pending.taskId)) pendingOpenRef.current = null;
+    }, [tasks, activeOrganizationSlug, focusTaskById]);
 
     const recentlyTimedIds = useMemo(
         () => (searchTerm || !recentlyTimedKey ? [] : recentlyTimedKey.split(',').map(Number)),
@@ -388,12 +487,151 @@ export function useTimerWorkspaceState() {
         navigateTask
     };
 
+    const usedTimeboxMs = useCallback(
+        (task, counts = task.timebox?.counts ?? 'today') => {
+            const fetched = fetchedTasks.find((candidate) => candidate.id === task.id) ?? task;
+
+            return timeboxUsedMs(
+                { counts },
+                {
+                    todayMs: dailyMs[task.id] ?? task.trackedSecondsToday * 1000,
+                    trackedSecondsToday: fetched.trackedSecondsToday,
+                    trackedSecondsAllTime: fetched.trackedSecondsAllTime ?? 0
+                }
+            );
+        },
+        [fetchedTasks, dailyMs]
+    );
+
+    const openTimebox = useCallback(
+        (taskId) =>
+            setTimeboxSheet({
+                open: true,
+                taskId: taskId ?? trackedTaskId ?? selectedTask?.id ?? pinnedTasks[0]?.id ?? null
+            }),
+        [trackedTaskId, selectedTask, pinnedTasks]
+    );
+
+    const closeTimebox = useCallback(
+        () => setTimeboxSheet((current) => ({ ...current, open: false })),
+        []
+    );
+
+    const confirm = useCallback(
+        (toast) => {
+            toasts?.push({ kind: 'confirmation', duration: 2400, ...toast });
+        },
+        [toasts]
+    );
+
+    const saveTimebox = useCallback(
+        async (taskId, draft) => {
+            const existing = tasks.find((task) => task.id === taskId)?.timebox ?? null;
+            const save = existing ? window.api?.timebox?.update : window.api?.timebox?.create;
+            const result = await Promise.resolve(
+                save?.(activeOrganizationSlug, taskId, draft)
+            ).catch(() => null);
+
+            if (!result) return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
+
+            if (!result.ok) {
+                if (existing && result.error.code === TIMEBOX_ERROR_CODE.NOT_FOUND) {
+                    patchTask(taskId, { timebox: null });
+                }
+
+                return result;
+            }
+
+            patchTask(taskId, { timebox: result.timebox });
+            setTimeboxSheet((current) => ({ ...current, open: false }));
+            confirm(
+                existing
+                    ? { tone: 'success', title: 'Timebox updated' }
+                    : {
+                          tone: 'success',
+                          title: `Timebox set · ${formatTimeboxMinutes(result.timebox.limitSeconds / 60)}`
+                      }
+            );
+
+            return result;
+        },
+        [tasks, activeOrganizationSlug, patchTask, confirm]
+    );
+
+    const removeTimebox = useCallback(
+        async (taskId) => {
+            const result = await Promise.resolve(
+                window.api?.timebox?.remove?.(activeOrganizationSlug, taskId)
+            ).catch(() => null);
+
+            if (!result) return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
+            if (!result.ok) return result;
+
+            patchTask(taskId, { timebox: null });
+            setTimeboxSheet((current) => ({ ...current, open: false }));
+            confirm({ tone: 'neutral', title: 'Timebox removed' });
+
+            return result;
+        },
+        [activeOrganizationSlug, patchTask, confirm]
+    );
+
+    const trackingRef = useRef(trackingState);
+    const toastsRef = useRef(toasts);
+    trackingRef.current = trackingState;
+    toastsRef.current = toasts;
+
+    useEffect(
+        () =>
+            window.api?.timebox?.onAlert?.((alert) => {
+                const { title, body } = timeboxAlertText(alert);
+                const isLimit = alert.kind === 'limit';
+                const resumes = alert.paused;
+                let id = null;
+
+                const act = () => {
+                    const current = trackingRef.current;
+
+                    if (current?.task.id === alert.taskId) {
+                        if (resumes && current.status === TRACKING_STATUS.PAUSED) void resume();
+                        if (!resumes && current.status === TRACKING_STATUS.RUNNING) void pause();
+                    }
+
+                    if (id !== null) toastsRef.current?.dismiss(id);
+                };
+
+                toastsRef.current?.clear('confirmation');
+                id =
+                    toastsRef.current?.push({
+                        kind: 'alert',
+                        tone: isLimit ? 'warning' : 'neutral',
+                        icon: isLimit ? AlarmClock : Hourglass,
+                        title,
+                        body,
+                        action: { label: resumes ? 'Resume' : 'Pause', onClick: act },
+                        duration: isLimit ? 0 : 8000
+                    }) ?? null;
+            }),
+        [pause, resume]
+    );
+
+    const timebox = {
+        sheet: timeboxSheet,
+        open: openTimebox,
+        close: closeTimebox,
+        save: saveTimebox,
+        remove: removeTimebox,
+        usedMs: usedTimeboxMs
+    };
+
     return {
         tracking: trackingWithSummaryToken,
         taskList,
         taskSelection,
         todayPlan,
-        newTask
+        newTask,
+        timebox,
+        toasts: { items: toastItems, dismiss: dismissToast }
     };
 }
 

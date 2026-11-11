@@ -20,11 +20,18 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type {
+    RemoveTimeboxResult,
+    SaveTimeboxResult,
+    TimeboxAlert,
+    TimeboxDraft
+} from '@/contracts/timebox';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -50,6 +57,21 @@ export interface TasksApi {
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
     create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface TimeboxApi {
+    create: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    update: (
+        organizationSlug: string,
+        taskId: number,
+        draft: TimeboxDraft
+    ) => Promise<SaveTimeboxResult>;
+    remove: (organizationSlug: string, taskId: number) => Promise<RemoveTimeboxResult>;
+    onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
 }
 
 export interface ProjectsApi {
@@ -93,6 +115,12 @@ export interface SyncApi {
     onStateChanged: (callback: (status: SyncStatus) => void) => () => void;
 }
 
+export interface GitRemotesApi {
+    getStatus: () => Promise<GitRemotesStatus>;
+    onStatusChanged: (callback: (status: GitRemotesStatus) => void) => () => void;
+    openPrivacySettings: () => Promise<void>;
+}
+
 export interface TimeDataApi {
     onChanged: (callback: (change: TimeDataChange) => void) => () => void;
 }
@@ -123,12 +151,14 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
+    timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;
     screenshot: ScreenshotApi;
     sync: SyncApi;
+    gitRemotes: GitRemotesApi;
     timeData: TimeDataApi;
     permissions: PermissionsApi;
     tray: TrayApi;

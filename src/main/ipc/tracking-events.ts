@@ -6,9 +6,16 @@ import { send } from './send';
 type TrackingStateListener = (snapshot: TrackingSnapshot | null) => void;
 
 let trayListener: TrackingStateListener | null = null;
+const listeners = new Set<TrackingStateListener>();
 
 export function setTrayTrackingStateListener(listener: TrackingStateListener | null): void {
     trayListener = listener;
+}
+
+export function addTrackingStateListener(listener: TrackingStateListener): () => void {
+    listeners.add(listener);
+
+    return () => listeners.delete(listener);
 }
 
 export function emitTrackingStateChanged(
@@ -17,6 +24,8 @@ export function emitTrackingStateChanged(
 ): void {
     send(win, 'tracking:on-state-changed', snapshot);
     trayListener?.(snapshot);
+
+    for (const listener of listeners) listener(snapshot);
 }
 
 export function emitScreenshotCaptureWarning(

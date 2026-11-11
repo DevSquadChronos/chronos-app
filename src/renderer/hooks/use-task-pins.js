@@ -4,11 +4,14 @@ import { TASK_PIN_ERROR_CODE } from '@/contracts/organizations';
 const FAILURE_NOTICE = "Couldn't update your plan. Try again.";
 const NOTICE_MS = 4000;
 
-export default function useTaskPins(organizationSlug, tasks, patchTask) {
+export default function useTaskPins(organizationSlug, tasks, patchTask, { onConfirmed } = {}) {
     const entriesRef = useRef(new Map());
     const slugRef = useRef(organizationSlug);
     const [version, setVersion] = useState(0);
     const [notice, setNotice] = useState(null);
+    const onConfirmedRef = useRef(onConfirmed);
+
+    onConfirmedRef.current = onConfirmed;
 
     const rerender = useCallback(() => setVersion((current) => current + 1), []);
 
@@ -51,6 +54,10 @@ export default function useTaskPins(organizationSlug, tasks, patchTask) {
                             send(taskId, entry.desired);
                             return;
                         }
+
+                        if (entry && entry.initial !== result.pinnedToday) {
+                            onConfirmedRef.current?.(taskId, result.pinnedToday);
+                        }
                     } else if (result?.error?.code === TASK_PIN_ERROR_CODE.NOT_FOUND) {
                         patchTask(taskId, { pinnedToday: false });
                     } else {
@@ -74,11 +81,14 @@ export default function useTaskPins(organizationSlug, tasks, patchTask) {
                 return;
             }
 
-            entriesRef.current.set(taskId, { desired: pinned });
+            entriesRef.current.set(taskId, {
+                desired: pinned,
+                initial: pinnedByTaskId.get(taskId) ?? false
+            });
             rerender();
             send(taskId, pinned);
         },
-        [send, rerender]
+        [send, rerender, pinnedByTaskId]
     );
 
     const isPinned = useCallback(

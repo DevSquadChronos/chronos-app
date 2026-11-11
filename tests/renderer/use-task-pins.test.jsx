@@ -16,7 +16,7 @@ function deferred() {
     return { promise, resolve };
 }
 
-function setup({ slug = 'acme', tasks = TASKS } = {}) {
+function setup({ slug = 'acme', tasks = TASKS, onConfirmed } = {}) {
     const patchTask = vi.fn();
     const hook = renderHook(
         ({ slug: s, tasks: t }) => {
@@ -30,7 +30,7 @@ function setup({ slug = 'acme', tasks = TASKS } = {}) {
                 )
             );
 
-            return useTaskPins(s, list, patchTask);
+            return useTaskPins(s, list, patchTask, { onConfirmed });
         },
         { initialProps: { slug, tasks } }
     );
@@ -223,5 +223,70 @@ describe('useTaskPins', () => {
 
         expect(patchTask).not.toHaveBeenCalled();
         expect(result.current.notice).toBeNull();
+    });
+
+    describe('confirmation callback (DTT-204)', () => {
+        it('reports a pin once Chronos confirms it', async () => {
+            setPinned.mockResolvedValue({ ok: true, taskId: 1, pinnedToday: true });
+            const onConfirmed = vi.fn();
+            const { result } = setup({ onConfirmed });
+
+            await act(async () => result.current.setPinned(1, true));
+
+            expect(onConfirmed).toHaveBeenCalledTimes(1);
+            expect(onConfirmed).toHaveBeenCalledWith(1, true);
+        });
+
+        it('reports an unpin once Chronos confirms it', async () => {
+            setPinned.mockResolvedValue({ ok: true, taskId: 2, pinnedToday: false });
+            const onConfirmed = vi.fn();
+            const { result } = setup({ onConfirmed });
+
+            await act(async () => result.current.setPinned(2, false));
+
+            expect(onConfirmed).toHaveBeenCalledWith(2, false);
+        });
+
+        it('reports nothing when the change fails', async () => {
+            setPinned.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+            const onConfirmed = vi.fn();
+            const { result } = setup({ onConfirmed });
+
+            await act(async () => result.current.setPinned(1, true));
+
+            expect(onConfirmed).not.toHaveBeenCalled();
+        });
+
+        it('reports only the settled state after rapid clicks', async () => {
+            const first = deferred();
+            setPinned.mockReturnValueOnce(first.promise);
+            const onConfirmed = vi.fn();
+            const { result } = setup({ onConfirmed });
+
+            act(() => result.current.setPinned(1, true));
+            act(() => result.current.setPinned(1, false));
+            act(() => result.current.setPinned(1, true));
+
+            await act(async () => first.resolve({ ok: true, taskId: 1, pinnedToday: true }));
+
+            expect(onConfirmed).toHaveBeenCalledTimes(1);
+            expect(onConfirmed).toHaveBeenCalledWith(1, true);
+        });
+
+        it('reports nothing when rapid clicks settle back where they started', async () => {
+            const first = deferred();
+            const second = deferred();
+            setPinned.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+            const onConfirmed = vi.fn();
+            const { result } = setup({ onConfirmed });
+
+            act(() => result.current.setPinned(1, true));
+            act(() => result.current.setPinned(1, false));
+
+            await act(async () => first.resolve({ ok: true, taskId: 1, pinnedToday: true }));
+            await act(async () => second.resolve({ ok: true, taskId: 1, pinnedToday: false }));
+
+            expect(onConfirmed).not.toHaveBeenCalled();
+        });
     });
 });

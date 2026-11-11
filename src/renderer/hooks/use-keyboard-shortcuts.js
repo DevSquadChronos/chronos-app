@@ -95,6 +95,7 @@ export default function useKeyboardShortcuts({
 
                 case 'Enter':
                     if (selectedTaskId === null) return;
+                    event.preventDefault();
                     onStart();
                     return;
 

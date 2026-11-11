@@ -122,7 +122,18 @@ function mockApi({
         },
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
-            start: vi.fn().mockResolvedValue({ ok: true, tracking: trackingSnapshot() }),
+            start: vi.fn((input) =>
+                Promise.resolve({
+                    ok: true,
+                    tracking: trackingSnapshot({
+                        task: {
+                            id: input.taskId,
+                            title: input.taskTitle,
+                            projectName: input.projectName
+                        }
+                    })
+                })
+            ),
             pause: vi.fn().mockResolvedValue({
                 ok: true,
                 tracking: trackingSnapshot({ status: 'paused' })
@@ -139,6 +150,12 @@ function mockApi({
     };
 }
 
+function expectHighlighted(taskTitle) {
+    expect(
+        screen.getAllByRole('button', { name: new RegExp(`^${taskTitle}`), pressed: true })
+    ).not.toHaveLength(0);
+}
+
 async function pickTask(projectName, taskTitle) {
     const projectButton = await screen.findByRole('button', {
         name: new RegExp(`^${projectName}`)
@@ -150,6 +167,40 @@ async function pickTask(projectName, taskTitle) {
 
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${taskTitle}`) }));
 }
+
+describe('Timer page header (DTT-204)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.setSystemTime(new Date(2026, 9, 16, 9, 0, 0));
+        mockApi();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        cleanup();
+        delete window.api;
+    });
+
+    it('titles the page and shows today', async () => {
+        renderTimer();
+
+        expect(
+            await screen.findByRole('heading', { level: 1, name: 'Time Tracker' })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('Track your work without interrupting your workflow.')
+        ).toBeInTheDocument();
+        expect(screen.getByText('Friday, Oct 16')).toBeInTheDocument();
+    });
+
+    it('moves the title out of the sidebar', async () => {
+        renderTimer();
+
+        const sidebar = await screen.findByRole('navigation', { name: 'Tasks' });
+
+        expect(within(sidebar).queryByText('Time Tracker')).not.toBeInTheDocument();
+    });
+});
 
 describe('Timer organizations', () => {
     beforeEach(() => {
@@ -210,7 +261,7 @@ describe('Timer project and task panels', () => {
     });
 
     function startButton() {
-        return screen.getByRole('button', { name: /start timer/i });
+        return screen.getByRole('button', { name: /start tracking/i });
     }
 
     async function pickProject(name) {
@@ -307,7 +358,7 @@ describe('Timer project and task panels', () => {
         fireEvent.keyDown(window, { key: 'ArrowUp' });
 
         expect(await screen.findByRole('button', { name: 'Retry queue' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+        expectHighlighted('Retry queue');
         expect(screen.getByRole('button', { name: 'Dark mode audit' })).toBeInTheDocument();
     });
 
@@ -331,11 +382,11 @@ describe('Timer project and task panels', () => {
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         fireEvent.keyDown(window, { key: 'ArrowDown' });
 
-        expect(screen.getByRole('heading', { name: 'Retry backoff' })).toBeInTheDocument();
+        expectHighlighted('Retry backoff');
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
 
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expectHighlighted('Dark mode audit');
 
         // By now both copies of "Dark mode audit" exist in the DOM (its
         // Projects occurrence, index 3, was visited on the way to Retry
@@ -375,11 +426,11 @@ describe('Timer project and task panels', () => {
         fireEvent.keyDown(window, { key: 'ArrowDown' });
         fireEvent.keyDown(window, { key: 'ArrowDown' });
 
-        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+        expectHighlighted('Retry queue');
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
 
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expectHighlighted('Dark mode audit');
     });
 
     it('wraps from the top (recently timed) back to the last task on ArrowUp', async () => {
@@ -393,14 +444,14 @@ describe('Timer project and task panels', () => {
         await screen.findByText(/recently timed/i);
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expectHighlighted('Dark mode audit');
 
         fireEvent.keyDown(window, { key: 'ArrowUp' });
 
-        expect(screen.getByRole('heading', { name: 'Retry backoff' })).toBeInTheDocument();
+        expectHighlighted('Retry backoff');
     });
 
-    it('keeps the start control unavailable until a task is picked', async () => {
+    it('starts the picked task in one click, with no separate start step (DTT-204)', async () => {
         renderTimer();
 
         await pickProject('Mobile App');
@@ -408,7 +459,9 @@ describe('Timer project and task panels', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
 
-        expect(startButton()).toBeEnabled();
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(1);
+        expect(await screen.findByRole('button', { name: /^pause$/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /start tracking/i })).not.toBeInTheDocument();
     });
 
     it('replaces the selection when another task is picked', async () => {
@@ -428,13 +481,13 @@ describe('Timer project and task panels', () => {
         );
     });
 
-    it('shows the selected task and its project in the header', async () => {
+    it('shows the task it started in the header', async () => {
         renderTimer();
 
         await pickProject('Atlas Redesign');
         fireEvent.click(screen.getByRole('button', { name: 'Dark mode audit' }));
 
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
     });
 
     it('lists only the projects whose own name matches the search', async () => {
@@ -479,7 +532,7 @@ describe('Timer project and task panels', () => {
 
         fireEvent.change(search, { target: { value: 'nothing matches this' } });
 
-        expect(screen.getByText('No tasks found.')).toBeInTheDocument();
+        expect(screen.getByText('No tasks found')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
 
@@ -495,7 +548,9 @@ describe('Timer project and task panels', () => {
         fireEvent.change(search, { target: { value: 'dark mode' } });
         fireEvent.click(screen.getByRole('button', { name: /^Dark mode audit/ }));
 
-        expect(startButton()).toBeEnabled();
+        expect(window.api.tracking.start).toHaveBeenCalledWith(
+            expect.objectContaining({ taskId: 503 })
+        );
 
         fireEvent.change(search, { target: { value: '' } });
 
@@ -549,7 +604,7 @@ describe('Timer project and task panels', () => {
         expect(search).not.toHaveFocus();
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(screen.getByRole('heading', { name: 'Offline sync' })).toBeInTheDocument();
+        expectHighlighted('Offline sync');
     });
 
     it('keeps the start control unavailable when the task list fails to load', async () => {
@@ -578,7 +633,10 @@ describe('Timer project and task panels', () => {
 
         await pickProject('Mobile App');
         fireEvent.click(screen.getByRole('button', { name: 'Offline sync' }));
-        expect(startButton()).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Offline sync' })).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
 
         expect(window.api.tasks.list).toHaveBeenCalledWith('orbit-works');
 
@@ -588,20 +646,25 @@ describe('Timer project and task panels', () => {
         fireEvent.click(await screen.findByRole('menuitem', { name: /^Atlas Labs/ }));
 
         await vi.waitFor(() => expect(window.api.tasks.list).toHaveBeenCalledWith('atlas-labs'));
-        expect(startButton()).toBeDisabled();
+        expect(
+            screen.queryByRole('button', { name: 'Offline sync', pressed: true })
+        ).not.toBeInTheDocument();
     });
 
-    it('toggles the theme from the command palette', async () => {
+    it('changes the theme from the command palette', async () => {
         renderTimer();
 
         await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
-        fireEvent.click(await screen.findByText('Switch to dark mode'));
+        fireEvent.click(await screen.findByText('Use dark theme'));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
-        expect(await screen.findByText('Switch to light mode')).toBeInTheDocument();
+        expect(await screen.findByRole('option', { name: 'Use dark theme' })).toHaveAttribute(
+            'aria-disabled',
+            'true'
+        );
     });
 
     it('collapses and expands the sidebar with Cmd/Ctrl+[', async () => {
@@ -646,7 +709,9 @@ describe('Timer project and task panels', () => {
 
         expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
         expect(mobileApp).toHaveAttribute('aria-expanded', 'false');
-        expect(document.querySelector('h1').textContent).toBe('No task selected');
+        expect(document.querySelector('section[aria-label="Timer"] h2').textContent).toBe(
+            'No task selected'
+        );
     });
 
     it('opens the profile menu from the command palette', async () => {
@@ -688,7 +753,6 @@ describe('Timer tracking', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         expect(window.api.tracking.start).toHaveBeenCalledWith({
             organizationSlug: 'orbit-works',
@@ -702,7 +766,6 @@ describe('Timer tracking', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         await screen.findByRole('button', { name: /^pause$/i });
 
@@ -735,7 +798,6 @@ describe('Timer tracking', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         await screen.findByRole('button', { name: /^pause$/i });
 
@@ -774,10 +836,9 @@ describe('Timer tracking', () => {
             .mockResolvedValue({ ok: false, error: { code: 'already_tracking' } });
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
 
         expect(await screen.findByText(/already tracking/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /start timer/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start tracking/i })).toBeDisabled();
     });
 });
 
@@ -841,7 +902,7 @@ describe('Timer task switching', () => {
         );
     });
 
-    it('only selects when nothing is tracking', async () => {
+    it('starts tracking at once when nothing is tracking (DTT-204)', async () => {
         mockApi({ tasks: TASKS });
 
         renderTimer();
@@ -849,16 +910,28 @@ describe('Timer task switching', () => {
         await pickTask('Mobile App', 'Retry queue');
 
         expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
-        expect(screen.getByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
+        expect(window.api.tracking.start).toHaveBeenCalledWith({
+            organizationSlug: 'orbit-works',
+            taskId: 502,
+            taskTitle: 'Retry queue',
+            projectName: 'Mobile App'
+        });
+        expect(await screen.findByRole('heading', { name: 'Retry queue' })).toBeInTheDocument();
     });
 
-    it('starts tracking the selected task on Enter when nothing is tracking', async () => {
+    it('starts tracking the highlighted task once on Enter when nothing is tracking', async () => {
         mockApi({ tasks: TASKS });
 
         renderTimer();
 
-        await pickTask('Mobile App', 'Offline sync');
-        fireEvent.keyDown(window, { key: 'Enter' });
+        await screen.findByRole('button', { name: /^Mobile App/ });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Offline sync' }), { key: 'Enter' });
+
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(1);
 
         expect(window.api.tracking.start).toHaveBeenCalledWith({
             organizationSlug: 'orbit-works',
@@ -924,7 +997,6 @@ describe('Timer elapsed display', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
         expect(elapsed()).toBe('00:00:00');
@@ -945,19 +1017,18 @@ describe('Timer elapsed display', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
         const trackedRow = () => screen.getByRole('button', { name: /^Offline sync/ }).textContent;
 
-        expect(trackedRow()).toContain('00:00:00');
+        expect(trackedRow()).toContain('00:00');
 
         await act(async () => {
             await vi.advanceTimersByTimeAsync(3000);
         });
 
         expect(elapsed()).toBe('00:00:03');
-        expect(trackedRow()).toContain('00:00:03');
+        expect(trackedRow()).toContain('00:03');
     });
 
     it('leaves the untracked rows alone while the tracked one ticks', async () => {
@@ -969,7 +1040,6 @@ describe('Timer elapsed display', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
         const untrackedRow = () => screen.getByRole('button', { name: /^Retry queue/ }).textContent;
@@ -1004,7 +1074,6 @@ describe('Timer elapsed display', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
         await act(async () => {
@@ -1038,7 +1107,6 @@ describe('Timer elapsed display', () => {
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
-        fireEvent.click(screen.getByRole('button', { name: /start timer/i }));
         await screen.findByRole('button', { name: /^pause$/i });
 
         await act(async () => {
@@ -1050,7 +1118,7 @@ describe('Timer elapsed display', () => {
 
         expect(elapsed()).toBe('00:00:04');
         expect(trackedRow).toContain('<1m');
-        expect(trackedRow).not.toContain('00:00:04');
+        expect(trackedRow).not.toContain('00:04');
     });
 });
 
@@ -1081,7 +1149,7 @@ describe('Timer recently timed', () => {
         await screen.findByText(/recently timed/i);
         fireEvent.click(screen.getAllByRole('button', { name: /^Dark mode audit/ })[0]);
 
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expectHighlighted('Dark mode audit');
 
         expect(screen.getByRole('button', { name: /^Atlas Redesign/ })).toHaveAttribute(
             'aria-expanded',
@@ -1187,10 +1255,10 @@ describe('Timer recently timed', () => {
         await screen.findByText(/recently timed/i);
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(screen.getByRole('heading', { name: 'Dark mode audit' })).toBeInTheDocument();
+        expectHighlighted('Dark mode audit');
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(screen.getByRole('heading', { name: 'Offline sync' })).toBeInTheDocument();
+        expectHighlighted('Offline sync');
     });
 
     it('hides while a search is active', async () => {
@@ -1306,7 +1374,8 @@ describe('Timer summary cards', () => {
 
         await pickTask('Mobile App', 'Offline sync');
 
-        expect(screen.getByRole('button', { name: /start timer/i })).toBeEnabled();
+        expect(window.api.tracking.start).toHaveBeenCalledTimes(1);
+        expect(await screen.findByRole('button', { name: /^pause$/i })).toBeInTheDocument();
     });
 });
 
@@ -1345,12 +1414,12 @@ describe('Timer timeline', () => {
         expect(screen.getByText(/today's timeline/i)).toBeInTheDocument();
     });
 
-    it('derives a gap row from midnight to the first stretch', async () => {
+    it('lists the entries only, with no row for untracked time (DTT-204)', async () => {
         renderTimer();
 
         await screen.findByText('New hours section');
 
-        expect(screen.getAllByText(/not working/i).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/not working/i)).not.toBeInTheDocument();
     });
 
     it('opens the row project in the web app when the edit control is used', async () => {

@@ -60,38 +60,31 @@ describe('App', () => {
         expect((await screen.findAllByText('member@example.com')).length).toBeGreaterThan(0);
     });
 
-    async function openProfileMenu() {
-        fireEvent.keyDown(await screen.findByRole('button', { name: /member@example.com/i }), {
-            key: 'ArrowDown'
-        });
-        return screen.findByRole('menu');
-    }
-
-    it('toggles dark mode from the profile menu', async () => {
+    it('switches to dark from the sidebar Theme row (DTT-242)', async () => {
         render(<App />);
-        await openProfileMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('radio', { name: 'Dark' }));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('persists the dark mode choice across remounts', async () => {
+    it('persists the theme choice across remounts', async () => {
         const { unmount } = render(<App />);
-        await openProfileMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('radio', { name: 'Dark' }));
         unmount();
 
         render(<App />);
-        await openProfileMenu();
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(await screen.findByRole('radio', { name: 'Dark' })).toHaveAttribute(
+            'aria-checked',
+            'true'
+        );
         expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
-    it('defaults to dark mode when the OS prefers it and nothing is stored', async () => {
+    it('defaults to light when nothing is stored, even when the OS prefers dark (DTT-242)', async () => {
         const matchMediaMock = vi.fn().mockReturnValue({
             matches: true,
             addEventListener: vi.fn(),
@@ -100,9 +93,12 @@ describe('App', () => {
         vi.stubGlobal('matchMedia', matchMediaMock);
 
         render(<App />);
-        await openProfileMenu();
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(await screen.findByRole('radio', { name: 'Light' })).toHaveAttribute(
+            'aria-checked',
+            'true'
+        );
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
 
         vi.unstubAllGlobals();
     });

@@ -24,9 +24,17 @@ import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { OpenTaskInput } from '@/contracts/alerts';
+import type {
+    RemoveTimeboxResult,
+    SaveTimeboxResult,
+    TimeboxAlert,
+    TimeboxDraft
+} from '@/contracts/timebox';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -89,6 +97,28 @@ contextBridge.exposeInMainWorld('api', {
 
         create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
             ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
+    },
+
+    timebox: {
+        create: (
+            organizationSlug: string,
+            taskId: number,
+            draft: TimeboxDraft
+        ): Promise<SaveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:create', { organizationSlug, taskId, ...draft }),
+
+        update: (
+            organizationSlug: string,
+            taskId: number,
+            draft: TimeboxDraft
+        ): Promise<SaveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:update', { organizationSlug, taskId, ...draft }),
+
+        remove: (organizationSlug: string, taskId: number): Promise<RemoveTimeboxResult> =>
+            ipcRenderer.invoke('timebox:remove', { organizationSlug, taskId }),
+
+        onAlert: (callback: (alert: TimeboxAlert) => void): (() => void) =>
+            subscribe('timebox:on-alert', callback)
     },
 
     timeSummary: {
@@ -161,9 +191,24 @@ contextBridge.exposeInMainWorld('api', {
             subscribe('sync:on-state-changed', callback)
     },
 
+    gitRemotes: {
+        getStatus: (): Promise<GitRemotesStatus> => ipcRenderer.invoke('git-remotes:get-status'),
+
+        onStatusChanged: (callback: (status: GitRemotesStatus) => void): (() => void) =>
+            subscribe('git-remotes:on-status-changed', callback),
+
+        openPrivacySettings: (): Promise<void> =>
+            ipcRenderer.invoke('git-remotes:open-privacy-settings')
+    },
+
     timeData: {
         onChanged: (callback: (change: TimeDataChange) => void): (() => void) =>
             subscribe('time-data:on-changed', callback)
+    },
+
+    alerts: {
+        onOpenTask: (callback: (input: OpenTaskInput) => void): (() => void) =>
+            subscribe('alerts:open-task', callback)
     },
 
     tray: {

@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { TASK_CREATE_ERROR_CODE } from '@/contracts/organizations';
 import { Button } from '@/renderer/components/ui/button';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle
-} from '@/renderer/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle
+} from '@/renderer/components/ui/sheet';
 import { Input } from '@/renderer/components/ui/input';
 import { Label } from '@/renderer/components/ui/label';
 import {
@@ -106,131 +106,146 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     }
 
     return (
-        <DialogContent
-            showCloseButton={false}
+        <SheetContent
+            side="right"
             onEscapeKeyDown={preventCloseWhileSaving}
             onInteractOutside={preventCloseWhileSaving}
+            className="inset-y-3 right-3 h-auto w-[min(480px,calc(100vw-24px))] gap-0 rounded-[20px] border border-line-strong bg-card shadow-xl motion-reduce:animate-none sm:max-w-none"
         >
-            <DialogHeader>
-                <DialogTitle>New task</DialogTitle>
-                <DialogDescription>It will be pinned to today&apos;s plan.</DialogDescription>
-            </DialogHeader>
+            <SheetHeader className="gap-1 border-b border-border px-6 pt-6 pb-5">
+                <SheetTitle className="pr-10 text-xl font-extrabold tracking-[-0.01em] text-ink">
+                    New task
+                </SheetTitle>
+                <SheetDescription className="text-ink-muted">
+                    It will be pinned to today&apos;s plan.
+                </SheetDescription>
+            </SheetHeader>
 
-            <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="new-task-title">
-                        Task name
-                        <RequiredMark />
-                    </Label>
-                    <Input
-                        id="new-task-title"
-                        autoFocus
-                        aria-required="true"
-                        aria-invalid={titleError ? true : undefined}
-                        aria-describedby={titleError ? 'new-task-title-error' : undefined}
-                        maxLength={NAME_MAX_LENGTH}
-                        placeholder="e.g. Review onboarding copy"
-                        value={title}
-                        onChange={(event) => {
-                            setTitle(event.target.value);
-                            clearServerError('title');
-                        }}
-                    />
-                    <FieldError id="new-task-title-error">{titleError}</FieldError>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="new-task-project">
-                        Project
-                        <RequiredMark />
-                    </Label>
-                    <Select
-                        value={projectId ? String(projectId) : ''}
-                        onValueChange={(value) => {
-                            setProjectId(Number(value));
-                            clearServerError('projectId');
-                        }}
-                        disabled={projects.status !== 'ready'}
-                    >
-                        <SelectTrigger
-                            id="new-task-project"
-                            className="w-full"
+            <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="new-task-title">
+                            Task name
+                            <RequiredMark />
+                        </Label>
+                        <Input
+                            id="new-task-title"
+                            autoFocus
                             aria-required="true"
-                            aria-invalid={projectError ? true : undefined}
-                            aria-describedby={projectError ? 'new-task-project-error' : undefined}
+                            aria-invalid={titleError ? true : undefined}
+                            aria-describedby={titleError ? 'new-task-title-error' : undefined}
+                            maxLength={NAME_MAX_LENGTH}
+                            placeholder="e.g. Review onboarding copy"
+                            value={title}
+                            onChange={(event) => {
+                                setTitle(event.target.value);
+                                clearServerError('title');
+                            }}
+                        />
+                        <FieldError id="new-task-title-error">{titleError}</FieldError>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="new-task-project">
+                            Project
+                            <RequiredMark />
+                        </Label>
+                        <Select
+                            value={projectId ? String(projectId) : ''}
+                            onValueChange={(value) => {
+                                setProjectId(Number(value));
+                                clearServerError('projectId');
+                            }}
+                            disabled={projects.status !== 'ready'}
                         >
-                            <SelectValue
-                                placeholder={
-                                    projects.status === 'loading'
-                                        ? 'Loading projects…'
-                                        : 'Select a project'
+                            <SelectTrigger
+                                id="new-task-project"
+                                className="h-11! w-full rounded-full border-input px-4"
+                                aria-required="true"
+                                aria-invalid={projectError ? true : undefined}
+                                aria-describedby={
+                                    projectError ? 'new-task-project-error' : undefined
                                 }
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {projects.projects.map((project) => (
-                                <SelectItem key={project.id} value={String(project.id)}>
-                                    {project.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    {projects.status === 'empty' && (
-                        <p className="text-xs text-muted-foreground">No projects available.</p>
-                    )}
-                    {projects.status === 'error' && (
-                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                            Couldn&apos;t load your projects.
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                className="h-auto p-0 text-xs"
-                                onClick={projects.retry}
                             >
-                                Try again
-                            </Button>
+                                <SelectValue
+                                    placeholder={
+                                        projects.status === 'loading'
+                                            ? 'Loading projects…'
+                                            : 'Select a project'
+                                    }
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {projects.projects.map((project) => (
+                                    <SelectItem key={project.id} value={String(project.id)}>
+                                        {project.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {projects.status === 'empty' && (
+                            <p className="text-xs text-muted-foreground">No projects available.</p>
+                        )}
+                        {projects.status === 'error' && (
+                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                Couldn&apos;t load your projects.
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    className="h-auto p-0 text-xs"
+                                    onClick={projects.retry}
+                                >
+                                    Try again
+                                </Button>
+                            </p>
+                        )}
+                        <FieldError id="new-task-project-error">{projectError}</FieldError>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="new-task-description">Description</Label>
+                        <Textarea
+                            id="new-task-description"
+                            className="rounded-2xl border-input px-4"
+                            maxLength={DESCRIPTION_MAX_LENGTH}
+                            placeholder="e.g. Notes or acceptance criteria"
+                            aria-invalid={descriptionError ? true : undefined}
+                            aria-describedby={
+                                descriptionError ? 'new-task-description-error' : undefined
+                            }
+                            value={description}
+                            onChange={(event) => {
+                                setDescription(event.target.value);
+                                clearServerError('description');
+                            }}
+                        />
+                        <FieldError id="new-task-description-error">{descriptionError}</FieldError>
+                    </div>
+
+                    {failed && (
+                        <p role="alert" className="text-sm text-danger-ink">
+                            Couldn&apos;t create the task. Try again.
                         </p>
                     )}
-                    <FieldError id="new-task-project-error">{projectError}</FieldError>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="new-task-description">Description</Label>
-                    <Textarea
-                        id="new-task-description"
-                        maxLength={DESCRIPTION_MAX_LENGTH}
-                        placeholder="e.g. Notes or acceptance criteria"
-                        aria-invalid={descriptionError ? true : undefined}
-                        aria-describedby={
-                            descriptionError ? 'new-task-description-error' : undefined
-                        }
-                        value={description}
-                        onChange={(event) => {
-                            setDescription(event.target.value);
-                            clearServerError('description');
-                        }}
-                    />
-                    <FieldError id="new-task-description-error">{descriptionError}</FieldError>
-                </div>
-
-                {failed && (
-                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                        Couldn&apos;t create the task. Try again.
-                    </p>
-                )}
-
-                <DialogFooter>
-                    <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+                <SheetFooter className="mt-0 flex-row justify-end gap-2 border-t border-border px-6 py-4">
+                    <Button
+                        type="button"
+                        variant="outline-neutral"
+                        disabled={saving}
+                        onClick={onClose}
+                    >
                         Cancel
                     </Button>
                     <Button type="submit" disabled={saving}>
                         {saving && <Spinner aria-hidden="true" />}
                         Create task
                     </Button>
-                </DialogFooter>
+                </SheetFooter>
             </form>
-        </DialogContent>
+        </SheetContent>
     );
 }
 
@@ -239,8 +254,8 @@ export default function NewTaskDialog() {
     const { open, initialName, close, create } = newTask;
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+        <Sheet open={open} onOpenChange={(next) => !next && close()}>
             {open && <NewTaskForm initialName={initialName} onClose={close} onCreate={create} />}
-        </Dialog>
+        </Sheet>
     );
 }

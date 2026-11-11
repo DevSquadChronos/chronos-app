@@ -21,20 +21,20 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 p-2 text-left transition-colors hover:border-transparent hover:bg-indigo-50 dark:border-slate-700 dark:hover:bg-indigo-400/20"
+                    className="flex w-full items-center gap-2 rounded-xl border border-sidenav-field-border bg-sidenav-field p-2 text-left transition-colors outline-none hover:bg-white/[0.12] focus-visible:ring-2 focus-visible:ring-brand-electric"
                 >
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-primary text-sidebar-primary-foreground">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-gradient text-white">
                         <Building2 className="size-5" />
                     </div>
                     <span className="grid flex-1 gap-0.5 text-left leading-tight">
-                        <span className="truncate text-sm font-medium text-foreground">
+                        <span className="truncate text-[13px] font-semibold text-white">
                             {activeOrganization.name}
                         </span>
-                        <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <span className="truncate text-xs text-sidenav-text-faint">
                             Organization
                         </span>
                     </span>
-                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidenav-icon" />
                 </button>
             </DropdownMenuTrigger>
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
 import { WithAuth, WithColorScheme } from './test-utils/providers';
@@ -65,35 +65,64 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with Settings, the theme toggle, and Log out', async () => {
+    it('opens a menu with only Log out, without Settings or the theme item', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getByRole('menuitem', { name: /settings/i })).toBeInTheDocument();
-        expect(screen.getByRole('menuitem', { name: /switch to dark mode/i })).toBeInTheDocument();
+        expect(screen.getAllByRole('menuitem')).toHaveLength(1);
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: /settings/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
     });
 
-    it('toggles the theme and keeps the menu open so the flipped label is visible', async () => {
+    it('shows a Theme row above the account with Light, Dark and System (DTT-242)', async () => {
         mockApi();
         await renderFooter();
-        await openMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /switch to dark mode/i }));
+        const group = screen.getByRole('radiogroup', { name: 'Theme' });
+        const account = screen.getByRole('button', { name: /jane.doe@example.com/i });
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
-        expect(screen.getByRole('menu')).toBeInTheDocument();
-        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(screen.getByText('Theme')).toBeInTheDocument();
+        expect(within(group).getAllByRole('radio')).toHaveLength(3);
+        expect(
+            group.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /switch to/i })).not.toBeInTheDocument();
     });
 
-    it('labels the toggle by the current theme', async () => {
+    it('applies the theme picked in the Theme row', async () => {
+        mockApi();
+        await renderFooter();
+
+        fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('cycles Light, Dark and System from one button in the collapsed rail (DTT-242)', async () => {
         localStorage.setItem(THEME_STORAGE_KEY, 'dark');
         mockApi();
-        await renderFooter();
-        await openMenu();
+        await renderFooter({ compact: true });
 
-        expect(screen.getByRole('menuitem', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.queryByRole('radiogroup', { name: 'Theme' })).not.toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Theme: Dark. Change to System (light)' })
+        );
+
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Theme: System (light). Change to Light' })
+        );
+
+        expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
+        expect(
+            screen.getByRole('button', { name: 'Theme: Light. Change to Dark' })
+        ).toHaveAttribute('title', 'Theme: Light');
     });
 
     it('opens the sign-out confirmation from the menu', async () => {

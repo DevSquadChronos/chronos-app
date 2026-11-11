@@ -16,20 +16,21 @@ function spoken({ hours, minutes, seconds }) {
 
 export default function TimerDisplay({ ms = 0 }) {
     const parts = splitDuration(ms);
-    const segments = [pad(parts.hours), pad(parts.minutes), pad(parts.seconds)];
 
     return (
         <div
             role="timer"
             aria-label={spoken(parts)}
-            className="flex items-center justify-center text-6xl leading-[1.2] font-bold tracking-[-0.05em] tabular-nums"
+            className="flex items-baseline justify-center font-mono tabular-nums"
         >
-            {segments.map((segment, index) => (
-                <span key={segment + index} className="contents">
-                    {index > 0 && <span className="px-1 text-muted-foreground">:</span>}
-                    <span>{segment}</span>
-                </span>
-            ))}
+            <span className="text-7xl leading-none font-extrabold tracking-[-0.04em] text-ink">
+                {pad(parts.hours)}
+                <span className="text-ink-muted">:</span>
+                {pad(parts.minutes)}
+            </span>
+            <span className="text-[40px] leading-none font-semibold text-ink-muted">
+                :{pad(parts.seconds)}
+            </span>
         </div>
     );
 }

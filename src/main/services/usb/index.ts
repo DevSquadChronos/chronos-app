@@ -10,7 +10,7 @@ import {
     persistRemoved,
     type NewUsbEvent
 } from './queue';
-import { isUsbMonitoringEnabled, refreshUsbSetting } from './settings';
+import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { scanVolume } from './snapshot';
 
 interface CaptureContext {
@@ -173,14 +173,12 @@ export async function reconcileUsbMonitoring(): Promise<void> {
     if (!shouldRun && isUsbMonitorRunning()) stopUsbMonitoring();
 }
 
-export async function refreshAndReconcileUsb(): Promise<void> {
+export async function applyUsbMonitoringSetting(): Promise<void> {
     const session = readSession();
     const slug = getActiveOrganizationSlug();
 
-    if (session && slug) {
-        await refreshUsbSetting(session.token, session.userId, slug);
-
-        if (!isUsbMonitoringEnabled(session.userId, slug)) discardFor(session.userId, slug);
+    if (session && slug && !isUsbMonitoringEnabled(session.userId, slug)) {
+        discardFor(session.userId, slug);
     }
 
     await reconcileUsbMonitoring();

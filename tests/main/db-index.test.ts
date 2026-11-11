@@ -79,6 +79,19 @@ describe('db lifecycle', () => {
         );
     });
 
+    it('creates the git remote events queue table and its index', async () => {
+        const { getDb } = await loadDb();
+
+        const names = getDb()
+            .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")
+            .all()
+            .map((row) => row.name);
+
+        expect(names).toEqual(
+            expect.arrayContaining(['git_remote_events', 'idx_git_remote_events_order'])
+        );
+    });
+
     it('restricts the db file to owner-only permissions', async () => {
         const { getDb } = await loadDb();
 
@@ -345,6 +358,31 @@ describe('db lifecycle', () => {
 
             expect(columns).toEqual(
                 expect.arrayContaining(['parent_path', 'name', 'is_directory', 'size_bytes'])
+            );
+        });
+
+        it('drops and recreates a drifted git_remote_events table', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE git_remote_events');
+            oldDb.exec(`CREATE TABLE git_remote_events (
+                id TEXT PRIMARY KEY,
+                action TEXT NOT NULL
+            )`);
+            oldDb.exec(`INSERT INTO git_remote_events (id, action) VALUES ('e1', 'added')`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(git_remote_events)').all() as { name: string }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(
+                expect.arrayContaining(['repository_path', 'remote_name', 'previous_url'])
+            );
+            expect(db.prepare('SELECT COUNT(*) AS count FROM git_remote_events').get()?.count).toBe(
+                0
             );
         });
 

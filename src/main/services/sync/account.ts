@@ -2,6 +2,7 @@ import * as activityQueue from './activity-queue';
 import * as controlQueue from './control-queue';
 import * as mediaQueue from './media-queue';
 import * as usbQueue from './usb-queue';
+import * as gitRemoteQueue from './git-remote-queue';
 import * as timeReportQueue from './time-report-queue';
 
 export function pauseAllSync(): void {
@@ -9,6 +10,7 @@ export function pauseAllSync(): void {
     mediaQueue.pauseAccountSync();
     activityQueue.pauseAccountSync();
     usbQueue.pauseAccountSync();
+    gitRemoteQueue.pauseAccountSync();
     timeReportQueue.pauseAccountSync();
 }
 
@@ -17,5 +19,6 @@ export function resumeAllSync(): void {
     mediaQueue.resumeAccountSync();
     activityQueue.resumeAccountSync();
     usbQueue.resumeAccountSync();
+    gitRemoteQueue.resumeAccountSync();
     timeReportQueue.resumeAccountSync();
 }

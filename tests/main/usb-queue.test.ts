@@ -22,7 +22,7 @@ vi.mock('@/main/services/sync/account', () => ({
     pauseAllSync: (...args: unknown[]) => pauseAllSync(...args)
 }));
 
-vi.mock('@/main/services/usb/settings', () => ({
+vi.mock('@/main/services/monitoring-settings', () => ({
     isUsbMonitoringEnabled: (...args: unknown[]) => isUsbMonitoringEnabled(...args)
 }));
 

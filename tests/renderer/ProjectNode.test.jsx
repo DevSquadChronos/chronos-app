@@ -72,11 +72,10 @@ describe('ProjectNode', () => {
         expect(screen.getByText(/no tasks/i)).toBeInTheDocument();
     });
 
-    it('shows a chevron that flips to reflect the expanded state', () => {
+    it('shows a chevron that turns to reflect the expanded state (DTT-204)', () => {
         const { rerender } = renderNode({ isExpanded: false });
 
-        expect(document.querySelector('.lucide-chevron-down')).toBeInTheDocument();
-        expect(document.querySelector('.lucide-chevron-up')).not.toBeInTheDocument();
+        expect(document.querySelector('.lucide-chevron-down')).not.toHaveClass('rotate-180');
 
         rerender(
             <ProjectNode
@@ -90,8 +89,7 @@ describe('ProjectNode', () => {
             />
         );
 
-        expect(document.querySelector('.lucide-chevron-up')).toBeInTheDocument();
-        expect(document.querySelector('.lucide-chevron-down')).not.toBeInTheDocument();
+        expect(document.querySelector('.lucide-chevron-down')).toHaveClass('rotate-180');
     });
 
     it('passes the pin state and toggle down to its tasks', () => {

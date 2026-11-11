@@ -24,9 +24,13 @@ describe('SectionHeading', () => {
         expect(screen.getByRole('heading', { level: 2 })).not.toHaveTextContent('Act');
     });
 
-    it('draws a divider under the heading row', () => {
-        const { container } = render(<SectionHeading title="Today" />);
+    it('draws a hairline above the heading only when asked (DTT-204)', () => {
+        const { container, rerender } = render(<SectionHeading title="Today" />);
 
-        expect(container.firstChild).toHaveClass('border-b');
+        expect(container.firstChild).not.toHaveClass('border-t');
+
+        rerender(<SectionHeading title="Projects" rule />);
+
+        expect(container.firstChild).toHaveClass('border-t');
     });
 });

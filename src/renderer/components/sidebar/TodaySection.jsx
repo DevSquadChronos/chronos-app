@@ -1,6 +1,7 @@
 import { Pin, Plus } from 'lucide-react';
 import { formatDurationShort } from '@/renderer/lib/utils';
-import { formatElapsedCompact } from '@/helpers/duration';
+import { formatRunningShort } from '@/helpers/duration';
+import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
@@ -12,9 +13,9 @@ function NewTaskButton({ onClick }) {
         <button
             type="button"
             onClick={onClick}
-            className="flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-indigo-600 uppercase transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+            className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-bold text-brand-thistle transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
         >
-            <Plus className="size-3" aria-hidden="true" />
+            <Plus className="size-3.5" aria-hidden="true" />
             New task
         </button>
     );
@@ -31,7 +32,7 @@ function headingMeta(pinnedCount, totalMs) {
 }
 
 export default function TodaySection() {
-    const { taskList, taskSelection, todayPlan, newTask } = useTimerWorkspace();
+    const { taskList, taskSelection, todayPlan, newTask, timebox } = useTimerWorkspace();
     const { searchTerm, dailyMs } = taskList;
     const { selectedItem, trackedTaskId, selectTodayTask } = taskSelection;
     const { tasks, pinnedCount, totalMs, isPinned, togglePin, notice, drag } = todayPlan;
@@ -53,7 +54,14 @@ export default function TodaySection() {
     function timeLabelFor(task) {
         const daily = dailyMs[task.id] ?? 0;
 
-        if (task.id === trackedTaskId) return formatElapsedCompact(daily);
+        if (task.timebox) {
+            const usedMs = timebox.usedMs(task);
+            const tracked = usedMs >= MIN_SHOWN_MS ? formatDurationShort(usedMs) : '—';
+
+            return `${tracked} / ${formatTimeboxMinutes(task.timebox.limitSeconds / 60)}`;
+        }
+
+        if (task.id === trackedTaskId) return formatRunningShort(daily);
 
         return daily >= MIN_SHOWN_MS ? formatDurationShort(daily) : '—';
     }
@@ -67,7 +75,7 @@ export default function TodaySection() {
             />
 
             {notice && (
-                <p role="status" className="px-3 text-xs text-red-600 dark:text-red-400">
+                <p role="status" className="px-3 text-xs text-danger-ink">
                     {notice}
                 </p>
             )}
@@ -76,21 +84,19 @@ export default function TodaySection() {
                 <div
                     onDragOver={isDragging ? handleEmptyDragOver : undefined}
                     onDrop={isDragging ? handleEmptyDrop : undefined}
-                    className="relative mx-1 mt-1 flex flex-col items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center dark:border-slate-600"
+                    className="relative mx-1 mt-1 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-sidenav-field-border px-4 py-5 text-center"
                 >
                     {drag.target?.taskId === 'empty' && (
                         <span
                             data-testid="today-drop-outline"
-                            className="pointer-events-none absolute -inset-px rounded-lg ring-2 ring-indigo-500"
+                            className="pointer-events-none absolute -inset-px rounded-2xl ring-2 ring-brand-electric"
                         />
                     )}
-                    <span className="flex size-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-400/20 dark:text-indigo-300">
+                    <span className="flex size-9 items-center justify-center rounded-full bg-white/[0.08] text-brand-thistle">
                         <Pin className="size-4" aria-hidden="true" />
                     </span>
-                    <p className="text-sm font-medium text-slate-700 dark:text-slate-100">
-                        Pin an item to plan it
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-bold text-sidenav-text">Pin an item to plan it</p>
+                    <p className="text-xs text-sidenav-text-faint">
                         Pin or drag tasks here for the rest of today. You can start any task without
                         planning it.
                     </p>
