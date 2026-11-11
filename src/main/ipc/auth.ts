@@ -57,7 +57,7 @@ import {
 import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
 import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
-import { emitSessionInvalidated } from './auth-events';
+import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
 import { emitTrackingStateChanged } from './tracking-events';
 import { syncRestoredTracking } from './tracking';
 import {
@@ -250,7 +250,7 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             signedIn: true,
             email: member?.email ?? summary.email,
             name: member?.name ?? summary.name,
-            avatar: member?.avatar ?? summary.avatar,
+            avatar: member?.avatar === undefined ? summary.avatar : member.avatar,
             signInMethod: summary.signInMethod
         };
     });
@@ -261,9 +261,32 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
     if (!stored) return;
 
     const validation = await validateSession(stored.token);
+    const current = readSession();
+    if (!current || current.token !== stored.token) return;
+
     if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(win);
         stopLiveConnection();
+        return;
     }
+
+    if (!validation.ok) return;
+
+    const refreshed = {
+        ...stored,
+        email: validation.value.email,
+        name: validation.value.name ?? stored.name,
+        avatar: validation.value.avatar === undefined ? stored.avatar : validation.value.avatar
+    };
+
+    if (
+        refreshed.email !== stored.email ||
+        refreshed.name !== stored.name ||
+        refreshed.avatar !== stored.avatar
+    ) {
+        writeSession(refreshed);
+    }
+
+    emitSessionUpdated(win, toSessionSummary(refreshed));
 }

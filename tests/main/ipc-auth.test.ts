@@ -48,6 +48,7 @@ const forgetKnownOrganizations = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
+const emitSessionUpdated = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
@@ -160,7 +161,8 @@ vi.mock('@/main/services/sync/heartbeat', () => ({
 }));
 
 vi.mock('@/main/ipc/auth-events', () => ({
-    emitSessionInvalidated: vi.fn()
+    emitSessionInvalidated: vi.fn(),
+    emitSessionUpdated: (...args: unknown[]) => emitSessionUpdated(...args)
 }));
 
 vi.mock('@/main/ipc/tracking', () => ({
@@ -261,6 +263,7 @@ describe('auth IPC (DTT-103)', () => {
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
+        emitSessionUpdated.mockReset();
 
         startSignIn.mockResolvedValue({
             kind: 'code',
@@ -426,6 +429,21 @@ describe('auth IPC (DTT-103)', () => {
         });
     });
 
+    it('uses the latest avatar even when the uploaded icon was removed', async () => {
+        readSession.mockReturnValue({ ...SESSION, avatar: 'https://old.example/icon.webp' });
+        validateSession.mockResolvedValue({
+            ok: true,
+            value: { email: 'member@example.com', name: 'Member', avatar: null }
+        });
+
+        const handlers = await register();
+
+        await expect(handlers['auth:get-session']({})).resolves.toMatchObject({
+            signedIn: true,
+            avatar: null
+        });
+    });
+
     it('closes the live connection when the stored session has expired on get-session', async () => {
         validateSession.mockResolvedValue({ ok: false, error: { code: 'session_expired' } });
 
@@ -443,6 +461,24 @@ describe('auth IPC (DTT-103)', () => {
         await handlers['auth:get-session']({});
 
         expect(stopLiveConnection).not.toHaveBeenCalled();
+    });
+
+    it('refreshes the profile when the avatar was removed in the web app', async () => {
+        readSession.mockReturnValue({ ...SESSION, avatar: 'https://old.example/icon.webp' });
+        validateSession.mockResolvedValue({
+            ok: true,
+            value: { email: 'member@example.com', name: 'Member', avatar: null }
+        });
+
+        const win = createWindow();
+        const { revalidateSessionOnResume } = await import('@/main/ipc/auth');
+        await revalidateSessionOnResume(win as never);
+
+        expect(writeSession).toHaveBeenCalledWith({ ...SESSION, avatar: null });
+        expect(emitSessionUpdated).toHaveBeenCalledWith(
+            win,
+            expect.objectContaining({ signedIn: true, avatar: null })
+        );
     });
 
     it('closes the live connection when resume revalidation finds an expired session', async () => {
