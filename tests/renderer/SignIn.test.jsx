@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import SignIn from '@/renderer/components/auth/SignIn';
 import { WithColorScheme } from './test-utils/providers';
 
@@ -179,19 +179,20 @@ describe('SignIn (DTT-201)', () => {
             document.documentElement.classList.remove('dark');
         });
 
-        it('switches to dark mode and stores the shared theme preference', () => {
+        it('switches to dark and stores the shared theme preference', () => {
             mockApi();
             renderSignIn();
 
-            const toggle = screen.getByRole('button', { name: 'Switch to dark mode' });
-            expect(toggle).toHaveTextContent('Dark mode');
+            const group = screen.getByRole('radiogroup', { name: 'Theme' });
+            expect(within(group).getAllByRole('radio')).toHaveLength(3);
 
-            fireEvent.click(toggle);
+            fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 
             expect(document.documentElement.classList.contains('dark')).toBe(true);
             expect(localStorage.getItem('chronos-dark-mode')).toBe('dark');
-            expect(screen.getByRole('button', { name: 'Switch to light mode' })).toHaveTextContent(
-                'Light mode'
+            expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute(
+                'aria-checked',
+                'true'
             );
         });
 
@@ -200,8 +201,20 @@ describe('SignIn (DTT-201)', () => {
             mockApi();
             renderSignIn();
 
-            expect(screen.getByRole('button', { name: 'Switch to light mode' })).toHaveTextContent(
-                'Light mode'
+            expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute(
+                'aria-checked',
+                'true'
+            );
+        });
+
+        it('offers System and starts on it when it is stored (DTT-242)', () => {
+            localStorage.setItem('chronos-dark-mode', 'system');
+            mockApi();
+            renderSignIn();
+
+            expect(screen.getByRole('radio', { name: /^System/ })).toHaveAttribute(
+                'aria-checked',
+                'true'
             );
         });
 
@@ -210,7 +223,7 @@ describe('SignIn (DTT-201)', () => {
             renderSignIn();
 
             clickSignIn();
-            fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+            fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 
             expect(screen.getByRole('status')).toHaveTextContent(
                 'Finish signing in in your browser'
