@@ -69,6 +69,19 @@ describe('UpdatesCard', () => {
         expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1);
     });
 
+    it('offers Download & install from the available state and triggers it on click', async () => {
+        mockApi({ state: 'idle', version: null, percent: null, message: null });
+        render(<UpdatesCard />);
+        await act(async () => {});
+
+        push({ state: 'available', version: '2.0.0', percent: null, message: null });
+
+        const install = await screen.findByRole('button', { name: /download & install/i });
+        fireEvent.click(install);
+
+        expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1);
+    });
+
     it('surfaces a sanitized error message', async () => {
         mockApi({
             state: 'error',

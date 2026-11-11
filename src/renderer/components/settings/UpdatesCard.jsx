@@ -19,8 +19,8 @@ function statusText(status) {
 
     if (status.state === UPDATE_STATE.AVAILABLE) {
         return status.version
-            ? `Chronos ${status.version} is available. Downloading…`
-            : 'An update is available. Downloading…';
+            ? `Chronos ${status.version} is available.`
+            : 'An update is available.';
     }
 
     if (status.state === UPDATE_STATE.DOWNLOADED) {
@@ -52,6 +52,7 @@ export default function UpdatesCard() {
 
     const busy =
         status.state === UPDATE_STATE.CHECKING || status.state === UPDATE_STATE.DOWNLOADING;
+    const available = status.state === UPDATE_STATE.AVAILABLE;
     const downloaded = status.state === UPDATE_STATE.DOWNLOADED;
 
     return (
@@ -72,9 +73,9 @@ export default function UpdatesCard() {
                     {status.state === UPDATE_STATE.CHECKING ? 'Checking…' : 'Check for updates'}
                 </Button>
 
-                {downloaded && (
+                {(available || downloaded) && (
                     <Button onClick={() => window.api?.updates.quitAndInstall()}>
-                        Restart to update
+                        {downloaded ? 'Restart to update' : 'Download & install'}
                     </Button>
                 )}
             </div>

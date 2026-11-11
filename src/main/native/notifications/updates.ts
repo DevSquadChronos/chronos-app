@@ -16,7 +16,7 @@ export function showUpdateReadyNotification(
 
     const notification = new Notification({
         title: 'Update ready',
-        body: `Chronos ${version} is ready to install. Restart to update.`
+        body: `Chronos ${version} is available. Open Chronos to install it.`
     });
 
     notification.on('click', handlers.onOpen);

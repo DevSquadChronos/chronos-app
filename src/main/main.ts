@@ -266,13 +266,18 @@ app.whenReady().then(() => {
     });
 
     initUpdater();
+    // macOS self-installs (Squirrel cannot swap an unsigned bundle), so the
+    // actionable "update ready" moment is when a release is found; every other
+    // platform downloads first and the moment is when the download lands.
+    const updateReadyState =
+        process.platform === 'darwin' ? UPDATE_STATE.AVAILABLE : UPDATE_STATE.DOWNLOADED;
     onUpdateStateChanged(() => {
         const status = getUpdateStatus();
 
         emitUpdateStatusChanged(mainWindow, status);
 
         if (
-            status.state === UPDATE_STATE.DOWNLOADED &&
+            status.state === updateReadyState &&
             status.version &&
             takeDownloadedNotification(status.version)
         ) {
