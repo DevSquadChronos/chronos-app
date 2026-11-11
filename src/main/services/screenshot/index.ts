@@ -19,6 +19,7 @@ import { setIdleThresholdMinutes } from '@/main/services/idle';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
+import { hasPendingActivity, reportBeforeCapture } from '@/main/services/activity-report';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
 
@@ -330,7 +331,11 @@ export async function retryQueuedUploads(): Promise<void> {
     if (isMediaQueuePaused() || !stored || queue.length === 0) return;
 
     for (const entry of queue) {
-        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+        if (
+            !isSessionSynced(entry.clientSessionId) ||
+            isBackedOff(entry.clientSessionId) ||
+            hasPendingActivity(entry.clientSessionId, entry.capturedAt)
+        ) {
             continue;
         }
 
@@ -389,6 +394,8 @@ async function captureTick(): Promise<void> {
     const session = getTracking();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
+        // The server sums only the activity that reaches it before this screenshot.
+        reportBeforeCapture(session);
         await captureForAllDisplays(session);
     }
 }

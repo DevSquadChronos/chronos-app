@@ -69,10 +69,43 @@ describe('CommandPalette', () => {
         await renderPalette();
         open();
 
-        fireEvent.click(await screen.findByText('Switch to dark mode'));
+        fireEvent.click(await screen.findByText('Use dark theme'));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(localStorage.getItem('chronos-dark-mode')).toBe('dark');
         expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+    });
+
+    it('offers Light, Dark and System themes with the current one disabled (DTT-242)', async () => {
+        await renderPalette();
+        open();
+
+        expect(await screen.findByRole('option', { name: 'Use light theme' })).toHaveAttribute(
+            'aria-disabled',
+            'true'
+        );
+        expect(screen.getByRole('option', { name: 'Use dark theme' })).toHaveAttribute(
+            'aria-disabled',
+            'false'
+        );
+        expect(screen.getByRole('option', { name: 'Use system theme (light)' })).toHaveAttribute(
+            'aria-disabled',
+            'false'
+        );
+        expect(screen.queryByText(/switch to/i)).not.toBeInTheDocument();
+    });
+
+    it('applies the system theme from the palette (DTT-242)', async () => {
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Use system theme (light)'));
+        open();
+
+        expect(
+            await screen.findByRole('option', { name: 'Use system theme (light)' })
+        ).toHaveAttribute('aria-disabled', 'true');
+        expect(localStorage.getItem('chronos-dark-mode')).toBe('system');
     });
 
     it('does not run or close on a disabled action', async () => {

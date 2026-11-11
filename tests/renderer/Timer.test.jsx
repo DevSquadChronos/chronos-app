@@ -651,17 +651,20 @@ describe('Timer project and task panels', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('toggles the theme from the command palette', async () => {
+    it('changes the theme from the command palette', async () => {
         renderTimer();
 
         await screen.findByRole('button', { name: /^Mobile App/ });
 
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
-        fireEvent.click(await screen.findByText('Switch to dark mode'));
+        fireEvent.click(await screen.findByText('Use dark theme'));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
-        expect(await screen.findByText('Switch to light mode')).toBeInTheDocument();
+        expect(await screen.findByRole('option', { name: 'Use dark theme' })).toHaveAttribute(
+            'aria-disabled',
+            'true'
+        );
     });
 
     it('collapses and expands the sidebar with Cmd/Ctrl+[', async () => {

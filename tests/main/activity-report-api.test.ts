@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uploadActivityReport } from '@/main/services/activity-report/api';
+import { digestJson, signRequest } from '@/main/services/signing/sign';
 import type { QueuedActivityReport } from '@/contracts/activity';
 
 vi.mock('@/main/services/signing/key', () => ({
@@ -36,6 +37,8 @@ function entry(overrides: Partial<QueuedActivityReport> = {}): QueuedActivityRep
         capturedAt: '2026-09-04T13:01:00.000Z',
         mouseActivityPercent: 40,
         keyboardActivityPercent: 60,
+        keystrokes: 57,
+        mouseMovements: 210,
         uploadAttempts: 0,
         ...overrides
     };
@@ -66,7 +69,39 @@ describe('activity report api', () => {
         expect(JSON.parse(init.body as string)).toEqual({
             captured_at: '2026-09-04T13:01:00+00:00',
             mouse_activity_percent: 40,
-            keyboard_activity_percent: 60
+            keyboard_activity_percent: 60,
+            keystrokes: 57,
+            mouse_movements: 210
+        });
+    });
+
+    it('signs the body that carries the raw counts', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await uploadActivityReport('token-123', entry());
+
+        const [, init] = fetchMock.mock.calls[0];
+        const expected = signRequest(
+            { keyId: 'key-1', key: 'c2VjcmV0' },
+            'POST',
+            '/api/organizations/atlas-labs/tracking/sessions/a1b2c3d4-1a2b-4c3d-9e0f-112233445566/activity',
+            digestJson(init.body as string)
+        );
+
+        expect(init.body).toContain('"keystrokes":57');
+        expect(init.headers['X-Signature']).toBe(expected['X-Signature']);
+    });
+
+    it('sends null counts when the tracker could not measure them', async () => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await uploadActivityReport('token-123', entry({ keystrokes: null, mouseMovements: null }));
+
+        const [, init] = fetchMock.mock.calls[0];
+
+        expect(JSON.parse(init.body as string)).toMatchObject({
+            keystrokes: null,
+            mouse_movements: null
         });
     });
 

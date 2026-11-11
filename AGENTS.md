@@ -138,7 +138,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
-`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
 report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
@@ -168,6 +168,14 @@ toward the time-report discard cap. Per session the upsert goes first: dependent
 activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a rejected upsert purges
 its queued dependents. Release this app before or with the backend change (an old app resends time
 reports on `202`).
+
+Activity raw counts (DTT-221): each activity sample also carries `keystrokes` / `mouse_movements`,
+the delta since the previous sample (sidecar cumulative `CGEventSourceCounterForEventType`, drained
+per sample, capped at 1,000,000; `null` when the sidecar gave no counts — never `0`). The server sums
+a screenshot's window only from samples that reached it first: the capture flushes the open sample
+(`reportBeforeCapture`, skipped when it covers less than one 10 s sample so it never sends a near-empty one),
+the heartbeat uploads activity before screenshots, and a queued screenshot waits while
+`hasPendingActivity` finds a sample of its session at or before its `captured_at`.
 
 Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
 `services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed
