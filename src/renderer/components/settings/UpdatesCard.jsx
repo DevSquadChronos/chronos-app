@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import { UPDATE_STATE } from '@/contracts/update';
 import { Button } from '@/renderer/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle
+} from '@/renderer/components/ui/dialog';
 import { Progress } from '@/renderer/components/ui/progress';
 
 const INITIAL = { state: UPDATE_STATE.IDLE, version: null, percent: null, message: null };
@@ -34,6 +43,8 @@ function statusText(status) {
 
 export default function UpdatesCard() {
     const [status, setStatus] = useState(INITIAL);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [pausing, setPausing] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -49,6 +60,31 @@ export default function UpdatesCard() {
             unsubscribe?.();
         };
     }, []);
+
+    async function startInstall() {
+        const result = await window.api?.tracking?.getState();
+
+        if (result?.ok && result.tracking?.status === TRACKING_STATUS.RUNNING) {
+            setConfirmOpen(true);
+
+            return;
+        }
+
+        window.api?.updates.quitAndInstall();
+    }
+
+    async function pauseAndInstall() {
+        if (pausing) return;
+        setPausing(true);
+
+        try {
+            await window.api?.tracking.pause();
+            setConfirmOpen(false);
+            window.api?.updates.quitAndInstall();
+        } finally {
+            setPausing(false);
+        }
+    }
 
     const busy =
         status.state === UPDATE_STATE.CHECKING || status.state === UPDATE_STATE.DOWNLOADING;
@@ -74,11 +110,37 @@ export default function UpdatesCard() {
                 </Button>
 
                 {(available || downloaded) && (
-                    <Button onClick={() => window.api?.updates.quitAndInstall()}>
+                    <Button onClick={startInstall}>
                         {downloaded ? 'Restart to update' : 'Download & install'}
                     </Button>
                 )}
             </div>
+
+            <Dialog open={confirmOpen} onOpenChange={(next) => !pausing && setConfirmOpen(next)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Pause tracking and update?</DialogTitle>
+                        <DialogDescription>
+                            The timer is running. Updating restarts Chronos, so the timer is paused
+                            first and the time tracked so far is saved. Resume it once the new
+                            version opens.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            disabled={pausing}
+                            onClick={() => setConfirmOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button disabled={pausing} onClick={pauseAndInstall}>
+                            {pausing ? 'Pausing…' : 'Pause tracking and update'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </section>
     );
 }

@@ -4,7 +4,10 @@ import UpdatesCard from '@/renderer/components/settings/UpdatesCard';
 
 let statusCb;
 
-function mockApi(initial) {
+const PAUSED_NONE = { ok: true, tracking: null };
+const RUNNING = { ok: true, tracking: { status: 'running' } };
+
+function mockApi(initial, trackingState = PAUSED_NONE) {
     statusCb = null;
     const unsubscribe = vi.fn();
 
@@ -18,6 +21,10 @@ function mockApi(initial) {
 
                 return unsubscribe;
             })
+        },
+        tracking: {
+            getState: vi.fn().mockResolvedValue(trackingState),
+            pause: vi.fn().mockResolvedValue({ ok: true })
         }
     };
 
@@ -66,7 +73,7 @@ describe('UpdatesCard', () => {
         const restart = await screen.findByRole('button', { name: /restart to update/i });
         fireEvent.click(restart);
 
-        expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1));
     });
 
     it('offers Download & install from the available state and triggers it on click', async () => {
@@ -79,7 +86,41 @@ describe('UpdatesCard', () => {
         const install = await screen.findByRole('button', { name: /download & install/i });
         fireEvent.click(install);
 
-        expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('asks before installing while the timer runs, then pauses it and installs', async () => {
+        mockApi({ state: 'available', version: '2.0.0', percent: null, message: null }, RUNNING);
+        render(<UpdatesCard />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /download & install/i }));
+
+        const dialog = await screen.findByRole('dialog');
+
+        expect(dialog).toHaveTextContent(/timer is running/i);
+        expect(window.api.updates.quitAndInstall).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: /pause tracking and update/i }));
+
+        await waitFor(() => expect(window.api.updates.quitAndInstall).toHaveBeenCalledTimes(1));
+        expect(window.api.tracking.pause).toHaveBeenCalledTimes(1);
+        expect(window.api.tracking.pause.mock.invocationCallOrder[0]).toBeLessThan(
+            window.api.updates.quitAndInstall.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('installs nothing when the member cancels the running-timer prompt', async () => {
+        mockApi({ state: 'available', version: '2.0.0', percent: null, message: null }, RUNNING);
+        render(<UpdatesCard />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /download & install/i }));
+        await screen.findByRole('dialog');
+        fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(window.api.tracking.pause).not.toHaveBeenCalled();
+        expect(window.api.updates.quitAndInstall).not.toHaveBeenCalled();
     });
 
     it('surfaces a sanitized error message', async () => {
