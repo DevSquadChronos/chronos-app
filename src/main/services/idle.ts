@@ -15,6 +15,10 @@ import {
     startIdleSidecar,
     stopIdleSidecar
 } from '@/main/services/idle-sidecar';
+import {
+    startSuspiciousActivityWatch,
+    stopSuspiciousActivityWatch
+} from '@/main/services/suspicious-activity';
 import type { Instant } from '@/main/types/models';
 import { getSnapshot, getTracking, trimRestoredSession } from './tracking';
 
@@ -173,6 +177,7 @@ export function startIdleWatch(): void {
     stopIdleWatch();
 
     startIdleSidecar();
+    startSuspiciousActivityWatch();
     pollTimer = setInterval(poll, IDLE_POLL_MS);
 }
 
@@ -183,6 +188,7 @@ export function stopIdleWatch(): void {
     }
 
     stopIdleSidecar();
+    stopSuspiciousActivityWatch();
     clearIdleEpisode();
 }
 

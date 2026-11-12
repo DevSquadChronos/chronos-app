@@ -55,6 +55,12 @@ import {
     flushGitRemoteQueue
 } from '@/main/services/git-remotes/queue';
 import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
+import {
+    countPendingOccurrences as countPendingSuspiciousOccurrences,
+    discardAll as discardSuspiciousActivityQueue,
+    flushSuspiciousActivityQueue
+} from '@/main/services/suspicious-activity/queue';
+import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious-activity-queue';
 import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { emitSessionInvalidated } from './auth-events';
@@ -75,7 +81,8 @@ function pendingSyncCount(): number {
         getScreenshotQueue().length +
         getActivityQueue().length +
         countPendingUsbEvents() +
-        countPendingGitRemoteEvents()
+        countPendingGitRemoteEvents() +
+        countPendingSuspiciousOccurrences()
     );
 }
 
@@ -85,7 +92,8 @@ function isSyncPausedForAccount(): boolean {
         isMediaQueuePaused() ||
         isActivityQueuePaused() ||
         isUsbQueuePaused() ||
-        isGitRemoteQueuePaused()
+        isGitRemoteQueuePaused() ||
+        isSuspiciousActivityQueuePaused()
     );
 }
 
@@ -95,6 +103,7 @@ function discardAllPendingSync(): void {
     discardActivityQueue();
     discardUsbQueue();
     discardGitRemoteQueue();
+    discardSuspiciousActivityQueue();
 }
 
 function unknownError(): AuthError {
@@ -184,7 +193,12 @@ export async function attemptSignOut(
     if (pendingSyncCount() > 0) {
         await retryControlQueuePending();
         await retryQueuedActivityUploads();
-        await Promise.all([retryQueuedUploads(), flushUsbQueue(), flushGitRemoteQueue()]);
+        await Promise.all([
+            retryQueuedUploads(),
+            flushUsbQueue(),
+            flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue()
+        ]);
     }
 
     const remaining = pendingSyncCount();

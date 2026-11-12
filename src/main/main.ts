@@ -64,6 +64,7 @@ import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
+import { flushSuspiciousActivityQueue } from './services/suspicious-activity/queue';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -242,6 +243,7 @@ app.whenReady().then(() => {
             retryQueuedUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue(),
             retryQueuedTimeReportUploads(),
             retryTimeboxReports()
         ]);

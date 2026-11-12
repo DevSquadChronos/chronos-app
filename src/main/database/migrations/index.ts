@@ -5,6 +5,7 @@ import { USB_MIGRATION } from './usb';
 import { TRACKED_TIME_REPORTS_MIGRATION } from './tracked-time-reports';
 import { GIT_REMOTES_MIGRATION } from './git-remotes';
 import { IDLE_EPISODES_MIGRATION } from './idle-episodes';
+import { SUSPICIOUS_ACTIVITY_MIGRATION } from './suspicious-activity';
 
 export const MIGRATIONS: readonly string[] = [
     ...TRACKING_SESSIONS_MIGRATION,
@@ -13,5 +14,6 @@ export const MIGRATIONS: readonly string[] = [
     ...USB_MIGRATION,
     ...TRACKED_TIME_REPORTS_MIGRATION,
     ...GIT_REMOTES_MIGRATION,
-    ...IDLE_EPISODES_MIGRATION
+    ...IDLE_EPISODES_MIGRATION,
+    ...SUSPICIOUS_ACTIVITY_MIGRATION
 ];
