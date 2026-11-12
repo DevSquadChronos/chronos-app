@@ -3,6 +3,7 @@ import type { IpcRendererEvent } from 'electron';
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
+    SessionSummary,
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
@@ -74,7 +75,10 @@ contextBridge.exposeInMainWorld('api', {
         ): (() => void) => subscribe('auth:on-session-invalidated', callback),
 
         onSignedOut: (callback: () => void): (() => void) =>
-            subscribe('auth:on-signed-out', callback)
+            subscribe('auth:on-signed-out', callback),
+
+        onSessionUpdated: (callback: (session: SessionSummary) => void): (() => void) =>
+            subscribe('auth:on-session-updated', callback)
     },
 
     organizations: {

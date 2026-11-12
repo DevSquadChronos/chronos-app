@@ -1,6 +1,7 @@
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
+    SessionSummary,
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
@@ -41,6 +42,7 @@ export interface AuthApi {
     getSession: () => Promise<GetSessionResult>;
     onSessionInvalidated: (callback: (payload: SessionInvalidatedPayload) => void) => () => void;
     onSignedOut: (callback: () => void) => () => void;
+    onSessionUpdated: (callback: (session: SessionSummary) => void) => () => void;
 }
 
 export interface OrganizationsApi {
