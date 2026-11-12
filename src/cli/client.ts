@@ -37,7 +37,7 @@ export function isCliResponse(value: unknown): value is CliResponse {
 }
 
 const NO_ANSWER =
-    'Chronos closed the connection before answering. Run `chronos entries` before you try again.';
+    'Chronos closed the connection before answering. Run `chronos status` to see whether it took effect.';
 
 export function sendRequest(socketPath: string, request: CliRequest): Promise<CliResponse> {
     return new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ export function sendRequest(socketPath: string, request: CliRequest): Promise<Cl
             socket.destroy();
             reject(
                 new Error(
-                    'Chronos did not answer in time. Check `chronos entries` before you try again.'
+                    'Chronos did not answer in time. Run `chronos status` to see whether it took effect.'
                 )
             );
         });

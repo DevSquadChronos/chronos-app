@@ -59,15 +59,14 @@ function todayLine(status: CliStatus): string {
 }
 
 function entryLine(entry: TimelineEntry): string {
-    const clock = localClock;
     const nextDay =
         entry.endedAt !== null &&
         localDate(new Date(entry.endedAt)) !== localDate(new Date(entry.startedAt));
-    const end = entry.endedAt ? `${clock(entry.endedAt)}${nextDay ? ' (+1d)' : ''}` : 'now  ';
+    const end = entry.endedAt ? `${localClock(entry.endedAt)}${nextDay ? ' (+1d)' : ''}` : 'now  ';
     const task = clean(entry.task?.title ?? '(no task)');
     const id = entry.id > 0 ? `#${entry.id}` : 'not synced yet';
 
-    return `${clock(entry.startedAt)}–${end}  ${formatDuration(entry.trackedSeconds).padStart(7)}  ${clean(entry.project.name)} / ${task}  ${id}`;
+    return `${localClock(entry.startedAt)}–${end}  ${formatDuration(entry.trackedSeconds).padStart(7)}  ${clean(entry.project.name)} / ${task}  ${id}`;
 }
 
 function periodLine(label: string, trackedSeconds: number, activity: PeriodActivity): string {
