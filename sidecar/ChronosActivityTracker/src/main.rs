@@ -1,3 +1,4 @@
+mod audio_input;
 mod git;
 mod meeting;
 mod usb;

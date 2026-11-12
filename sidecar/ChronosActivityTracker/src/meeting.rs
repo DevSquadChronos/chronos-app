@@ -1,3 +1,4 @@
+use crate::audio_input;
 use objc2_core_foundation::{CFDictionary, CFNumber, CFString, CFType};
 use objc2_core_graphics::{
     kCGNullWindowID, kCGWindowLayer, kCGWindowName, kCGWindowOwnerName, CGWindowListCopyWindowInfo,
@@ -85,8 +86,8 @@ unsafe fn is_normal_window(window: &CFDictionary) -> bool {
         == Some(NORMAL_WINDOW_LAYER)
 }
 
-/// Meeting apps with an active call window right now, each listed once. Titles are only readable
-/// with Screen Recording permission; without it the list stays empty.
+/// Meeting apps with an active call right now, each listed once: a call window (titles are only
+/// readable with Screen Recording permission) or an app capturing the microphone.
 pub fn active_meeting_apps() -> Vec<&'static str> {
     let options = CGWindowListOption::OptionAll | CGWindowListOption::ExcludeDesktopElements;
     let Some(windows) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else {
@@ -122,6 +123,12 @@ pub fn active_meeting_apps() -> Vec<&'static str> {
             if !apps.contains(&app) {
                 apps.push(app);
             }
+        }
+    }
+
+    for app in audio_input::active_input_apps() {
+        if !apps.contains(&app) {
+            apps.push(app);
         }
     }
 
