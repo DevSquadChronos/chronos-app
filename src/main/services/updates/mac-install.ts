@@ -91,6 +91,10 @@ export interface Tools {
      * `onProgress` reports 0–100 as bytes arrive, when the server sends a length.
      */
     download: (url: string, file: string, onProgress?: (percent: number) => void) => Promise<void>;
+    /** Base64 SHA-512 of `file` — the encoding electron-builder writes to `latest-mac.yml`. */
+    sha512: (file: string) => Promise<string>;
+    /** `rm -rf dir`; a missing dir is not an error. */
+    removeDir: (dir: string) => Promise<void>;
     /** `ditto -x -k zip dir` — the unarchiver that keeps a bundle's symlinks. */
     unzip: (zip: string, dir: string) => Promise<void>;
     readDir: (dir: string) => Promise<Dirent[]>;
@@ -109,7 +113,7 @@ export interface Tools {
  * self-install must still be installable by hand).
  */
 export async function installMacUpdate(
-    opts: { downloadUrl: string; version: string },
+    opts: { downloadUrl: string; version: string; sha512: string },
     tools: Tools,
     onProgress?: (percent: number) => void
 ): Promise<void> {
@@ -127,6 +131,17 @@ export async function installMacUpdate(
     const unpacked = `${tools.tempDir}/Chronos-${opts.version}`;
 
     await tools.download(opts.downloadUrl, zip, onProgress);
+
+    // The quarantine flag is cleared after the swap, so this hash — from the same
+    // feed that announced the release — is what stands between a corrupted or
+    // swapped zip and a bundle that launches unchecked.
+    if ((await tools.sha512(zip)) !== opts.sha512) {
+        throw new Error('The downloaded update failed its checksum.');
+    }
+
+    // ditto merges into an existing dir, so a leftover from an earlier attempt
+    // would mix into the bundle being staged.
+    await tools.removeDir(unpacked);
     await tools.unzip(zip, unpacked);
 
     const name = bundleInside(await tools.readDir(unpacked));

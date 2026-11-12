@@ -15,11 +15,12 @@ const autoUpdater = {
 };
 
 const quit = vi.fn();
+const app = { quit, isPackaged: true };
 const openExternal = vi.fn();
 const installMacUpdate = vi.fn<[], Promise<void>>().mockResolvedValue(undefined);
 
 vi.mock('electron-updater', () => ({ autoUpdater }));
-vi.mock('electron', () => ({ app: { quit }, shell: { openExternal } }));
+vi.mock('electron', () => ({ app, shell: { openExternal } }));
 vi.mock('@/main/services/updates/mac-install', () => ({
     installMacUpdate: (...args: unknown[]) => installMacUpdate(...(args as [])),
     appBundlePath: () => '/Applications/Chronos.app'
@@ -44,6 +45,7 @@ beforeEach(() => {
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     quit.mockClear();
+    app.isPackaged = true;
     openExternal.mockClear();
     installMacUpdate.mockClear().mockResolvedValue(undefined);
 });
@@ -137,6 +139,22 @@ describe('updates/updater (electron-updater install path)', () => {
         expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
     });
 
+    it('explains that updates need the installed app instead of silently doing nothing in dev', async () => {
+        app.isPackaged = false;
+
+        const { updater, store } = await load({ macSelfInstall: false });
+
+        await updater.checkForUpdates();
+
+        expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+        expect(store.getUpdateStatus()).toEqual({
+            state: 'error',
+            version: null,
+            percent: null,
+            message: 'Updates are only available in the installed app.'
+        });
+    });
+
     it('resolves to an error state when the check throws, never rejecting', async () => {
         const { updater, store } = await load({ macSelfInstall: false });
 
@@ -144,6 +162,32 @@ describe('updates/updater (electron-updater install path)', () => {
 
         await expect(updater.checkForUpdates()).resolves.toBeDefined();
         expect(store.getUpdateStatus().state).toBe('error');
+    });
+
+    it('checks shortly after startup and then hourly, never installing on its own', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const { updater } = await load({ macSelfInstall: false });
+
+            updater.startUpdateScheduler();
+
+            await vi.advanceTimersByTimeAsync(9_999);
+            expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+
+            updater.stopUpdateScheduler();
+            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+            expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('only installs once an update is downloaded, and never self-installs', async () => {
@@ -163,7 +207,7 @@ describe('updates/updater (macOS self-install path)', () => {
     const available = (): void =>
         handlers['update-available']({
             version: '1.2.3',
-            files: [{ url: 'Chronos-1.2.3-universal-mac.zip' }]
+            files: [{ url: 'Chronos-1.2.3-universal-mac.zip', sha512: 'emlwLXNoYQ==' }]
         });
 
     it('never downloads in the background', async () => {
@@ -184,10 +228,11 @@ describe('updates/updater (macOS self-install path)', () => {
         expect(installMacUpdate).toHaveBeenCalledTimes(1);
 
         const [opts] = installMacUpdate.mock.calls[0] as unknown as [
-            { downloadUrl: string; version: string }
+            { downloadUrl: string; version: string; sha512: string }
         ];
 
         expect(opts.version).toBe('1.2.3');
+        expect(opts.sha512).toBe('emlwLXNoYQ==');
         expect(opts.downloadUrl).toContain('Chronos-1.2.3-universal-mac.zip');
         expect(opts.downloadUrl).toContain('/releases/download/v1.2.3/');
         expect(store.getUpdateStatus().state).toBe('downloading');
@@ -218,10 +263,42 @@ describe('updates/updater (macOS self-install path)', () => {
         );
     });
 
+    it('reports an install failure as an install failure, never as a failed check', async () => {
+        installMacUpdate.mockRejectedValueOnce(new Error('/Applications is not writable.'));
+
+        const { updater, store } = await load({ macSelfInstall: true });
+
+        available();
+        updater.quitAndInstall();
+        await flush();
+
+        const { message } = store.getUpdateStatus();
+
+        expect(message).toBe(
+            'Could not install the update. The download page has been opened so you can install it manually.'
+        );
+        expect(message).not.toContain('/Applications');
+    });
+
     it('errors and opens the release page when the release has no downloadable asset', async () => {
         const { updater, store } = await load({ macSelfInstall: true });
 
         handlers['update-available']({ version: '1.2.3', files: [] });
+        updater.quitAndInstall();
+        await flush();
+
+        expect(installMacUpdate).not.toHaveBeenCalled();
+        expect(store.getUpdateStatus().state).toBe('error');
+        expect(openExternal).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses to self-install a release whose zip has no sha512 to check against', async () => {
+        const { updater, store } = await load({ macSelfInstall: true });
+
+        handlers['update-available']({
+            version: '1.2.3',
+            files: [{ url: 'Chronos-1.2.3-universal-mac.zip' }]
+        });
         updater.quitAndInstall();
         await flush();
 

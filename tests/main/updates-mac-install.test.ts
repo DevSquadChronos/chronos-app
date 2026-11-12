@@ -10,6 +10,7 @@ import {
 
 const BUNDLE = '/Applications/Chronos.app';
 const EXEC = `${BUNDLE}/Contents/MacOS/Chronos`;
+const SHA = 'c2hhNTEyLW9mLXRoZS16aXA=';
 
 function dir(name: string): Dirent {
     return { name, isDirectory: () => true } as unknown as Dirent;
@@ -25,6 +26,8 @@ function tools(overrides: Partial<Tools> = {}): Tools {
         pid: 4321,
         tempDir: '/tmp',
         download: vi.fn<Tools['download']>().mockResolvedValue(undefined),
+        sha512: vi.fn<Tools['sha512']>().mockResolvedValue(SHA),
+        removeDir: vi.fn<Tools['removeDir']>().mockResolvedValue(undefined),
         unzip: vi.fn<Tools['unzip']>().mockResolvedValue(undefined),
         readDir: vi.fn<Tools['readDir']>().mockResolvedValue([dir('Chronos.app')]),
         writable: vi.fn<Tools['writable']>().mockResolvedValue(true),
@@ -71,7 +74,10 @@ describe('installMacUpdate', () => {
     it('downloads, unpacks, stages a swap script and quits', async () => {
         const t = tools();
 
-        await installMacUpdate({ downloadUrl: 'https://host/Chronos.zip', version: '2.0.0' }, t);
+        await installMacUpdate(
+            { downloadUrl: 'https://host/Chronos.zip', version: '2.0.0', sha512: SHA },
+            t
+        );
 
         expect(t.download).toHaveBeenCalledWith(
             'https://host/Chronos.zip',
@@ -94,7 +100,7 @@ describe('installMacUpdate', () => {
         });
 
         await installMacUpdate(
-            { downloadUrl: 'https://host/Chronos.zip', version: '2.0.0' },
+            { downloadUrl: 'https://host/Chronos.zip', version: '2.0.0', sha512: SHA },
             t,
             onProgress
         );
@@ -106,7 +112,10 @@ describe('installMacUpdate', () => {
         const t = tools({ execPath: '/usr/local/bin/node' });
 
         await expect(
-            installMacUpdate({ downloadUrl: 'https://host/x.zip', version: '2.0.0' }, t)
+            installMacUpdate(
+                { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+                t
+            )
         ).rejects.toThrow('not running from an .app bundle');
         expect(t.quit).not.toHaveBeenCalled();
     });
@@ -115,7 +124,10 @@ describe('installMacUpdate', () => {
         const t = tools({ writable: vi.fn<Tools['writable']>().mockResolvedValue(false) });
 
         await expect(
-            installMacUpdate({ downloadUrl: 'https://host/x.zip', version: '2.0.0' }, t)
+            installMacUpdate(
+                { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+                t
+            )
         ).rejects.toThrow('not writable');
         expect(t.download).not.toHaveBeenCalled();
     });
@@ -124,9 +136,51 @@ describe('installMacUpdate', () => {
         const t = tools({ readDir: vi.fn<Tools['readDir']>().mockResolvedValue([file('x.txt')]) });
 
         await expect(
-            installMacUpdate({ downloadUrl: 'https://host/x.zip', version: '2.0.0' }, t)
+            installMacUpdate(
+                { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+                t
+            )
         ).rejects.toThrow('no .app bundle');
         expect(t.spawnDetached).not.toHaveBeenCalled();
         expect(t.quit).not.toHaveBeenCalled();
+    });
+
+    it('checks the download against the release sha512 before unpacking it', async () => {
+        const t = tools();
+
+        await installMacUpdate(
+            { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+            t
+        );
+
+        expect(t.sha512).toHaveBeenCalledWith('/tmp/Chronos-2.0.0.zip');
+    });
+
+    it('throws (and never unpacks or quits) when the download does not match the sha512', async () => {
+        const t = tools({ sha512: vi.fn<Tools['sha512']>().mockResolvedValue('dGFtcGVyZWQ=') });
+
+        await expect(
+            installMacUpdate(
+                { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+                t
+            )
+        ).rejects.toThrow('checksum');
+        expect(t.unzip).not.toHaveBeenCalled();
+        expect(t.spawnDetached).not.toHaveBeenCalled();
+        expect(t.quit).not.toHaveBeenCalled();
+    });
+
+    it('clears what an earlier attempt unpacked before unpacking again', async () => {
+        const t = tools();
+
+        await installMacUpdate(
+            { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA },
+            t
+        );
+
+        expect(t.removeDir).toHaveBeenCalledWith('/tmp/Chronos-2.0.0');
+        expect(vi.mocked(t.removeDir).mock.invocationCallOrder[0]).toBeLessThan(
+            vi.mocked(t.unzip).mock.invocationCallOrder[0]
+        );
     });
 });

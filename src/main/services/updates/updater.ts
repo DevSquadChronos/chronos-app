@@ -1,8 +1,9 @@
 import { app, shell } from 'electron';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
-import { access, chmod, readdir, writeFile } from 'node:fs/promises';
-import { constants, createWriteStream } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { access, chmod, readdir, rm, writeFile } from 'node:fs/promises';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -13,16 +14,19 @@ import { getUpdateStatus, setUpdateStatus } from './store';
 
 const INITIAL_CHECK_DELAY_MS = 10_000;
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const INSTALL_FAILED_MESSAGE =
+    'Could not install the update. The download page has been opened so you can install it manually.';
 
 let bound = false;
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
 let pendingVersion: string | null = null;
-// The release asset name electron-updater reported for the pending version, used
-// to build the download URL when the member asks to self-install on macOS.
-let pendingAsset: string | null = null;
+// The release zip electron-updater reported for the pending version: its name
+// builds the download URL and its sha512 checks the download, when the member
+// asks to self-install on macOS.
+let pendingAsset: { url: string; sha512: string } | null = null;
 // macOS applies updates itself (Squirrel cannot swap an unsigned bundle); every
 // other platform lets electron-updater download and quitAndInstall as usual.
-let macSelfInstall = process.platform === 'darwin';
+let macSelfInstall = false;
 
 function sanitize(error: unknown): string {
     if (error instanceof Error && error.message.includes('net::')) {
@@ -73,6 +77,14 @@ function macTools(): Tools {
         },
         // ditto, not unzip: a .app is full of symlinks inside its frameworks, and
         // only ditto puts them back as symlinks.
+        sha512: async (file) => {
+            const hash = createHash('sha512');
+
+            await pipeline(createReadStream(file), hash);
+
+            return hash.digest('base64');
+        },
+        removeDir: (dir) => rm(dir, { recursive: true, force: true }),
         unzip: (zip, dir) =>
             new Promise((resolve, reject) =>
                 execFile('ditto', ['-x', '-k', zip, dir], (error) =>
@@ -122,7 +134,9 @@ export function initUpdater({
 
     autoUpdater.on('update-available', (info: UpdateInfo) => {
         pendingVersion = info.version;
-        pendingAsset = info.files?.find((file) => file.url?.endsWith('.zip'))?.url ?? null;
+        const zip = info.files?.find((file) => file.url?.endsWith('.zip'));
+
+        pendingAsset = zip?.url && zip.sha512 ? { url: zip.url, sha512: zip.sha512 } : null;
         setUpdateStatus({
             state: UPDATE_STATE.AVAILABLE,
             version: info.version,
@@ -174,6 +188,19 @@ export function initUpdater({
 export async function checkForUpdates(): Promise<UpdateStatus> {
     if (isBusy()) return getUpdateStatus();
 
+    // electron-updater skips the check outside a packaged app without emitting
+    // anything, which would leave the Settings button looking dead.
+    if (!app.isPackaged) {
+        setUpdateStatus({
+            state: UPDATE_STATE.ERROR,
+            version: null,
+            percent: null,
+            message: 'Updates are only available in the installed app.'
+        });
+
+        return getUpdateStatus();
+    }
+
     try {
         await autoUpdater.checkForUpdates();
     } catch (error) {
@@ -197,10 +224,14 @@ async function runMacInstall(version: string): Promise<void> {
     });
 
     try {
-        if (!pendingAsset) throw new Error('No downloadable asset for this release.');
+        if (!pendingAsset) throw new Error('No verifiable asset for this release.');
 
         await installMacUpdate(
-            { downloadUrl: releaseAssetUrl(version, pendingAsset), version },
+            {
+                downloadUrl: releaseAssetUrl(version, pendingAsset.url),
+                version,
+                sha512: pendingAsset.sha512
+            },
             macTools(),
             (percent) => {
                 setUpdateStatus({
@@ -213,11 +244,12 @@ async function runMacInstall(version: string): Promise<void> {
         );
         // installMacUpdate spawns the swap and quits on success; nothing follows.
     } catch (error) {
+        console.warn('[updates] self-install failed', version, error);
         setUpdateStatus({
             state: UPDATE_STATE.ERROR,
             version: null,
             percent: null,
-            message: sanitize(error)
+            message: INSTALL_FAILED_MESSAGE
         });
         void shell.openExternal(releasePageUrl(version));
     }
