@@ -1,4 +1,9 @@
-import { consumeActivitySampleSignal, consumeEventCounts } from '@/main/services/idle-sidecar';
+import type { MeetingApp } from '@/contracts/activity';
+import {
+    consumeActivitySampleSignal,
+    consumeEventCounts,
+    consumeMeetingApp
+} from '@/main/services/idle-sidecar';
 
 const SAMPLE_INTERVAL_MS = 10_000;
 const ACTIVE_THRESHOLD_MS = SAMPLE_INTERVAL_MS;
@@ -9,6 +14,7 @@ export interface IntervalActivity {
     keyboardPercent: number;
     keystrokes: number | null;
     mouseMovements: number | null;
+    meetingApp: MeetingApp | null;
 }
 
 let mouseActiveSamples = 0;
@@ -50,6 +56,7 @@ export function startActivitySampling(): void {
     lastSampleMono = performance.now();
     intervalStartMono = lastSampleMono;
     consumeEventCounts();
+    consumeMeetingApp();
     sampleTimer = setInterval(sample, SAMPLE_INTERVAL_MS);
 }
 
@@ -70,6 +77,7 @@ export function hasFullSample(): boolean {
 
 export function takeIntervalActivity(): IntervalActivity | null {
     const counts = consumeEventCounts();
+    const meetingApp = consumeMeetingApp();
 
     if (sampledSamples === 0) return null;
 
@@ -86,6 +94,7 @@ export function takeIntervalActivity(): IntervalActivity | null {
         mousePercent,
         keyboardPercent,
         keystrokes: counts && Math.min(counts.keystrokes, MAX_EVENT_COUNT),
-        mouseMovements: counts && Math.min(counts.mouseMovements, MAX_EVENT_COUNT)
+        mouseMovements: counts && Math.min(counts.mouseMovements, MAX_EVENT_COUNT),
+        meetingApp
     };
 }

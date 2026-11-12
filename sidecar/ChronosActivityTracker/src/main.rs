@@ -1,4 +1,5 @@
 mod git;
+mod meeting;
 mod usb;
 
 use std::io::{self, Read, Write};
@@ -121,14 +122,21 @@ fn main() {
         let mouse_idle_ms = min_idle_ms(MOUSE_EVENT_TYPES);
         let keyboard_idle_ms = min_idle_ms(KEYBOARD_EVENT_TYPES);
 
+        let meeting_apps = meeting::active_meeting_apps()
+            .iter()
+            .map(|app| json_string(app))
+            .collect::<Vec<_>>()
+            .join(",");
+
         let mut handle = stdout.lock();
         let _ = writeln!(
             handle,
-            "{{\"mouseIdleMs\":{},\"keyboardIdleMs\":{},\"keystrokes\":{},\"mouseMovements\":{}}}",
+            "{{\"mouseIdleMs\":{},\"keyboardIdleMs\":{},\"keystrokes\":{},\"mouseMovements\":{},\"meetingApps\":[{}]}}",
             mouse_idle_ms,
             keyboard_idle_ms,
             keystroke_count(),
-            mouse_movement_count()
+            mouse_movement_count(),
+            meeting_apps
         );
         let _ = handle.flush();
         drop(handle);

@@ -136,7 +136,8 @@ describe('queue integrity', () => {
             mousePercent: 35,
             keyboardPercent: 20,
             keystrokes: 57,
-            mouseMovements: 210
+            mouseMovements: 210,
+            meetingApp: null
         });
 
         mkdirSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true });
