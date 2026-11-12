@@ -3,6 +3,7 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
+import type { ActivitySample } from '@/main/types/suspicious-activity';
 
 export interface IdleSignal {
     mouseIdleMs: number;
@@ -20,7 +21,14 @@ interface MinWindow {
     keyboardIdleMs: number;
 }
 
+interface SampleCounters {
+    keystrokes: number;
+    clicks: number;
+    mouseMovements: number;
+}
+
 type Sidecar = ChildProcessByStdio<null, Readable, Readable>;
+type SampleListener = (sample: ActivitySample) => void;
 
 const MAX_RESPAWN_ATTEMPTS = 3;
 const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
@@ -30,6 +38,8 @@ let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
 let lastCounters: EventCounts | null = null;
 let pendingCounts: EventCounts | null = null;
+let lastSampleCounters: SampleCounters | null = null;
+let sampleListener: SampleListener | null = null;
 let sidecarFailed = false;
 let failureReported = false;
 let stopped = true;
@@ -69,6 +79,7 @@ function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
     lastCounters = null;
+    lastSampleCounters = null;
 }
 
 function trackMin(
@@ -101,14 +112,47 @@ function trackCounts(keystrokes: unknown, mouseMovements: unknown): void {
     lastCounters = { keystrokes, mouseMovements };
 }
 
+function isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+
+function emitSample(parsed: Record<string, unknown>): void {
+    const { keystrokes, clicks, mouseMovements, pointerX, pointerY } = parsed;
+
+    if (
+        !isFiniteNumber(keystrokes) ||
+        !isFiniteNumber(clicks) ||
+        !isFiniteNumber(mouseMovements) ||
+        !isFiniteNumber(pointerX) ||
+        !isFiniteNumber(pointerY)
+    ) {
+        return;
+    }
+
+    const previous = lastSampleCounters;
+
+    lastSampleCounters = { keystrokes, clicks, mouseMovements };
+    sampleListener?.({
+        at: Date.now(),
+        pointerX,
+        pointerY,
+        keystrokes: countSince(previous?.keystrokes, keystrokes),
+        clicks: countSince(previous?.clicks, clicks),
+        mouseMovements: countSince(previous?.mouseMovements, mouseMovements)
+    });
+}
+
+export function onActivitySample(listener: SampleListener): () => void {
+    sampleListener = listener;
+
+    return () => {
+        if (sampleListener === listener) sampleListener = null;
+    };
+}
+
 function handleLine(line: string): void {
     try {
-        const parsed = JSON.parse(line) as {
-            mouseIdleMs?: unknown;
-            keyboardIdleMs?: unknown;
-            keystrokes?: unknown;
-            mouseMovements?: unknown;
-        };
+        const parsed = JSON.parse(line) as Record<string, unknown>;
 
         if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number')
             return;
@@ -123,6 +167,7 @@ function handleLine(line: string): void {
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
+        emitSample(parsed);
     } catch {}
 }
 
