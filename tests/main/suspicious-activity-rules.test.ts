@@ -44,7 +44,19 @@ describe('suspicious command rules', () => {
         [
             'obfuscated_execution',
             'python3 -c "import base64;exec(base64.b64decode(\'cHJpbnQoMSk=\'))"'
-        ]
+        ],
+        ['privilege_escalation', 'sudo su -'],
+        ['privilege_escalation', 'sudo -i'],
+        ['privilege_escalation', 'sudo -Hs'],
+        ['privilege_escalation', 'su - root'],
+        ['privilege_escalation', 'su root'],
+        ['privilege_escalation', 'dscl . -append /Groups/admin GroupMembership bob'],
+        ['privilege_escalation', 'sudo dseditgroup -o edit -a bob -t user admin'],
+        ['system_log_tampering', 'log erase --all'],
+        ['system_log_tampering', 'sudo rm -rf /var/log/*'],
+        ['system_log_tampering', 'rm -f /private/var/log/system.log'],
+        ['system_log_tampering', 'truncate -s 0 /var/log/install.log'],
+        ['system_log_tampering', 'shred /var/db/diagnostics/Special/x']
     ])('flags %s: %s', (rule, command) => {
         expect(matchSuspiciousCommand(command)?.id).toBe(rule);
     });
@@ -61,7 +73,14 @@ describe('suspicious command rules', () => {
         'echo hello >> notes_history',
         'base64 -d secret.txt > out.bin',
         'open /Applications/Chronos.app',
-        'brew upgrade'
+        'brew upgrade',
+        'sudo npm install',
+        'sudo apt update',
+        'sudo systemsetup -gettimezone',
+        'rm -rf ./logs',
+        'tail -f /var/log/system.log',
+        'cat /var/log/install.log',
+        'grep admin /etc/group'
     ])('ignores %s', (command) => {
         expect(matchSuspiciousCommand(command)).toBeNull();
     });

@@ -47,5 +47,18 @@ export const SUSPICIOUS_COMMAND_RULES: readonly SuspiciousCommandRule[] = [
         String.raw`\bbase64\s+(?:-d|-D|--decode)\b[^\n|]{0,512}\|\s*${SHELL}`,
         String.raw`\beval\s+["']?\$\(${ANY}\bbase64\b`,
         String.raw`\bpython[0-9.]{0,4}\s+-c\b${ANY}\bexec\s*\(${ANY}b64decode`
+    ]),
+    rule('privilege_escalation', 'Administrator privileges gained', [
+        String.raw`\bsudo\s+su\b`,
+        String.raw`\bsudo\s+-[a-zA-Z]{0,7}[is]\b`,
+        String.raw`\bsu\s+-`,
+        String.raw`\bsu\s+root\b`,
+        String.raw`\bdscl\b${ANY}\/Groups\/admin\b`,
+        String.raw`\bdseditgroup\b${ANY}\badmin\b`
+    ]),
+    rule('system_log_tampering', 'System logs deleted or erased', [
+        String.raw`\blog\s+erase\b`,
+        String.raw`\b(?:rm|truncate|shred)\b${SAME_COMMAND}\/(?:private\/)?var\/(?:log\b|db\/diagnostics)`,
+        String.raw`\b(?:rm|truncate|shred)\b${SAME_COMMAND}\.asl\b`
     ])
 ];
