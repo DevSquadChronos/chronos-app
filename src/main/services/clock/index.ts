@@ -79,7 +79,4 @@ export function resetClock(): void {
     lastSampleMono = null;
 }
 
-export { clockLogPath } from './log';
 export { onClockChanged } from './events';
-export { startClockMonitor, stopClockMonitor } from './monitor';
-export { resyncClock } from './resync';

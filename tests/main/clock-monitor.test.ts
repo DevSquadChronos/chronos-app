@@ -15,14 +15,8 @@ vi.mock('electron', async () => {
 });
 
 import { CLOCK_LOG_MAX_BYTES } from '@/main/constants/clock';
-import {
-    isClockVerified,
-    onClockChanged,
-    resetClock,
-    startClockMonitor,
-    stopClockMonitor,
-    trustedNowMs
-} from '@/main/services/clock';
+import { isClockVerified, onClockChanged, resetClock, trustedNowMs } from '@/main/services/clock';
+import { startClockMonitor, stopClockMonitor } from '@/main/services/clock/monitor';
 import { logClockChange } from '@/main/services/clock/log';
 
 const OS_MS = Date.UTC(2026, 10, 13, 12, 0, 0);

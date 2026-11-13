@@ -35,7 +35,7 @@ import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
-import { startClockMonitor, stopClockMonitor } from './services/clock';
+import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
     excludeIdleSpanFrom,
