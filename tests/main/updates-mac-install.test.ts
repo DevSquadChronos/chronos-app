@@ -2,7 +2,10 @@ import type { Dirent } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     appBundlePath,
+    applyMacUpdate,
     bundleInside,
+    clearStagedUpdates,
+    downloadMacUpdate,
     installMacUpdate,
     swapScript,
     type Tools
@@ -24,7 +27,7 @@ function tools(overrides: Partial<Tools> = {}): Tools {
     return {
         execPath: EXEC,
         pid: 4321,
-        tempDir: '/tmp',
+        stageDir: '/tmp',
         download: vi.fn<Tools['download']>().mockResolvedValue(undefined),
         sha512: vi.fn<Tools['sha512']>().mockResolvedValue(SHA),
         removeDir: vi.fn<Tools['removeDir']>().mockResolvedValue(undefined),
@@ -182,5 +185,76 @@ describe('installMacUpdate', () => {
         expect(vi.mocked(t.removeDir).mock.invocationCallOrder[0]).toBeLessThan(
             vi.mocked(t.unzip).mock.invocationCallOrder[0]
         );
+    });
+});
+
+describe('downloadMacUpdate (background)', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    const release = { downloadUrl: 'https://host/x.zip', version: '2.0.0', sha512: SHA };
+
+    it('downloads and checks the zip, then stops: nothing is unpacked or quit', async () => {
+        const t = tools();
+
+        const staged = await downloadMacUpdate(release, t);
+
+        expect(staged).toEqual({ version: '2.0.0', sha512: SHA, zip: '/tmp/Chronos-2.0.0.zip' });
+        expect(t.download).toHaveBeenCalledWith(
+            'https://host/x.zip',
+            '/tmp/Chronos-2.0.0.zip',
+            undefined
+        );
+        expect(t.sha512).toHaveBeenCalledWith('/tmp/Chronos-2.0.0.zip');
+        expect(t.unzip).not.toHaveBeenCalled();
+        expect(t.spawnDetached).not.toHaveBeenCalled();
+        expect(t.quit).not.toHaveBeenCalled();
+    });
+
+    it('downloads nothing when the app could never be replaced', async () => {
+        const t = tools({ writable: vi.fn<Tools['writable']>().mockResolvedValue(false) });
+
+        await expect(downloadMacUpdate(release, t)).rejects.toThrow('not writable');
+        expect(t.download).not.toHaveBeenCalled();
+    });
+
+    it('rejects a download that does not match the sha512', async () => {
+        const t = tools({ sha512: vi.fn<Tools['sha512']>().mockResolvedValue('dGFtcGVyZWQ=') });
+
+        await expect(downloadMacUpdate(release, t)).rejects.toThrow('checksum');
+    });
+});
+
+describe('applyMacUpdate (on click)', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    const staged = { version: '2.0.0', sha512: SHA, zip: '/tmp/Chronos-2.0.0.zip' };
+
+    it('unpacks the staged zip, stages the swap and quits, without downloading again', async () => {
+        const t = tools();
+
+        await applyMacUpdate(staged, t);
+
+        expect(t.download).not.toHaveBeenCalled();
+        expect(t.unzip).toHaveBeenCalledWith('/tmp/Chronos-2.0.0.zip', '/tmp/Chronos-2.0.0');
+        expect(t.spawnDetached).toHaveBeenCalledWith('/tmp/chronos-swap-2.0.0.sh');
+        expect(t.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks the staged zip again, since it may have sat on disk for days', async () => {
+        const t = tools({ sha512: vi.fn<Tools['sha512']>().mockResolvedValue('dGFtcGVyZWQ=') });
+
+        await expect(applyMacUpdate(staged, t)).rejects.toThrow('checksum');
+        expect(t.unzip).not.toHaveBeenCalled();
+        expect(t.quit).not.toHaveBeenCalled();
+    });
+});
+
+describe('clearStagedUpdates', () => {
+    it('removes the whole staging dir', async () => {
+        const t = tools();
+
+        await clearStagedUpdates(t);
+
+        expect(t.removeDir).toHaveBeenCalledWith('/tmp');
     });
 });

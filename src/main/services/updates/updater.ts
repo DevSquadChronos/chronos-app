@@ -2,14 +2,22 @@ import { app, net, shell } from 'electron';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, chmod, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { UPDATE_STATE, type UpdateStatus } from '@/contracts/update';
 import { releaseAssetUrl, releasePageUrl } from '@/main/constants/updates';
-import { installMacUpdate, type Tools } from './mac-install';
+import {
+    applyMacUpdate,
+    clearStagedUpdates,
+    downloadMacUpdate,
+    installMacUpdate,
+    type MacRelease,
+    type StagedUpdate,
+    type Tools
+} from './mac-install';
 import { getUpdateStatus, setUpdateStatus } from './store';
 
 const INITIAL_CHECK_DELAY_MS = 10_000;
@@ -21,9 +29,10 @@ let bound = false;
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
 let pendingVersion: string | null = null;
 // The release zip electron-updater reported for the pending version: its name
-// builds the download URL and its sha512 checks the download, when the member
-// asks to self-install on macOS.
+// builds the download URL and its sha512 checks the download.
 let pendingAsset: { url: string; sha512: string } | null = null;
+// The release downloaded in the background on macOS, waiting for the member.
+let staged: StagedUpdate | null = null;
 // macOS applies updates itself (Squirrel cannot swap an unsigned bundle); every
 // other platform lets electron-updater download and quitAndInstall as usual.
 let macSelfInstall = false;
@@ -42,12 +51,12 @@ function isBusy(): boolean {
     return state === UPDATE_STATE.CHECKING || state === UPDATE_STATE.DOWNLOADING;
 }
 
-/** The real machine, built only when a self-install actually runs. */
+/** The real machine, built only when the self-install path touches it. */
 function macTools(): Tools {
     return {
         execPath: process.execPath,
         pid: process.pid,
-        tempDir: tmpdir(),
+        stageDir: join(app.getPath('userData'), 'pending-update'),
         // Electron's net (Chromium's stack), not Node's fetch: the undici bundled
         // with Electron 42 throws an uncaught `assert(!this.paused)` when the
         // server closes the socket while the body is under backpressure.
@@ -57,6 +66,8 @@ function macTools(): Tools {
             if (!res.ok || !res.body) {
                 throw new Error(`Download failed: ${res.status} ${res.statusText}`);
             }
+
+            await mkdir(dirname(file), { recursive: true });
 
             const total = Number(res.headers.get('content-length')) || 0;
             let received = 0;
@@ -78,8 +89,6 @@ function macTools(): Tools {
                 createWriteStream(file)
             );
         },
-        // ditto, not unzip: a .app is full of symlinks inside its frameworks, and
-        // only ditto puts them back as symlinks.
         sha512: async (file) => {
             const hash = createHash('sha512');
 
@@ -88,6 +97,8 @@ function macTools(): Tools {
             return hash.digest('base64');
         },
         removeDir: (dir) => rm(dir, { recursive: true, force: true }),
+        // ditto, not unzip: a .app is full of symlinks inside its frameworks, and
+        // only ditto puts them back as symlinks.
         unzip: (zip, dir) =>
             new Promise((resolve, reject) =>
                 execFile('ditto', ['-x', '-k', zip, dir], (error) =>
@@ -119,12 +130,18 @@ export function initUpdater({
 
     bound = true;
     macSelfInstall = selfInstall ?? process.platform === 'darwin';
-    // Never download in the background on the self-install path: the zip is
-    // fetched only when the member asks to apply it, so nothing is downloaded
-    // that is never installed. Never auto-install on quit either — on macOS that
-    // hands the swap to ShipIt after we exit and leaves a half-swapped bundle.
+    // On the self-install path the zip is downloaded here, not by electron-updater
+    // (Squirrel could never apply it). Never auto-install on quit either — on
+    // macOS that hands the swap to ShipIt after we exit and leaves a half-swapped
+    // bundle.
     autoUpdater.autoDownload = !macSelfInstall;
     autoUpdater.autoInstallOnAppQuit = false;
+
+    if (macSelfInstall) {
+        clearStagedUpdates(macTools()).catch((error: unknown) => {
+            console.warn('[updates] could not clear the staged update', error);
+        });
+    }
 
     autoUpdater.on('checking-for-update', () => {
         setUpdateStatus({
@@ -140,12 +157,26 @@ export function initUpdater({
         const zip = info.files?.find((file) => file.url?.endsWith('.zip'));
 
         pendingAsset = zip?.url && zip.sha512 ? { url: zip.url, sha512: zip.sha512 } : null;
+
+        if (macSelfInstall && staged?.version === info.version) {
+            setUpdateStatus({
+                state: UPDATE_STATE.DOWNLOADED,
+                version: info.version,
+                percent: 100,
+                message: null
+            });
+
+            return;
+        }
+
         setUpdateStatus({
             state: UPDATE_STATE.AVAILABLE,
             version: info.version,
             percent: null,
             message: null
         });
+
+        if (macSelfInstall) void downloadInBackground(info.version);
     });
 
     autoUpdater.on('update-not-available', () => {
@@ -218,34 +249,74 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
     return getUpdateStatus();
 }
 
+function releaseFor(version: string): MacRelease | null {
+    if (!pendingAsset) return null;
+
+    return {
+        downloadUrl: releaseAssetUrl(version, pendingAsset.url),
+        version,
+        sha512: pendingAsset.sha512
+    };
+}
+
+// Capped at 99: the card reads 100 as "installing", and a finished download still
+// has its hash checked before it is ready.
+function reportProgress(version: string): (percent: number) => void {
+    return (percent) => {
+        setUpdateStatus({
+            state: UPDATE_STATE.DOWNLOADING,
+            version,
+            percent: Math.min(percent, 99),
+            message: null
+        });
+    };
+}
+
+/**
+ * Fetch and check the release as soon as it is found, so the member's click only
+ * swaps. A failure is quiet — no browser opens on its own: the card offers
+ * Download & install, which retries and falls back to the release page.
+ */
+async function downloadInBackground(version: string): Promise<void> {
+    const release = releaseFor(version);
+
+    if (!release) return;
+
+    setUpdateStatus({ state: UPDATE_STATE.DOWNLOADING, version, percent: 0, message: null });
+
+    try {
+        staged = await downloadMacUpdate(release, macTools(), reportProgress(version));
+        setUpdateStatus({
+            state: UPDATE_STATE.DOWNLOADED,
+            version,
+            percent: 100,
+            message: null
+        });
+    } catch (error) {
+        console.warn('[updates] background download failed', version, error);
+        setUpdateStatus({ state: UPDATE_STATE.AVAILABLE, version, percent: null, message: null });
+    }
+}
+
 async function runMacInstall(version: string): Promise<void> {
     setUpdateStatus({
         state: UPDATE_STATE.DOWNLOADING,
         version,
-        percent: 0,
+        percent: staged?.version === version ? 100 : 0,
         message: null
     });
 
     try {
-        if (!pendingAsset) throw new Error('No verifiable asset for this release.');
+        if (staged?.version === version) {
+            await applyMacUpdate(staged, macTools());
+        } else {
+            const release = releaseFor(version);
 
-        await installMacUpdate(
-            {
-                downloadUrl: releaseAssetUrl(version, pendingAsset.url),
-                version,
-                sha512: pendingAsset.sha512
-            },
-            macTools(),
-            (percent) => {
-                setUpdateStatus({
-                    state: UPDATE_STATE.DOWNLOADING,
-                    version,
-                    percent,
-                    message: null
-                });
-            }
-        );
-        // installMacUpdate spawns the swap and quits on success; nothing follows.
+            if (!release) throw new Error('No verifiable asset for this release.');
+
+            await installMacUpdate(release, macTools(), reportProgress(version));
+        }
+        // Both spawn the swap and quit on success; nothing follows.
     } catch (error) {
         console.warn('[updates] self-install failed', version, error);
         setUpdateStatus({
@@ -262,8 +333,8 @@ export function quitAndInstall(): void {
     const { state, version } = getUpdateStatus();
 
     if (macSelfInstall) {
-        // The member can apply as soon as a release is found: there is no prior
-        // background download to wait for.
+        // Downloaded: swap the staged zip. Available: the background download
+        // failed or never ran, so download and swap in one go.
         if (state !== UPDATE_STATE.AVAILABLE && state !== UPDATE_STATE.DOWNLOADED) return;
         if (!version) return;
 

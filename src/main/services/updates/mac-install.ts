@@ -85,10 +85,16 @@ open -n ${bundle}
 export interface Tools {
     execPath: string;
     pid: number;
-    tempDir: string;
     /**
-     * Fetch the zip to `file`. Rejects on a non-200, like any failed download.
-     * `onProgress` reports 0–100 as bytes arrive, when the server sends a length.
+     * Where the zip, the unpacked bundle and the swap script live. Not the OS temp
+     * dir: a download staged in the background can wait days for the member, and
+     * macOS purges old files from $TMPDIR.
+     */
+    stageDir: string;
+    /**
+     * Fetch the zip to `file`, creating its directory. Rejects on a non-200, like
+     * any failed download. `onProgress` reports 0–100 as bytes arrive, when the
+     * server sends a length.
      */
     download: (url: string, file: string, onProgress?: (percent: number) => void) => Promise<void>;
     /** Base64 SHA-512 of `file` — the encoding electron-builder writes to `latest-mac.yml`. */
@@ -106,17 +112,22 @@ export interface Tools {
     quit: () => void;
 }
 
-/**
- * Fetch `version` from `downloadUrl`, stage it beside the installed bundle, and
- * hand the swap to a script before quitting. Throws with a reason the caller can
- * act on (it falls back to opening the release page — an update that cannot
- * self-install must still be installable by hand).
- */
-export async function installMacUpdate(
-    opts: { downloadUrl: string; version: string; sha512: string },
-    tools: Tools,
-    onProgress?: (percent: number) => void
-): Promise<void> {
+/** A release to fetch: the zip's URL and the sha512 the feed lists for it. */
+export interface MacRelease {
+    downloadUrl: string;
+    version: string;
+    sha512: string;
+}
+
+/** A downloaded, checked zip waiting for the member to apply it. */
+export interface StagedUpdate {
+    version: string;
+    sha512: string;
+    zip: string;
+}
+
+/** The bundle to replace, or a reason it cannot be replaced at all. */
+async function installTarget(tools: Tools): Promise<string> {
     const bundle = appBundlePath(tools.execPath);
 
     if (!bundle) throw new Error('Chronos is not running from an .app bundle.');
@@ -127,28 +138,59 @@ export async function installMacUpdate(
 
     if (!(await tools.writable(parent))) throw new Error(`${parent} is not writable.`);
 
-    const zip = `${tools.tempDir}/Chronos-${opts.version}.zip`;
-    const unpacked = `${tools.tempDir}/Chronos-${opts.version}`;
+    return bundle;
+}
 
-    await tools.download(opts.downloadUrl, zip, onProgress);
-
-    // The quarantine flag is cleared after the swap, so this hash — from the same
-    // feed that announced the release — is what stands between a corrupted or
-    // swapped zip and a bundle that launches unchecked.
-    if ((await tools.sha512(zip)) !== opts.sha512) {
+// The quarantine flag is cleared after the swap, so this hash — from the same feed
+// that announced the release — is what stands between a corrupted or swapped zip
+// and a bundle that launches unchecked.
+async function verify(zip: string, sha512: string, tools: Tools): Promise<void> {
+    if ((await tools.sha512(zip)) !== sha512) {
         throw new Error('The downloaded update failed its checksum.');
     }
+}
+
+/**
+ * Fetch and check `release` without touching the running app, so the member's
+ * click later only has to swap. Refuses up front when the app could never be
+ * replaced — nothing is downloaded that cannot be installed.
+ */
+export async function downloadMacUpdate(
+    release: MacRelease,
+    tools: Tools,
+    onProgress?: (percent: number) => void
+): Promise<StagedUpdate> {
+    await installTarget(tools);
+
+    const zip = `${tools.stageDir}/Chronos-${release.version}.zip`;
+
+    await tools.download(release.downloadUrl, zip, onProgress);
+    await verify(zip, release.sha512, tools);
+
+    return { version: release.version, sha512: release.sha512, zip };
+}
+
+/**
+ * Unpack a staged zip and hand the swap to a script before quitting. The zip is
+ * checked again first: it may have sat on disk since it was downloaded.
+ */
+export async function applyMacUpdate(staged: StagedUpdate, tools: Tools): Promise<void> {
+    const bundle = await installTarget(tools);
+
+    await verify(staged.zip, staged.sha512, tools);
+
+    const unpacked = `${tools.stageDir}/Chronos-${staged.version}`;
 
     // ditto merges into an existing dir, so a leftover from an earlier attempt
     // would mix into the bundle being staged.
     await tools.removeDir(unpacked);
-    await tools.unzip(zip, unpacked);
+    await tools.unzip(staged.zip, unpacked);
 
     const name = bundleInside(await tools.readDir(unpacked));
 
     if (!name) throw new Error('The downloaded archive holds no .app bundle.');
 
-    const script = `${tools.tempDir}/chronos-swap-${opts.version}.sh`;
+    const script = `${tools.stageDir}/chronos-swap-${staged.version}.sh`;
 
     await tools.writeScript(
         script,
@@ -156,4 +198,23 @@ export async function installMacUpdate(
     );
     tools.spawnDetached(script);
     tools.quit();
+}
+
+/**
+ * Download and apply in one go — the path when no background download is ready.
+ * Throws with a reason the caller can act on (it falls back to opening the
+ * release page — an update that cannot self-install must still be installable by
+ * hand).
+ */
+export async function installMacUpdate(
+    release: MacRelease,
+    tools: Tools,
+    onProgress?: (percent: number) => void
+): Promise<void> {
+    await applyMacUpdate(await downloadMacUpdate(release, tools, onProgress), tools);
+}
+
+/** Drop whatever an earlier run staged: after an update it is the old release. */
+export async function clearStagedUpdates(tools: Tools): Promise<void> {
+    await tools.removeDir(tools.stageDir);
 }

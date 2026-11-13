@@ -123,6 +123,18 @@ describe('UpdatesCard', () => {
         expect(window.api.updates.quitAndInstall).not.toHaveBeenCalled();
     });
 
+    it('says Installing once the download is complete and the swap is underway', async () => {
+        mockApi({ state: 'idle', version: null, percent: null, message: null });
+        render(<UpdatesCard />);
+        await act(async () => {});
+
+        push({ state: 'downloading', version: '2.0.0', percent: 40, message: null });
+        expect(screen.getByText('Downloading update…')).toBeInTheDocument();
+
+        push({ state: 'downloading', version: '2.0.0', percent: 100, message: null });
+        expect(screen.getByText('Installing update…')).toBeInTheDocument();
+    });
+
     it('surfaces a sanitized error message', async () => {
         mockApi({
             state: 'error',

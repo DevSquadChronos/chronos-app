@@ -69,12 +69,12 @@ import { registerUpdateHandlers } from './ipc/updates';
 import { emitUpdateStatusChanged } from './ipc/update-events';
 import {
     getUpdateStatus,
+    isUpdateReadyMoment,
     onUpdateStateChanged,
     takeDownloadedNotification
 } from './services/updates/store';
 import { initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { showUpdateReadyNotification } from './native/notifications/updates';
-import { UPDATE_STATE } from '@/contracts/update';
 import { APP_COPYRIGHT } from './constants/app';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -266,21 +266,17 @@ app.whenReady().then(() => {
     });
 
     initUpdater();
-    // macOS self-installs (Squirrel cannot swap an unsigned bundle), so the
-    // actionable "update ready" moment is when a release is found; every other
-    // platform downloads first and the moment is when the download lands.
-    const updateReadyState =
-        process.platform === 'darwin' ? UPDATE_STATE.AVAILABLE : UPDATE_STATE.DOWNLOADED;
+
+    let previousUpdateState = getUpdateStatus().state;
+
     onUpdateStateChanged(() => {
         const status = getUpdateStatus();
+        const readyMoment = isUpdateReadyMoment(previousUpdateState, status);
 
+        previousUpdateState = status.state;
         emitUpdateStatusChanged(mainWindow, status);
 
-        if (
-            status.state === updateReadyState &&
-            status.version &&
-            takeDownloadedNotification(status.version)
-        ) {
+        if (readyMoment && status.version && takeDownloadedNotification(status.version)) {
             showUpdateReadyNotification(status.version, { onOpen: pullAppToFront });
         }
     });

@@ -38,6 +38,50 @@ describe('updates/store', () => {
         expect(store.takeDownloadedNotification('1.2.3')).toBe(false);
         expect(store.takeDownloadedNotification('1.2.4')).toBe(true);
     });
+
+    it('calls the moment to notify when an update is downloaded and ready', async () => {
+        const store = await loadStore();
+        const ready = { state: 'downloaded', version: '1.2.3', percent: 100, message: null };
+
+        expect(store.isUpdateReadyMoment('downloading', ready)).toBe(true);
+        expect(store.isUpdateReadyMoment('checking', ready)).toBe(true);
+    });
+
+    it('also notifies when the background download fails, since Settings can still install', async () => {
+        const store = await loadStore();
+        const available = { state: 'available', version: '1.2.3', percent: null, message: null };
+
+        expect(store.isUpdateReadyMoment('downloading', available)).toBe(true);
+    });
+
+    it('stays quiet while a found release is still downloading, or without a version', async () => {
+        const store = await loadStore();
+
+        expect(
+            store.isUpdateReadyMoment('checking', {
+                state: 'available',
+                version: '1.2.3',
+                percent: null,
+                message: null
+            })
+        ).toBe(false);
+        expect(
+            store.isUpdateReadyMoment('available', {
+                state: 'downloading',
+                version: '1.2.3',
+                percent: 10,
+                message: null
+            })
+        ).toBe(false);
+        expect(
+            store.isUpdateReadyMoment('downloading', {
+                state: 'downloaded',
+                version: null,
+                percent: 100,
+                message: null
+            })
+        ).toBe(false);
+    });
 });
 
 describe('constants/app', () => {

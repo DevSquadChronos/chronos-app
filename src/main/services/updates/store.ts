@@ -1,4 +1,4 @@
-import { UPDATE_STATE, type UpdateStatus } from '@/contracts/update';
+import { UPDATE_STATE, type UpdateState, type UpdateStatus } from '@/contracts/update';
 
 type Listener = () => void;
 
@@ -37,4 +37,16 @@ export function takeDownloadedNotification(version: string): boolean {
     notifiedVersion = version;
 
     return true;
+}
+
+/**
+ * Whether moving from `previous` to `next` is the moment to tell the member about
+ * an update: it is downloaded and ready, or (macOS) its background download failed
+ * and Settings can still install it.
+ */
+export function isUpdateReadyMoment(previous: UpdateState, next: UpdateStatus): boolean {
+    if (!next.version) return false;
+    if (next.state === UPDATE_STATE.DOWNLOADED) return true;
+
+    return next.state === UPDATE_STATE.AVAILABLE && previous === UPDATE_STATE.DOWNLOADING;
 }

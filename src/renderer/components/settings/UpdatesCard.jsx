@@ -32,6 +32,10 @@ function statusText(status) {
             : 'An update is available.';
     }
 
+    if (status.state === UPDATE_STATE.DOWNLOADING && status.percent === 100) {
+        return 'Installing update…';
+    }
+
     if (status.state === UPDATE_STATE.DOWNLOADED) {
         return status.version
             ? `Chronos ${status.version} is ready to install.`
