@@ -2,9 +2,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
     INTEGRITY_FIELDS,
     INTEGRITY_ID_COLUMN,
-    INTEGRITY_TABLES,
-    type IntegrityTable
+    INTEGRITY_TABLES
 } from '@/main/constants/integrity';
+import type { IntegrityTable } from '@/main/constants/integrity';
 import { getDb } from '@/main/services/db';
 import { createIntegrityKey, readIntegrityKey } from './key-store';
 
@@ -36,18 +36,23 @@ function sealLegacyRows(key: Buffer): void {
 }
 
 function resolveKey(): Buffer | null {
-    if (cachedKey) return cachedKey;
+    if (cachedKey) {
+        return cachedKey;
+    }
 
     const stored = readIntegrityKey();
 
     if (stored) {
         cachedKey = stored;
+
         return stored;
     }
 
     const created = createIntegrityKey();
 
-    if (!created) return null;
+    if (!created) {
+        return null;
+    }
 
     cachedKey = created;
     sealLegacyRows(created);
@@ -64,11 +69,15 @@ export function sealRow(table: IntegrityTable, row: object): string | null {
 export function isRowIntact(table: IntegrityTable, row: object): boolean {
     const key = resolveKey();
 
-    if (!key) return true;
+    if (!key) {
+        return true;
+    }
 
     const stored = (row as RowValues).integrity;
 
-    if (typeof stored !== 'string') return false;
+    if (typeof stored !== 'string') {
+        return false;
+    }
 
     const expected = Buffer.from(macOf(key, table, row as RowValues));
     const actual = Buffer.from(stored);
@@ -81,7 +90,9 @@ export function verifyRow(
     row: object,
     onDiscard?: (row: object) => void
 ): boolean {
-    if (isRowIntact(table, row)) return true;
+    if (isRowIntact(table, row)) {
+        return true;
+    }
 
     const idColumn = INTEGRITY_ID_COLUMN[table];
     const id = (row as RowValues)[idColumn];

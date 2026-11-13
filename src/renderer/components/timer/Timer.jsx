@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
-import TimerPanel from '@/renderer/components/timer/TimerPanel';
-import StatCards from '@/renderer/components/timer/StatCards';
-import TimelineTable from '@/renderer/components/timer/TimelineTable';
-import TimeboxSheet from '@/renderer/components/timer/TimeboxSheet';
-import WorkspaceToasts from '@/renderer/components/timer/WorkspaceToasts';
-import UnmonitoredFoldersNotice from '@/renderer/components/timer/UnmonitoredFoldersNotice';
-import Sidebar from '@/renderer/components/sidebar/Sidebar';
+import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
-import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import Sidebar from '@/renderer/components/sidebar/Sidebar';
+import StatCards from '@/renderer/components/timer/StatCards';
+import TimeboxSheet from '@/renderer/components/timer/TimeboxSheet';
+import TimelineTable from '@/renderer/components/timer/TimelineTable';
+import TimerPanel from '@/renderer/components/timer/TimerPanel';
+import UnmonitoredFoldersNotice from '@/renderer/components/timer/UnmonitoredFoldersNotice';
+import WorkspaceToasts from '@/renderer/components/timer/WorkspaceToasts';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useDayKey from '@/renderer/hooks/use-day-key';
-import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
 
 function PageHeader() {
     useDayKey();
@@ -46,8 +46,13 @@ export default function Timer() {
     const readSessionRef = useRef(null);
 
     useEffect(() => {
-        if (tracking?.syncState !== TRACKING_SYNC_STATE.SYNCED) return;
-        if (readSessionRef.current === tracking.sessionId) return;
+        if (tracking?.syncState !== TRACKING_SYNC_STATE.SYNCED) {
+            return;
+        }
+
+        if (readSessionRef.current === tracking.sessionId) {
+            return;
+        }
 
         readSessionRef.current = tracking.sessionId;
         retryTasks();

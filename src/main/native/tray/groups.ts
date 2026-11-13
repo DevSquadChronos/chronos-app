@@ -1,5 +1,5 @@
-import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { ProjectGroup } from '@/main/types/tray';
 
 export const TASKS_PER_PROJECT_PREVIEW = 3;

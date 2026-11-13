@@ -1,12 +1,13 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { toBackendTimestamp } from '@/main/services/api';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
+import { toBackendTimestamp } from '@/main/services/api';
 import { isGitRemoteMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import type { GitCaptureContext, GitSidecarLine } from '@/main/types/git-remotes';
 import { GitConfigParseError, parseGitConfig } from './config-parser';
-import { applyConfigRead, type ConfigRead } from './diff';
+import { applyConfigRead } from './diff';
+import type { ConfigRead } from './diff';
 import { clearKnown } from './known-remotes';
 import { isGitRemoteMonitorRunning, startGitRemoteMonitor, stopGitRemoteMonitor } from './monitor';
 import {
@@ -41,7 +42,9 @@ function captureContext(): GitCaptureContext | null {
     const session = readSession();
     const organizationSlug = getActiveOrganizationSlug();
 
-    if (!session || !organizationSlug) return null;
+    if (!session || !organizationSlug) {
+        return null;
+    }
 
     return {
         userId: session.userId,
@@ -52,7 +55,9 @@ function captureContext(): GitCaptureContext | null {
 
 function isUnderSilentRoot(path: string): boolean {
     for (const root of silentRoots) {
-        if (path.startsWith(`${root}/`)) return true;
+        if (path.startsWith(`${root}/`)) {
+            return true;
+        }
     }
 
     return false;
@@ -68,13 +73,20 @@ async function readConfig(configPath: string): Promise<ConfigRead | 'denied'> {
 
         if (!stats.isFile() || stats.size > MAX_CONFIG_BYTES) {
             console.error('[git-remotes] ignoring unexpected config file', configPath);
+
             return { kind: 'unreadable' };
         }
 
         return { kind: 'parsed', config: parseGitConfig(await readFile(configPath, 'utf8')) };
     } catch (error) {
-        if (errorCode(error) === 'ENOENT') return { kind: 'missing' };
-        if (errorCode(error) === 'EPERM') return 'denied';
+        if (errorCode(error) === 'ENOENT') {
+            return { kind: 'missing' };
+        }
+
+        if (errorCode(error) === 'EPERM') {
+            return 'denied';
+        }
+
         if (error instanceof GitConfigParseError) {
             console.error('[git-remotes] could not parse config', configPath, error.message);
         } else {
@@ -98,19 +110,26 @@ async function processConfig(
 ): Promise<void> {
     const read = await readConfig(configPath);
 
-    if (scheduledIn !== generation) return;
+    if (scheduledIn !== generation) {
+        return;
+    }
 
     if (read === 'denied') {
         noteReadDenied(home(), configPath);
+
         return;
     }
 
     const context = captureContext();
 
-    if (!context) return;
+    if (!context) {
+        return;
+    }
 
     try {
-        if (applyConfigRead(context, configPath, read, silent) > 0) flushInBackground();
+        if (applyConfigRead(context, configPath, read, silent) > 0) {
+            flushInBackground();
+        }
     } catch (error) {
         console.error('[git-remotes] failed to persist events', configPath, error);
     }
@@ -119,7 +138,9 @@ async function processConfig(
 function scheduleRead(configPath: string, silent: boolean): void {
     const pending = pendingReads.get(configPath);
 
-    if (pending) clearTimeout(pending.timer);
+    if (pending) {
+        clearTimeout(pending.timer);
+    }
 
     const shouldBeSilent = (pending?.silent ?? false) || silent;
     const scheduledIn = generation;
@@ -131,7 +152,9 @@ function scheduleRead(configPath: string, silent: boolean): void {
 
         readChains.set(configPath, next);
         void next.finally(() => {
-            if (readChains.get(configPath) === next) readChains.delete(configPath);
+            if (readChains.get(configPath) === next) {
+                readChains.delete(configPath);
+            }
         });
     }, DEBOUNCE_MS);
 
@@ -142,12 +165,15 @@ function handleLine(line: GitSidecarLine): void {
     switch (line.type) {
         case 'config':
             scheduleRead(line.path, isUnderSilentRoot(line.path));
+
             return;
         case 'scan-done':
             silentRoots.delete(line.root);
+
             return;
         case 'reset':
             console.error('[git-remotes] sidecar rescanning after', line.reason);
+
             return;
         case 'ready':
             return;
@@ -157,7 +183,9 @@ function handleLine(line: GitSidecarLine): void {
 function clearPendingReads(): void {
     generation += 1;
 
-    for (const pending of pendingReads.values()) clearTimeout(pending.timer);
+    for (const pending of pendingReads.values()) {
+        clearTimeout(pending.timer);
+    }
 
     pendingReads.clear();
 }
@@ -176,7 +204,10 @@ function prepareSpawn(): string[] {
 
         pendingFolderScans = [];
         silentRoots.clear();
-        for (const root of roots) silentRoots.add(root);
+
+        for (const root of roots) {
+            silentRoots.add(root);
+        }
 
         return scanArgs(roots);
     }
@@ -203,7 +234,9 @@ async function startMonitoring(): Promise<void> {
 async function rescanGrantedFolders(): Promise<void> {
     const granted = await reprobeDenied(home());
 
-    if (granted.length === 0 || !isGitRemoteMonitorRunning()) return;
+    if (granted.length === 0 || !isGitRemoteMonitorRunning()) {
+        return;
+    }
 
     pendingFolderScans = granted;
     stopGitRemoteMonitor();
@@ -227,10 +260,15 @@ export function stopGitRemoteMonitoring(): void {
 }
 
 export async function reconcileGitRemoteMonitoring(): Promise<void> {
-    if (starting) await starting;
+    if (starting) {
+        await starting;
+    }
 
     if (!shouldRun()) {
-        if (isGitRemoteMonitorRunning()) stopGitRemoteMonitoring();
+        if (isGitRemoteMonitorRunning()) {
+            stopGitRemoteMonitoring();
+        }
+
         return;
     }
 
@@ -239,6 +277,7 @@ export async function reconcileGitRemoteMonitoring(): Promise<void> {
             starting = null;
         });
         await starting;
+
         return;
     }
 

@@ -32,12 +32,16 @@ class FakePusher {
     listeners: StateListener[] = [];
     connection = {
         bind: (event: string, listener: StateListener) => {
-            if (event === 'state_change') this.listeners.push(listener);
+            if (event === 'state_change') {
+                this.listeners.push(listener);
+            }
         }
     };
 
     constructor(key: string, options: FakePusher['options']) {
-        if (FakePusher.throwOnConstruct) throw new Error('pusher construct failed');
+        if (FakePusher.throwOnConstruct) {
+            throw new Error('pusher construct failed');
+        }
 
         this.key = key;
         this.options = options;
@@ -45,7 +49,9 @@ class FakePusher {
     }
 
     emitState(previous: string, current: string): void {
-        for (const listener of this.listeners) listener({ previous, current });
+        for (const listener of this.listeners) {
+            listener({ previous, current });
+        }
     }
 }
 
@@ -60,28 +66,36 @@ class FakeEcho {
     listeners: Record<string, (payload: unknown) => void> = {};
     subscribedCallbacks: Array<() => void> = [];
     disconnect = vi.fn(() => {
-        if (FakeEcho.throwOnDisconnect) throw new Error('disconnect failed');
+        if (FakeEcho.throwOnDisconnect) {
+            throw new Error('disconnect failed');
+        }
     });
 
     constructor(config: FakeEcho['config']) {
-        if (FakeEcho.throwOnConstruct) throw new Error('echo construct failed');
+        if (FakeEcho.throwOnConstruct) {
+            throw new Error('echo construct failed');
+        }
 
         this.config = config;
         FakeEcho.instances.push(this);
     }
 
     private(name: string) {
-        if (FakeEcho.throwOnPrivate) throw new Error('subscribe failed');
+        if (FakeEcho.throwOnPrivate) {
+            throw new Error('subscribe failed');
+        }
 
         this.channels.push(name);
 
         const channel = {
             listen: (event: string, callback: (payload: unknown) => void) => {
                 this.listeners[event] = callback;
+
                 return channel;
             },
             subscribed: (callback: () => void) => {
                 this.subscribedCallbacks.push(callback);
+
                 return channel;
             }
         };
@@ -119,6 +133,7 @@ async function loadService() {
     vi.resetModules();
     const service = await import('@/main/services/live-updates');
     service.configureLiveUpdates({ onChanged, onAlertNotification, onSessionInvalid });
+
     return service;
 }
 
@@ -144,15 +159,20 @@ function authorize(channelName = 'private-users.7') {
         { socketId: '1.2', channelName },
         callback
     );
+
     return callback;
 }
 
 function subscribeNow(): void {
-    for (const callback of echo().subscribedCallbacks) callback();
+    for (const callback of echo().subscribedCallbacks) {
+        callback();
+    }
 }
 
 async function settle(): Promise<void> {
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+    }
 }
 
 beforeEach(() => {
@@ -162,6 +182,7 @@ beforeEach(() => {
     FakeEcho.throwOnConstruct = false;
     FakeEcho.throwOnPrivate = false;
     FakeEcho.throwOnDisconnect = false;
+
     for (const mock of [
         readSession,
         clearSession,
@@ -175,6 +196,7 @@ beforeEach(() => {
     ]) {
         mock.mockReset();
     }
+
     getCACertificates.mockImplementation((type: string) => [`${type}-cert`]);
     readSession.mockReturnValue(SESSION);
     isOnline.mockReturnValue(true);
@@ -541,6 +563,7 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
         pusher().emitState('initialized', 'connecting');
         pusher().emitState('connecting', 'connected');
         subscribeNow();
+
         return service;
     }
 
@@ -637,6 +660,7 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
             pusher().emitState('connecting', 'unavailable');
             await vi.advanceTimersByTimeAsync(30_000);
         }
+
         subscribeNow();
         pusher().emitState('connected', 'unavailable');
         const attempts = pusher().connect.mock.calls.length;

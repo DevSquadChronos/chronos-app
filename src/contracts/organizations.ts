@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 import type { Timebox } from './timebox';
 
 export interface OrganizationSummary {

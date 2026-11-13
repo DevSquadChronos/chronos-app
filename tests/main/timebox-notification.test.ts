@@ -68,7 +68,11 @@ describe('timebox notification', () => {
     beforeEach(() => {
         notifications.length = 0;
         support.value = true;
-        for (const handler of Object.values(handlers)) handler.mockReset();
+
+        for (const handler of Object.values(handlers)) {
+            handler.mockReset();
+        }
+
         vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
 

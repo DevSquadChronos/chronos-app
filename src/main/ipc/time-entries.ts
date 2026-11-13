@@ -1,5 +1,9 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
+import { startOfDay } from '@/helpers/periods';
+import { readSession } from '@/main/services/storage';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import {
     forgetAwaitingRecord,
@@ -8,12 +12,8 @@ import {
     listClosedUnsyncedToday
 } from '@/main/services/tracking';
 import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import { readSession } from '@/main/services/storage';
-import { withSession } from './with-session';
-import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import { startOfDay } from '@/helpers/periods';
 import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
-import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
+import { withSession } from './with-session';
 
 const organizationSlugSchema = z
     .string()
@@ -31,7 +31,9 @@ const openProjectPayloadSchema = z.object({
 function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     const stored = readSession();
 
-    if (!stored) return [];
+    if (!stored) {
+        return [];
+    }
 
     let closed: (TrackingSession | AwaitingRecordSession)[] = [];
 
@@ -92,7 +94,9 @@ export function registerTimeEntriesHandlers(
     ipc.handle('time-entries:open-project', async (_event, payload: unknown): Promise<void> => {
         const parsed = openProjectPayloadSchema.safeParse(payload);
 
-        if (!parsed.success) return;
+        if (!parsed.success) {
+            return;
+        }
 
         await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
     });

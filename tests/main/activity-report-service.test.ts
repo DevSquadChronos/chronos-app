@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedActivityReport } from '@/contracts/activity';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-activity-report';
@@ -57,11 +57,13 @@ vi.mock('@/main/services/activity-report/api', () => ({
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/activity-report');
 }
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -153,12 +155,18 @@ describe('activity report service', () => {
         takeIntervalActivity.mockReturnValue(null);
 
         mkdirSync(USER_DATA_DIR, { recursive: true });
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     describe('report timer', () => {

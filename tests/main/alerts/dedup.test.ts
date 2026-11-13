@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DIR = '/tmp/dtt-app-test-alerts-dedup';
 
@@ -38,7 +38,9 @@ describe('alert notification dedup', () => {
     it('caps at 200 ids, evicting the oldest', async () => {
         const { hasSeenNotification, recordNotificationShown } = await loadDedup();
 
-        for (let i = 0; i < 205; i++) recordNotificationShown(`id-${i}`);
+        for (let i = 0; i < 205; i++) {
+            recordNotificationShown(`id-${i}`);
+        }
 
         expect(hasSeenNotification('id-4')).toBe(false);
         expect(hasSeenNotification('id-5')).toBe(true);

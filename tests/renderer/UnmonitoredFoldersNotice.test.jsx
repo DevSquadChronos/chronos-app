@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import UnmonitoredFoldersNotice from '@/renderer/components/timer/UnmonitoredFoldersNotice';
 
 let pushStatus;
@@ -10,6 +10,7 @@ function mockApi(unmonitoredFolders = []) {
             getStatus: vi.fn().mockResolvedValue({ unmonitoredFolders }),
             onStatusChanged: vi.fn((callback) => {
                 pushStatus = callback;
+
                 return () => {};
             }),
             openPrivacySettings: vi.fn().mockResolvedValue(undefined)

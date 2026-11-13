@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -44,6 +44,7 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
             switchTask: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
+
                 return () => {};
             })
         },
@@ -51,6 +52,7 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
         timeData: {
             onChanged: vi.fn((callback) => {
                 timeDataCallback = callback;
+
                 return unsubscribeTimeData;
             })
         },
@@ -813,6 +815,7 @@ describe('TimerWorkspaceProvider new task (DTT-167)', () => {
         let switchOrganization;
         function SwitchProbe() {
             switchOrganization = useOrganizations().setActiveOrganizationId;
+
             return null;
         }
 

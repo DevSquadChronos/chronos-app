@@ -12,7 +12,9 @@ export function truncateTaskTitle(title: string, maxLength: number): string {
 }
 
 export function buildTitle(snapshot: TrackingSnapshot | null): string {
-    if (!snapshot) return '';
+    if (!snapshot) {
+        return '';
+    }
 
     const taskTitle = truncateTaskTitle(snapshot.task.title, MAX_TITLE_BAR_TASK_TITLE_LENGTH);
     const elapsed = formatElapsedCompact(totalElapsedMs(snapshot));

@@ -289,6 +289,7 @@ describe('auth IPC (DTT-103)', () => {
         async function signIn() {
             const win = createWindow();
             const handlers = await register(win);
+
             return handlers['auth:sign-in']({ sender: win.webContents });
         }
 

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { WithOrganizations } from './test-utils/providers';
 
@@ -12,6 +12,7 @@ let captured = null;
 
 function Probe() {
     captured = useOrganizations();
+
     return null;
 }
 

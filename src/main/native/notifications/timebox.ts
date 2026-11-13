@@ -28,8 +28,11 @@ export function showTimeboxNotification(
     });
 
     notification.on('action', () => {
-        if (alert.paused) handlers.onResume(alert.taskId);
-        else handlers.onPause(alert.taskId);
+        if (alert.paused) {
+            handlers.onResume(alert.taskId);
+        } else {
+            handlers.onPause(alert.taskId);
+        }
     });
     notification.on('click', handlers.onOpen);
     notification.on('close', () => visible.delete(notification));

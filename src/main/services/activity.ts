@@ -27,7 +27,9 @@ function clearCounters(): void {
 }
 
 function elapsedSamples(now: number): number {
-    if (lastSampleMono === null) return 1;
+    if (lastSampleMono === null) {
+        return 1;
+    }
 
     return Math.max(1, Math.round((now - lastSampleMono) / SAMPLE_INTERVAL_MS));
 }
@@ -40,8 +42,13 @@ function sample(): void {
 
     const { mouseIdleMs, keyboardIdleMs } = consumeActivitySampleSignal();
 
-    if (mouseIdleMs < ACTIVE_THRESHOLD_MS) mouseActiveSamples += 1;
-    if (keyboardIdleMs < ACTIVE_THRESHOLD_MS) keyboardActiveSamples += 1;
+    if (mouseIdleMs < ACTIVE_THRESHOLD_MS) {
+        mouseActiveSamples += 1;
+    }
+
+    if (keyboardIdleMs < ACTIVE_THRESHOLD_MS) {
+        keyboardActiveSamples += 1;
+    }
 }
 
 export function startActivitySampling(): void {
@@ -71,7 +78,9 @@ export function hasFullSample(): boolean {
 export function takeIntervalActivity(): IntervalActivity | null {
     const counts = consumeEventCounts();
 
-    if (sampledSamples === 0) return null;
+    if (sampledSamples === 0) {
+        return null;
+    }
 
     const mousePercent = Math.round((mouseActiveSamples / sampledSamples) * 100);
     const keyboardPercent = Math.round((keyboardActiveSamples / sampledSamples) * 100);

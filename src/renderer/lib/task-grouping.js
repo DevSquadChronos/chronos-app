@@ -31,7 +31,9 @@ export function getRecentlyTimedTasks(tasks, max = 5) {
 export function filterTasksForTree(tasks, search) {
     const term = search.trim().toLowerCase();
 
-    if (!term) return tasks;
+    if (!term) {
+        return tasks;
+    }
 
     return tasks.filter(
         (task) =>

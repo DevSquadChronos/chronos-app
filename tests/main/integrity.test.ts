@@ -48,7 +48,10 @@ const SESSION = {
 };
 
 function removeFiles() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
     rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { force: true });
 }
 

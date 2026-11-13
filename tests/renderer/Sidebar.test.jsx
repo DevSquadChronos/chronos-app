@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
-import { WithAuth, WithColorScheme, WithTimerWorkspace } from './test-utils/providers';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithAuth, WithColorScheme, WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [
@@ -105,6 +105,7 @@ describe('Sidebar', () => {
 
         function FlipRefProbe() {
             flipRef = useTimerWorkspace().todayPlan.flipRef;
+
             return null;
         }
 
@@ -323,6 +324,7 @@ describe('Sidebar', () => {
 
     it('collapses immediately on a wide viewport, with no stale overlay left over from an earlier peek', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+
         try {
             setViewportWidth(1280);
             await renderSidebar();
@@ -351,6 +353,7 @@ describe('Sidebar', () => {
 
     it('ignores a stray hover landing right where the header button used to be, right after collapsing', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+
         try {
             setViewportWidth(1280);
             await renderSidebar();

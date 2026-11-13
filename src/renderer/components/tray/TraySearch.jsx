@@ -15,7 +15,9 @@ function matches(_value, search, keywords = []) {
 
 export default function TraySearch({ tasks, onPick, onBack }) {
     function handleKeyDown(event) {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape') {
+            return;
+        }
 
         event.preventDefault();
         event.stopPropagation();

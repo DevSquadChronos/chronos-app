@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
 
 function trackingSnapshot(overrides = {}) {
@@ -34,6 +34,7 @@ function mockApi(tracking) {
 
 async function openDialog() {
     fireEvent.click(screen.getByRole('button', { name: /^sign out$/i }));
+
     return screen.findByRole('dialog');
 }
 

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
 import { WithAuth } from './test-utils/providers';
 
@@ -19,14 +19,17 @@ function mockApi() {
             }),
             onSignedOut: vi.fn((callback) => {
                 pushSignedOut = callback;
+
                 return vi.fn();
             }),
             onSessionUpdated: vi.fn((callback) => {
                 pushSessionUpdated = callback;
+
                 return vi.fn();
             }),
             onSessionInvalidated: vi.fn((callback) => {
                 pushSessionInvalidated = callback;
+
                 return vi.fn();
             })
         }

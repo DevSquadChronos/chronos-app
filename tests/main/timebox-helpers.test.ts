@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Timebox } from '@/contracts/timebox';
 import {
     TIMEBOX_LIMIT_OPTIONS_MIN,
     TIMEBOX_WARNING_MS,
@@ -8,7 +9,6 @@ import {
     timeboxLeftMs,
     timeboxUsedMs
 } from '@/helpers/timebox';
-import type { Timebox } from '@/contracts/timebox';
 
 const MINUTE = 60_000;
 

@@ -2,23 +2,23 @@ import { randomUUID } from 'node:crypto';
 import type { QueuedActivityReport } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
-import type { TrackingSession } from '@/main/types/models';
-import { getTracking, isSessionSynced } from '@/main/services/tracking';
-import { readSession } from '@/main/services/storage';
-import { getDb } from '@/main/services/db';
-import { intactRows, sealRow } from '@/main/services/integrity';
-import { pauseAllSync } from '@/main/services/sync/account';
-import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
-import {
-    isActivityQueuePaused,
-    setActivityQueuePendingProvider
-} from '@/main/services/sync/activity-queue';
 import {
     startActivitySampling,
     stopActivitySampling,
     takeIntervalActivity,
     hasFullSample
 } from '@/main/services/activity';
+import { getDb } from '@/main/services/db';
+import { intactRows, sealRow } from '@/main/services/integrity';
+import { readSession } from '@/main/services/storage';
+import { pauseAllSync } from '@/main/services/sync/account';
+import {
+    isActivityQueuePaused,
+    setActivityQueuePendingProvider
+} from '@/main/services/sync/activity-queue';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { uploadActivityReport } from './api';
 
 const REPORT_INTERVAL_MS = 60_000;
@@ -147,7 +147,9 @@ export async function retryQueuedUploads(): Promise<void> {
     const stored = readSession();
     const queue = getQueue();
 
-    if (isActivityQueuePaused() || !stored || queue.length === 0) return;
+    if (isActivityQueuePaused() || !stored || queue.length === 0) {
+        return;
+    }
 
     for (const entry of queue) {
         if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
@@ -197,7 +199,9 @@ export async function retryQueuedUploads(): Promise<void> {
 function flushInterval(session: TrackingSession | null): void {
     const interval = takeIntervalActivity();
 
-    if (!session || interval === null) return;
+    if (!session || interval === null) {
+        return;
+    }
 
     persistReport({
         clientSessionId: session.clientSessionId,
@@ -217,6 +221,7 @@ function reportTick(): void {
 
     if (!session || session.status !== TRACKING_STATUS.RUNNING) {
         takeIntervalActivity();
+
         return;
     }
 
@@ -232,7 +237,9 @@ export function reportNowFor(session: TrackingSession): void {
 }
 
 export function reportBeforeCapture(session: TrackingSession): void {
-    if (hasFullSample()) flushInterval(session);
+    if (hasFullSample()) {
+        flushInterval(session);
+    }
 }
 
 let reportTimer: ReturnType<typeof setInterval> | null = null;

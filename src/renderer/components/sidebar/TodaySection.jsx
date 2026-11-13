@@ -1,8 +1,8 @@
 import { Pin, Plus } from 'lucide-react';
-import { formatDurationShort } from '@/renderer/lib/utils';
 import { formatRunningShort } from '@/helpers/duration';
 import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { formatDurationShort } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
 
@@ -22,11 +22,15 @@ function NewTaskButton({ onClick }) {
 }
 
 function headingMeta(pinnedCount, totalMs) {
-    if (pinnedCount === 0) return undefined;
+    if (pinnedCount === 0) {
+        return undefined;
+    }
 
     const parts = [`${pinnedCount} pinned`];
 
-    if (totalMs >= MIN_SHOWN_MS) parts.push(formatDurationShort(totalMs));
+    if (totalMs >= MIN_SHOWN_MS) {
+        parts.push(formatDurationShort(totalMs));
+    }
 
     return `· ${parts.join(' · ')}`;
 }
@@ -39,7 +43,9 @@ export default function TodaySection() {
     const isDragging = drag.draggingTaskId !== null;
     const selectedTaskId = selectedItem?.section === 'today' ? selectedItem.taskId : null;
 
-    if (searchTerm && tasks.length === 0) return null;
+    if (searchTerm && tasks.length === 0) {
+        return null;
+    }
 
     function handleEmptyDragOver(event) {
         event.preventDefault();
@@ -61,7 +67,9 @@ export default function TodaySection() {
             return `${tracked} / ${formatTimeboxMinutes(task.timebox.limitSeconds / 60)}`;
         }
 
-        if (task.id === trackedTaskId) return formatRunningShort(daily);
+        if (task.id === trackedTaskId) {
+            return formatRunningShort(daily);
+        }
 
         return daily >= MIN_SHOWN_MS ? formatDurationShort(daily) : '—';
     }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/renderer/lib/utils';
 
 const TONES = {
@@ -24,7 +24,9 @@ export default function Toast({
     const remainingRef = useRef(duration);
 
     useEffect(() => {
-        if (!duration || hovered) return undefined;
+        if (!duration || hovered) {
+            return undefined;
+        }
 
         const startedAt = Date.now();
         const timer = setTimeout(onDismiss, remainingRef.current);

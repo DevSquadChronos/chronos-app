@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
 import { clearTimeboxCache, getCachedTimebox } from '@/main/services/timebox/cache';
+import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
 
 const fetchMock = vi.fn();
 

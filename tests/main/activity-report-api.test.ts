@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { QueuedActivityReport } from '@/contracts/activity';
 import { uploadActivityReport } from '@/main/services/activity-report/api';
 import { digestJson, signRequest } from '@/main/services/signing/sign';
-import type { QueuedActivityReport } from '@/contracts/activity';
 
 vi.mock('@/main/services/signing/key', () => ({
     getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } })

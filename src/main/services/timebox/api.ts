@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import {
-    TIMEBOX_ERROR_CODE,
-    type Timebox,
-    type TimeboxAlertKind,
-    type TimeboxDraft,
-    type TimeboxError,
-    type TimeboxErrorCode,
-    type TimeboxField,
-    type TimeboxFieldErrors
+import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
+import type {
+    Timebox,
+    TimeboxAlertKind,
+    TimeboxDraft,
+    TimeboxError,
+    TimeboxErrorCode,
+    TimeboxField,
+    TimeboxFieldErrors
 } from '@/contracts/timebox';
+import { HTTP_STATUS } from '@/main/constants/http-status';
 import type { Outcome } from '@/main/types/global';
 import type { TimeboxReportOutcome } from '@/main/types/timebox';
-import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath } from '../api';
 import { timeboxSchema } from '../workspace';
 
@@ -36,9 +36,18 @@ function timeboxPath(organizationSlug: string, taskId: number, suffix = ''): str
 }
 
 function timeboxErrorCode(status: number): TimeboxErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return TIMEBOX_ERROR_CODE.SESSION_EXPIRED;
-    if (status === HTTP_STATUS.FORBIDDEN) return TIMEBOX_ERROR_CODE.FORBIDDEN;
-    if (status === HTTP_STATUS.NOT_FOUND) return TIMEBOX_ERROR_CODE.NOT_FOUND;
+    if (status === HTTP_STATUS.UNAUTHORIZED) {
+        return TIMEBOX_ERROR_CODE.SESSION_EXPIRED;
+    }
+
+    if (status === HTTP_STATUS.FORBIDDEN) {
+        return TIMEBOX_ERROR_CODE.FORBIDDEN;
+    }
+
+    if (status === HTTP_STATUS.NOT_FOUND) {
+        return TIMEBOX_ERROR_CODE.NOT_FOUND;
+    }
+
     return TIMEBOX_ERROR_CODE.UNKNOWN_ERROR;
 }
 
@@ -49,7 +58,9 @@ function toFieldErrors(data: unknown): TimeboxFieldErrors {
     for (const [key, field] of Object.entries(FIELD_KEYS)) {
         const message = errors[key]?.[0];
 
-        if (typeof message === 'string') fields[field] = message.slice(0, MAX_FIELD_MESSAGE_LENGTH);
+        if (typeof message === 'string') {
+            fields[field] = message.slice(0, MAX_FIELD_MESSAGE_LENGTH);
+        }
     }
 
     return fields;
@@ -122,11 +133,17 @@ export async function removeTimebox(
 ): Promise<Outcome<number, TimeboxError>> {
     const result = await api.delete<unknown>(timeboxPath(organizationSlug, taskId), { token });
 
-    if (result.kind === 'success') return { ok: true, value: taskId };
+    if (result.kind === 'success') {
+        return { ok: true, value: taskId };
+    }
+
     if (result.kind === 'network-error') {
         return { ok: false, error: { code: TIMEBOX_ERROR_CODE.NETWORK_ERROR } };
     }
-    if (result.status === HTTP_STATUS.NOT_FOUND) return { ok: true, value: taskId };
+
+    if (result.status === HTTP_STATUS.NOT_FOUND) {
+        return { ok: true, value: taskId };
+    }
 
     return { ok: false, error: { code: timeboxErrorCode(result.status) } };
 }
@@ -142,9 +159,18 @@ export async function recordTimeboxShown(
         { token, body: { kind } }
     );
 
-    if (result.kind === 'success') return 'reported';
-    if (result.kind === 'network-error') return 'retry';
-    if (result.status === HTTP_STATUS.UNAUTHORIZED) return 'session_expired';
+    if (result.kind === 'success') {
+        return 'reported';
+    }
+
+    if (result.kind === 'network-error') {
+        return 'retry';
+    }
+
+    if (result.status === HTTP_STATUS.UNAUTHORIZED) {
+        return 'session_expired';
+    }
+
     if (
         result.status === HTTP_STATUS.FORBIDDEN ||
         result.status === HTTP_STATUS.NOT_FOUND ||

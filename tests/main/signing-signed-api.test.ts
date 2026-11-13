@@ -101,7 +101,9 @@ describe('signed api', () => {
             form.append('client_id', 'abc123');
             form.append('display_index', '0');
 
-            for (const [name, value] of Object.entries(extra)) form.append(name, value);
+            for (const [name, value] of Object.entries(extra)) {
+                form.append(name, value);
+            }
 
             return form;
         }

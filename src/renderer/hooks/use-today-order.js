@@ -7,13 +7,20 @@ function isTaskId(value) {
 }
 
 function readOrder(organizationSlug, dayKey) {
-    if (!organizationSlug) return [];
+    if (!organizationSlug) {
+        return [];
+    }
 
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_PREFIX + organizationSlug));
 
-        if (!stored || stored.day !== dayKey || !Array.isArray(stored.taskIds)) return [];
-        if (!stored.taskIds.every(isTaskId)) return [];
+        if (!stored || stored.day !== dayKey || !Array.isArray(stored.taskIds)) {
+            return [];
+        }
+
+        if (!stored.taskIds.every(isTaskId)) {
+            return [];
+        }
 
         return [...new Set(stored.taskIds)];
     } catch {
@@ -39,7 +46,9 @@ export default function useTodayOrder(organizationSlug, dayKey) {
 
     const saveOrder = useCallback(
         (taskIds) => {
-            if (!organizationSlug) return;
+            if (!organizationSlug) {
+                return;
+            }
 
             writeOrder(organizationSlug, dayKey, taskIds);
             setOrder(taskIds);

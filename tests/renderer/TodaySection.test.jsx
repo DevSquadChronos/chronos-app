@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import TodaySection from '@/renderer/components/sidebar/TodaySection';
-import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
-import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
+import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
+import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
+import TodaySection from '@/renderer/components/sidebar/TodaySection';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
@@ -108,6 +108,7 @@ describe('TodaySection', () => {
         let newTask;
         function Grab() {
             newTask = useTimerWorkspace().newTask;
+
             return null;
         }
 
@@ -376,6 +377,7 @@ describe('TodaySection', () => {
             const event = createEvent.dragOver(element);
             Object.defineProperty(event, 'clientY', { value: clientY });
             fireEvent(element, event);
+
             return event;
         }
 

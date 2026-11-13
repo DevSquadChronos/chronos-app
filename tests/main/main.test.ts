@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-main';
 const handlers: Record<string, (...args: unknown[]) => unknown> = {};
@@ -72,6 +72,7 @@ vi.mock('@/main/services/sync/heartbeat', async () => {
         checkConnectivity: (...args: unknown[]) => checkConnectivity(...args),
         startHeartbeat: (onTick: () => Promise<void>, intervalMs: number) => {
             heartbeatTick = onTick;
+
             return startHeartbeat(onTick, intervalMs);
         }
     };
@@ -223,8 +224,15 @@ vi.mock('electron', () => ({
 describe('main', () => {
     beforeEach(() => {
         vi.resetModules();
-        for (const key of Object.keys(handlers)) delete handlers[key];
-        for (const key of Object.keys(appEvents)) delete appEvents[key];
+
+        for (const key of Object.keys(handlers)) {
+            delete handlers[key];
+        }
+
+        for (const key of Object.keys(appEvents)) {
+            delete appEvents[key];
+        }
+
         pauseTracking.mockReset();
         checkpointNow.mockReset();
         syncOnQuit.mockReset();
@@ -243,6 +251,7 @@ describe('main', () => {
         checkConnectivity.mockReset();
         checkConnectivity.mockResolvedValue(undefined);
         heartbeatTick = null;
+
         for (const retry of [
             retryControlQueue,
             retryScreenshots,
@@ -252,6 +261,7 @@ describe('main', () => {
             retry.mockReset();
             retry.mockResolvedValue(undefined);
         }
+
         takePendingIdleInstant.mockReset();
         takePendingIdleInstant.mockReturnValue(null);
         applyPersistedIdleEpisode.mockReset();

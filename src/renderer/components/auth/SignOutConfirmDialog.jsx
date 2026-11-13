@@ -19,7 +19,9 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     const [blockReason, setBlockReason] = useState(null);
 
     async function beginSignOut() {
-        if (pending) return;
+        if (pending) {
+            return;
+        }
 
         const result = await window.api?.tracking.getState();
         const tracking = result?.ok ? result.tracking : null;
@@ -31,7 +33,10 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     }
 
     async function confirmSignOut() {
-        if (pending) return;
+        if (pending) {
+            return;
+        }
+
         setPending(true);
 
         try {
@@ -43,6 +48,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
 
             if (result && !result.ok) {
                 setBlockReason(result.error);
+
                 return;
             }
 

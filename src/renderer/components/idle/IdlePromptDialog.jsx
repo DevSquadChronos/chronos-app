@@ -19,7 +19,9 @@ export default function IdlePromptDialog() {
     const idleStartedAt = prompt?.idleStartedAt ?? null;
 
     useEffect(() => {
-        if (idleStartedAt === null) return undefined;
+        if (idleStartedAt === null) {
+            return undefined;
+        }
 
         const idleSince = Date.parse(idleStartedAt);
         let timer;
@@ -39,7 +41,9 @@ export default function IdlePromptDialog() {
         return () => clearTimeout(timer);
     }, [prompt?.episodeId, idleStartedAt]);
 
-    if (!prompt) return null;
+    if (!prompt) {
+        return null;
+    }
 
     const idleMs = Math.max(prompt.idleMs, now - Date.parse(prompt.idleStartedAt));
 
@@ -47,7 +51,9 @@ export default function IdlePromptDialog() {
         <Dialog
             open
             onOpenChange={(open) => {
-                if (!open && !deciding) dismiss(prompt.episodeId);
+                if (!open && !deciding) {
+                    dismiss(prompt.episodeId);
+                }
             }}
         >
             <DialogContent
