@@ -1,7 +1,7 @@
 import { formatDurationShort } from '@/renderer/lib/utils';
 import { formatRunningShort } from '@/helpers/duration';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
-import { trustedDate } from '@/renderer/lib/trusted-clock';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useRecentDayTotals from '@/renderer/hooks/use-recent-day-totals';
@@ -21,7 +21,7 @@ export default function RecentlyTimedSection() {
     const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
-    const today = localDayKey(trustedDate());
+    const today = localDayKey(new TrustedDate());
     const pastKeys = recent
         .map((task) => `${task.id}@${localDayKey(task.lastTrackedAt)}`)
         .filter((key) => !key.endsWith(`@${today}`))
@@ -55,7 +55,7 @@ export default function RecentlyTimedSection() {
                     selected={task.id === selectedTaskId}
                     tracked={task.id === trackedTaskId}
                     timeLabel={timeLabelFor(task)}
-                    relativeDay={formatRelativeDay(task.lastTrackedAt, trustedDate())}
+                    relativeDay={formatRelativeDay(task.lastTrackedAt, new TrustedDate())}
                     rowId={`recent:${task.id}`}
                     pinned={todayPlan.isPinned(task.id)}
                     draggable={todayPlan.drag.enabled}

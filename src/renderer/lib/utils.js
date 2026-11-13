@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { startOfDay } from '@/helpers/periods';
-import { trustedDate } from '@/renderer/lib/trusted-clock';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 
 export {
     formatCountdown,
@@ -29,7 +29,7 @@ export function formatDurationShort(ms) {
 
 const DAY_MS = 86_400_000;
 
-export function formatLastTimed(iso, now = trustedDate()) {
+export function formatLastTimed(iso, now = new TrustedDate()) {
     const date = new Date(iso);
     const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
 

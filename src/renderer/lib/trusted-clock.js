@@ -4,14 +4,20 @@ let anchor = null;
 let syncGeneration = 0;
 const listeners = new Set();
 
-export function trustedNow() {
+function trustedAt() {
     if (anchor === null) return Date.now();
 
     return anchor.trustedAtSync + (performance.now() - anchor.perfAtSync);
 }
 
-export function trustedDate() {
-    return new Date(trustedNow());
+export class TrustedDate extends Date {
+    constructor(...args) {
+        super(...(args.length === 0 ? [trustedAt()] : args));
+    }
+
+    now() {
+        return trustedAt();
+    }
 }
 
 export function isTrustedClockSynced() {

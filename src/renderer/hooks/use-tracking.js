@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '@/contracts/tracking';
-import { trustedNow } from '@/renderer/lib/trusted-clock';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 
 const TICK_MS = 1000;
 
 function elapsedFrom(snapshot) {
     if (!snapshot) return 0;
 
-    const open = snapshot.runningSince ? trustedNow() - snapshot.runningSince : 0;
+    const open = snapshot.runningSince ? new TrustedDate().now() - snapshot.runningSince : 0;
 
     return snapshot.durationMs + Math.max(0, open);
 }
@@ -49,7 +49,7 @@ export default function useTracking() {
         let timer;
 
         function schedule() {
-            const delay = TICK_MS - ((trustedNow() - runningSince) % TICK_MS);
+            const delay = TICK_MS - ((new TrustedDate().now() - runningSince) % TICK_MS);
 
             timer = setTimeout(() => {
                 setTick((value) => value + 1);

@@ -6,8 +6,7 @@ import {
     resetTrustedClock,
     startTrustedClock,
     syncTrustedClock,
-    trustedDate,
-    trustedNow
+    TrustedDate
 } from '@/renderer/lib/trusted-clock';
 import useDayKey from '@/renderer/hooks/use-day-key';
 import useTracking from '@/renderer/hooks/use-tracking';
@@ -71,8 +70,8 @@ afterEach(() => {
 describe('trusted clock', () => {
     it('falls back to the OS clock before the first sync', () => {
         expect(isTrustedClockSynced()).toBe(false);
-        expect(trustedNow()).toBe(OS_MS);
-        expect(trustedDate().getTime()).toBe(OS_MS);
+        expect(new TrustedDate().now()).toBe(OS_MS);
+        expect(new TrustedDate().getTime()).toBe(OS_MS);
     });
 
     it.each([
@@ -82,13 +81,13 @@ describe('trusted clock', () => {
     ])('ignores a %s OS clock change after a sync', async (_label, shift) => {
         await act(() => syncTrustedClock());
 
-        expect(trustedNow()).toBe(TRUSTED_MS);
+        expect(new TrustedDate().now()).toBe(TRUSTED_MS);
 
         vi.setSystemTime(OS_MS + shift);
         mono += 1_500;
 
-        expect(trustedNow()).toBe(TRUSTED_MS + 1_500);
-        expect(trustedDate().getTime()).toBe(TRUSTED_MS + 1_500);
+        expect(new TrustedDate().now()).toBe(TRUSTED_MS + 1_500);
+        expect(new TrustedDate().getTime()).toBe(TRUSTED_MS + 1_500);
     });
 
     it('keeps the OS clock fallback when getNow rejects', async () => {
@@ -96,14 +95,14 @@ describe('trusted clock', () => {
 
         await expect(syncTrustedClock()).resolves.toBe(false);
         expect(isTrustedClockSynced()).toBe(false);
-        expect(trustedNow()).toBe(OS_MS);
+        expect(new TrustedDate().now()).toBe(OS_MS);
     });
 
     it('keeps the OS clock fallback without the clock bridge', async () => {
         window.api = {};
 
         await expect(syncTrustedClock()).resolves.toBe(false);
-        expect(trustedNow()).toBe(OS_MS);
+        expect(new TrustedDate().now()).toBe(OS_MS);
         expect(() => startTrustedClock()()).not.toThrow();
     });
 
@@ -123,7 +122,7 @@ describe('trusted clock', () => {
         await flush();
 
         expect(getNow).toHaveBeenCalledTimes(1);
-        expect(trustedNow()).toBe(TRUSTED_MS);
+        expect(new TrustedDate().now()).toBe(TRUSTED_MS);
 
         advance(60_000);
         await flush();
@@ -141,7 +140,7 @@ describe('trusted clock', () => {
         pushed();
         await flush();
         expect(getNow).toHaveBeenCalledTimes(5);
-        expect(trustedNow()).toBe(TRUSTED_MS + mono + 10 * 60_000);
+        expect(new TrustedDate().now()).toBe(TRUSTED_MS + mono + 10 * 60_000);
 
         stop();
         expect(pushed).toBeNull();

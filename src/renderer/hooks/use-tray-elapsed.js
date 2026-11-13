@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TRAY_STATUS } from '@/contracts/tray';
-import { trustedNow } from '@/renderer/lib/trusted-clock';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 
 const TICK_MS = 1000;
 
@@ -14,7 +14,7 @@ export default function useTrayElapsed(session, status) {
         let timer;
 
         function schedule() {
-            const delay = TICK_MS - ((trustedNow() - runningSince) % TICK_MS);
+            const delay = TICK_MS - ((new TrustedDate().now() - runningSince) % TICK_MS);
 
             timer = setTimeout(() => {
                 setTick((value) => value + 1);
@@ -31,7 +31,7 @@ export default function useTrayElapsed(session, status) {
 
     const open =
         status === TRAY_STATUS.RUNNING && runningSince !== null
-            ? Math.max(0, trustedNow() - runningSince)
+            ? Math.max(0, new TrustedDate().now() - runningSince)
             : 0;
 
     return session.dailyBaselineMs + session.durationMs + open;
