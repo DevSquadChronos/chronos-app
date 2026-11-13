@@ -28,9 +28,10 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
+- `pnpm lint` — ESLint with `--fix` over the repo; `pnpm lint:check` — ESLint without fixing, fails on any error (what the hook runs)
 - `pnpm typecheck` — `tsc --noEmit` over `src/`
 
-No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm typecheck` +
+Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm lint:check` + `pnpm typecheck` +
 `pnpm build` + `pnpm test` (esbuild and Vite strip types without checking them, so only
 `pnpm typecheck` catches a type error).
 
@@ -45,9 +46,9 @@ A test rendering a context provider directly reuses the `WithX` wrapper componen
 
 ## Git hooks
 
-Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs ESLint `--fix`, then Prettier, on staged files (a remaining lint error blocks the commit);
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then `pnpm test`,
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm lint:check`, then `pnpm typecheck`, then `pnpm test`,
 then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
@@ -251,3 +252,7 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
 Main/preload: strict TypeScript (`tsconfig.json` `noEmit`). Renderer: `.jsx`/`.js`.
 No narration comments; JSDoc/docblocks for types only. Type `window.api` for consumers.
+ESLint (`eslint.config.js`, flat config, mirrors dtt-admin): braces on every control statement, blank
+lines around control statements, alphabetized imports, `import type` for types. One block per area;
+relaxed rules carry a reason in the config, not inline disables. typescript-eslint cannot load
+TypeScript 7, so `.pnpmfile.cjs` gives it `@typescript/typescript6` — drop both once it supports TS 7.
