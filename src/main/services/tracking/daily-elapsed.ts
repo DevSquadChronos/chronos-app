@@ -1,17 +1,18 @@
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import { trustedNow, trustedNowMs } from '@/main/services/clock';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
 let day: string | null = null;
 
 function localDay(): string {
-    return new Date().toDateString();
+    return trustedNow().toDateString();
 }
 
 function sessionElapsedMs(snapshot: TrackingSnapshot): number {
     if (snapshot.status === 'running' && snapshot.runningSince !== null) {
-        return snapshot.durationMs + Math.max(0, Date.now() - snapshot.runningSince);
+        return snapshot.durationMs + Math.max(0, trustedNowMs() - snapshot.runningSince);
     }
 
     return snapshot.durationMs;

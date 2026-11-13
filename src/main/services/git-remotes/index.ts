@@ -17,6 +17,7 @@ import {
     resetProtectedFolders
 } from './protected-folders';
 import { discardFor, flushGitRemoteQueue } from './queue';
+import { trustedIso } from '@/main/services/clock';
 
 const DEBOUNCE_MS = 500;
 const MAX_CONFIG_BYTES = 1024 * 1024;
@@ -46,7 +47,7 @@ function captureContext(): GitCaptureContext | null {
     return {
         userId: session.userId,
         organizationSlug,
-        occurredAt: toBackendTimestamp(new Date().toISOString())
+        occurredAt: toBackendTimestamp(trustedIso())
     };
 }
 

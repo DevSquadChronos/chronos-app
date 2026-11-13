@@ -6,6 +6,7 @@ import { TIME_SUMMARY_PERIOD, buildPeriodWindows, type PeriodWindow } from '@/he
 import { shell } from 'electron';
 import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
+import { trustedNow } from '@/main/services/clock';
 
 const instantSchema = z.string().refine((value) => !Number.isNaN(Date.parse(value)));
 
@@ -47,7 +48,7 @@ function toEntries(data: unknown): TimelineEntry[] {
 export async function readTimeEntries(
     token: string,
     organizationSlug: string,
-    window: PeriodWindow = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY]
+    window: PeriodWindow = buildPeriodWindows(trustedNow())[TIME_SUMMARY_PERIOD.TODAY]
 ): Promise<Outcome<TimelineEntry[], TasksError>> {
     const { from, to } = window;
     const query = new URLSearchParams({ from, to });

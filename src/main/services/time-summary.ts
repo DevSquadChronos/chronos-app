@@ -5,6 +5,7 @@ import type { Outcome } from '@/main/types/global';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
 import { api, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
+import { trustedNow } from '@/main/services/clock';
 
 const secondsSchema = z.number().int().min(0).catch(0);
 
@@ -15,7 +16,7 @@ const summaryEnvelopeSchema = z
 function summaryQuery(): string {
     const params = new URLSearchParams();
 
-    Object.entries(buildPeriodWindows()).forEach(([key, window], index) => {
+    Object.entries(buildPeriodWindows(trustedNow())).forEach(([key, window], index) => {
         params.set(`periods[${index}][key]`, key);
         params.set(`periods[${index}][from]`, window.from);
         params.set(`periods[${index}][to]`, window.to);

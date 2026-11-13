@@ -22,6 +22,7 @@ import {
 import { getDailyBaselineMs } from '@/main/services/tracking/daily-elapsed';
 import { startOfDay } from '@/helpers/periods';
 import { AWAITING_RECORD_TTL_MS } from '@/main/constants/reconcile';
+import { trustedInstant, trustedIso, trustedNow, trustedNowMs } from '@/main/services/clock';
 
 const CHECKPOINT_INTERVAL_MS = 15_000;
 
@@ -56,7 +57,7 @@ function failure(code: TrackingError['code']): Outcome<TrackingSession, Tracking
 }
 
 export function instantNow(): Instant {
-    return { iso: new Date().toISOString(), mono: performance.now() };
+    return trustedInstant();
 }
 
 function elapsedUntil(target: TrackingSession, mono: number): number {
@@ -105,7 +106,7 @@ function upsertRow(
     isCurrent: boolean
 ): void {
     const db = getDb();
-    const at = new Date().toISOString();
+    const at = trustedIso();
     const periodsJson = JSON.stringify(periods);
     const integrity = sealRow('tracking_sessions', {
         client_session_id: target.clientSessionId,
@@ -176,7 +177,7 @@ function deleteRow(clientSessionId: string): void {
 function writeCheckpoint(target: TrackingSession | null = tracking): void {
     if (!target) return;
 
-    const at = new Date().toISOString();
+    const at = trustedIso();
 
     upsertRow(
         target,
@@ -251,7 +252,7 @@ function earlierDaysMsOf(value: TrackingSession, todayStartMs: number): number {
 export function toSnapshot(value: TrackingSession | null): TrackingSnapshot | null {
     if (!value) return null;
 
-    const todayStartMs = startOfDay(new Date()).getTime();
+    const todayStartMs = startOfDay(trustedNow()).getTime();
     const excludedMs = earlierDaysMsOf(value, todayStartMs) + adjustmentMsOf(value, todayStartMs);
 
     return {
@@ -286,7 +287,7 @@ export function listClosedUnsyncedToday(
     userId: string,
     organizationSlug: string
 ): TrackingSession[] {
-    const todayStart = startOfDay(new Date()).toISOString();
+    const todayStart = startOfDay(trustedNow()).toISOString();
     const rows = getDb()
         .prepare(
             `SELECT * FROM tracking_sessions
@@ -316,7 +317,7 @@ export function setSyncState(
     } else {
         db.prepare(
             'UPDATE tracking_sessions SET sync_state = ?, updated_at = ? WHERE client_session_id = ?'
-        ).run(syncState, new Date().toISOString(), clientSessionId);
+        ).run(syncState, trustedIso(), clientSessionId);
     }
 
     if (!tracking || tracking.clientSessionId !== clientSessionId) return null;
@@ -341,7 +342,7 @@ function awaitRecord(row: TrackedSessionRow): void {
             projectName: session.projectName,
             startedAt: session.startedAt,
             periods: session.periods.filter((period) => period.endedAt !== null),
-            acceptedAt: Date.now()
+            acceptedAt: trustedNowMs()
         }
     ];
 }
@@ -350,7 +351,7 @@ export function listAwaitingRecordToday(
     userId: string,
     organizationSlug: string
 ): AwaitingRecordSession[] {
-    const now = Date.now();
+    const now = trustedNowMs();
     const todayStart = startOfDay(new Date(now)).getTime();
 
     awaitingRecord = awaitingRecord.filter(
@@ -391,7 +392,8 @@ export function startTracking(
 ): Outcome<TrackingSession, TrackingError> {
     if (tracking) return failure(TRACKING_ERROR_CODE.ALREADY_TRACKING);
 
-    const startedAt = new Date().toISOString();
+    const instant = trustedInstant();
+    const startedAt = instant.iso;
 
     accepted = null;
 
@@ -405,8 +407,8 @@ export function startTracking(
         status: TRACKING_STATUS.RUNNING,
         startedAt,
         durationMs: 0,
-        runningSince: Date.now(),
-        runningSinceMono: performance.now(),
+        runningSince: Date.parse(startedAt),
+        runningSinceMono: instant.mono,
         periods: [{ startedAt, endedAt: null }],
         syncState: TRACKING_SYNC_STATE.PENDING
     };
@@ -594,7 +596,7 @@ export function isSessionSynced(clientSessionId: string): boolean {
 }
 
 export function markUpsertAccepted(clientSessionId: string): void {
-    upsertAccepted = { sessionId: clientSessionId, at: Date.now() };
+    upsertAccepted = { sessionId: clientSessionId, at: trustedNowMs() };
 }
 
 export function getUpsertAcceptedAt(clientSessionId: string): number | null {

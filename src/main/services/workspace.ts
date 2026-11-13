@@ -13,6 +13,7 @@ import { api, organizationPath, toOutcome } from './api';
 import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
 import { replaceTimeboxes } from './timebox/cache';
+import { trustedNow } from '@/main/services/clock';
 
 const idSchema = z.number().int().positive();
 const nameSchema = z.string().min(1);
@@ -149,7 +150,7 @@ export async function listOrganizationTasks(
     token: string,
     organizationSlug: string
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+    const { from, to } = buildPeriodWindows(trustedNow())[TIME_SUMMARY_PERIOD.TODAY];
     const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
@@ -163,7 +164,7 @@ export async function listOrganizationTasks(
         httpError: httpErrorCode
     });
 
-    if (outcome.ok) replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+    if (outcome.ok) replaceTimeboxes(organizationSlug, outcome.value, localDayKey(trustedNow()));
 
     return outcome;
 }

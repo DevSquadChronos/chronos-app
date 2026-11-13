@@ -14,6 +14,7 @@ import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { startOfDay } from '@/helpers/periods';
 import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
 import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
+import { trustedNow } from '@/main/services/clock';
 
 const organizationSlugSchema = z
     .string()
@@ -47,7 +48,7 @@ function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     return localTimelineEntries({
         closed,
         live: live && live.organizationSlug === organizationSlug ? live : null,
-        dayStart: startOfDay(new Date()).getTime()
+        dayStart: startOfDay(trustedNow()).getTime()
     });
 }
 
