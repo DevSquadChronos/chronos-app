@@ -203,8 +203,8 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
 
 Trusted time (DTT-275) lives in `src/main/services/clock/`: never read the OS clock for a "when" in
-main or renderer — use `trustedNowMs()` / `trustedIso()` / `trustedInstant()` from
-`@/main/services/clock` and `trustedNow()` / `trustedDate()` from `@/renderer/lib/trusted-clock`
+main or renderer — use `new TrustedDate()` (a `Date` subclass: `.now()` = trusted epoch ms, `.toISOString()`) or
+`trustedInstant()` from `@/main/services/clock`, and `new TrustedDate()` from `@/renderer/lib/trusted-clock`
 (started by `hooks/use-trusted-clock.js` in `App.jsx` and `TrayApp.jsx`; syncs through
 `window.api.clock.getNow()` on start, every 60 s, on focus, visibility and `clock:on-changed`).
 Durations use monotonic `performance.now()` only. `services/api.ts` feeds every response's `Date`
@@ -241,7 +241,7 @@ contract: `specs/feature-DTT-275/contracts/clock-http.md`.
   consumers run in a descendant
 - Any live running-duration display (timer panel, tray) ticks via a
   self-rescheduling `setTimeout` phased against `runningSince`
-  (`delay = 1000 - ((trustedNow() - runningSince) % 1000)`), never `setInterval`,
+  (`delay = 1000 - ((new TrustedDate().now() - runningSince) % 1000)`), never `setInterval`,
   with tick-effect deps limited to `status`/`runningSince` — not the whole
   snapshot — so an unrelated state push can't restart the phase
 - A `selected`-driven `.focus()` effect (e.g. task rows) must skip when
