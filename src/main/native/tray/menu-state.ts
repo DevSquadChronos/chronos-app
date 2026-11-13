@@ -10,7 +10,7 @@ import { startOfDay } from '@/helpers/periods';
 import { taskLabel } from '@/helpers/task-label';
 import { buildTaskSections } from './recent';
 import { loadTasks } from './tasks';
-import { trustedNow } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 function toSession(snapshot: TrackingSnapshot): TraySession {
     return {
@@ -84,7 +84,7 @@ export async function buildTrayMenuState(
         snapshot?.task ?? null,
         lastTrackedAt,
         getDailyBaselineMs,
-        startOfDay(trustedNow()).toISOString()
+        startOfDay(new TrustedDate()).toISOString()
     );
 
     return {

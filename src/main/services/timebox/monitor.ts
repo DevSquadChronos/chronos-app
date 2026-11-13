@@ -13,7 +13,7 @@ import {
     recordShown,
     type ShownTimeboxKey
 } from './shown-store';
-import { trustedNowMs } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 export interface TimeboxMonitorDeps {
     notify: (alert: TimeboxAlert) => void;
@@ -56,7 +56,9 @@ function msUntilNextDay(now: number): number {
 function todayMsFor(snapshot: TrackingSnapshot, entry: CachedTimebox, fresh: boolean): number {
     const sessionMs =
         snapshot.durationMs +
-        (snapshot.runningSince === null ? 0 : Math.max(0, trustedNowMs() - snapshot.runningSince));
+        (snapshot.runningSince === null
+            ? 0
+            : Math.max(0, new TrustedDate().now() - snapshot.runningSince));
     const baselineMs = hasDailyBase(entry.taskId)
         ? snapshot.dailyBaselineMs
         : Math.max(0, (fresh ? entry.trackedSecondsToday * 1000 : 0) - snapshot.durationMs);
@@ -146,7 +148,7 @@ function evaluate(): void {
 
     if (!entry) return;
 
-    const now = trustedNowMs();
+    const now = new TrustedDate().now();
     const today = localDayKey(new Date(now));
     const fresh = isFreshForToday(entry, today);
     const { timebox } = entry;

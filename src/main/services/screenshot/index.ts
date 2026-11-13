@@ -22,7 +22,7 @@ import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/service
 import { hasPendingActivity, reportBeforeCapture } from '@/main/services/activity-report';
 import { captureAllDisplays } from './capture';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
-import { trustedIso } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
@@ -268,7 +268,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
 
     reportCaptureSuccess();
 
-    const capturedAt = trustedIso();
+    const capturedAt = new TrustedDate().toISOString();
 
     mkdirSync(screenshotsDir(), { recursive: true });
 

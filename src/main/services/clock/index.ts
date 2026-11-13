@@ -36,16 +36,15 @@ function trustedAt(mono: number): number {
     return anchor === null ? Date.now() : projectAnchor(anchor, mono);
 }
 
-export function trustedNowMs(): number {
-    return trustedAt(performance.now());
-}
+/** `Date` whose no-argument constructor reads trusted time; `now()` is the live trusted epoch ms. */
+export class TrustedDate extends Date {
+    constructor(value?: number | string | Date) {
+        super(value === undefined ? trustedAt(performance.now()) : value);
+    }
 
-export function trustedNow(): Date {
-    return new Date(trustedNowMs());
-}
-
-export function trustedIso(): string {
-    return trustedNow().toISOString();
+    now(): number {
+        return trustedAt(performance.now());
+    }
 }
 
 export function trustedInstant(): Instant {
@@ -58,7 +57,7 @@ export function isClockVerified(): boolean {
 }
 
 export function getClockOffsetMs(): number {
-    return anchor === null ? 0 : trustedNowMs() - Date.now();
+    return anchor === null ? 0 : new TrustedDate().now() - Date.now();
 }
 
 export function getClockState(): ClockState {

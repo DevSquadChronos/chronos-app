@@ -1,6 +1,6 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import type { ClockNow } from '@/contracts/clock';
-import { isClockVerified, onClockChanged, trustedNowMs } from '@/main/services/clock';
+import { isClockVerified, onClockChanged, TrustedDate } from '@/main/services/clock';
 import type { ClockIpcDeps } from '@/main/types/clock';
 import { emitClockChanged } from './clock-events';
 
@@ -25,7 +25,7 @@ export function registerClockHandlers(ipc: IpcMain, deps: ClockIpcDeps): () => v
             throw new Error('clock: unauthorized sender');
         }
 
-        return { nowMs: trustedNowMs(), verified: isClockVerified() };
+        return { nowMs: new TrustedDate().now(), verified: isClockVerified() };
     });
 
     return onClockChanged(() => emitClockChanged(deps.getMainWindow(), deps.getPopupWebContents()));

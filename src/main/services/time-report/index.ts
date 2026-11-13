@@ -14,7 +14,7 @@ import {
     setTimeReportQueuePendingProvider
 } from '@/main/services/sync/time-report-queue';
 import { uploadTimeReport } from './api';
-import { trustedIso } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 const REPORT_INTERVAL_MS = 60_000;
 const MAX_UPLOAD_ATTEMPTS = 10;
@@ -209,7 +209,7 @@ function flushInterval(session: TrackingSession | null): void {
         organizationSlug: session.organizationSlug,
         taskId: session.taskId,
         userId: session.userId,
-        capturedAt: trustedIso(),
+        capturedAt: new TrustedDate().toISOString(),
         elapsedMs: delta(session)
     });
 }

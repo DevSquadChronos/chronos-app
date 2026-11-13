@@ -8,7 +8,7 @@ import {
 } from '@/contracts/auth';
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api } from './api';
-import { trustedIso } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): Session {
     return {
@@ -18,7 +18,7 @@ function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): S
         name: payload.member.name ?? null,
         avatar: payload.member.avatar ?? null,
         signInMethod,
-        createdAt: trustedIso()
+        createdAt: new TrustedDate().toISOString()
     };
 }
 

@@ -45,7 +45,7 @@ import {
     showPopup
 } from './popup';
 import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
-import { trustedNowMs } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 const TICK_MS = 1000;
 const DAY_CHECK_MS = 60_000;
@@ -75,7 +75,7 @@ function stopTicker(): void {
 function startTicker(runningSince: number): void {
     if (ticker) return;
 
-    const delay = TICK_MS - ((trustedNowMs() - runningSince) % TICK_MS);
+    const delay = TICK_MS - ((new TrustedDate().now() - runningSince) % TICK_MS);
     ticker = setTimeout(() => {
         ticker = null;
         refreshDisplay();

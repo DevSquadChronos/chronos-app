@@ -67,7 +67,7 @@ import {
     type TrackingResult,
     type TrackingSyncState
 } from '@/contracts/tracking';
-import { trustedNow, trustedNowMs } from '@/main/services/clock';
+import { TrustedDate } from '@/main/services/clock';
 
 const displayTextSchema = z.string().min(1).max(255);
 
@@ -459,13 +459,13 @@ export async function reconcileTrackedPeriods(
 
         if (
             session.syncState !== TRACKING_SYNC_STATE.SYNCED ||
-            (acceptedAt !== null && trustedNowMs() - acceptedAt < RECONCILE_SETTLE_MS) ||
+            (acceptedAt !== null && new TrustedDate().now() - acceptedAt < RECONCILE_SETTLE_MS) ||
             !session.periods.some((period) => period.endedAt !== null)
         ) {
             return;
         }
 
-        const window = buildPeriodWindows(trustedNow())[TIME_SUMMARY_PERIOD.TODAY];
+        const window = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY];
         const result = await withSession(getWindow, (token) =>
             readTimeEntries(token, session.organizationSlug)
         );

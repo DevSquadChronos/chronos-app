@@ -7,7 +7,7 @@ import {
     CLOCK_RESYNC_INTERVAL_MS,
     CLOCK_TAMPER_THRESHOLD_MS
 } from '@/main/constants/clock';
-import { getClockOffsetMs, getLastServerSampleMono, trustedIso } from './index';
+import { getClockOffsetMs, getLastServerSampleMono, TrustedDate } from './index';
 import { notifyClockChanged } from './events';
 import { logClockChange } from './log';
 import { resyncClock } from './resync';
@@ -49,7 +49,7 @@ function inspect(now: Sample): void {
     if (Math.abs(driftMs) < CLOCK_TAMPER_THRESHOLD_MS) return;
 
     logClockChange({
-        detectedAt: trustedIso(),
+        detectedAt: new TrustedDate().toISOString(),
         osAt: new Date(now.wall).toISOString(),
         driftMs: Math.round(driftMs),
         trustedOffsetMs: Math.round(getClockOffsetMs())

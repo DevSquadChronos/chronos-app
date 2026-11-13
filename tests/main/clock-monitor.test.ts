@@ -15,7 +15,7 @@ vi.mock('electron', async () => {
 });
 
 import { CLOCK_LOG_MAX_BYTES } from '@/main/constants/clock';
-import { isClockVerified, onClockChanged, resetClock, trustedNowMs } from '@/main/services/clock';
+import { isClockVerified, onClockChanged, resetClock, TrustedDate } from '@/main/services/clock';
 import { startClockMonitor, stopClockMonitor } from '@/main/services/clock/monitor';
 import { logClockChange } from '@/main/services/clock/log';
 
@@ -161,8 +161,8 @@ describe('clock monitor detection', () => {
 
         const [change] = loggedChanges();
         expect(change.driftMs).toBe(HOUR);
-        expect(change.trustedOffsetMs).toBe(trustedNowMs() - Date.now());
-        expect(change.detectedAt).toBe(new Date(trustedNowMs()).toISOString());
+        expect(change.trustedOffsetMs).toBe(new TrustedDate().now() - Date.now());
+        expect(change.detectedAt).toBe(new Date(new TrustedDate().now()).toISOString());
     });
 
     it('does not trigger on a time zone change', () => {
@@ -286,7 +286,7 @@ describe('clock resync', () => {
         await vi.waitFor(() => expect(isClockVerified()).toBe(true));
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/up$/);
-        expect(trustedNowMs()).toBe(SERVER_MS);
+        expect(new TrustedDate().now()).toBe(SERVER_MS);
     });
 
     it('retries with backoff while the network is still down after wake', async () => {
@@ -301,7 +301,7 @@ describe('clock resync', () => {
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         await settle();
         expect(isClockVerified()).toBe(false);
-        const offlineNow = trustedNowMs();
+        const offlineNow = new TrustedDate().now();
         expect(offlineNow).toBe(Date.now());
 
         advance(5_000);
