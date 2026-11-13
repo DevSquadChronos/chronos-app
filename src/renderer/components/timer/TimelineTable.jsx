@@ -16,6 +16,7 @@ import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
 import { cn, formatDurationShort } from '@/renderer/lib/utils';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { startOfDay } from '@/helpers/periods';
+import { trustedDate, trustedNow } from '@/renderer/lib/trusted-clock';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
@@ -40,7 +41,7 @@ function clockTime(iso) {
 function entriesLabel(count) {
     if (count === 0) return 'No entries yet';
 
-    const day = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    const day = trustedDate().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
     return `${count} ${count === 1 ? 'entry' : 'entries'} · ${day}`;
 }
@@ -100,8 +101,8 @@ export default function TimelineTable() {
     const tracksActiveOrganization =
         tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
     const rows = buildTimelineRows(entries ?? [], {
-        dayStart: startOfDay(new Date()).getTime(),
-        now: Date.now(),
+        dayStart: startOfDay(trustedDate()).getTime(),
+        now: trustedNow(),
         tracking: tracksActiveOrganization ? tracking : null
     });
     const totalMs = rows.reduce((total, row) => total + row.durationMs, 0);

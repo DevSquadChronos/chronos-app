@@ -28,6 +28,7 @@ import type { SyncStatus } from '@/contracts/sync';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { TimeDataChange } from '@/contracts/time-data';
+import type { ClockNow } from '@/contracts/clock';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 import type { OpenTaskInput } from '@/contracts/alerts';
 import type {
@@ -203,6 +204,13 @@ contextBridge.exposeInMainWorld('api', {
 
         openPrivacySettings: (): Promise<void> =>
             ipcRenderer.invoke('git-remotes:open-privacy-settings')
+    },
+
+    clock: {
+        getNow: (): Promise<ClockNow> => ipcRenderer.invoke('clock:get-now'),
+
+        onChanged: (callback: () => void): (() => void) =>
+            subscribe('clock:on-changed', () => callback())
     },
 
     timeData: {

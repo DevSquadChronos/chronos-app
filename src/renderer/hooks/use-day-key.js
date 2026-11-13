@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { localDayKey } from '@/helpers/relative-day';
+import { onTrustedClockSynced, trustedDate } from '@/renderer/lib/trusted-clock';
 
 const AFTER_MIDNIGHT_MS = 5_000;
 
@@ -11,28 +12,37 @@ function msUntilNextDay(now) {
 }
 
 export default function useDayKey() {
-    const [dayKey, setDayKey] = useState(() => localDayKey(new Date()));
+    const [dayKey, setDayKey] = useState(() => localDayKey(trustedDate()));
 
     useEffect(() => {
         let timer;
 
         function refresh() {
-            setDayKey(localDayKey(new Date()));
+            setDayKey(localDayKey(trustedDate()));
         }
 
         function schedule() {
+            clearTimeout(timer);
             timer = setTimeout(() => {
                 refresh();
                 schedule();
-            }, msUntilNextDay(new Date()));
+            }, msUntilNextDay(trustedDate()));
         }
 
+        function onSynced() {
+            refresh();
+            schedule();
+        }
+
+        refresh();
         schedule();
         window.addEventListener('focus', refresh);
+        const unsubscribe = onTrustedClockSynced(onSynced);
 
         return () => {
             clearTimeout(timer);
             window.removeEventListener('focus', refresh);
+            unsubscribe();
         };
     }, []);
 

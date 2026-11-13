@@ -1,6 +1,8 @@
 import type { ClockAnchor, ClockState } from '@/main/types/clock';
 import type { Instant } from '@/main/types/models';
+import { CLOCK_CHANGE_NOTIFY_THRESHOLD_MS } from '@/main/constants/clock';
 import { projectAnchor, sampleFromResponse, shouldReanchor } from './anchor';
+import { notifyClockChanged } from './events';
 
 let anchor: ClockAnchor | null = null;
 let lastSampleMono: number | null = null;
@@ -16,7 +18,17 @@ export function recordServerDate(
     lastSampleMono = receivedMono;
     if (!shouldReanchor(anchor, sample)) return false;
 
+    const previous = anchor;
     anchor = sample;
+
+    if (
+        previous === null ||
+        Math.abs(sample.serverMs - projectAnchor(previous, sample.monoAtSync)) >=
+            CLOCK_CHANGE_NOTIFY_THRESHOLD_MS
+    ) {
+        notifyClockChanged();
+    }
+
     return true;
 }
 
@@ -68,5 +80,6 @@ export function resetClock(): void {
 }
 
 export { clockLogPath } from './log';
+export { onClockChanged } from './events';
 export { startClockMonitor, stopClockMonitor } from './monitor';
 export { resyncClock } from './resync';

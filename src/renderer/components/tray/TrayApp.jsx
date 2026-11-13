@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
 import useTrayMenu from '@/renderer/hooks/use-tray-menu';
+import useTrustedClock from '@/renderer/hooks/use-trusted-clock';
 import TrayMenu from './TrayMenu';
 import TraySearch from './TraySearch';
 
 const VIEW = { MENU: 'menu', SEARCH: 'search' };
 
 export default function TrayApp() {
+    useTrustedClock();
     const { state, shownCount, actions } = useTrayMenu();
     const [view, setView] = useState(VIEW.MENU);
 

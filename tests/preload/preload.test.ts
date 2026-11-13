@@ -602,4 +602,48 @@ describe('preload', () => {
 
         expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel);
     });
+    it('exposes the clock bridge as named methods only', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const clock = (exposed.api as { clock: Record<string, unknown> }).clock;
+
+        expect(Object.keys(clock).sort()).toEqual(['getNow', 'onChanged']);
+        expect(clock.invoke).toBeUndefined();
+        expect(clock.send).toBeUndefined();
+        expect(clock.on).toBeUndefined();
+
+        await (clock.getNow as () => Promise<unknown>)();
+
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('clock:get-now');
+    });
+
+    it('strips the IPC event from clock change pushes and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[][] = [];
+        const clock = (
+            exposed.api as {
+                clock: { onChanged: (cb: (...args: unknown[]) => void) => () => void };
+            }
+        ).clock;
+
+        const unsubscribe = clock.onChanged((...args) => received.push(args));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown) => void
+        ];
+
+        expect(channel).toBe('clock:on-changed');
+
+        handler({ sender: 'ipc-event' });
+
+        expect(received).toEqual([[]]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('clock:on-changed', handler);
+    });
 });

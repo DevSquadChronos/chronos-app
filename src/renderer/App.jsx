@@ -21,8 +21,11 @@ import {
     useKeyboardShortcutsState
 } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import { AUTH_STATUS } from '@/renderer/lib/status';
+import useTrustedClock from '@/renderer/hooks/use-trusted-clock';
 
 export default function App() {
+    useTrustedClock();
+
     return (
         <ColorSchemeProvider value={useColorSchemeState()}>
             <AuthProvider value={useAuthState()}>

@@ -61,11 +61,12 @@ import {
 } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
-import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
+import { destroyTray, getPopupWebContents, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { registerClockHandlers } from './ipc/clock';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -210,6 +211,7 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
+    registerClockHandlers(ipcMain, { getMainWindow: () => mainWindow, getPopupWebContents });
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);

@@ -11,3 +11,4 @@ export const CLOCK_RESUME_RESYNC_DELAYS_MS = [2_000, 5_000, 15_000, 30_000] as c
 export const CLOCK_RESYNC_PATH = '/up';
 export const CLOCK_LOG_FILE = 'clock-changes.log';
 export const CLOCK_LOG_MAX_BYTES = 256 * 1024;
+export const CLOCK_CHANGE_NOTIFY_THRESHOLD_MS = 1_000;

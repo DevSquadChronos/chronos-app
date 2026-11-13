@@ -8,6 +8,7 @@ import {
     CLOCK_TAMPER_THRESHOLD_MS
 } from '@/main/constants/clock';
 import { getClockOffsetMs, getLastServerSampleMono, trustedIso } from './index';
+import { notifyClockChanged } from './events';
 import { logClockChange } from './log';
 import { resyncClock } from './resync';
 
@@ -53,6 +54,7 @@ function inspect(now: Sample): void {
         driftMs: Math.round(driftMs),
         trustedOffsetMs: Math.round(getClockOffsetMs())
     });
+    notifyClockChanged();
 }
 
 function runResync(): Promise<boolean> {

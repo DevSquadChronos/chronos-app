@@ -1,3 +1,4 @@
+import type { BrowserWindow, WebContents } from 'electron';
 /** A server time learned from an HTTP `Date` header, pinned to the monotonic clock. */
 export interface ClockAnchor {
     /** Estimated server epoch milliseconds when the response arrived. */
@@ -26,4 +27,10 @@ export interface ClockChange {
     driftMs: number;
     /** Trusted time minus OS time after the change, in milliseconds (0 while unverified). */
     trustedOffsetMs: number;
+}
+
+/** Windows allowed to read the trusted clock: the main window and the macOS tray popup. */
+export interface ClockIpcDeps {
+    getMainWindow: () => BrowserWindow | null;
+    getPopupWebContents: () => WebContents | null;
 }

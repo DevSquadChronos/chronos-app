@@ -10,12 +10,13 @@ import {
 } from '@/renderer/components/ui/dialog';
 import useIdlePrompt from '@/renderer/hooks/use-idle-prompt';
 import { formatElapsed } from '@/renderer/lib/utils';
+import { trustedNow } from '@/renderer/lib/trusted-clock';
 
 const TICK_MS = 1000;
 
 export default function IdlePromptDialog() {
     const { prompt, deciding, working, notWorking, dismiss } = useIdlePrompt();
-    const [now, setNow] = useState(() => Date.now());
+    const [now, setNow] = useState(() => trustedNow());
     const idleStartedAt = prompt?.idleStartedAt ?? null;
 
     useEffect(() => {
@@ -25,15 +26,15 @@ export default function IdlePromptDialog() {
         let timer;
 
         function schedule() {
-            const delay = TICK_MS - ((Date.now() - idleSince) % TICK_MS);
+            const delay = TICK_MS - ((trustedNow() - idleSince) % TICK_MS);
 
             timer = setTimeout(() => {
-                setNow(Date.now());
+                setNow(trustedNow());
                 schedule();
             }, delay);
         }
 
-        setNow(Date.now());
+        setNow(trustedNow());
         schedule();
 
         return () => clearTimeout(timer);

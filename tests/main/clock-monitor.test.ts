@@ -17,6 +17,7 @@ vi.mock('electron', async () => {
 import { CLOCK_LOG_MAX_BYTES } from '@/main/constants/clock';
 import {
     isClockVerified,
+    onClockChanged,
     resetClock,
     startClockMonitor,
     stopClockMonitor,
@@ -118,6 +119,22 @@ describe('clock monitor detection', () => {
             '[clock] OS clock changed',
             expect.objectContaining({ driftMs: jump })
         );
+    });
+
+    it('notifies clock change listeners once per detected jump', () => {
+        const listener = vi.fn();
+        const unsubscribe = onClockChanged(listener);
+        startClockMonitor();
+        for (let i = 0; i < 5; i += 1) advance(2_000);
+
+        expect(listener).not.toHaveBeenCalled();
+
+        jumpOsClock(HOUR);
+        advance(2_000);
+        advance(2_000);
+        unsubscribe();
+
+        expect(listener).toHaveBeenCalledTimes(1);
     });
 
     it('rebaselines after a detection so a jump is logged once', () => {

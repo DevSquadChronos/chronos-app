@@ -11,12 +11,13 @@ import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import useDayKey from '@/renderer/hooks/use-day-key';
+import { trustedDate } from '@/renderer/lib/trusted-clock';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
 
 function PageHeader() {
     useDayKey();
 
-    const today = new Date().toLocaleDateString('en-US', {
+    const today = trustedDate().toLocaleDateString('en-US', {
         weekday: 'long',
         month: 'short',
         day: 'numeric'

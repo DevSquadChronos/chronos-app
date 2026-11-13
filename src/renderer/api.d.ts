@@ -23,6 +23,7 @@ import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/id
 import type { SyncStatus } from '@/contracts/sync';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
+import type { ClockNow } from '@/contracts/clock';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
@@ -123,6 +124,11 @@ export interface GitRemotesApi {
     openPrivacySettings: () => Promise<void>;
 }
 
+export interface ClockApi {
+    getNow: () => Promise<ClockNow>;
+    onChanged: (callback: () => void) => () => void;
+}
+
 export interface TimeDataApi {
     onChanged: (callback: (change: TimeDataChange) => void) => () => void;
 }
@@ -161,6 +167,7 @@ export interface WindowApi {
     screenshot: ScreenshotApi;
     sync: SyncApi;
     gitRemotes: GitRemotesApi;
+    clock: ClockApi;
     timeData: TimeDataApi;
     permissions: PermissionsApi;
     tray: TrayApi;

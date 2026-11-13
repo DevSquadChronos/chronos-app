@@ -336,6 +336,8 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
     return tray;
 }
 
+export { getPopupWebContents };
+
 export function destroyTray(): void {
     stopTicker();
 
