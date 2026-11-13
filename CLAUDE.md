@@ -210,7 +210,7 @@ main or renderer — use `new TrustedDate()` (a `Date` subclass: `.now()` = trus
 Durations use monotonic `performance.now()` only. `services/api.ts` feeds every response's `Date`
 header to `recordServerDate()` (`header + RTT/2`, pinned to `performance.now()`; lowest RTT wins,
 a fresher contradicting sample re-anchors after sleep). `clock/monitor.ts` polls every 2 s and
-compares wall vs monotonic deltas: a jump ≥ 30 s (`CLOCK_TAMPER_THRESHOLD_MS`) is written to
+compares wall vs monotonic deltas: a jump ≥ 30 s is written to
 `userData/clock-changes.log` (JSON lines, 256 KiB cap, one rotated `.1`; diagnostic only, never
 synced or shown) and re-syncs the renderers; suspend/resume, lock and late ticks rebaseline, and
 `GET /up` resyncs after resume (2/5/15/30 s) and every 5 minutes without traffic. Tracking never
