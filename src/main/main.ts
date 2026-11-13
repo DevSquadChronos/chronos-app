@@ -35,6 +35,7 @@ import { onSyncStateChanged } from './services/sync/events';
 import { getSyncStatus } from './services/sync/status';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { startClockMonitor, stopClockMonitor } from './services/clock';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import {
     excludeIdleSpanFrom,
@@ -222,6 +223,7 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    startClockMonitor();
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -273,6 +275,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     destroyTray();
     stopMonitoring();
+    stopClockMonitor();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

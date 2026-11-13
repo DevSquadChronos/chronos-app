@@ -15,3 +15,15 @@ export interface ClockState {
     rttMs: number | null;
     verified: boolean;
 }
+
+/** One OS clock change seen by the monitor, as written to `clock-changes.log`. */
+export interface ClockChange {
+    /** Trusted time when the change was seen, ISO 8601. */
+    detectedAt: string;
+    /** OS wall clock after the change, ISO 8601. */
+    osAt: string;
+    /** Size of the jump in milliseconds; positive when the OS clock moved forward. */
+    driftMs: number;
+    /** Trusted time minus OS time after the change, in milliseconds (0 while unverified). */
+    trustedOffsetMs: number;
+}

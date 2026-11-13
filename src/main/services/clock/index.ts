@@ -3,6 +3,7 @@ import type { Instant } from '@/main/types/models';
 import { projectAnchor, sampleFromResponse, shouldReanchor } from './anchor';
 
 let anchor: ClockAnchor | null = null;
+let lastSampleMono: number | null = null;
 
 export function recordServerDate(
     dateHeader: string | null | undefined,
@@ -10,7 +11,10 @@ export function recordServerDate(
     receivedMono: number
 ): boolean {
     const sample = sampleFromResponse(dateHeader, sentMono, receivedMono);
-    if (sample === null || !shouldReanchor(anchor, sample)) return false;
+    if (sample === null) return false;
+
+    lastSampleMono = receivedMono;
+    if (!shouldReanchor(anchor, sample)) return false;
 
     anchor = sample;
     return true;
@@ -54,6 +58,15 @@ export function getClockState(): ClockState {
     return { ...anchor, verified: true };
 }
 
+export function getLastServerSampleMono(): number | null {
+    return lastSampleMono;
+}
+
 export function resetClock(): void {
     anchor = null;
+    lastSampleMono = null;
 }
+
+export { clockLogPath } from './log';
+export { startClockMonitor, stopClockMonitor } from './monitor';
+export { resyncClock } from './resync';
