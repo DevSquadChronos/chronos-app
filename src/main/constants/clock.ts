@@ -1,0 +1,5 @@
+export const CLOCK_TAMPER_THRESHOLD_MS = 30_000;
+export const CLOCK_MIN_SERVER_MS = Date.UTC(2024, 0, 1);
+export const CLOCK_MAX_SERVER_MS = Date.UTC(2100, 0, 1);
+export const CLOCK_RTT_TOLERANCE_FACTOR = 2;
+export const CLOCK_DATE_HEADER_RESOLUTION_MS = 1_000;

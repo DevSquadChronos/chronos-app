@@ -1,4 +1,5 @@
 import type { BaseError } from '@/contracts/errors';
+import { recordServerDate } from '@/main/services/clock';
 import type { BackendResult, Outcome } from '@/main/types/global';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
@@ -49,6 +50,14 @@ async function readJson(response: Response): Promise<unknown> {
     }
 }
 
+function learnServerTime(response: Response, sentMono: number): void {
+    const receivedMono = performance.now();
+    const dateHeader =
+        typeof response.headers?.get === 'function' ? response.headers.get('date') : null;
+
+    recordServerDate(dateHeader, sentMono, receivedMono);
+}
+
 async function request<T>(
     method: HttpMethod,
     path: string,
@@ -56,6 +65,7 @@ async function request<T>(
 ): Promise<BackendResult<T>> {
     let response: Response;
     const sendsForm = options.body instanceof FormData;
+    const sentMono = performance.now();
 
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
@@ -78,6 +88,8 @@ async function request<T>(
         console.error('[api]', method, path, 'network error', error);
         return { kind: 'network-error' };
     }
+
+    learnServerTime(response, sentMono);
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
