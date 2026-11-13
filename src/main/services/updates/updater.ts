@@ -1,4 +1,4 @@
-import { app, shell } from 'electron';
+import { app, net, shell } from 'electron';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -48,8 +48,11 @@ function macTools(): Tools {
         execPath: process.execPath,
         pid: process.pid,
         tempDir: tmpdir(),
+        // Electron's net (Chromium's stack), not Node's fetch: the undici bundled
+        // with Electron 42 throws an uncaught `assert(!this.paused)` when the
+        // server closes the socket while the body is under backpressure.
         download: async (url, file, onProgress) => {
-            const res = await fetch(url, { redirect: 'follow' });
+            const res = await net.fetch(url, { redirect: 'follow' });
 
             if (!res.ok || !res.body) {
                 throw new Error(`Download failed: ${res.status} ${res.statusText}`);
