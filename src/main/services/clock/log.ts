@@ -1,11 +1,10 @@
 import { app } from 'electron';
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOCK_LOG_FILE, CLOCK_LOG_MAX_BYTES } from '@/main/constants/clock';
 import type { ClockChange } from '@/main/types/clock';
 
 export function clockLogPath(): string {
-    return join(app.getPath('userData'), CLOCK_LOG_FILE);
+    return join(app.getPath('userData'), 'clock-changes.log');
 }
 
 function currentSize(path: string): number {
@@ -23,7 +22,7 @@ export function logClockChange(change: ClockChange): void {
         const path = clockLogPath();
         const line = `${JSON.stringify(change)}\n`;
 
-        if (currentSize(path) + Buffer.byteLength(line) > CLOCK_LOG_MAX_BYTES) {
+        if (currentSize(path) + Buffer.byteLength(line) > 256 * 1024) {
             renameSync(path, `${path}.1`);
         }
 

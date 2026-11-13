@@ -1,9 +1,3 @@
-import {
-    CLOCK_DATE_HEADER_RESOLUTION_MS,
-    CLOCK_MAX_SERVER_MS,
-    CLOCK_MIN_SERVER_MS,
-    CLOCK_RTT_TOLERANCE_FACTOR
-} from '@/main/constants/clock';
 import type { ClockAnchor } from '@/main/types/clock';
 
 export function parseDateHeader(dateHeader: string | null | undefined): number | null {
@@ -11,7 +5,7 @@ export function parseDateHeader(dateHeader: string | null | undefined): number |
 
     const ms = Date.parse(dateHeader);
     if (!Number.isFinite(ms)) return null;
-    if (ms < CLOCK_MIN_SERVER_MS || ms > CLOCK_MAX_SERVER_MS) return null;
+    if (ms < Date.UTC(2024, 0, 1) || ms > Date.UTC(2100, 0, 1)) return null;
 
     return ms;
 }
@@ -37,7 +31,7 @@ export function projectAnchor(anchor: ClockAnchor, mono: number): number {
 
 function contradicts(current: ClockAnchor, sample: ClockAnchor): boolean {
     const expected = projectAnchor(current, sample.monoAtSync);
-    const tolerance = current.rttMs / 2 + sample.rttMs / 2 + 2 * CLOCK_DATE_HEADER_RESOLUTION_MS;
+    const tolerance = current.rttMs / 2 + sample.rttMs / 2 + 2_000;
 
     return Math.abs(sample.serverMs - expected) > tolerance;
 }
@@ -48,7 +42,7 @@ export function shouldReanchor(current: ClockAnchor | null, sample: ClockAnchor)
 
     const fresher = sample.monoAtSync > current.monoAtSync;
     if (!fresher) return false;
-    if (sample.rttMs <= current.rttMs * CLOCK_RTT_TOLERANCE_FACTOR) return true;
+    if (sample.rttMs <= current.rttMs * 2) return true;
 
     return contradicts(current, sample);
 }

@@ -1,6 +1,5 @@
 import type { ClockAnchor, ClockState } from '@/main/types/clock';
 import type { Instant } from '@/main/types/models';
-import { CLOCK_CHANGE_NOTIFY_THRESHOLD_MS } from '@/main/constants/clock';
 import { projectAnchor, sampleFromResponse, shouldReanchor } from './anchor';
 import { notifyClockChanged } from './events';
 
@@ -23,8 +22,7 @@ export function recordServerDate(
 
     if (
         previous === null ||
-        Math.abs(sample.serverMs - projectAnchor(previous, sample.monoAtSync)) >=
-            CLOCK_CHANGE_NOTIFY_THRESHOLD_MS
+        Math.abs(sample.serverMs - projectAnchor(previous, sample.monoAtSync)) >= 1_000
     ) {
         notifyClockChanged();
     }

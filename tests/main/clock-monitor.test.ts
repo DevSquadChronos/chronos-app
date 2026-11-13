@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DIR = '/tmp/dtt-app-test-clock-monitor';
 const LOG = join(DIR, 'clock-changes.log');
+const LOG_MAX_BYTES = 256 * 1024;
 
 const { power } = vi.hoisted(() => ({ power: { emitter: null as EventEmitter | null } }));
 
@@ -14,7 +15,6 @@ vi.mock('electron', async () => {
     return { app: { getPath: () => DIR }, powerMonitor: power.emitter };
 });
 
-import { CLOCK_LOG_MAX_BYTES } from '@/main/constants/clock';
 import { isClockVerified, onClockChanged, resetClock, TrustedDate } from '@/main/services/clock';
 import { startClockMonitor, stopClockMonitor } from '@/main/services/clock/monitor';
 import { logClockChange } from '@/main/services/clock/log';
@@ -258,11 +258,11 @@ describe('clock change log', () => {
     });
 
     it('rotates the file once it would pass the cap', () => {
-        writeFileSync(LOG, 'x'.repeat(CLOCK_LOG_MAX_BYTES - 10));
+        writeFileSync(LOG, 'x'.repeat(LOG_MAX_BYTES - 10));
 
         logClockChange(change);
 
-        expect(statSync(`${LOG}.1`).size).toBe(CLOCK_LOG_MAX_BYTES - 10);
+        expect(statSync(`${LOG}.1`).size).toBe(LOG_MAX_BYTES - 10);
         expect(loggedChanges()).toEqual([change]);
     });
 

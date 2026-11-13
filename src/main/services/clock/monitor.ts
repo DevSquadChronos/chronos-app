@@ -1,16 +1,10 @@
 import { powerMonitor } from 'electron';
-import {
-    CLOCK_MONITOR_INTERVAL_MS,
-    CLOCK_MONITOR_LATE_FACTOR,
-    CLOCK_MONITOR_SUSPEND_GRACE_TICKS,
-    CLOCK_RESUME_RESYNC_DELAYS_MS,
-    CLOCK_RESYNC_INTERVAL_MS,
-    CLOCK_TAMPER_THRESHOLD_MS
-} from '@/main/constants/clock';
 import { getClockOffsetMs, getLastServerSampleMono, TrustedDate } from './index';
 import { notifyClockChanged } from './events';
 import { logClockChange } from './log';
 import { resyncClock } from './resync';
+
+const RESUME_RESYNC_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 
 interface Sample {
     wall: number;
@@ -43,10 +37,10 @@ function inspect(now: Sample): void {
     if (baseline === null) return;
 
     const monoDelta = now.mono - baseline.mono;
-    if (monoDelta < 0 || monoDelta > CLOCK_MONITOR_INTERVAL_MS * CLOCK_MONITOR_LATE_FACTOR) return;
+    if (monoDelta < 0 || monoDelta > 6_000) return;
 
     const driftMs = now.wall - baseline.wall - monoDelta;
-    if (Math.abs(driftMs) < CLOCK_TAMPER_THRESHOLD_MS) return;
+    if (Math.abs(driftMs) < 30_000) return;
 
     logClockChange({
         detectedAt: new TrustedDate().toISOString(),
@@ -72,7 +66,7 @@ function runResync(): Promise<boolean> {
 
 function resyncIfQuiet(mono: number): void {
     const lastSample = getLastServerSampleMono() ?? -Infinity;
-    if (mono - Math.max(lastSample, lastResyncAttemptMono) < CLOCK_RESYNC_INTERVAL_MS) return;
+    if (mono - Math.max(lastSample, lastResyncAttemptMono) < 5 * 60_000) return;
 
     void runResync();
 }
@@ -81,7 +75,7 @@ function tick(): void {
     tickTimer = null;
 
     try {
-        if (suspended && ++suspendedTicks >= CLOCK_MONITOR_SUSPEND_GRACE_TICKS) {
+        if (suspended && ++suspendedTicks >= 5) {
             suspended = false;
             rebaseline();
         } else if (!suspended) {
@@ -101,7 +95,7 @@ function tick(): void {
 function scheduleTick(): void {
     if (!running || tickTimer !== null) return;
 
-    tickTimer = setTimeout(tick, CLOCK_MONITOR_INTERVAL_MS);
+    tickTimer = setTimeout(tick, 2_000);
     unref(tickTimer);
 }
 
@@ -113,7 +107,7 @@ function cancelResumeResync(): void {
 }
 
 function scheduleResumeResync(attempt: number): void {
-    const delay = CLOCK_RESUME_RESYNC_DELAYS_MS[attempt];
+    const delay = RESUME_RESYNC_DELAYS_MS[attempt];
     if (delay === undefined) return;
 
     const owner = generation;
