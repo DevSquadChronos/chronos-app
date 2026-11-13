@@ -12,6 +12,7 @@ import {
 } from './queue';
 import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { scanVolume } from './snapshot';
+import { trustedIso } from '@/main/services/clock';
 
 interface CaptureContext {
     userId: string;
@@ -37,7 +38,7 @@ function captureContext(): CaptureContext | null {
     return {
         userId: session.userId,
         organizationSlug,
-        occurredAt: toBackendTimestamp(new Date().toISOString())
+        occurredAt: toBackendTimestamp(trustedIso())
     };
 }
 

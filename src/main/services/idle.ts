@@ -17,6 +17,7 @@ import {
 } from '@/main/services/idle-sidecar';
 import type { Instant } from '@/main/types/models';
 import { getSnapshot, getTracking, trimRestoredSession } from './tracking';
+import { trustedIso, trustedNowMs } from '@/main/services/clock';
 
 const IDLE_POLL_MS = 5_000;
 
@@ -81,7 +82,7 @@ function persistEpisode(value: IdleEpisode): void {
             value.clientSessionId,
             value.prompt.episodeId,
             value.prompt.idleStartedAt,
-            new Date().toISOString()
+            trustedIso()
         );
 }
 
@@ -140,7 +141,7 @@ function raiseEpisode(idleMs: number): void {
         idleStartedMono: performance.now() - idleMs,
         prompt: {
             episodeId: randomUUID(),
-            idleStartedAt: new Date(Date.now() - idleMs).toISOString(),
+            idleStartedAt: new Date(trustedNowMs() - idleMs).toISOString(),
             idleMs,
             task: {
                 id: session.taskId,

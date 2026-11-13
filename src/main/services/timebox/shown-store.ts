@@ -3,6 +3,7 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { ShownTimeboxEntry } from '@/main/types/timebox';
+import { trustedNowMs } from '@/main/services/clock';
 
 const STORE_FILE_NAME = 'timebox-notifications.json';
 const KEEP_REPORTED_MS = 7 * 86_400_000;
@@ -67,7 +68,7 @@ export function hasShown(key: ShownTimeboxKey): boolean {
     return readEntries().some((entry) => matches(entry, key));
 }
 
-export function recordShown(key: ShownTimeboxKey, now: number = Date.now()): void {
+export function recordShown(key: ShownTimeboxKey, now: number = trustedNowMs()): void {
     const entries = readEntries();
 
     if (entries.some((entry) => matches(entry, key))) return;

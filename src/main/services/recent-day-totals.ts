@@ -4,13 +4,14 @@ import { startOfDay } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
 import { listRecentTaskRecords } from './recent-tracked-tasks';
 import { readTimeEntries } from './time-entries';
+import { trustedNow } from '@/main/services/clock';
 
 const MAX_DAYS_BACK = 44;
 
 export async function readRecentDayTotals(
     token: string,
     organizationSlug: string,
-    now: Date = new Date()
+    now: Date = trustedNow()
 ): Promise<Outcome<RecentDayTotal[], TasksError>> {
     const today = startOfDay(now);
     const earliest = new Date(today);
