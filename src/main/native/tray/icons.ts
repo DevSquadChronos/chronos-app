@@ -14,7 +14,10 @@ function loadIcon(state: IconState): NativeImage {
 let logo: NativeImage | null = null;
 
 export function getLogoIcon(): NativeImage {
-    logo ??= nativeImage.createFromPath(resolve(__dirname, 'tray', 'logo.png'));
+    if (!logo) {
+        logo = nativeImage.createFromPath(resolve(__dirname, 'tray', 'logo.png'));
+        logo.setTemplateImage(true);
+    }
 
     return logo;
 }
