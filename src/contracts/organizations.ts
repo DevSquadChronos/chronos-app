@@ -111,9 +111,3 @@ export interface TaskLocalOverlayEntry {
     lastTrackedAt: string | null;
     unsyncedTodaySeconds: number;
 }
-
-export interface RecentDayTotal {
-    taskId: number;
-    day: string;
-    trackedSeconds: number;
-}

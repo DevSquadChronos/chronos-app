@@ -5,7 +5,6 @@ const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
-const readRecentDayTotals = vi.fn();
 const isKnownOrganization = vi.fn();
 const setTaskPinned = vi.fn();
 const createPinnedTask = vi.fn();
@@ -33,10 +32,6 @@ vi.mock('@/main/services/task-pins', () => ({
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({
     getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
-}));
-
-vi.mock('@/main/services/recent-day-totals', () => ({
-    readRecentDayTotals: (...args: unknown[]) => readRecentDayTotals(...args)
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -72,7 +67,6 @@ describe('tasks IPC', () => {
         listOrganizationTasks.mockReset();
         getLastTrackedAtByTaskId.mockReset();
         listClosedUnsyncedToday.mockReset();
-        readRecentDayTotals.mockReset();
         isKnownOrganization.mockReset();
         setTaskPinned.mockReset();
         isKnownOrganization.mockReturnValue(true);
@@ -330,72 +324,6 @@ describe('tasks local overlay IPC (DTT-179)', () => {
         expect(result).toEqual([
             { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 0 }
         ]);
-    });
-});
-
-describe('tasks recent day totals IPC (DTT-160)', () => {
-    beforeEach(() => {
-        vi.resetModules();
-        readSession.mockReset();
-        clearSession.mockReset();
-        readRecentDayTotals.mockReset();
-        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
-    });
-
-    it('registers the tasks:recent-day-totals channel', async () => {
-        const handlers = await register(createWindow());
-
-        expect(handlers['tasks:recent-day-totals']).toBeTypeOf('function');
-    });
-
-    it.each([
-        ['a missing payload', undefined],
-        ['a slug with a path traversal segment', { organizationSlug: '../../etc' }],
-        ['a slug with uppercase characters', { organizationSlug: 'Atlas-Labs' }]
-    ])('answers %s with no totals and no backend call', async (_label, payload) => {
-        const handlers = await register(createWindow());
-
-        expect(await handlers['tasks:recent-day-totals']({}, payload)).toEqual([]);
-        expect(readRecentDayTotals).not.toHaveBeenCalled();
-    });
-
-    it('returns the past-day totals read with the stored session token', async () => {
-        const totals = [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }];
-        readRecentDayTotals.mockResolvedValue({ ok: true, value: totals });
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual(totals);
-        expect(readRecentDayTotals).toHaveBeenCalledWith('token-123', 'atlas-labs');
-    });
-
-    it('answers with no totals when no session is stored', async () => {
-        readSession.mockReturnValue(null);
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual([]);
-        expect(readRecentDayTotals).not.toHaveBeenCalled();
-    });
-
-    it('answers with no totals when the backend read fails', async () => {
-        readRecentDayTotals.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual([]);
     });
 });
 

@@ -5,7 +5,6 @@ import { setTaskPinned } from '@/main/services/task-pins';
 import { createPinnedTask } from '@/main/services/new-task';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { listClosedUnsyncedToday } from '@/main/services/tracking';
-import { readRecentDayTotals } from '@/main/services/recent-day-totals';
 import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
@@ -14,7 +13,6 @@ import {
     TASKS_ERROR_CODE,
     type CreateTaskResult,
     type ListTasksResult,
-    type RecentDayTotal,
     type SetTaskPinnedResult,
     type TaskLocalOverlayEntry,
     type WorkspaceTask
@@ -118,21 +116,6 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         }
     );
 
-    ipc.handle(
-        'tasks:recent-day-totals',
-        async (_event, payload: unknown): Promise<RecentDayTotal[]> => {
-            const parsed = listTasksPayloadSchema.safeParse(payload);
-
-            if (!parsed.success) return [];
-
-            const { organizationSlug } = parsed.data;
-            const result = await withSession(getWindow, (token) =>
-                readRecentDayTotals(token, organizationSlug)
-            );
-
-            return result.ok ? result.value : [];
-        }
-    );
     ipc.handle(
         'tasks:set-pinned',
         async (_event, payload: unknown): Promise<SetTaskPinnedResult> => {
