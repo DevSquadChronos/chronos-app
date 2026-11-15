@@ -10,6 +10,7 @@ import {
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
+import useSettledDaily from '@/renderer/hooks/use-settled-daily';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
 import useTodayOrder from '@/renderer/hooks/use-today-order';
 import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
@@ -131,13 +132,23 @@ export function useTimerWorkspaceState() {
     const projects = groupTasksByProject(
         searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
     );
+    const trackedNowId = trackingState?.task.id ?? null;
+    const liveDailyMs = trackingState ? trackingState.dailyBaselineMs + elapsedMs : 0;
+    const settledDailyMs = useSettledDaily(
+        activeOrganizationSlug,
+        dayKey,
+        trackedNowId,
+        liveDailyMs
+    );
+
     const dailyMs = Object.fromEntries(
         tasks.map((task) => {
             const baseMs = task.trackedSecondsToday * 1000;
 
-            if (trackingState?.task.id !== task.id) return [task.id, baseMs];
+            if (trackedNowId !== task.id)
+                return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
 
-            return [task.id, trackingState.dailyBaselineMs + elapsedMs];
+            return [task.id, liveDailyMs];
         })
     );
 

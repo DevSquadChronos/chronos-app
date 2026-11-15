@@ -213,12 +213,12 @@ describe('timebox on the Today plan', () => {
         expect(screen.getByText('1h 46m / 3h')).toBeInTheDocument();
     });
 
-    it('shows a dash under a minute', async () => {
+    it('shows <1m under a minute', async () => {
         mockApi({ tasks: [task({ trackedSecondsToday: 20, timebox: timebox() })] });
 
         await renderToday();
 
-        expect(screen.getByText('— / 3h')).toBeInTheDocument();
+        expect(screen.getByText('<1m / 3h')).toBeInTheDocument();
     });
 
     it('shows all-time usage for an All time timebox', async () => {

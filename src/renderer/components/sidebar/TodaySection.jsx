@@ -1,12 +1,9 @@
 import { Pin, Plus } from 'lucide-react';
-import { formatDurationShort } from '@/renderer/lib/utils';
-import { formatRunningShort } from '@/helpers/duration';
+import { formatDurationShort, formatTaskTime } from '@/renderer/lib/utils';
 import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
-
-const MIN_SHOWN_MS = 60_000;
 
 function NewTaskButton({ onClick }) {
     return (
@@ -26,7 +23,7 @@ function headingMeta(pinnedCount, totalMs) {
 
     const parts = [`${pinnedCount} pinned`];
 
-    if (totalMs >= MIN_SHOWN_MS) parts.push(formatDurationShort(totalMs));
+    if (totalMs > 0) parts.push(formatDurationShort(totalMs));
 
     return `· ${parts.join(' · ')}`;
 }
@@ -34,7 +31,7 @@ function headingMeta(pinnedCount, totalMs) {
 export default function TodaySection() {
     const { taskList, taskSelection, todayPlan, newTask, timebox } = useTimerWorkspace();
     const { searchTerm, dailyMs } = taskList;
-    const { selectedItem, trackedTaskId, selectTodayTask } = taskSelection;
+    const { selectedItem, trackedTaskId, runningTaskId, selectTodayTask } = taskSelection;
     const { tasks, pinnedCount, totalMs, isPinned, togglePin, notice, drag } = todayPlan;
     const isDragging = drag.draggingTaskId !== null;
     const selectedTaskId = selectedItem?.section === 'today' ? selectedItem.taskId : null;
@@ -56,14 +53,12 @@ export default function TodaySection() {
 
         if (task.timebox) {
             const usedMs = timebox.usedMs(task);
-            const tracked = usedMs >= MIN_SHOWN_MS ? formatDurationShort(usedMs) : '—';
+            const tracked = formatDurationShort(usedMs) || '0m';
 
             return `${tracked} / ${formatTimeboxMinutes(task.timebox.limitSeconds / 60)}`;
         }
 
-        if (task.id === trackedTaskId) return formatRunningShort(daily);
-
-        return daily >= MIN_SHOWN_MS ? formatDurationShort(daily) : '—';
+        return formatTaskTime(daily, task.id === runningTaskId);
     }
 
     return (
