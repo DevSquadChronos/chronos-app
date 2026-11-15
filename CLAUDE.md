@@ -121,7 +121,6 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
-`tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
@@ -244,7 +243,14 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
   starts fresh each local day; `hooks/use-day-key.js` (midnight + 5 s, window focus)
   refetches the task list at the day change. Drag uses native HTML5 DnD with Today as the
   only drop target (`hooks/use-today-drag.js`); rows animate via `hooks/use-row-flip.js`
-  (skipped under reduced motion)
+  (skipped under reduced motion).
+  Settled totals (DTT-280): the sidebar rows show `task.trackedSecondsToday` from Chronos, which
+  lags a `202` by ~30 s, so `hooks/use-settled-daily.js` remembers the live total of the task
+  tracking just left (switch, stop, window hide, unmount) in `localStorage`
+  `chronos-settled-today:<slug>` (`{ day, byTaskId: { id: { ms, at } } }`, per local day, trusted
+  for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. Any time under
+  one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
+  timed rows from an earlier day show only the day, no time.
 
 ## Style
 
