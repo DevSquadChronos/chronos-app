@@ -136,6 +136,18 @@ describe('track reminder IPC', () => {
         });
     });
 
+    it('answers unknown_error when reading the setting throws', async () => {
+        isTrackReminderEnabled.mockImplementation(() => {
+            throw new Error('no userData');
+        });
+        const { handlers } = await register();
+
+        expect(handlers['track-reminder:get-settings'](fromMain)).toEqual({
+            ok: false,
+            error: { code: 'unknown_error' }
+        });
+    });
+
     it('forwards service changes to the main window', async () => {
         const { win } = await register();
         const listener = onTrackReminderEnabledChange.mock.calls[0][0] as (e: boolean) => void;

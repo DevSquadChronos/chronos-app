@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
@@ -38,7 +38,11 @@ export function isTrackReminderEnabled(): boolean {
 export function setTrackReminderEnabled(enabled: boolean): void {
     if (enabled === isTrackReminderEnabled()) return;
 
-    writeFileSync(filePath(), JSON.stringify({ enabled }));
+    const path = filePath();
+    const tmp = `${path}.tmp`;
+
+    writeFileSync(tmp, JSON.stringify({ enabled }));
+    renameSync(tmp, path);
     cached = enabled;
 
     for (const listener of [...listeners]) {

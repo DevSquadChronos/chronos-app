@@ -128,4 +128,21 @@ describe('track reminder settings', () => {
         expect(isTrackReminderEnabled()).toBe(true);
         expect(listener).not.toHaveBeenCalled();
     });
+
+    it('keeps the stored value when the write fails', async () => {
+        writeFileSync(FILE, JSON.stringify({ enabled: false }));
+        mkdirSync(`${FILE}.tmp`);
+        const { setTrackReminderEnabled } = await load();
+
+        expect(() => setTrackReminderEnabled(true)).toThrow();
+        expect(readFileSync(FILE, 'utf8')).toBe('{"enabled":false}');
+    });
+
+    it('leaves no temp file after a write', async () => {
+        const { setTrackReminderEnabled } = await load();
+
+        setTrackReminderEnabled(false);
+
+        expect(existsSync(`${FILE}.tmp`)).toBe(false);
+    });
 });

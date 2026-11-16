@@ -20,7 +20,12 @@ function isMainWindow(event: IpcMainInvokeEvent, getWindow: () => BrowserWindow 
 }
 
 function currentSettings(): TrackReminderSettingsResult {
-    return { ok: true, settings: { enabled: isTrackReminderEnabled() } };
+    try {
+        return { ok: true, settings: { enabled: isTrackReminderEnabled() } };
+    } catch (error) {
+        console.error('[track-reminder]', 'read failed', error);
+        return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };
+    }
 }
 
 export function registerTrackReminderHandlers(
