@@ -24,7 +24,7 @@ const popUpContextMenu = vi.fn();
 const quit = vi.fn();
 const listOrganizationTasks = vi.fn();
 const noteSessionChange = vi.fn();
-const trayImages: Array<{ path: string }> = [];
+const trayImages: Array<{ path: string; template: boolean }> = [];
 const trayTitles: string[] = [];
 
 const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
@@ -35,12 +35,13 @@ class FakeTray {
     listeners: Record<string, () => void | Promise<void>> = {};
     titles: string[] = [];
 
-    constructor() {
+    constructor(image: { path: string; template: boolean }) {
+        trayImages.push({ ...image });
         FakeTray.instances.push(this);
     }
 
-    setImage(image: { path: string }): void {
-        trayImages.push(image);
+    setImage(image: { path: string; template: boolean }): void {
+        trayImages.push({ ...image });
     }
     setTitle(title: string): void {
         trayTitles.push(title);
@@ -65,7 +66,13 @@ vi.mock('electron', () => ({
     Tray: FakeTray,
     Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) },
     nativeImage: {
-        createFromPath: vi.fn((path: string) => ({ path, setTemplateImage: vi.fn() }))
+        createFromPath: vi.fn((path: string) => ({
+            path,
+            template: false,
+            setTemplateImage(value: boolean) {
+                this.template = value;
+            }
+        }))
     }
 }));
 
@@ -154,7 +161,7 @@ function workspaceTask(id: number, trackedSecondsToday: number) {
     };
 }
 
-async function setup(platform: 'darwin' | 'linux', openWindow: () => void = () => {}) {
+async function setup(platform: 'darwin' | 'linux' | 'win32', openWindow: () => void = () => {}) {
     Object.defineProperty(process, 'platform', { value: platform });
 
     const module = await import('@/main/native/tray');
@@ -353,6 +360,7 @@ describe('tray index on macOS (DTT-191)', () => {
 
             expect(trayImages.length).toBeGreaterThan(0);
             for (const image of trayImages) expect(image.path).toMatch(/logo\.png$/);
+            expect(trayImages.every((image) => image.template)).toBe(true);
             expect(trayTitles.at(-1)).toMatch(title);
         }
     );
@@ -533,14 +541,17 @@ describe('tray index on other platforms (DTT-191)', () => {
         await vi.waitFor(() => expect(popUpContextMenu).toHaveBeenCalledTimes(1));
     });
 
-    it('keeps the per-state icon and the title on other platforms', async () => {
-        getSnapshot.mockReturnValue(snapshot());
+    it.each(['linux', 'win32'] as const)(
+        'keeps the per-state icon and title on %s',
+        async (platform) => {
+            getSnapshot.mockReturnValue(snapshot());
 
-        await setup('linux');
+            await setup(platform);
 
-        expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
-        expect(trayTitles.at(-1)).toContain('Offline sync');
-    });
+            expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
+            expect(trayTitles.at(-1)).toContain('Offline sync');
+        }
+    );
 
     it('keeps the title without a logo gap on other platforms', async () => {
         getSnapshot.mockReturnValue(snapshot());

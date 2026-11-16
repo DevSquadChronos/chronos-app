@@ -5,6 +5,7 @@ import { WithAuth } from './test-utils/providers';
 
 let pushSignedOut;
 let pushSessionInvalidated;
+let pushSessionUpdated;
 
 function mockApi() {
     window.api = {
@@ -13,11 +14,15 @@ function mockApi() {
                 signedIn: true,
                 email: 'member@example.com',
                 name: 'Member',
-                avatar: null,
+                avatar: 'https://old.example/icon.webp',
                 signInMethod: 'password'
             }),
             onSignedOut: vi.fn((callback) => {
                 pushSignedOut = callback;
+                return vi.fn();
+            }),
+            onSessionUpdated: vi.fn((callback) => {
+                pushSessionUpdated = callback;
                 return vi.fn();
             }),
             onSessionInvalidated: vi.fn((callback) => {
@@ -35,6 +40,7 @@ function Probe() {
         <div>
             <span data-testid="status">{auth.status}</span>
             <span data-testid="email">{auth.email}</span>
+            <span data-testid="avatar">{auth.avatar ?? 'none'}</span>
             <span data-testid="notice">{auth.signInNotice ?? ''}</span>
         </div>
     );
@@ -54,12 +60,30 @@ describe('AuthProvider', () => {
     beforeEach(() => {
         pushSignedOut = undefined;
         pushSessionInvalidated = undefined;
+        pushSessionUpdated = undefined;
         mockApi();
     });
 
     afterEach(() => {
         cleanup();
         delete window.api;
+    });
+
+    it('clears an avatar removed in the web app when the profile refreshes', async () => {
+        await renderSignedIn();
+        expect(screen.getByTestId('avatar')).toHaveTextContent('https://old.example/icon.webp');
+
+        act(() =>
+            pushSessionUpdated({
+                signedIn: true,
+                email: 'member@example.com',
+                name: 'Member',
+                avatar: null,
+                signInMethod: 'password'
+            })
+        );
+
+        expect(screen.getByTestId('avatar')).toHaveTextContent('none');
     });
 
     it('returns to the signed-out state when the tray signs out', async () => {
