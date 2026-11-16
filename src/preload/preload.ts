@@ -36,6 +36,10 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
@@ -123,6 +127,17 @@ contextBridge.exposeInMainWorld('api', {
 
         onAlert: (callback: (alert: TimeboxAlert) => void): (() => void) =>
             subscribe('timebox:on-alert', callback)
+    },
+
+    trackReminder: {
+        getSettings: (): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:get-settings'),
+
+        setEnabled: (enabled: boolean): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-enabled', { enabled }),
+
+        onSettingsChanged: (callback: (settings: TrackReminderSettings) => void): (() => void) =>
+            subscribe('track-reminder:on-settings-changed', callback)
     },
 
     timeSummary: {

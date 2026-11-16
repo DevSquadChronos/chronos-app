@@ -8,6 +8,7 @@ import { registerTaskHandlers } from './ipc/tasks';
 import { registerProjectHandlers } from './ipc/projects';
 import { registerTimeboxHandlers } from './ipc/timebox';
 import { emitTimeboxAlert } from './ipc/timebox-events';
+import { registerTrackReminderHandlers } from './ipc/track-reminder';
 import { addTrackingStateListener } from './ipc/tracking-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
@@ -202,6 +203,7 @@ app.whenReady().then(() => {
     registerTaskHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
+    registerTrackReminderHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
