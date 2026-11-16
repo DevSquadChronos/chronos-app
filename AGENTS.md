@@ -157,6 +157,16 @@ through `sealRow` and any read that feeds sync MUST go through `intactRows` / `v
 fails is logged as `[integrity]`, deleted (with its screenshot file) and never uploaded or retried.
 Without secure storage nothing is sealed or enforced. Adding a synced column means adding it to `INTEGRITY_FIELDS`.
 
+Local db migrations: the SQLite schema (`chronos.sqlite3`) is versioned with `PRAGMA user_version` and
+migrated by `getDb()` on the first db use after launch. An app update always relaunches, so a release's
+new steps run on its first start. `BASELINE_SCHEMA` (version 1, `src/main/database/migrations/index.ts`)
+is frozen: every schema change is a new `MIGRATIONS` step (`{ version, statements }`, the next number,
+never edit a shipped one) that keeps rows (`ALTER TABLE … ADD COLUMN`, copy into a new table and
+rename), never a dropped table. Each step runs once, in a transaction that stamps its version; a failed
+step rolls back and the db stays on the last version that applied, rows intact. The legacy
+integrity-column and drifted-queue repairs only run for a db from before versioning. A new synced
+column also goes in `INTEGRITY_FIELDS`.
+
 Async tracking sync: the backend answers every tracked-data request with `202 Accepted` (queued, not
 yet recorded; `GET /time-entries` and `/time-summary` may lag ~30 s). `202` is success even with an
 empty body (`services/api.ts`). Never read server-computed fields from the upsert answer — sessions
