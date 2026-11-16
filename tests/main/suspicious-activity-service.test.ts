@@ -149,6 +149,30 @@ describe('suspicious activity watch', () => {
             expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain('curl');
         });
 
+        it.each([
+            ['privilege_escalation', 'sudo dseditgroup -o edit -a bob -t user admin'],
+            ['system_log_tampering', 'sudo rm -rf /var/log/*']
+        ])('queues a %s match with its command, rule and shell', async (rule, command) => {
+            const service = await loadService();
+            service.startSuspiciousActivityWatch();
+
+            watcherInstances[1].onCommand({
+                shell: 'bash',
+                command,
+                occurredAt: '2026-11-12T17:03:22+00:00'
+            });
+
+            expect(persistOccurrence).toHaveBeenCalledWith(
+                { userId: 'member-1', organizationSlug: 'atlas-labs' },
+                {
+                    pattern: 'suspicious_command',
+                    occurredAt: '2026-11-12T17:03:22+00:00',
+                    details: { command, rule, shell: 'bash' }
+                }
+            );
+            expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain(command);
+        });
+
         it('ignores a command that matches no rule', async () => {
             const service = await loadService();
             service.startSuspiciousActivityWatch();

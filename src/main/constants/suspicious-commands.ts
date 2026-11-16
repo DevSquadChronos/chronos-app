@@ -4,6 +4,9 @@ const SHELL = String.raw`(?:sudo\s+)?(?:\S{0,64}\/)?(?:ba|z|da|k|fi)?sh\b`;
 const INTERPRETER = String.raw`(?:sudo\s+)?(?:\S{0,64}\/)?(?:(?:ba|z|da|k|fi)?sh|python[0-9.]{0,4}|perl|ruby|node)\b`;
 const SAME_COMMAND = String.raw`[^\n;|&]{0,512}`;
 const ANY = String.raw`[^\n]{0,512}`;
+const SUDO_OPTIONS = String.raw`(?:\s+(?:-[a-zA-Z]{0,7}(?-i:[ugCDhprRtTU])|--[a-z-]{1,24})\s+[^\s;&|-]\S{0,63}|\s+--?[a-zA-Z-]{1,24}(?:=\S{0,64})?){0,6}`;
+const COMMAND_START = String.raw`(?:^|[;&|(]|-c\s+["'])\s*(?:(?:sudo|exec)\s+)?(?:\S{0,64}\/)?`;
+const SYSTEM_LOG = String.raw`(?<![^\s'"=>])\/(?:(?:private\/)?var\/(?:log\b|db\/diagnostics)|Library\/Logs\b)`;
 
 function rule(id: string, name: string, alternatives: string[]): SuspiciousCommandRule {
     return { id, name, pattern: new RegExp(alternatives.join('|'), 'i') };
@@ -50,15 +53,17 @@ export const SUSPICIOUS_COMMAND_RULES: readonly SuspiciousCommandRule[] = [
     ]),
     rule('privilege_escalation', 'Administrator privileges gained', [
         String.raw`\bsudo\s+su\b`,
-        String.raw`\bsudo\s+-[a-zA-Z]{0,7}[is]\b`,
-        String.raw`\bsu\s+-`,
-        String.raw`\bsu\s+root\b`,
-        String.raw`\bdscl\b${ANY}\/Groups\/admin\b`,
-        String.raw`\bdseditgroup\b${ANY}\badmin\b`
+        String.raw`\bsudo${SUDO_OPTIONS}\s+(?:-[a-zA-Z]{0,7}(?-i:[is])[a-zA-Z]{0,7}|--(?:login|shell))\b`,
+        String.raw`\bsudo${SUDO_OPTIONS}\s+(?:\S{0,64}\/)?(?:ba|z|da|k|fi)?sh\s*(?:-(?-i:[il])\s*)?(?:$|[;&|)])`,
+        String.raw`${COMMAND_START}su(?:\s+-|\s+root\b|\s*(?:$|[;&|)'"]))`,
+        String.raw`\bdscl\b${SAME_COMMAND}\s-(?:append|merge|create)\b${SAME_COMMAND}\/Groups\/admin\b`,
+        String.raw`\bdseditgroup\b(?=${SAME_COMMAND}\s-o\s+edit\b)(?=${SAME_COMMAND}\s-a\s)${SAME_COMMAND}\sadmin\s*(?:$|[;&|])`
     ]),
     rule('system_log_tampering', 'System logs deleted or erased', [
-        String.raw`\blog\s+erase\b`,
-        String.raw`\b(?:rm|truncate|shred)\b${SAME_COMMAND}\/(?:private\/)?var\/(?:log\b|db\/diagnostics)`,
+        String.raw`${COMMAND_START}log\s+erase\b`,
+        String.raw`\b(?:rm|truncate|shred)\b${SAME_COMMAND}${SYSTEM_LOG}`,
+        String.raw`${COMMAND_START}(?:(?::|true|cat\s+\/dev\/null|echo\s+-n|printf\s+(?:''|""))\s*)?>\|?\s*${SYSTEM_LOG}`,
+        String.raw`\bcp\s+\/dev\/null\s+${SYSTEM_LOG}`,
         String.raw`\b(?:rm|truncate|shred)\b${SAME_COMMAND}\.asl\b`
     ])
 ];
