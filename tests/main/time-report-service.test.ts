@@ -508,7 +508,7 @@ describe('time report service', () => {
         });
 
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {
-            const timeReport = await loadService();
+            await loadService();
             insertPendingReport(await getDb(), queuedEntry());
 
             expect((await loadTimeReportQueue()).getTimeReportQueueState()).toBe('idle');

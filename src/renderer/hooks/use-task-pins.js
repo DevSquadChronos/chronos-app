@@ -103,6 +103,7 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
 
             return entry ? entry.desired : (pinnedByTaskId.get(taskId) ?? false);
         },
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- version re-keys isPinned, which reads a mutable ref
         [pinnedByTaskId, version]
     );
 

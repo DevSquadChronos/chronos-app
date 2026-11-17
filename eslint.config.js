@@ -90,6 +90,10 @@ export default [
     js.configs.recommended,
     ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['**/*.ts'] })),
     {
+        // Best-effort I/O (storage, files, drag data) is allowed to fail silently
+        rules: { 'no-empty': ['error', { allowEmptyCatch: true }] }
+    },
+    {
         // Omitting a key with `const { omitted, ...rest } = value` is the idiomatic way to drop it
         rules: { 'no-unused-vars': ['error', { ignoreRestSiblings: true }] }
     },

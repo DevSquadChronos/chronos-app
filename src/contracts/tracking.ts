@@ -48,7 +48,7 @@ export const TRACKING_ERROR_CODE = {
 
 export type TrackingErrorCode = (typeof TRACKING_ERROR_CODE)[keyof typeof TRACKING_ERROR_CODE];
 
-export interface TrackingError extends BaseError<TrackingErrorCode> {}
+export type TrackingError = BaseError<TrackingErrorCode>;
 
 export type TrackingResult =
     { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: TrackingError };

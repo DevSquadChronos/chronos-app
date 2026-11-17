@@ -65,7 +65,9 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
     return (
         <>
             {trigger ? (
-                <span onClick={beginSignOut}>{trigger}</span>
+                <span role="presentation" onClick={beginSignOut}>
+                    {trigger}
+                </span>
             ) : (
                 <Button variant="danger" disabled={pending} onClick={beginSignOut}>
                     Sign out

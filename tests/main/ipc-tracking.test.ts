@@ -1433,7 +1433,6 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
     });
 
     const FIRST = { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' };
-    const OPEN = { startedAt: '2026-09-04T13:02:00.000Z', endedAt: null };
 
     describe('reconcileTrackedPeriods', () => {
         const SECOND = {

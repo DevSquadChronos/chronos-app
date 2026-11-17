@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import SidebarTree from '@/renderer/components/sidebar/SidebarTree';

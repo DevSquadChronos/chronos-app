@@ -27,6 +27,7 @@ export default function TraySearch({ tasks, onPick, onBack }) {
     // Back sits outside Command: cmdk turns Enter anywhere inside it into "pick the highlighted task".
     return (
         <div
+            role="presentation"
             onKeyDown={handleKeyDown}
             className="w-[280px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-popup"
         >

@@ -8,7 +8,7 @@ export const WEBAPP_ERROR_CODE = {
 
 export type WebAppErrorCode = (typeof WEBAPP_ERROR_CODE)[keyof typeof WEBAPP_ERROR_CODE];
 
-export interface WebAppError extends BaseError<WebAppErrorCode> {}
+export type WebAppError = BaseError<WebAppErrorCode>;
 
 export interface WebAppOpenTimeEditInput {
     organizationSlug: string;

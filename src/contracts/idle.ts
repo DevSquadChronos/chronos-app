@@ -18,7 +18,7 @@ export const IDLE_ERROR_CODE = {
 
 export type IdleErrorCode = (typeof IDLE_ERROR_CODE)[keyof typeof IDLE_ERROR_CODE];
 
-export interface IdleError extends BaseError<IdleErrorCode> {}
+export type IdleError = BaseError<IdleErrorCode>;
 
 export type IdleResult =
     { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: IdleError };

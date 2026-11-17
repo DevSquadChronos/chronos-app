@@ -8,7 +8,6 @@ const USER_DATA_DIR = '/tmp/dtt-app-test-screenshot';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const SCREENSHOTS_DIR = join(USER_DATA_DIR, 'screenshots');
 const DEFAULT_INTERVAL_MS = 60_000;
-const FALLBACK_INTERVAL_MS = 10 * 60_000;
 
 const captureAllDisplays = vi.fn();
 const getTracking = vi.fn();
