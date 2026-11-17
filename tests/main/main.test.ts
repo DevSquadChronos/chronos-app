@@ -201,6 +201,16 @@ vi.mock('@/main/ipc/tracking', async () => {
     };
 });
 
+vi.mock('electron-updater', () => ({
+    autoUpdater: {
+        autoDownload: false,
+        autoInstallOnAppQuit: true,
+        on: vi.fn(),
+        checkForUpdates: vi.fn().mockResolvedValue(undefined),
+        quitAndInstall: vi.fn()
+    }
+}));
+
 vi.mock('electron', () => ({
     app: {
         whenReady: vi.fn().mockResolvedValue(undefined),
@@ -444,7 +454,8 @@ describe('main', () => {
         expect(handlers['app:info']()).toEqual({
             name: 'Chronos',
             version: '0.1.0',
-            platform: process.platform
+            platform: process.platform,
+            copyright: expect.stringContaining('DevSquad')
         });
     });
 

@@ -1,7 +1,8 @@
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
 import TrackReminderToggle from '@/renderer/components/sidebar/TrackReminderToggle';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
+import SettingsDialog from '@/renderer/components/settings/SettingsDialog';
 import { cn } from '@/renderer/lib/utils';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
 import {
@@ -59,6 +60,15 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
                 <DropdownMenuSeparator />
 
                 <TrackReminderToggle />
+
+                <SettingsDialog
+                    trigger={
+                        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                            <Settings />
+                            Settings
+                        </DropdownMenuItem>
+                    }
+                />
 
                 <DropdownMenuSeparator />
 

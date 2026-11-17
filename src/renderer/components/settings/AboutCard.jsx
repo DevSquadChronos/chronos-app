@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react';
+
+export default function AboutCard() {
+    const [info, setInfo] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+
+        window.api?.getAppInfo().then((next) => {
+            if (active) setInfo(next);
+        });
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    return (
+        <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">About</h3>
+            <dl className="space-y-1 text-sm">
+                <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Name</dt>
+                    <dd className="text-foreground">{info?.name ?? '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Version</dt>
+                    <dd className="text-foreground">{info?.version ?? '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Copyright</dt>
+                    <dd className="text-foreground">{info?.copyright ?? '—'}</dd>
+                </div>
+            </dl>
+        </section>
+    );
+}

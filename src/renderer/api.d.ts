@@ -37,6 +37,7 @@ import type {
     TrackReminderSettings,
     TrackReminderSettingsResult
 } from '@/contracts/track-reminder';
+import type { AppInfo, UpdateStatus } from '@/contracts/update';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -157,8 +158,16 @@ export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
 }
 
+export interface UpdatesApi {
+    getStatus: () => Promise<UpdateStatus>;
+    check: () => Promise<UpdateStatus>;
+    quitAndInstall: () => Promise<void>;
+    onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
+}
+
 export interface WindowApi {
-    getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
+    getAppInfo: () => Promise<AppInfo>;
+    updates: UpdatesApi;
     auth: AuthApi;
     organizations: OrganizationsApi;
     projects: ProjectsApi;
