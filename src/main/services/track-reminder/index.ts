@@ -13,15 +13,7 @@ import type {
     TrackReminderDeps,
     TrackReminderState
 } from '@/main/types/track-reminder';
-import {
-    advanceStreak,
-    canRemind,
-    dismiss,
-    emptyStreak,
-    recordShown,
-    snooze,
-    streakComplete
-} from './policy';
+import { advanceStreak, canRemind, emptyStreak, recordShown, streakComplete } from './policy';
 import { forgetReminderState, readReminderState, writeReminderState } from './state';
 import { isTrackReminderEnabled, onTrackReminderEnabledChange } from './settings';
 
@@ -170,17 +162,7 @@ export function recordReminderShown(): void {
     saveState(recordShown(currentState(), Date.now()));
 }
 
-export function snoozeTrackReminder(): void {
-    saveState(snooze(currentState(), Date.now()));
-}
-
-export function dismissTrackReminder(): void {
-    saveState(dismiss(currentState(), Date.now()));
-}
-
 export function forgetTrackReminderState(): void {
     state = null;
     forgetReminderState();
 }
-
-export { configureTrackReminderStart, startFromTrackReminder } from './start';

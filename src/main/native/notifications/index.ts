@@ -47,8 +47,3 @@ export function showAlertNotification(payload: AlertNotificationPayload): void {
     notification.show();
 }
 export { showTimeboxNotification, type TimeboxNotificationHandlers } from './timebox';
-export {
-    closeTrackReminderNotification,
-    showTrackReminderNotification,
-    type TrackReminderNotificationHandlers
-} from './track-reminder';

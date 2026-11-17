@@ -20,11 +20,9 @@ import { emitTimeDataChanged } from './ipc/time-data-events';
 import { emitSessionInvalidated } from './ipc/auth-events';
 import { emitOpenTask } from './ipc/alerts-events';
 import {
-    closeTrackReminderNotification,
     configureAlertNotifications,
     showAlertNotification,
-    showTimeboxNotification,
-    showTrackReminderNotification
+    showTimeboxNotification
 } from './native/notifications';
 import {
     configureTimeboxMonitor,
@@ -46,7 +44,6 @@ import {
     reconcileTrackedPeriods,
     registerTrackingHandlers,
     resumeTrackedSession,
-    startTrackedSession,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
@@ -63,15 +60,9 @@ import {
     takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
-import { withSession } from './ipc/with-session';
-import { listOrganizationTasks } from './services/workspace';
 import {
     configureTrackReminder,
-    configureTrackReminderStart,
-    dismissTrackReminder,
     resetTrackReminderStreak,
-    snoozeTrackReminder,
-    startFromTrackReminder,
     startTrackReminder,
     stopTrackReminder
 } from './services/track-reminder';
@@ -175,29 +166,6 @@ function pullAppToFront(): void {
     if (isMac) app.focus({ steal: true });
 }
 
-function whenSignedIn(action: () => void): () => void {
-    return () => {
-        if (readSession() !== null) action();
-    };
-}
-
-function openFromTrackReminder(): void {
-    pullAppToFront();
-    whenSignedIn(dismissTrackReminder)();
-}
-
-function showTrackReminder(): void {
-    showTrackReminderNotification({
-        onStart: () =>
-            void startFromTrackReminder().then((outcome) => {
-                if (outcome === 'fallback') openFromTrackReminder();
-            }),
-        onSnooze: whenSignedIn(snoozeTrackReminder),
-        onOpen: openFromTrackReminder,
-        onDismiss: whenSignedIn(dismissTrackReminder)
-    });
-}
-
 function isTrackedTask(taskId: number, status: string): boolean {
     const snapshot = getSnapshot();
 
@@ -275,19 +243,9 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
-    configureTrackReminderStart({
-        loadTasks: (slug) =>
-            withSession(
-                () => mainWindow,
-                (token) => listOrganizationTasks(token, slug)
-            ),
-        start: (input, userId) => startTrackedSession(input, userId, () => mainWindow)
-    });
-    configureTrackReminder({ onRemind: showTrackReminder });
-    addTrackingStateListener((snapshot) => {
+    configureTrackReminder({ onRemind: pullAppToFront });
+    addTrackingStateListener(() => {
         resetTrackReminderStreak();
-
-        if (snapshot || readSession() === null) closeTrackReminderNotification();
     });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {

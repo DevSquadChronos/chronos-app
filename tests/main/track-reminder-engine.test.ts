@@ -115,30 +115,6 @@ describe('track reminder engine', () => {
         expect(onRemind).toHaveBeenCalledTimes(2);
     });
 
-    it('honours the snooze window', async () => {
-        const { engine, onRemind } = await setup();
-
-        await activeFor(3 * MIN);
-        engine.snoozeTrackReminder();
-        await activeFor(29 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(1);
-
-        await activeFor(2 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(2);
-    });
-
-    it('honours the dismiss window', async () => {
-        const { engine, onRemind } = await setup();
-
-        await activeFor(3 * MIN);
-        engine.dismissTrackReminder();
-        await activeFor(115 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(1);
-
-        await activeFor(10 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(2);
-    });
-
     it('fires at most 3 times per local day', async () => {
         const { onRemind } = await setup();
 
