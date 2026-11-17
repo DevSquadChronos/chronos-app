@@ -76,6 +76,16 @@ function resetWindows(): void {
     lastCounters = null;
 }
 
+function resetOwnerWindows(owner: IdleSidecarOwner): void {
+    if (owner === 'track-reminder') {
+        trackReminderWindow = null;
+        return;
+    }
+
+    idleWatchWindow = null;
+    activitySampleWindow = null;
+}
+
 function trackMin(
     window: MinWindow | null,
     mouseIdleMs: number,
@@ -201,7 +211,10 @@ function spawnSidecar(): void {
 export function startIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
     owners.add(owner);
 
-    if (child !== null || respawnTimer !== null) return;
+    if (child !== null || respawnTimer !== null) {
+        resetOwnerWindows(owner);
+        return;
+    }
 
     stopped = false;
     sidecarFailed = false;

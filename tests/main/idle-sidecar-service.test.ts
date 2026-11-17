@@ -518,5 +518,25 @@ describe('idle sidecar service', () => {
             expect(service.consumeIdleWatchSignal().mouseIdleMs).toBe(700);
             expect(service.consumeActivitySampleSignal().mouseIdleMs).toBe(700);
         });
+
+        it('drops idle-watch and activity readings taken before idle-watch joins', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+
+            emitLine(child.stdout, { mouseIdleMs: 100, keyboardIdleMs: 100 });
+            await flush();
+
+            service.startIdleSidecar('idle-watch');
+
+            emitLine(child.stdout, { mouseIdleMs: 90_000, keyboardIdleMs: 90_000 });
+            await flush();
+
+            expect(service.consumeIdleWatchSignal().mouseIdleMs).toBe(90_000);
+            expect(service.consumeActivitySampleSignal().mouseIdleMs).toBe(90_000);
+            expect(service.consumeTrackReminderSignal().mouseIdleMs).toBe(100);
+        });
     });
 });

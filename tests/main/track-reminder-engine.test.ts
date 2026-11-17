@@ -241,6 +241,19 @@ describe('track reminder engine', () => {
         expect(onRemind).not.toHaveBeenCalled();
     });
 
+    it('watches again after suspend and resume without a screen lock', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(MIN + 30_000);
+        power.emit('suspend');
+        power.emit('resume');
+        await activeFor(MIN);
+        expect(onRemind).not.toHaveBeenCalled();
+
+        await activeFor(MIN + 5_000);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
     it('resetTrackReminderStreak drops the streak', async () => {
         const { engine, onRemind } = await setup();
 

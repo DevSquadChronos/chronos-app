@@ -55,11 +55,15 @@ function unlockAndReset(): void {
     streak = emptyStreak();
 }
 
+function resetStreak(): void {
+    streak = emptyStreak();
+}
+
 function attachPowerListeners(): void {
     if (powerListenersAttached) return;
 
     powerMonitor.on('lock-screen', lockAndReset);
-    powerMonitor.on('suspend', lockAndReset);
+    powerMonitor.on('suspend', resetStreak);
     powerMonitor.on('unlock-screen', unlockAndReset);
     powerListenersAttached = true;
 }
@@ -68,7 +72,7 @@ function detachPowerListeners(): void {
     if (!powerListenersAttached) return;
 
     powerMonitor.off('lock-screen', lockAndReset);
-    powerMonitor.off('suspend', lockAndReset);
+    powerMonitor.off('suspend', resetStreak);
     powerMonitor.off('unlock-screen', unlockAndReset);
     powerListenersAttached = false;
 }
@@ -159,7 +163,7 @@ export function stopTrackReminder(): void {
 }
 
 export function resetTrackReminderStreak(): void {
-    streak = emptyStreak();
+    resetStreak();
 }
 
 export function recordReminderShown(): void {
