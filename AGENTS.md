@@ -129,7 +129,7 @@ attempt at a time, 5-minute timeout, main-window sender only; the token, code an
 reach the renderer); `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
-`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
+`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone); a successful `tasks:list` also seeds main's per-task daily baselines (`seedDailyMs`, only tasks without one, then re-pushes the tracking state if the running task had none), so a switch resumes the logged time without the tray's own `GET …/tasks` (which can `429`, and a failed seed is never retried); `reseedDailyMs` (after a live update) never lowers a task's baseline within 2 min of a session of it closing locally (the backend lags a `202` by ~30 s, so its total would drop the time just tracked), then trusts the backend again so web edits and deletes show;
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
 USB and git remote events belong to — no USB or repository data ever crosses into the renderer);
@@ -255,7 +255,7 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
   `hooks/use-task-pins.js` (one request in flight per task, last click wins). The order
   lives in `localStorage` `chronos-today-order:<slug>` (`{ day, taskIds }`, ids only) and
   starts fresh each local day; `hooks/use-day-key.js` (midnight + 5 s, window focus)
-  refetches the task list at the day change. Drag uses native HTML5 DnD with Today as the
+  refetches the task list at the day change. Tracking changes (start, pause, resume, switch, sync state) never call `GET …/tasks` (it answers `429` under that churn): they only reload the local overlay (`tasks:local-overlay`); the list reloads on `time-data:on-changed`, the day change and an organization switch (`tasksReloadToken`). Anything that changes the list locally must update it in place (`patchTask` / `addTask`; `addTask` also leaves the empty state), since nothing refetches it. Drag uses native HTML5 DnD with Today as the
   only drop target (`hooks/use-today-drag.js`); rows animate via `hooks/use-row-flip.js`
   (skipped under reduced motion).
   Settled totals (DTT-280): the sidebar rows show `task.trackedSecondsToday` from Chronos, which
@@ -263,7 +263,7 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
   tracking just left (switch, stop, window hide, unmount) in `localStorage`
   `chronos-settled-today:<slug>` (`{ day, byTaskId: { id: { ms, at } } }`, per local day, trusted
   for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. A settled total is
-  dropped as soon as `trackedSecondsToday` reaches it (1 s tolerance), so a later lower server value
+  dropped as soon as `trackedSecondsToday` reaches it (1 s tolerance). A task gets a 1 s floor the moment tracking starts on it; a floor of 1 s is kept all day (no 10 min window, never dropped as "caught up", because the local overlay's synthetic second would drop it early), and a paused task never reads below 1 s, so a task tracked for a split second always reads `<1m`, so a later lower server value
   (trimmed entry, integrity drop) wins at once. Any time under
   one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
   timed rows from an earlier day show only the day, no time.
