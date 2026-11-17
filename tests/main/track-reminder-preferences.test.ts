@@ -22,7 +22,7 @@ function body(enabled: boolean, minutes: number) {
     return {
         kind: 'success',
         data: {
-            preferences: { track_reminder: { enabled, first_reminder_minutes: minutes } },
+            track_reminder: { enabled, first_reminder_minutes: minutes },
             updated_at: '2026-11-17T12:00:00+00:00'
         }
     };

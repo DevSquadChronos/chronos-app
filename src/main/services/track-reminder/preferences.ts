@@ -13,15 +13,13 @@ import { getTrackReminderSettings, replaceTrackReminderSettings } from './settin
 const PATH = '/api/auth/preferences';
 
 const responseSchema = z.object({
-    preferences: z.object({
-        track_reminder: z.object({
-            enabled: z.boolean(),
-            first_reminder_minutes: z
-                .number()
-                .int()
-                .min(MIN_FIRST_REMINDER_MINUTES)
-                .max(MAX_FIRST_REMINDER_MINUTES)
-        })
+    track_reminder: z.object({
+        enabled: z.boolean(),
+        first_reminder_minutes: z
+            .number()
+            .int()
+            .min(MIN_FIRST_REMINDER_MINUTES)
+            .max(MAX_FIRST_REMINDER_MINUTES)
     })
 });
 
@@ -58,7 +56,7 @@ function toSettings(data: unknown): TrackReminderSettings | null {
 
     if (!parsed.success) return null;
 
-    const { enabled, first_reminder_minutes } = parsed.data.preferences.track_reminder;
+    const { enabled, first_reminder_minutes } = parsed.data.track_reminder;
 
     return { enabled, firstReminderMinutes: first_reminder_minutes };
 }
