@@ -211,6 +211,7 @@ vi.mock('electron', () => ({
                 isDestroyed: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
                 show: vi.fn(),
+                moveTop: vi.fn(),
                 focus: vi.fn(),
                 loadURL: vi.fn(),
                 loadFile: vi.fn(),

@@ -109,15 +109,22 @@ describe('track reminder engine', () => {
         expect(onRemind).toHaveBeenCalledTimes(1);
     });
 
-    it('never fires while a session is running or paused', async () => {
+    it('never fires while a session is running', async () => {
         const { onRemind } = await setup();
 
         getTracking.mockReturnValue({ status: 'running' });
         await activeFor(5 * MIN);
-        getTracking.mockReturnValue({ status: 'paused' });
-        await activeFor(5 * MIN);
 
         expect(onRemind).not.toHaveBeenCalled();
+    });
+
+    it('fires while a session is paused', async () => {
+        const { onRemind } = await setup();
+
+        getTracking.mockReturnValue({ status: 'paused' });
+        await activeFor(3 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(1);
     });
 
     it('needs a fresh streak after a session ends', async () => {
@@ -288,18 +295,100 @@ describe('track reminder engine', () => {
         expect(onRemind).toHaveBeenCalledTimes(2);
     });
 
-    it('a paused session keeps the reminder disarmed', async () => {
+    it('re-arms when the timer is paused and needs the full threshold again', async () => {
         const { onRemind } = await setup();
 
         await activeFor(3 * MIN);
-        getTracking.mockReturnValue({ status: 'running' });
-        await activeFor(MIN);
-        getTracking.mockReturnValue({ status: 'paused' });
-        await activeFor(30 * MIN);
         expect(onRemind).toHaveBeenCalledTimes(1);
 
         getTracking.mockReturnValue({ status: 'running' });
         await activeFor(MIN);
+        getTracking.mockReturnValue({ status: 'paused' });
+        await activeFor(MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN + 10_000);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+
+        await activeFor(60 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-arms after the member was away from the computer for 5 minutes', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        consumeTrackReminderSignal.mockReturnValue({
+            mouseIdleMs: 6 * MIN,
+            keyboardIdleMs: 6 * MIN,
+            source: 'sidecar'
+        });
+        await activeFor(MIN);
+        consumeTrackReminderSignal.mockReturnValue(ACTIVE);
+        await activeFor(MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN + 10_000);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not re-arm after a short break under 5 minutes', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        consumeTrackReminderSignal.mockReturnValue({
+            mouseIdleMs: 3 * MIN,
+            keyboardIdleMs: 3 * MIN,
+            source: 'sidecar'
+        });
+        await activeFor(MIN);
+        consumeTrackReminderSignal.mockReturnValue(ACTIVE);
+        await activeFor(30 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-arms after a screen lock', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        power.emit('lock-screen');
+        await activeFor(MIN);
+        power.emit('unlock-screen');
+        await activeFor(3 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-arms after suspend and resume', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        power.emit('suspend');
+        power.emit('resume');
+        await activeFor(3 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not double-fire when the member was away while a session ran', async () => {
+        const { onRemind } = await setup();
+
+        getTracking.mockReturnValue({ status: 'running' });
+        consumeTrackReminderSignal.mockReturnValue({
+            mouseIdleMs: 6 * MIN,
+            keyboardIdleMs: 6 * MIN,
+            source: 'sidecar'
+        });
+        await activeFor(MIN);
+        consumeTrackReminderSignal.mockReturnValue(ACTIVE);
+        getTracking.mockReturnValue(null);
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(30 * MIN);
         expect(onRemind).toHaveBeenCalledTimes(1);
     });
 

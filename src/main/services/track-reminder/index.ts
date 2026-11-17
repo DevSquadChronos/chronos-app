@@ -7,7 +7,8 @@ import {
 } from '@/main/services/idle-sidecar';
 import { readSession } from '@/main/services/storage';
 import { getTracking } from '@/main/services/tracking';
-import { POLL_MS } from '@/main/constants/track-reminder';
+import { ACTIVITY_WINDOW_MS, AWAY_MS, POLL_MS } from '@/main/constants/track-reminder';
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import type {
     ReminderStreak,
@@ -15,6 +16,7 @@ import type {
     TrackReminderState
 } from '@/main/types/track-reminder';
 import { advanceStreak, canRemind, disarm, emptyStreak, rearm, streakComplete } from './policy';
+import { forgetPendingPreferences } from './pending';
 import { forgetReminderState, readReminderState, writeReminderState } from './state';
 import {
     getTrackReminderSettings,
@@ -31,6 +33,7 @@ let state: TrackReminderState | null = null;
 let settingSubscribed = false;
 let powerListenersAttached = false;
 let trackingActive: boolean | null = null;
+let awayPending = false;
 
 function currentState(): TrackReminderState {
     state ??= readReminderState(Date.now());
@@ -45,6 +48,7 @@ function saveState(next: TrackReminderState): void {
 
 function lockAndReset(): void {
     locked = true;
+    awayPending = true;
     streak = emptyStreak();
 }
 
@@ -57,11 +61,16 @@ function resetStreak(): void {
     streak = emptyStreak();
 }
 
+function suspendAndReset(): void {
+    awayPending = true;
+    streak = emptyStreak();
+}
+
 function attachPowerListeners(): void {
     if (powerListenersAttached) return;
 
     powerMonitor.on('lock-screen', lockAndReset);
-    powerMonitor.on('suspend', resetStreak);
+    powerMonitor.on('suspend', suspendAndReset);
     powerMonitor.on('unlock-screen', unlockAndReset);
     powerListenersAttached = true;
 }
@@ -70,7 +79,7 @@ function detachPowerListeners(): void {
     if (!powerListenersAttached) return;
 
     powerMonitor.off('lock-screen', lockAndReset);
-    powerMonitor.off('suspend', resetStreak);
+    powerMonitor.off('suspend', suspendAndReset);
     powerMonitor.off('unlock-screen', unlockAndReset);
     powerListenersAttached = false;
 }
@@ -97,13 +106,24 @@ function noteTracking(active: boolean): void {
 function poll(): void {
     const signal = consumeTrackReminderSignal();
     const now = Date.now();
-    const tracking = getTracking() !== null;
+    const running = getTracking()?.status === TRACKING_STATUS.RUNNING;
+    const idleMs = Math.min(signal.mouseIdleMs, signal.keyboardIdleMs);
 
-    noteTracking(tracking);
+    noteTracking(running);
 
-    if (locked || tracking || getActiveOrganizationSlug() === null) {
+    if (running) awayPending = false;
+    else if (idleMs >= AWAY_MS) awayPending = true;
+
+    if (locked || running || getActiveOrganizationSlug() === null) {
         streak = emptyStreak();
         return;
+    }
+
+    if (awayPending && idleMs < ACTIVITY_WINDOW_MS) {
+        awayPending = false;
+        streak = emptyStreak();
+
+        if (!currentState().armed) saveState(rearm(now));
     }
 
     const current = currentState();
@@ -113,7 +133,7 @@ function poll(): void {
         streak = emptyStreak();
     }
 
-    streak = advanceStreak(streak, Math.min(signal.mouseIdleMs, signal.keyboardIdleMs), now);
+    streak = advanceStreak(streak, idleMs, now);
 
     const thresholdMs = getTrackReminderSettings().firstReminderMinutes * 60_000;
 
@@ -135,6 +155,7 @@ function run(): void {
     consumeTrackReminderSignal();
     streak = emptyStreak();
     locked = false;
+    awayPending = false;
     attachPowerListeners();
     pollTimer = setInterval(poll, POLL_MS);
     console.info('[track-reminder] watching');
@@ -187,4 +208,5 @@ export function noteTrackReminderTracking(active: boolean): void {
 export function forgetTrackReminderState(): void {
     state = null;
     forgetReminderState();
+    forgetPendingPreferences();
 }
