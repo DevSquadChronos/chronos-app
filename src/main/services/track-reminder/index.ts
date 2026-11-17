@@ -8,6 +8,7 @@ import {
 import { readSession } from '@/main/services/storage';
 import { getTracking } from '@/main/services/tracking';
 import { POLL_MS } from '@/main/constants/track-reminder';
+import { localDayKey } from '@/helpers/relative-day';
 import type {
     ReminderStreak,
     TrackReminderDeps,
@@ -87,7 +88,7 @@ function fire(): void {
 }
 
 function noteTracking(active: boolean): void {
-    if (trackingActive === true && !active) saveState(rearm(Date.now()));
+    if (trackingActive === true && !active && !currentState().armed) saveState(rearm(Date.now()));
     if (active !== trackingActive) streak = emptyStreak();
 
     trackingActive = active;
@@ -103,6 +104,13 @@ function poll(): void {
     if (locked || tracking || getActiveOrganizationSlug() === null) {
         streak = emptyStreak();
         return;
+    }
+
+    const current = currentState();
+
+    if (!current.armed && current.day !== localDayKey(new Date(now))) {
+        saveState(rearm(now));
+        streak = emptyStreak();
     }
 
     streak = advanceStreak(streak, Math.min(signal.mouseIdleMs, signal.keyboardIdleMs), now);

@@ -315,6 +315,37 @@ describe('track reminder engine', () => {
         expect(onRemind).toHaveBeenCalledTimes(2);
     });
 
+    it('needs a fresh threshold after midnight when work runs through it', async () => {
+        vi.setSystemTime(new Date(2026, 5, 10, 23, 57, 0));
+        const { onRemind } = await setup();
+
+        await activeFor(2 * MIN + 5_000);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN + 30_000);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN + 20_000);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not recreate the state file when a session ends after forget', async () => {
+        const { engine } = await setup();
+
+        await activeFor(3 * MIN);
+        getTracking.mockReturnValue({ status: 'running' });
+        engine.noteTrackReminderTracking(true);
+        await activeFor(MIN);
+        engine.forgetTrackReminderState();
+        getTracking.mockReturnValue(null);
+        engine.noteTrackReminderTracking(false);
+
+        expect(existsSync(STATE_FILE)).toBe(false);
+    });
+
     it('keeps the disarmed state across a module reload', async () => {
         const first = await setup();
 
