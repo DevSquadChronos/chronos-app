@@ -16,6 +16,7 @@ const PROCESS_IS_RUNNING_INPUT: u32 = fourcc(b"piri");
 const ZOOM: &[&str] = &["us.zoom.xos"];
 const MICROSOFT_TEAMS: &[&str] = &["com.microsoft.teams", "com.microsoft.teams2"];
 const SLACK: &[&str] = &["com.tinyspeck.slackmacgap"];
+const DISCORD: &[&str] = &["com.hnc.Discord"];
 const BROWSERS: &[&str] = &[
     "com.google.Chrome",
     "com.apple.Safari",
@@ -143,11 +144,17 @@ fn bundle_id(object: AudioObjectID) -> Option<String> {
     Some(owned.to_string())
 }
 
+/// CoreAudio reports some helper processes in lowercase (Arc's mic helper is
+/// `company.thebrowser.browser.helper`), so bundle ids are compared ignoring ASCII case.
 fn matches(bundle: &str, prefixes: &[&str]) -> bool {
+    let bundle = bundle.to_ascii_lowercase();
+
     prefixes.iter().any(|prefix| {
-        bundle == *prefix
+        let prefix = prefix.to_ascii_lowercase();
+
+        bundle == prefix
             || bundle
-                .strip_prefix(prefix)
+                .strip_prefix(&prefix)
                 .is_some_and(|rest| rest.starts_with('.'))
     })
 }
@@ -164,6 +171,10 @@ pub fn classify_bundle(bundle: &str) -> Option<&'static str> {
 
     if matches(bundle, SLACK) {
         return Some("slack_huddle");
+    }
+
+    if matches(bundle, DISCORD) {
+        return Some("discord");
     }
 
     if matches(bundle, BROWSERS) {
@@ -234,10 +245,35 @@ mod tests {
     }
 
     #[test]
+    fn bundle_ids_match_ignoring_case() {
+        assert_eq!(
+            classify_bundle("company.thebrowser.browser.helper"),
+            Some("other")
+        );
+        assert_eq!(
+            classify_bundle("COM.TINYSPECK.SLACKMACGAP"),
+            Some("slack_huddle")
+        );
+        assert_eq!(classify_bundle("US.ZOOM.XOS"), Some("zoom"));
+    }
+
+    #[test]
+    fn discord_counts_as_a_meeting_app() {
+        assert_eq!(classify_bundle("com.hnc.Discord"), Some("discord"));
+        assert_eq!(classify_bundle("com.hnc.Discord.helper"), Some("discord"));
+        assert_eq!(
+            classify_bundle("com.hnc.discord.helper.renderer"),
+            Some("discord")
+        );
+    }
+
+    #[test]
     fn other_apps_and_lookalike_ids_are_ignored() {
         assert_eq!(classify_bundle("com.apple.VoiceMemos"), None);
         assert_eq!(classify_bundle("com.tinyspeck.slackmacgapx"), None);
         assert_eq!(classify_bundle("us.zoom.xos2"), None);
+        assert_eq!(classify_bundle("company.thebrowser.browserx"), None);
+        assert_eq!(classify_bundle("com.hnc.DiscordPTB"), None);
         assert_eq!(classify_bundle(""), None);
     }
 }

@@ -77,18 +77,22 @@ describe('activity report api', () => {
         });
     });
 
-    it.each(['zoom', 'microsoft_teams', 'google_meet', 'slack_huddle', 'other'] as const)(
-        'sends %s as the meeting app of the minute',
-        async (meetingApp) => {
-            fetchMock.mockResolvedValue(acceptedResponse());
+    it.each([
+        'zoom',
+        'microsoft_teams',
+        'google_meet',
+        'slack_huddle',
+        'discord',
+        'other'
+    ] as const)('sends %s as the meeting app of the minute', async (meetingApp) => {
+        fetchMock.mockResolvedValue(acceptedResponse());
 
-            await uploadActivityReport('token-123', entry({ meetingApp }));
+        await uploadActivityReport('token-123', entry({ meetingApp }));
 
-            expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual(
-                expect.objectContaining({ meeting_app: meetingApp })
-            );
-        }
-    );
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual(
+            expect.objectContaining({ meeting_app: meetingApp })
+        );
+    });
 
     it('signs the body that carries the raw counts', async () => {
         fetchMock.mockResolvedValue(acceptedResponse());

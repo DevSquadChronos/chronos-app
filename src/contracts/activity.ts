@@ -5,6 +5,7 @@ export const MEETING_APP = {
     MICROSOFT_TEAMS: 'microsoft_teams',
     GOOGLE_MEET: 'google_meet',
     SLACK_HUDDLE: 'slack_huddle',
+    DISCORD: 'discord',
     OTHER: 'other'
 } as const;
 

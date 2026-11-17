@@ -59,10 +59,9 @@ describe('meeting minute classification', () => {
 
 describe('meeting apps from a sidecar line', () => {
     it('keeps the known apps and drops anything else', () => {
-        expect(parseMeetingApps(['zoom', 'Weekly sync', 'google_meet', 7, null])).toEqual([
-            MEETING_APP.ZOOM,
-            MEETING_APP.GOOGLE_MEET
-        ]);
+        expect(
+            parseMeetingApps(['zoom', 'Weekly sync', 'discord', 'google_meet', 7, null])
+        ).toEqual([MEETING_APP.ZOOM, MEETING_APP.DISCORD, MEETING_APP.GOOGLE_MEET]);
     });
 
     it.each([undefined, null, 'zoom', 5, {}])('reads %s as no meeting', (value) => {

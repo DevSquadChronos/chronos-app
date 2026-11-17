@@ -178,11 +178,12 @@ the heartbeat uploads activity before screenshots, and a queued screenshot waits
 `hasPendingActivity` finds a sample of its session at or before its `captured_at`.
 
 Meeting minutes (DTT-267): each activity sample also carries `meeting_app` — `zoom`, `microsoft_teams`,
-`google_meet`, `slack_huddle` or `other`, `null` when the minute was not in a call (never anything else: the
+`google_meet`, `slack_huddle`, `discord` or `other`, `null` when the minute was not in a call (never anything else: the
 server answers `422` to an unknown value and the REJECTED path would drop the whole sample). The sidecar's
 poll line gains `meetingApps`, from two signals merged in `src/meeting.rs`: an app capturing the microphone
 (`src/audio_input.rs`, CoreAudio per-process input by bundle id, macOS 14.4+, direct framework calls, no
-permission needed; Slack counts as `slack_huddle` and a browser as `other`) and a call window title
+permission needed; ids are compared ignoring case because CoreAudio reports some helpers in lowercase, like Arc's
+`company.thebrowser.browser.helper`; Slack counts as `slack_huddle`, Discord (`com.hnc.Discord`) as `discord`, a browser as `other`) and a call window title
 (`CGWindowListCopyWindowInfo`: Zoom Meeting/Webinar, Teams `Meeting compact view`, a browser window on a
 Google Meet tab; titles need Screen Recording permission). Slack huddles cannot be told apart by window
 title, which is why the microphone signal exists. Titles never leave the sidecar: only identifiers are
