@@ -40,7 +40,7 @@ Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm lint:che
 Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
-`pnpm test:watch` for local development.
+`pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
 A test rendering a context provider directly reuses the `WithX` wrapper components in
 `tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 

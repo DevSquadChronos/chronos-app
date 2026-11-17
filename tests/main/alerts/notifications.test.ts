@@ -120,6 +120,27 @@ describe('showAlertNotification', () => {
         expect(notifications).toHaveLength(1);
     });
 
+    it('ignores a click before the handlers are configured', async () => {
+        const { showAlertNotification } = await loadModule();
+
+        showAlertNotification(taskPayload);
+
+        expect(() => notifications[0].listeners.click()).not.toThrow();
+    });
+
+    it('does not open a task when the payload has no task id', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+        const onOpenChronos = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos });
+        showAlertNotification({ ...taskPayload, id: 'no-task', taskId: undefined });
+        notifications[0].listeners.click();
+
+        expect(onOpenTask).not.toHaveBeenCalled();
+        expect(onOpenChronos).not.toHaveBeenCalled();
+    });
+
     it('skips when OS notifications are unsupported', async () => {
         const spy = vi.spyOn(FakeNotification, 'isSupported').mockReturnValue(false);
         const { configureAlertNotifications, showAlertNotification } = await loadModule();

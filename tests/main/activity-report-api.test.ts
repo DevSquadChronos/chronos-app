@@ -131,6 +131,42 @@ describe('activity report api', () => {
         expect(headers['X-Signature-Key-Id']).toBe('key-1');
     });
 
+    it('classifies a dropped connection as retryable', async () => {
+        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+
+    it('classifies a 5xx as retryable', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+
+    it('classifies a 403 as an account failure', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 403));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'account'
+        });
+    });
+
+    it('classifies a 404 as rejected', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 404));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'rejected'
+        });
+    });
+
     it('classifies a 400 signature rejection as a signature failure, kept for retry', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 400));
 

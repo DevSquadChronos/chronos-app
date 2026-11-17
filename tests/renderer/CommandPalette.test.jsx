@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import { WithColorScheme, WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
@@ -199,4 +199,111 @@ describe('web app shortcuts (DTT-187)', () => {
         expect(window.api.timeEntries.openProject).toHaveBeenCalledWith('acme', 7);
         expect(window.api.webApp.openTimeEdit).not.toHaveBeenCalled();
     });
+});
+
+describe('palette actions', () => {
+    const TASK = {
+        id: 501,
+        title: 'Offline sync',
+        project: { id: 7, name: 'Mobile App' },
+        trackedSecondsToday: 0,
+        lastTrackedAt: null,
+        requestedBy: null
+    };
+
+    function tracking(status) {
+        return {
+            sessionId: '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
+            organizationSlug: 'acme',
+            task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' },
+            status,
+            startedAt: '2026-09-04T13:00:00.000Z',
+            durationMs: 0,
+            runningSince: null,
+            syncState: 'synced',
+            dailyBaselineMs: 0
+        };
+    }
+
+    beforeEach(() => {
+        mockApi();
+        window.api.tasks.list.mockResolvedValue({ ok: true, tasks: [TASK] });
+        window.api.tracking.pause = vi.fn().mockResolvedValue({ ok: true, tracking: null });
+        window.api.tracking.resume = vi.fn().mockResolvedValue({ ok: true, tracking: null });
+        window.api.webApp = { openTimeEdit: vi.fn().mockResolvedValue({ ok: true }) };
+    });
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.removeItem('chronos-dark-mode');
+        document.documentElement.classList.remove('dark');
+    });
+
+    it('switches to the light theme from the palette', async () => {
+        localStorage.setItem('chronos-dark-mode', 'dark');
+
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Use light theme'));
+
+        expect(localStorage.getItem('chronos-dark-mode')).toBe('light');
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
+    });
+
+    it('pauses the running task from the palette', async () => {
+        window.api.tracking.getState.mockResolvedValue({
+            ok: true,
+            tracking: tracking('running')
+        });
+
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Pause current task'));
+
+        await waitFor(() => expect(window.api.tracking.pause).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+    });
+
+    it('resumes the paused task from the palette', async () => {
+        window.api.tracking.getState.mockResolvedValue({
+            ok: true,
+            tracking: tracking('paused')
+        });
+
+        await renderPalette();
+        open();
+
+        fireEvent.click(await screen.findByText('Resume current task'));
+
+        await waitFor(() => expect(window.api.tracking.resume).toHaveBeenCalledTimes(1));
+    });
+
+    it('starts the selected task from the palette', async () => {
+        await renderPalette();
+
+        await act(async () => {
+            fireEvent.keyDown(window, { key: 'ArrowDown' });
+        });
+
+        open();
+
+        fireEvent.click(await screen.findByText('Start selected task'));
+
+        await waitFor(() => expect(window.api.tracking.start).toHaveBeenCalledTimes(1));
+    });
+
+    it.each(['Focus search', 'Toggle sidebar', 'Open profile menu'])(
+        'closes the palette when %s is picked',
+        async (label) => {
+            await renderPalette();
+            open();
+
+            fireEvent.click(await screen.findByText(label));
+
+            expect(screen.queryByText('Focus search')).not.toBeInTheDocument();
+        }
+    );
 });

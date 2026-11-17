@@ -112,4 +112,58 @@ describe('ScreenRecordingPermissionGate', () => {
 
         expect(window.api.permissions.getScreenRecordingStatus.mock.calls.length).toBe(callsBefore);
     });
+
+    it('cancels Escape so the blocking dialog cannot be dismissed', async () => {
+        mockApi('denied');
+
+        render(<ScreenRecordingPermissionGate />);
+
+        const dialog = await screen.findByRole('dialog');
+
+        expect(fireEvent.keyDown(dialog, { key: 'Escape' })).toBe(false);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('stays closed without the bridge', async () => {
+        render(<ScreenRecordingPermissionGate />);
+
+        await act(async () => {});
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('ignores a status reply that arrives after unmount', async () => {
+        let resolveStatus;
+        window.api = {
+            permissions: {
+                getScreenRecordingStatus: vi.fn(
+                    () =>
+                        new Promise((resolve) => {
+                            resolveStatus = resolve;
+                        })
+                ),
+                openScreenRecordingSettings: vi.fn().mockResolvedValue(undefined)
+            }
+        };
+
+        const { unmount } = render(<ScreenRecordingPermissionGate />);
+
+        unmount();
+
+        await act(async () => resolveStatus('denied'));
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('does not throw when the bridge disappears before the settings button is pressed', async () => {
+        mockApi('denied');
+
+        render(<ScreenRecordingPermissionGate />);
+
+        const button = await screen.findByRole('button', { name: /open system settings/i });
+
+        delete window.api;
+
+        expect(() => fireEvent.click(button)).not.toThrow();
+    });
 });

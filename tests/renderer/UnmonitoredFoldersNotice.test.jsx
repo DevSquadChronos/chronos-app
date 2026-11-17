@@ -70,4 +70,45 @@ describe('UnmonitoredFoldersNotice', () => {
 
         expect(window.api.gitRemotes.openPrivacySettings).toHaveBeenCalledTimes(1);
     });
+
+    it('names three folders in one sentence', async () => {
+        mockApi(['documents', 'desktop', 'downloads']);
+        await renderNotice();
+
+        expect(screen.getByText(/in Documents, Desktop and Downloads\./)).toBeInTheDocument();
+    });
+
+    it('names a single folder without a conjunction', async () => {
+        mockApi(['downloads']);
+        await renderNotice();
+
+        expect(screen.getByText(/in Downloads\./)).toBeInTheDocument();
+    });
+
+    it('stays hidden for folders it does not know', async () => {
+        mockApi(['music']);
+        const { container } = await renderNotice();
+
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('logs the failure when System Settings cannot be opened', async () => {
+        mockApi(['documents']);
+        const failure = new Error('settings unavailable');
+        window.api.gitRemotes.openPrivacySettings = vi.fn().mockRejectedValue(failure);
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await renderNotice();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open System Settings' }));
+
+        await act(async () => {});
+
+        expect(consoleError).toHaveBeenCalledWith(
+            '[git-remotes] could not open System Settings',
+            failure
+        );
+
+        consoleError.mockRestore();
+    });
 });

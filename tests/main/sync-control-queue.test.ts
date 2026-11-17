@@ -208,6 +208,61 @@ describe('control queue', () => {
         expect(count.count).toBe(1);
     });
 
+    it('exposes the paused flag through isControlQueuePaused', async () => {
+        const queue = await loadQueue();
+
+        expect(queue.isControlQueuePaused()).toBe(false);
+
+        queue.pauseAccountSync();
+        expect(queue.isControlQueuePaused()).toBe(true);
+
+        queue.resumeAccountSync();
+        expect(queue.isControlQueuePaused()).toBe(false);
+    });
+
+    it('tells the sync state listeners when sync is paused and resumed', async () => {
+        const queue = await loadQueue();
+        const { onSyncStateChanged } = await import('@/main/services/sync/events');
+        const listener = vi.fn();
+        const stop = onSyncStateChanged(listener);
+
+        queue.pauseAccountSync();
+        queue.resumeAccountSync();
+        stop();
+        queue.pauseAccountSync();
+
+        expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('discards every pending row and keeps the synced ones', async () => {
+        const queue = await loadQueue();
+
+        insertRow(queue.db, { clientSessionId: 'pending-a', syncState: 'pending' });
+        insertRow(queue.db, { clientSessionId: 'failed-b', syncState: 'failed', isCurrent: 0 });
+        insertRow(queue.db, { clientSessionId: 'synced-c', syncState: 'synced', isCurrent: 0 });
+
+        queue.discardPending();
+
+        const remaining = queue.db
+            .prepare('SELECT client_session_id AS id FROM tracking_sessions ORDER BY id')
+            .all() as { id: string }[];
+        expect(remaining).toEqual([{ id: 'synced-c' }]);
+        expect(queue.getControlQueueState()).toBe('idle');
+    });
+
+    it('discards nothing when no row is pending', async () => {
+        const queue = await loadQueue();
+
+        insertRow(queue.db, { clientSessionId: 'synced-only', syncState: 'synced' });
+
+        queue.discardPending();
+
+        const count = queue.db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get() as {
+            count: number;
+        };
+        expect(count.count).toBe(1);
+    });
+
     it('resumes retrying pending rows after resumeAccountSync', async () => {
         const queue = await loadQueue();
         const handler = vi.fn().mockResolvedValue(undefined);

@@ -78,6 +78,7 @@ export default [
         ignores: [
             'dist/',
             'release/',
+            'coverage/',
             'node_modules/',
             '.ds/',
             '.claude/commands/',

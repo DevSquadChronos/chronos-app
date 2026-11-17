@@ -222,4 +222,32 @@ describe('IdlePromptDialog', () => {
 
         expect(bridge.listeners).toHaveLength(0);
     });
+
+    it('does not dismiss the episode when closed while an answer is in flight', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        let resolveWorking;
+        window.api.idle.working.mockReturnValue(
+            new Promise((resolve) => {
+                resolveWorking = resolve;
+            })
+        );
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /^working$/i }));
+        });
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /close/i }));
+        });
+
+        expect(window.api.idle.dismiss).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolveWorking({ ok: true, tracking: null });
+        });
+    });
 });

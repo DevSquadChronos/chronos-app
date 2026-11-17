@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearTimeboxCache, getCachedTimebox } from '@/main/services/timebox/cache';
-import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
+import {
+    forgetKnownOrganizations,
+    isKnownOrganization,
+    listOrganizationTasks,
+    listOrganizations
+} from '@/main/services/workspace';
 
 const fetchMock = vi.fn();
 
@@ -116,6 +121,66 @@ describe('workspace service', () => {
                 ok: false,
                 error: { code: 'network_error' }
             });
+        });
+
+        it('returns unknown_error for a status outside the mapped ones', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+            await expect(listOrganizations('token-123')).resolves.toEqual({
+                ok: false,
+                error: { code: 'unknown_error' }
+            });
+        });
+    });
+
+    describe('known organizations', () => {
+        beforeEach(() => forgetKnownOrganizations());
+
+        it('knows only the organizations of the last successful listing', async () => {
+            expect(isKnownOrganization('atlas-labs')).toBe(false);
+
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            expect(isKnownOrganization('atlas-labs')).toBe(true);
+            expect(isKnownOrganization('orbit-works')).toBe(false);
+        });
+
+        it('keeps the previous list when a later listing fails', async () => {
+            fetchMock.mockResolvedValueOnce(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            fetchMock.mockResolvedValueOnce(jsonResponse({}, 500));
+            await listOrganizations('token-123');
+
+            expect(isKnownOrganization('atlas-labs')).toBe(true);
+        });
+
+        it('forgets every organization once forgotten', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            forgetKnownOrganizations();
+
+            expect(isKnownOrganization('atlas-labs')).toBe(false);
         });
     });
 

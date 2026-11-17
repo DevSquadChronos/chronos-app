@@ -4,6 +4,15 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
+        coverage: {
+            provider: 'v8',
+            include: ['src/**'],
+            exclude: [
+                'src/renderer/components/ui/**',
+                'src/renderer/index.jsx',
+                'src/renderer/tray.jsx'
+            ]
+        },
         projects: [
             {
                 resolve: {
