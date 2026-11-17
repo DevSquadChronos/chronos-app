@@ -29,6 +29,9 @@ const takePendingIdleInstant = vi.fn();
 const applyPersistedIdleEpisode = vi.fn();
 const restoreTracking = vi.fn();
 const readSession = vi.fn();
+const configureTrackReminder = vi.fn();
+const startTrackReminder = vi.fn();
+const stopTrackReminder = vi.fn();
 
 vi.mock('@/main/services/idle', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/idle')>(
@@ -41,6 +44,14 @@ vi.mock('@/main/services/idle', async () => {
         applyPersistedIdleEpisode: (...args: unknown[]) => applyPersistedIdleEpisode(...args)
     };
 });
+
+vi.mock('@/main/services/track-reminder', () => ({
+    configureTrackReminder: (...args: unknown[]) => configureTrackReminder(...args),
+    startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
+    stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
+    resetTrackReminderStreak: vi.fn(),
+    forgetTrackReminderState: vi.fn()
+}));
 
 vi.mock('@/main/services/storage', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/storage')>(
@@ -257,6 +268,9 @@ describe('main', () => {
         applyPersistedIdleEpisode.mockReset();
         restoreTracking.mockReset();
         restoreTracking.mockReturnValue(null);
+        configureTrackReminder.mockReset();
+        startTrackReminder.mockReset();
+        stopTrackReminder.mockReset();
         readSession.mockReset();
         readSession.mockReturnValue(null);
 
@@ -580,5 +594,28 @@ describe('main', () => {
         expect(restoreTracking.mock.invocationCallOrder[0]).toBeLessThan(
             applyPersistedIdleEpisode.mock.invocationCallOrder[0]
         );
+    });
+
+    it('configures the track reminder but does not start it without a stored session', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(configureTrackReminder).toHaveBeenCalledWith({ onRemind: expect.any(Function) });
+        expect(startTrackReminder).not.toHaveBeenCalled();
+    });
+
+    it('starts the track reminder when a session is stored and stops it on quit', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(startTrackReminder).toHaveBeenCalledTimes(1);
+
+        appEvents['before-quit']();
+
+        expect(stopTrackReminder).toHaveBeenCalledTimes(1);
     });
 });
