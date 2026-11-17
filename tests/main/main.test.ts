@@ -30,6 +30,7 @@ const applyPersistedIdleEpisode = vi.fn();
 const restoreTracking = vi.fn();
 const readSession = vi.fn();
 const configureTrackReminder = vi.fn();
+const configureTrackReminderStart = vi.fn();
 const startTrackReminder = vi.fn();
 const stopTrackReminder = vi.fn();
 
@@ -47,6 +48,10 @@ vi.mock('@/main/services/idle', async () => {
 
 vi.mock('@/main/services/track-reminder', () => ({
     configureTrackReminder: (...args: unknown[]) => configureTrackReminder(...args),
+    configureTrackReminderStart: (...args: unknown[]) => configureTrackReminderStart(...args),
+    startFromTrackReminder: vi.fn(),
+    snoozeTrackReminder: vi.fn(),
+    dismissTrackReminder: vi.fn(),
     startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
     stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
     resetTrackReminderStreak: vi.fn(),
@@ -269,6 +274,7 @@ describe('main', () => {
         restoreTracking.mockReset();
         restoreTracking.mockReturnValue(null);
         configureTrackReminder.mockReset();
+        configureTrackReminderStart.mockReset();
         startTrackReminder.mockReset();
         stopTrackReminder.mockReset();
         readSession.mockReset();
@@ -602,6 +608,10 @@ describe('main', () => {
         await Promise.resolve();
 
         expect(configureTrackReminder).toHaveBeenCalledWith({ onRemind: expect.any(Function) });
+        expect(configureTrackReminderStart).toHaveBeenCalledWith({
+            loadTasks: expect.any(Function),
+            start: expect.any(Function)
+        });
         expect(startTrackReminder).not.toHaveBeenCalled();
     });
 

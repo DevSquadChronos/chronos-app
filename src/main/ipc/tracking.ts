@@ -255,6 +255,21 @@ function startTracked(): void {
     startIdleWatch();
 }
 
+export function startTrackedSession(
+    input: StartTrackingInput,
+    userId: string,
+    getWindow: () => BrowserWindow | null
+): TrackingResult {
+    const result = applyTrackingTransition(() => startTracking(input, userId), getWindow);
+
+    if (result.ok) {
+        startTracked();
+        recordTaskTracked(input.taskId);
+    }
+
+    return result;
+}
+
 function stopTracked(): void {
     stopCaptureTimer();
     stopActivityReportTimer();
@@ -400,15 +415,7 @@ export function registerTrackingHandlers(
             return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
         }
 
-        const result = applyTrackingTransition(
-            () => startTracking(parsed.data, stored.userId),
-            getWindow
-        );
-        if (result.ok) {
-            startTracked();
-            recordTaskTracked(parsed.data.taskId);
-        }
-        return result;
+        return startTrackedSession(parsed.data, stored.userId, getWindow);
     });
 
     ipc.handle('tracking:switch', async (_event, payload: unknown): Promise<TrackingResult> => {

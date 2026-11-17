@@ -182,3 +182,5 @@ export function forgetTrackReminderState(): void {
     state = null;
     forgetReminderState();
 }
+
+export { configureTrackReminderStart, startFromTrackReminder } from './start';

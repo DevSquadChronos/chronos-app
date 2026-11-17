@@ -296,6 +296,35 @@ describe('tracking IPC', () => {
         expect(recordTaskTracked).not.toHaveBeenCalled();
     });
 
+    it('startTrackedSession starts every timer and records the task on success', async () => {
+        startTracking.mockReturnValue({ ok: true, value: trackingSession() });
+
+        const { startTrackedSession } = await import('@/main/ipc/tracking');
+        const result = startTrackedSession(VALID_START, 'member-1', () => createWindow() as never);
+
+        expect(result.ok).toBe(true);
+        expect(startTracking).toHaveBeenCalledWith(VALID_START, 'member-1');
+        expect(startCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(startActivityReportTimer).toHaveBeenCalledTimes(1);
+        expect(startTimeReportTimer).toHaveBeenCalledTimes(1);
+        expect(startIdleWatch).toHaveBeenCalledTimes(1);
+        expect(recordTaskTracked).toHaveBeenCalledWith(501);
+    });
+
+    it('startTrackedSession leaves everything off when the start is refused', async () => {
+        startTracking.mockReturnValue({ ok: false, error: { code: 'already_tracking' } });
+
+        const { startTrackedSession } = await import('@/main/ipc/tracking');
+        const result = startTrackedSession(VALID_START, 'member-1', () => createWindow() as never);
+
+        expect(result.ok).toBe(false);
+        expect(startCaptureTimer).not.toHaveBeenCalled();
+        expect(startActivityReportTimer).not.toHaveBeenCalled();
+        expect(startTimeReportTimer).not.toHaveBeenCalled();
+        expect(startIdleWatch).not.toHaveBeenCalled();
+        expect(recordTaskTracked).not.toHaveBeenCalled();
+    });
+
     it('watches again when the member resumes', async () => {
         resumeTracking.mockReturnValue({ ok: true, value: trackingSession() });
 
