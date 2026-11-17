@@ -679,6 +679,80 @@ describe('main', () => {
         expect(closeTrackReminderNotification).toHaveBeenCalledTimes(1);
     });
 
+    it('closes the reminder notification once tracking starts by any means', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { emitTrackingStateChanged } = await import('@/main/ipc/tracking-events');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        emitTrackingStateChanged(null, { status: 'running' } as never);
+
+        expect(closeTrackReminderNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the app and dismisses when the notification body is clicked', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { BrowserWindow } = await import('electron');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        configureTrackReminder.mock.calls[0][0].onRemind();
+        showTrackReminderNotification.mock.calls[0][0].onOpen();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(dismissTrackReminder).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the app and dismisses when Start tracking falls back', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { BrowserWindow } = await import('electron');
+        const { startFromTrackReminder } = await import('@/main/services/track-reminder');
+        vi.mocked(startFromTrackReminder).mockResolvedValueOnce('fallback');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        configureTrackReminder.mock.calls[0][0].onRemind();
+        showTrackReminderNotification.mock.calls[0][0].onStart();
+        await new Promise((resolve) => setImmediate(resolve));
+
+        expect(startFromTrackReminder).toHaveBeenCalledTimes(1);
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(dismissTrackReminder).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays quiet when Start tracking starts or finds a session already running', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { BrowserWindow } = await import('electron');
+        const { startFromTrackReminder } = await import('@/main/services/track-reminder');
+        vi.mocked(startFromTrackReminder).mockClear();
+        vi.mocked(startFromTrackReminder)
+            .mockResolvedValueOnce('started')
+            .mockResolvedValueOnce('busy');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        configureTrackReminder.mock.calls[0][0].onRemind();
+        showTrackReminderNotification.mock.calls[0][0].onStart();
+        await new Promise((resolve) => setImmediate(resolve));
+        showTrackReminderNotification.mock.calls[0][0].onStart();
+        await new Promise((resolve) => setImmediate(resolve));
+
+        expect(startFromTrackReminder).toHaveBeenCalledTimes(2);
+        expect(mainWindow.show).not.toHaveBeenCalled();
+        expect(dismissTrackReminder).not.toHaveBeenCalled();
+    });
+
     it('starts the track reminder when a session is stored and stops it on quit', async () => {
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
 
