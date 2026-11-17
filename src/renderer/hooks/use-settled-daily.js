@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const STORAGE_PREFIX = 'chronos-settled-today:';
 const SETTLE_TTL_MS = 10 * 60_000;
 const SERVER_TOLERANCE_MS = 1000;
+export const MIN_SETTLED_MS = 1000;
 const EMPTY = new Map();
 
 function isFloor(value) {
@@ -61,10 +62,21 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
     useEffect(() => {
         if (!organizationSlug || trackedTaskId === null) return undefined;
 
+        const started = readFloors(organizationSlug, dayKey);
+
+        if (!started.has(trackedTaskId)) {
+            started.set(trackedTaskId, { ms: MIN_SETTLED_MS, at: Date.now() });
+            writeFloors(organizationSlug, dayKey, started);
+            setState((current) => (current.key === key ? { key, floors: started } : current));
+        }
+
         function settle() {
             const floors = readFloors(organizationSlug, dayKey);
 
-            floors.set(trackedTaskId, { ms: liveMsRef.current, at: Date.now() });
+            floors.set(trackedTaskId, {
+                ms: Math.max(liveMsRef.current, MIN_SETTLED_MS),
+                at: Date.now()
+            });
             writeFloors(organizationSlug, dayKey, floors);
 
             return floors;
@@ -90,7 +102,11 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
             .filter((task) => {
                 const floor = floors.get(task.id);
 
-                return floor && task.trackedSecondsToday * 1000 >= floor.ms - SERVER_TOLERANCE_MS;
+                return (
+                    floor &&
+                    floor.ms > MIN_SETTLED_MS &&
+                    task.trackedSecondsToday * 1000 >= floor.ms - SERVER_TOLERANCE_MS
+                );
             })
             .map((task) => task.id);
 
@@ -116,7 +132,11 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
         (taskId) => {
             const floor = floors.get(taskId);
 
-            return floor && Date.now() - floor.at < SETTLE_TTL_MS ? floor.ms : 0;
+            if (!floor) return 0;
+
+            return floor.ms <= MIN_SETTLED_MS || Date.now() - floor.at < SETTLE_TTL_MS
+                ? floor.ms
+                : 0;
         },
         [floors]
     );

@@ -10,7 +10,7 @@ import {
 import useTracking from '@/renderer/hooks/use-tracking';
 import useTasks from '@/renderer/hooks/use-tasks';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
-import useSettledDaily from '@/renderer/hooks/use-settled-daily';
+import useSettledDaily, { MIN_SETTLED_MS } from '@/renderer/hooks/use-settled-daily';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
 import useTodayOrder from '@/renderer/hooks/use-today-order';
 import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
@@ -40,6 +40,7 @@ export function useTimerWorkspaceState() {
     const toasts = useToasts();
 
     const [summaryToken, setSummaryToken] = useState(0);
+    const [timeDataToken, setTimeDataToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
@@ -61,6 +62,7 @@ export function useTimerWorkspaceState() {
             window.api?.timeData?.onChanged(({ organizationSlug }) => {
                 if (organizationSlug === null || organizationSlug === activeOrganizationSlug) {
                     setSummaryToken((token) => token + 1);
+                    setTimeDataToken((token) => token + 1);
                 }
             }),
         [activeOrganizationSlug]
@@ -69,6 +71,7 @@ export function useTimerWorkspaceState() {
     const trackingWithSummaryToken = { ...tracking, summaryToken };
     const dayKey = useDayKey();
     const reloadToken = `${summaryToken}:${dayKey}`;
+    const tasksReloadToken = `${timeDataToken}:${dayKey}`;
 
     const [search, setSearch] = useState('');
     const {
@@ -79,7 +82,7 @@ export function useTimerWorkspaceState() {
         retry: retryTasks,
         patchTask,
         addTask
-    } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, tasksReloadToken);
 
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
     const tasks = useMemo(() => {
@@ -149,7 +152,12 @@ export function useTimerWorkspaceState() {
             if (trackedTaskId !== task.id)
                 return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
 
-            return [task.id, liveDailyMs];
+            return [
+                task.id,
+                trackingState.status === TRACKING_STATUS.PAUSED
+                    ? Math.max(liveDailyMs, MIN_SETTLED_MS)
+                    : liveDailyMs
+            ];
         })
     );
 

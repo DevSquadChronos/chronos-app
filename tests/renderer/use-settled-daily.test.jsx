@@ -49,7 +49,7 @@ describe('useSettledDaily (DTT-280)', () => {
         rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 5_000 });
 
         expect(result.current(501)).toBe(600_000);
-        expect(result.current(502)).toBe(0);
+        expect(result.current(502)).toBe(1000);
     });
 
     it('settles the task when tracking stops', () => {
@@ -174,6 +174,103 @@ describe('useSettledDaily (DTT-280)', () => {
         rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0 });
 
         expect(result.current(501)).toBe(60_000);
+    });
+
+    describe('a task tracked for under a second', () => {
+        beforeEach(() => {
+            localStorage.clear();
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(NOW);
+        });
+
+        afterEach(() => {
+            cleanup();
+            vi.useRealTimers();
+            localStorage.clear();
+        });
+
+        it('settles at least one second when the live total is still zero', () => {
+            const { result, rerender } = setup({
+                slug: 'acme',
+                dayKey: DAY,
+                taskId: 501,
+                liveMs: 0
+            });
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 0 });
+
+            expect(result.current(501)).toBe(1000);
+        });
+
+        it('keeps it while the server still reports nothing', () => {
+            const { result, rerender } = setup({
+                slug: 'acme',
+                dayKey: DAY,
+                taskId: 501,
+                liveMs: 300
+            });
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 0, tasks: tasksAt(0) });
+
+            expect(result.current(501)).toBe(1000);
+        });
+    });
+
+    describe('a task tracked for under a second keeps its <1m', () => {
+        beforeEach(() => {
+            localStorage.clear();
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(NOW);
+        });
+
+        afterEach(() => {
+            cleanup();
+            vi.useRealTimers();
+            localStorage.clear();
+        });
+
+        function settleQuick() {
+            const hook = setup({ slug: 'acme', dayKey: DAY, taskId: 501, liveMs: 300 });
+
+            hook.rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 0 });
+
+            return hook;
+        }
+
+        it('survives the local overlay counting it, then the overlay going away', () => {
+            const { result, rerender } = settleQuick();
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 0, tasks: tasksAt(1) });
+            rerender({ slug: 'acme', dayKey: DAY, taskId: 502, liveMs: 0, tasks: tasksAt(0) });
+
+            expect(result.current(501)).toBe(1000);
+        });
+
+        it('does not expire with the ten minute window', () => {
+            const { result } = settleQuick();
+
+            vi.setSystemTime(new Date(NOW.getTime() + 11 * 60_000));
+
+            expect(result.current(501)).toBe(1000);
+        });
+
+        it('is remembered as soon as tracking starts, before leaving the task', () => {
+            const { result } = setup({ slug: 'acme', dayKey: DAY, taskId: 501, liveMs: 0 });
+
+            expect(stored().byTaskId[501].ms).toBe(1000);
+            expect(result.current(501)).toBe(1000);
+        });
+
+        it('never lowers a bigger settled total when tracking starts again', () => {
+            localStorage.setItem(
+                KEY,
+                JSON.stringify({ day: DAY, byTaskId: { 501: { ms: 600_000, at: NOW.getTime() } } })
+            );
+
+            setup({ slug: 'acme', dayKey: DAY, taskId: 501, liveMs: 0 });
+
+            expect(stored().byTaskId[501].ms).toBe(600_000);
+        });
     });
 
     describe('once the server has caught up', () => {

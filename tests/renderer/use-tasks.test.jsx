@@ -69,3 +69,42 @@ describe('useTasks addTask (DTT-167)', () => {
         expect(result.current.tasks.map((task) => task.title)).toEqual(['Offline sync', 'Renamed']);
     });
 });
+
+describe('useTasks addTask on an empty list', () => {
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    it('leaves the empty state when the first task is created, without a refetch', async () => {
+        const list = vi.fn().mockResolvedValue({ ok: true, tasks: [] });
+
+        window.api = { tasks: { list } };
+
+        const { result } = renderHook(() => useTasks('acme', 'ready'));
+
+        await waitFor(() => expect(result.current.status).toBe('empty'));
+
+        act(() => result.current.addTask({ ...TASKS[0], id: 3, pinnedToday: true }));
+
+        expect(result.current.status).toBe('ready');
+        expect(result.current.tasks.map((task) => task.id)).toEqual([3]);
+        expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not hide a load error when a task is added', async () => {
+        window.api = {
+            tasks: {
+                list: vi.fn().mockResolvedValue({ ok: false, error: { code: 'network_error' } })
+            }
+        };
+
+        const { result } = renderHook(() => useTasks('acme', 'ready'));
+
+        await waitFor(() => expect(result.current.status).toBe('error'));
+
+        act(() => result.current.addTask({ ...TASKS[0], id: 3 }));
+
+        expect(result.current.status).toBe('error');
+    });
+});
