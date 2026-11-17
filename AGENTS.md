@@ -182,7 +182,11 @@ sessions, the live session in any sync state, and closed sessions already accept
 not yet recorded — kept in memory (`listAwaitingRecordToday`, 10 min TTL, cleared by
 `abandonTracking()`) until the server returns them. Only the current session's open row runs in
 the renderer (`clientSessionId === sessionId`); any other open entry is closed at the next row.
-The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
+Once one period of a closed session matches an ended server entry the session counts as
+recorded: its other unmatched local periods are dropped (a web edit moves their start instants),
+unless the session is still running. A closed local period that overlaps an ended server entry of
+the same task is dropped too (a web edit can move its start); an overlapping entry of another task
+never drops it. The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
 `TimeEntryChanged` broadcast.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
@@ -258,7 +262,9 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
   lags a `202` by ~30 s, so `hooks/use-settled-daily.js` remembers the live total of the task
   tracking just left (switch, stop, window hide, unmount) in `localStorage`
   `chronos-settled-today:<slug>` (`{ day, byTaskId: { id: { ms, at } } }`, per local day, trusted
-  for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. Any time under
+  for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. A settled total is
+  dropped as soon as `trackedSecondsToday` reaches it (1 s tolerance), so a later lower server value
+  (trimmed entry, integrity drop) wins at once. Any time under
   one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
   timed rows from an earlier day show only the day, no time.
 
