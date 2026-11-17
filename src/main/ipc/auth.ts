@@ -27,6 +27,7 @@ import {
 } from '@/main/services/idle';
 import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
+import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import {
     discardQueue as discardScreenshotQueue,
     getQueue as getScreenshotQueue,
@@ -34,6 +35,18 @@ import {
     stopCaptureTimer
 } from '@/main/services/screenshot';
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
+import { resumeAllSync } from '@/main/services/sync/account';
+import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
+import {
+    discardPending as discardControlQueuePending,
+    isControlQueuePaused,
+    retryPending as retryControlQueuePending
+} from '@/main/services/sync/control-queue';
+import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
+import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
+import { forgetTimeboxState } from '@/main/services/timebox';
 import {
     abandonTracking,
     listPendingSessions,
@@ -41,24 +54,11 @@ import {
     restoreTracking
 } from '@/main/services/tracking';
 import {
-    discardPending as discardControlQueuePending,
-    isControlQueuePaused,
-    retryPending as retryControlQueuePending
-} from '@/main/services/sync/control-queue';
-import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
-import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
-import { isOnline } from '@/main/services/sync/heartbeat';
-import { resumeAllSync } from '@/main/services/sync/account';
-import {
     countPendingEvents as countPendingUsbEvents,
     discardAll as discardUsbQueue,
     flushUsbQueue
 } from '@/main/services/usb/queue';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
-import { forgetTimeboxState } from '@/main/services/timebox';
-import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
-import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
-import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
 import { syncRestoredTracking } from './tracking';
 import { emitTrackingStateChanged } from './tracking-events';

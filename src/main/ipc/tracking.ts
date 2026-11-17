@@ -23,7 +23,17 @@ import {
     stopCaptureTimer
 } from '@/main/services/screenshot';
 import { clearSession, readSession } from '@/main/services/storage';
+import { pauseAllSync } from '@/main/services/sync/account';
+import { clearBackoff } from '@/main/services/sync/backoff';
+import { setRetryHandler } from '@/main/services/sync/control-queue';
+import { notifySyncStateChanged } from '@/main/services/sync/events';
 import { readTimeEntries } from '@/main/services/time-entries';
+import {
+    discardSessionEntries as discardTimeReportEntries,
+    reportNowFor as reportTimeNowFor,
+    startTimeReportTimer,
+    stopTimeReportTimer
+} from '@/main/services/time-report';
 import {
     abandonTracking,
     discardCurrentSession,
@@ -49,16 +59,6 @@ import {
     findRemovedPeriods,
     matchPeriodEntries
 } from '@/main/services/tracking/reconcile';
-import {
-    discardSessionEntries as discardTimeReportEntries,
-    reportNowFor as reportTimeNowFor,
-    startTimeReportTimer,
-    stopTimeReportTimer
-} from '@/main/services/time-report';
-import { setRetryHandler } from '@/main/services/sync/control-queue';
-import { pauseAllSync } from '@/main/services/sync/account';
-import { clearBackoff } from '@/main/services/sync/backoff';
-import { notifySyncStateChanged } from '@/main/services/sync/events';
 import type { Outcome } from '@/main/types/global';
 import type { Instant, TrackingSession } from '@/main/types/models';
 import { emitSessionInvalidated } from './auth-events';

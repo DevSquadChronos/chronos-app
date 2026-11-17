@@ -15,6 +15,8 @@ vi.mock('@/renderer/lib/utils', async (importOriginal) => {
     return { ...actual, formatDurationShort: vi.fn(actual.formatDurationShort) };
 });
 
+beforeEach(() => localStorage.clear());
+
 function renderTimer() {
     return render(
         <WithAuth>
@@ -199,6 +201,42 @@ describe('Timer page header (DTT-204)', () => {
         const sidebar = await screen.findByRole('navigation', { name: 'Tasks' });
 
         expect(within(sidebar).queryByText('Time Tracker')).not.toBeInTheDocument();
+    });
+});
+
+describe('Timer system message (DTT-271)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.setSystemTime(new Date(2026, 10, 11, 15, 0, 0));
+        mockApi();
+        localStorage.setItem(
+            'chronos-system-message',
+            JSON.stringify({
+                day: '2026-11-11',
+                hidden: false,
+                currentId: 'fun-sloths',
+                recentIds: ['fun-sloths']
+            })
+        );
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        cleanup();
+        delete window.api;
+    });
+
+    it('shows the message above the timer panel', async () => {
+        renderTimer();
+
+        const pill = await screen.findByRole('button', {
+            name: 'Reminder: even sloths finish things. Eventually.'
+        });
+        const timerPanel = screen.getByRole('region', { name: 'Timer' });
+
+        expect(
+            pill.compareDocumentPosition(timerPanel) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
     });
 });
 

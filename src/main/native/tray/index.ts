@@ -12,8 +12,12 @@ import {
     resumeTrackedSession
 } from '@/main/ipc/tracking';
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
+import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { readSession } from '@/main/services/storage';
+import { onSyncStateChanged } from '@/main/services/sync/events';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { timeboxCountdown } from '@/main/services/timebox/countdown';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import {
     hasDailyBase,
@@ -26,8 +30,6 @@ import {
 import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { ICON_STATE, getIcons, getLogoIcon } from './icons';
 import type { IconState } from './icons';
-import { isOnline } from '@/main/services/sync/heartbeat';
-import { onSyncStateChanged } from '@/main/services/sync/events';
 import { buildTrayMenu } from './menu';
 import { buildTrayMenuState } from './menu-state';
 import {
@@ -44,7 +46,6 @@ import {
 } from './popup';
 import { clearTaskCache, loadTasks } from './tasks';
 import { buildTitle, withLogoGap } from './title';
-import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 
 const TICK_MS = 1000;
 const DAY_CHECK_MS = 60_000;
@@ -174,7 +175,7 @@ function refreshDisplay(): void {
     const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
 
     tray.setImage(isMac ? getLogoIcon() : getIcons()[state]);
-    const title = buildTitle(snapshot);
+    const title = buildTitle(snapshot, timeboxCountdown(snapshot));
 
     tray.setTitle(isMac ? withLogoGap(title) : title);
 
@@ -193,6 +194,10 @@ function refreshDisplay(): void {
     if (readSession() === null) {
         forgetUserState();
     }
+}
+
+export function refreshTrayTitle(): void {
+    refreshDisplay();
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {

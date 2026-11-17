@@ -53,7 +53,8 @@ vi.mock('@/main/services/storage', async () => {
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args),
-    refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args)
+    refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args),
+    refreshTrayTitle: vi.fn()
 }));
 
 vi.mock('@/main/services/live-updates', () => ({

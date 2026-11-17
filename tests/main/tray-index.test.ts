@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOGO_GAP } from '@/main/native/tray/title';
+import { ANSI_RESET, COUNTDOWN_COLOR, LOGO_GAP } from '@/main/native/tray/title';
 
 const originalPlatform = process.platform;
 
@@ -24,7 +24,8 @@ const popUpContextMenu = vi.fn();
 const quit = vi.fn();
 const listOrganizationTasks = vi.fn();
 const noteSessionChange = vi.fn();
-const trayImages: Array<{ path: string }> = [];
+const timeboxCountdown = vi.fn();
+const trayImages: Array<{ path: string; template: boolean }> = [];
 const trayTitles: string[] = [];
 
 const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
@@ -35,12 +36,13 @@ class FakeTray {
     listeners: Record<string, () => void | Promise<void>> = {};
     titles: string[] = [];
 
-    constructor() {
+    constructor(image: { path: string; template: boolean }) {
+        trayImages.push({ ...image });
         FakeTray.instances.push(this);
     }
 
-    setImage(image: { path: string }): void {
-        trayImages.push(image);
+    setImage(image: { path: string; template: boolean }): void {
+        trayImages.push({ ...image });
     }
     setTitle(title: string): void {
         trayTitles.push(title);
@@ -65,7 +67,13 @@ vi.mock('electron', () => ({
     Tray: FakeTray,
     Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) },
     nativeImage: {
-        createFromPath: vi.fn((path: string) => ({ path, setTemplateImage: vi.fn() }))
+        createFromPath: vi.fn((path: string) => ({
+            path,
+            template: false,
+            setTemplateImage(value: boolean) {
+                this.template = value;
+            }
+        }))
     }
 }));
 
@@ -103,6 +111,10 @@ vi.mock('@/main/services/tracking/daily-elapsed', async (importOriginal) => {
         }
     };
 });
+
+vi.mock('@/main/services/timebox/countdown', () => ({
+    timeboxCountdown: (...args: unknown[]) => timeboxCountdown(...args)
+}));
 
 vi.mock('@/main/services/active-organization', () => ({
     getActiveOrganizationSlug: () => getActiveOrganizationSlug()
@@ -155,7 +167,7 @@ function workspaceTask(id: number, trackedSecondsToday: number) {
     };
 }
 
-async function setup(platform: 'darwin' | 'linux', openWindow: () => void = () => {}) {
+async function setup(platform: 'darwin' | 'linux' | 'win32', openWindow: () => void = () => {}) {
     Object.defineProperty(process, 'platform', { value: platform });
 
     const module = await import('@/main/native/tray');
@@ -191,7 +203,8 @@ describe('tray index on macOS (DTT-191)', () => {
             popUpContextMenu,
             quit,
             listOrganizationTasks,
-            noteSessionChange
+            noteSessionChange,
+            timeboxCountdown
         ]) {
             fn.mockReset();
         }
@@ -205,6 +218,7 @@ describe('tray index on macOS (DTT-191)', () => {
         dismissedByBlurRecently.mockReturnValue(false);
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
         getActiveOrganizationSlug.mockReturnValue(null);
+        timeboxCountdown.mockReturnValue(null);
     });
 
     afterEach(() => {
@@ -360,6 +374,7 @@ describe('tray index on macOS (DTT-191)', () => {
                 expect(image.path).toMatch(/logo\.png$/);
             }
 
+            expect(trayImages.every((image) => image.template)).toBe(true);
             expect(trayTitles.at(-1)).toMatch(title);
         }
     );
@@ -377,6 +392,59 @@ describe('tray index on macOS (DTT-191)', () => {
         expect(noteSessionChange.mock.calls.length).toBeGreaterThanOrEqual(3);
         expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:03`);
         expect(new Set(trayTitles).size).toBeGreaterThanOrEqual(3);
+    });
+
+    it('appends the timebox countdown of the current session after the timer (DTT-260)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-05T10:00:00.000Z'));
+        const current = snapshot({ runningSince: Date.now() });
+        getSnapshot.mockReturnValue(current);
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 2_700, onLimit: 'notify' });
+
+        await setup('darwin');
+
+        expect(timeboxCountdown).toHaveBeenCalledWith(current);
+        expect(trayTitles.at(-1)).toBe(
+            `${LOGO_GAP}Offline sync · 00:00 ${COUNTDOWN_COLOR}45:00${ANSI_RESET}`
+        );
+    });
+
+    it('keeps the title without a countdown when the task has no timebox (DTT-260)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-05T10:00:00.000Z'));
+        getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
+
+        await setup('darwin');
+
+        expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:00`);
+    });
+
+    it('re-renders the countdown on demand while paused (DTT-260)', async () => {
+        getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 2_700, onLimit: 'notify' });
+        const { refreshTrayTitle } = await setup('darwin');
+
+        expect(trayTitles.at(-1)).toContain(`${COUNTDOWN_COLOR}45:00${ANSI_RESET}`);
+
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 6_300, onLimit: 'notify' });
+        refreshTrayTitle();
+
+        expect(trayTitles.at(-1)).toContain(`${COUNTDOWN_COLOR}1:45:00${ANSI_RESET}`);
+
+        timeboxCountdown.mockReturnValue(null);
+        refreshTrayTitle();
+
+        expect(trayTitles.at(-1)).not.toContain(COUNTDOWN_COLOR);
+    });
+
+    it('ignores a title refresh once the tray is destroyed (DTT-260)', async () => {
+        const { refreshTrayTitle, destroyTray } = await setup('darwin');
+        destroyTray();
+        const count = trayTitles.length;
+
+        refreshTrayTitle();
+
+        expect(trayTitles.length).toBe(count);
     });
 
     it('keeps the daily totals when tracking stops while signed in', async () => {
@@ -521,6 +589,8 @@ describe('tray index on other platforms (DTT-191)', () => {
 
         getSnapshot.mockReset();
         getSnapshot.mockReturnValue(null);
+        timeboxCountdown.mockReset();
+        timeboxCountdown.mockReturnValue(null);
         readSession.mockReset();
         readSession.mockReturnValue(null);
         trayImages.length = 0;
@@ -542,14 +612,17 @@ describe('tray index on other platforms (DTT-191)', () => {
         await vi.waitFor(() => expect(popUpContextMenu).toHaveBeenCalledTimes(1));
     });
 
-    it('keeps the per-state icon and the title on other platforms', async () => {
-        getSnapshot.mockReturnValue(snapshot());
+    it.each(['linux', 'win32'] as const)(
+        'keeps the per-state icon and title on %s',
+        async (platform) => {
+            getSnapshot.mockReturnValue(snapshot());
 
-        await setup('linux');
+            await setup(platform);
 
-        expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
-        expect(trayTitles.at(-1)).toContain('Offline sync');
-    });
+            expect(trayImages.at(-1)?.path).toMatch(/runningTemplate\.png$/);
+            expect(trayTitles.at(-1)).toContain('Offline sync');
+        }
+    );
 
     it('keeps the title without a logo gap on other platforms', async () => {
         getSnapshot.mockReturnValue(snapshot());

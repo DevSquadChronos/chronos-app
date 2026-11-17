@@ -188,6 +188,12 @@ export default [
         plugins: { react },
         rules: { 'react/jsx-uses-vars': 'error' }
     },
+    {
+        // The tray title strips control characters (ESC would inject ANSI styling), so the
+        // control-character regex is the point.
+        files: ['src/main/native/tray/title.ts'],
+        rules: { 'no-control-regex': 'off' }
+    },
     prettier,
     {
         files: ['**/*.{js,jsx,ts}'],

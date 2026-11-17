@@ -8,47 +8,15 @@ import { registerGitRemotesHandlers } from './ipc/git-remotes';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
-import { registerTaskHandlers } from './ipc/tasks';
-import { getDb } from './services/db';
 import { registerProjectHandlers } from './ipc/projects';
-import { registerTimeboxHandlers } from './ipc/timebox';
-import { emitTimeboxAlert } from './ipc/timebox-events';
-import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerSyncHandlers } from './ipc/sync';
+import { emitSyncStatusChanged } from './ipc/sync-events';
+import { registerTaskHandlers } from './ipc/tasks';
+import { emitTimeDataChanged } from './ipc/time-data-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
-import { registerSyncHandlers } from './ipc/sync';
-import { registerWebAppHandlers } from './ipc/webapp';
-import { emitSyncStatusChanged } from './ipc/sync-events';
-import { emitTimeDataChanged } from './ipc/time-data-events';
-import {
-    configureAlertNotifications,
-    showAlertNotification,
-    showTimeboxNotification
-} from './native/notifications';
-import { flushGitRemoteQueue } from './services/git-remotes/queue';
-import {
-    applyPersistedIdleEpisode,
-    setIdleAttentionHandler,
-    setIdleTransitions,
-    setIdleWindowProvider,
-    takePendingIdleInstant
-} from './services/idle';
-import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
-import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
-import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
-import { onSyncStateChanged } from './services/sync/events';
-import { recordTimeboxShown } from './services/timebox/api';
-import { setTimeboxesReplacedListener } from './services/timebox/cache';
-import {
-    configureTimeboxMonitor,
-    reevaluate as reevaluateTimeboxes,
-    retryReports as retryTimeboxReports
-} from './services/timebox/monitor';
-import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
-import { flushUsbQueue } from './services/usb/queue';
-import { openDashboard } from './services/webapp';
-import { getSyncStatus } from './services/sync/status';
-import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { registerTimeboxHandlers } from './ipc/timebox';
+import { emitTimeboxAlert } from './ipc/timebox-events';
 import {
     excludeIdleSpanFrom,
     pauseTrackedSession,
@@ -59,12 +27,45 @@ import {
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
+import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerWebAppHandlers } from './ipc/webapp';
+import {
+    configureAlertNotifications,
+    showAlertNotification,
+    showTimeboxNotification
+} from './native/notifications';
+import { destroyTray, initTray, refreshDailyBaseline, refreshTrayTitle } from './native/tray';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
-import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
-import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
-import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
+import { getDb } from './services/db';
+import { flushGitRemoteQueue } from './services/git-remotes/queue';
+import {
+    applyPersistedIdleEpisode,
+    setIdleAttentionHandler,
+    setIdleTransitions,
+    setIdleWindowProvider,
+    takePendingIdleInstant
+} from './services/idle';
+import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
+import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { readSession } from './services/storage';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { onSyncStateChanged } from './services/sync/events';
+import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { getSyncStatus } from './services/sync/status';
+import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
+import { setTimeboxChangedListener } from './services/timebox';
+import { recordTimeboxShown } from './services/timebox/api';
+import { setTimeboxesReplacedListener } from './services/timebox/cache';
+import {
+    configureTimeboxMonitor,
+    reevaluate as reevaluateTimeboxes,
+    retryReports as retryTimeboxReports
+} from './services/timebox/monitor';
+import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
+import { flushUsbQueue } from './services/usb/queue';
+import { openDashboard } from './services/webapp';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -193,7 +194,11 @@ function configureTimeboxes(): void {
         }
     });
     addTrackingStateListener(() => reevaluateTimeboxes());
-    setTimeboxesReplacedListener(reevaluateTimeboxes);
+    setTimeboxesReplacedListener(() => {
+        reevaluateTimeboxes();
+        refreshTrayTitle();
+    });
+    setTimeboxChangedListener(refreshTrayTitle);
     powerMonitor.on('resume', reevaluateTimeboxes);
 }
 

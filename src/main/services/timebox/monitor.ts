@@ -5,9 +5,9 @@ import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import { TIMEBOX_WARNING_MS, timeboxLeftMs, timeboxUsedMs } from '@/helpers/timebox';
 import { getSnapshot } from '@/main/services/tracking';
-import { hasDailyBase } from '@/main/services/tracking/daily-elapsed';
 import type { CachedTimebox, TimeboxReportOutcome } from '@/main/types/timebox';
 import { getCachedTimebox, isFreshForToday } from './cache';
+import { todayMsFor } from './countdown';
 import { hasShown, listUnreported, markReported, recordShown } from './shown-store';
 import type { ShownTimeboxKey } from './shown-store';
 
@@ -49,17 +49,6 @@ function msUntilNextDay(now: number): number {
     next.setHours(24, 0, 0, 0);
 
     return next.getTime() - now;
-}
-
-function todayMsFor(snapshot: TrackingSnapshot, entry: CachedTimebox, fresh: boolean): number {
-    const sessionMs =
-        snapshot.durationMs +
-        (snapshot.runningSince === null ? 0 : Math.max(0, Date.now() - snapshot.runningSince));
-    const baselineMs = hasDailyBase(entry.taskId)
-        ? snapshot.dailyBaselineMs
-        : Math.max(0, (fresh ? entry.trackedSecondsToday * 1000 : 0) - snapshot.durationMs);
-
-    return baselineMs + sessionMs;
 }
 
 function keyFor(entry: CachedTimebox, kind: TimeboxAlertKind, today: string): ShownTimeboxKey {

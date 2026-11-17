@@ -8,14 +8,9 @@ import {
     useRef,
     useState
 } from 'react';
-import {
-    filterTasksForTree,
-    getRecentlyTimedTasks,
-    groupTasksByProject
-} from '@/renderer/lib/task-grouping';
-import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { formatTimeboxMinutes, timeboxAlertText, timeboxUsedMs } from '@/helpers/timebox';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
@@ -27,6 +22,11 @@ import useTasks from '@/renderer/hooks/use-tasks';
 import useTodayDrag from '@/renderer/hooks/use-today-drag';
 import useTodayOrder from '@/renderer/hooks/use-today-order';
 import useTracking from '@/renderer/hooks/use-tracking';
+import {
+    filterTasksForTree,
+    getRecentlyTimedTasks,
+    groupTasksByProject
+} from '@/renderer/lib/task-grouping';
 import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
 
 const MAX_TOASTS = 3;
