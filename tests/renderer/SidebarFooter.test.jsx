@@ -17,6 +17,11 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             pause: vi.fn()
+        },
+        trackReminder: {
+            getSettings: vi.fn().mockResolvedValue({ ok: true, settings: { enabled: true } }),
+            setEnabled: vi.fn(),
+            onSettingsChanged: vi.fn(() => () => {})
         }
     };
 }
