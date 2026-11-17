@@ -92,6 +92,26 @@ describe('TrackReminderToggle', () => {
         expect(screen.getByRole('menu')).toBeInTheDocument();
     });
 
+    it('turns on from off and saves true', async () => {
+        mockApi({ settings: Promise.resolve(ok(false)) });
+        await openMenu();
+        await waitFor(async () => expect(await toggle()).toHaveAttribute('aria-checked', 'false'));
+
+        fireEvent.click(await toggle());
+
+        await waitFor(async () => expect(await toggle()).toHaveAttribute('aria-checked', 'true'));
+        expect(window.api.trackReminder.setEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it('shows the hint under the label', async () => {
+        mockApi();
+        await openMenu();
+
+        expect(
+            await screen.findByText("A gentle nudge when you're working without a timer running.")
+        ).toBeInTheDocument();
+    });
+
     it('Enter toggles from the keyboard', async () => {
         mockApi();
         await openMenu();
