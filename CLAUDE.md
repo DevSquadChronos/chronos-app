@@ -125,7 +125,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
-`track-reminder:get-settings` / `track-reminder:set-enabled` / `track-reminder:on-settings-changed` → `window.api.trackReminder.getSettings()` / `setEnabled()` / `onSettingsChanged()` (DTT-282: main window only; strict `{ enabled }` zod payload; errors `forbidden` / `validation_failed` / `unknown_error`; drives the "Remind me to track time" switch in the profile menu, which is optimistic and rolls back to the last confirmed value);
+`track-reminder:get-settings` / `track-reminder:set-enabled` / `track-reminder:set-first-reminder-minutes` / `track-reminder:on-settings-changed` → `window.api.trackReminder.getSettings()` / `setEnabled()` / `setFirstReminderMinutes()` / `onSettingsChanged()` (DTT-282: main window only; strict `{ enabled }` / `{ minutes }` (whole number 1–120) zod payloads; errors `forbidden` / `validation_failed` / `unknown_error`; drives the "Reminders" section of the Settings dialog next to the update check — the "Remind me to track time" switch and the "Remind me after" minutes input — both optimistic and rolled back to the last confirmed value);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
@@ -212,13 +212,15 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 
 Track reminder (DTT-282) lives in `src/main/services/track-reminder/`. While signed in, with an
 active organization and no session running or paused, a 5 s poll reads the idle sidecar (shared
-owners `idle-watch` / `track-reminder`). It fires after 2 minutes of sustained activity (input
-within the last 30 s, gaps of at most 60 s); screen lock, suspend and tracking changes reset the
-streak, and nothing counts while the screen is locked. Rules (`policy.ts`, constants in
-`constants/track-reminder.ts`): 1 h cooldown after each reminder fires, at most 3 a day, kept in
-`track-reminder-state.json` (deleted on sign-out). A reminder shows no notification: it only pulls
-the Chronos window to the front (`pullAppToFront` in `main.ts`) and never starts tracking. The setting is
-`track-reminder.json` (`{ enabled }`, on by default, kept across sign-out); turning it off stops the engine and releases its sidecar owner.
+owners `idle-watch` / `track-reminder`). It fires after the member's `firstReminderMinutes` (default 2,
+1–120) of sustained activity (input within the last 30 s, gaps of at most 60 s); screen lock, suspend
+and tracking changes reset the streak, and nothing counts while the screen is locked. Rules
+(`policy.ts`, constants in `constants/track-reminder.ts`): it fires once, then is disarmed; it is
+re-armed when a tracking session ends or a new local day starts (state `{ day, armed }` in
+`track-reminder-state.json`, deleted on sign-out); no cooldown, no daily cap. A reminder shows no
+notification: it only pulls the Chronos window to the front (`pullAppToFront` in `main.ts`) and never
+starts tracking. The setting is `track-reminder.json` (`{ enabled, firstReminderMinutes }`, on by
+default, kept across sign-out); turning it off stops the engine and releases its sidecar owner.
 
 ## Renderer conventions
 
