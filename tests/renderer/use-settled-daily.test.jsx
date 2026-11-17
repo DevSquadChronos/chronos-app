@@ -8,9 +8,14 @@ const NOW = new Date(2026, 9, 12, 14, 0);
 
 function setup(props = { slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0 }) {
     return renderHook(
-        ({ slug, dayKey, taskId, liveMs }) => useSettledDaily(slug, dayKey, taskId, liveMs),
+        ({ slug, dayKey, taskId, liveMs, tasks = [] }) =>
+            useSettledDaily(slug, dayKey, taskId, liveMs, tasks),
         { initialProps: props }
     );
+}
+
+function tasksAt(seconds) {
+    return [{ id: 501, trackedSecondsToday: seconds }];
 }
 
 function stored() {
@@ -169,5 +174,70 @@ describe('useSettledDaily (DTT-280)', () => {
         rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0 });
 
         expect(result.current(501)).toBe(60_000);
+    });
+
+    describe('once the server has caught up', () => {
+        function settle40m() {
+            const hook = setup({ slug: 'acme', dayKey: DAY, taskId: 501, liveMs: 0 });
+
+            hook.rerender({ slug: 'acme', dayKey: DAY, taskId: 501, liveMs: 2_400_000 });
+            hook.rerender({
+                slug: 'acme',
+                dayKey: DAY,
+                taskId: null,
+                liveMs: 0,
+                tasks: tasksAt(0)
+            });
+
+            return hook;
+        }
+
+        it('keeps the settled total while the server is still behind', () => {
+            const { result, rerender } = settle40m();
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0, tasks: tasksAt(1_200) });
+
+            expect(result.current(501)).toBe(2_400_000);
+        });
+
+        it('drops it when the server reaches it, so a later lower value wins', () => {
+            const { result, rerender } = settle40m();
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0, tasks: tasksAt(2_400) });
+            rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0, tasks: tasksAt(600) });
+
+            expect(result.current(501)).toBe(0);
+            expect(stored().byTaskId[501]).toBeUndefined();
+        });
+
+        it('treats a server total within one second below it as caught up', () => {
+            const { result, rerender } = settle40m();
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0, tasks: tasksAt(2_399) });
+
+            expect(result.current(501)).toBe(0);
+        });
+
+        it('keeps the total when the server is more than one second below it', () => {
+            const { result, rerender } = settle40m();
+
+            rerender({ slug: 'acme', dayKey: DAY, taskId: null, liveMs: 0, tasks: tasksAt(2_398) });
+
+            expect(result.current(501)).toBe(2_400_000);
+        });
+
+        it('leaves the totals of other tasks alone', () => {
+            const { result, rerender } = settle40m();
+
+            rerender({
+                slug: 'acme',
+                dayKey: DAY,
+                taskId: null,
+                liveMs: 0,
+                tasks: [{ id: 502, trackedSecondsToday: 9_999 }]
+            });
+
+            expect(result.current(501)).toBe(2_400_000);
+        });
     });
 });

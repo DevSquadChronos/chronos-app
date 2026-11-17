@@ -132,20 +132,21 @@ export function useTimerWorkspaceState() {
     const projects = groupTasksByProject(
         searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
     );
-    const trackedNowId = trackingState?.task.id ?? null;
+    const trackedTaskId = trackingState?.task.id ?? null;
     const liveDailyMs = trackingState ? trackingState.dailyBaselineMs + elapsedMs : 0;
     const settledDailyMs = useSettledDaily(
         activeOrganizationSlug,
         dayKey,
-        trackedNowId,
-        liveDailyMs
+        trackedTaskId,
+        liveDailyMs,
+        tasks
     );
 
     const dailyMs = Object.fromEntries(
         tasks.map((task) => {
             const baseMs = task.trackedSecondsToday * 1000;
 
-            if (trackedNowId !== task.id)
+            if (trackedTaskId !== task.id)
                 return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
 
             return [task.id, liveDailyMs];
@@ -325,7 +326,6 @@ export function useTimerWorkspaceState() {
         setSelectedTask(null);
     }, [activeOrganizationSlug]);
 
-    const trackedTaskId = trackingState?.task.id ?? null;
     const runningTaskId =
         trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;

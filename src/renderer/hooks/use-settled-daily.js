@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const STORAGE_PREFIX = 'chronos-settled-today:';
 const SETTLE_TTL_MS = 10 * 60_000;
+const SERVER_TOLERANCE_MS = 1000;
 const EMPTY = new Map();
 
 function isFloor(value) {
@@ -43,7 +44,7 @@ function writeFloors(organizationSlug, dayKey, floors) {
     } catch {}
 }
 
-export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId, liveMs) {
+export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId, liveMs, tasks) {
     const key = `${organizationSlug}:${dayKey}`;
     const [state, setState] = useState(() => ({
         key,
@@ -81,6 +82,35 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
     }, [organizationSlug, dayKey, trackedTaskId, key]);
 
     const floors = state.key === key ? state.floors : EMPTY;
+
+    useEffect(() => {
+        if (!organizationSlug || floors.size === 0) return;
+
+        const caughtUp = tasks
+            .filter((task) => {
+                const floor = floors.get(task.id);
+
+                return floor && task.trackedSecondsToday * 1000 >= floor.ms - SERVER_TOLERANCE_MS;
+            })
+            .map((task) => task.id);
+
+        if (caughtUp.length === 0) return;
+
+        const stored = readFloors(organizationSlug, dayKey);
+
+        caughtUp.forEach((taskId) => stored.delete(taskId));
+        writeFloors(organizationSlug, dayKey, stored);
+
+        setState((current) => {
+            if (current.key !== key) return current;
+
+            const remaining = new Map(current.floors);
+
+            caughtUp.forEach((taskId) => remaining.delete(taskId));
+
+            return { key, floors: remaining };
+        });
+    }, [organizationSlug, dayKey, key, tasks, floors]);
 
     return useCallback(
         (taskId) => {
