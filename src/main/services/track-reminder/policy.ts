@@ -1,10 +1,4 @@
-import {
-    ACTIVE_STREAK_MS,
-    ACTIVITY_WINDOW_MS,
-    COOLDOWN_AFTER_SHOWN_MS,
-    MAX_PER_DAY,
-    STREAK_GAP_MS
-} from '@/main/constants/track-reminder';
+import { ACTIVITY_WINDOW_MS, STREAK_GAP_MS } from '@/main/constants/track-reminder';
 import type { ReminderStreak, TrackReminderState } from '@/main/types/track-reminder';
 import { localDayKey } from '@/helpers/relative-day';
 
@@ -13,13 +7,13 @@ export function emptyStreak(): ReminderStreak {
 }
 
 export function freshState(now: number): TrackReminderState {
-    return { day: localDayKey(new Date(now)), shownToday: 0, suppressedUntil: 0 };
+    return { day: localDayKey(new Date(now)), armed: true };
 }
 
 export function forToday(state: TrackReminderState, now: number): TrackReminderState {
     const day = localDayKey(new Date(now));
 
-    return state.day === day ? state : { ...state, day, shownToday: 0 };
+    return state.day === day ? state : { day, armed: true };
 }
 
 export function advanceStreak(streak: ReminderStreak, idleMs: number, now: number): ReminderStreak {
@@ -49,29 +43,23 @@ export function advanceStreak(streak: ReminderStreak, idleMs: number, now: numbe
         : { ...base, lastPollAt: now };
 }
 
-export function streakComplete(streak: ReminderStreak, now: number): boolean {
+export function streakComplete(streak: ReminderStreak, now: number, thresholdMs: number): boolean {
     return (
         streak.startedAt !== null &&
         streak.lastActiveAt !== null &&
         now - streak.lastActiveAt < ACTIVITY_WINDOW_MS &&
-        now - streak.startedAt >= ACTIVE_STREAK_MS
+        now - streak.startedAt >= thresholdMs
     );
 }
 
 export function canRemind(state: TrackReminderState, now: number): boolean {
-    const current = forToday(state, now);
-    const until =
-        current.suppressedUntil - now > COOLDOWN_AFTER_SHOWN_MS ? now : current.suppressedUntil;
-
-    return current.shownToday < MAX_PER_DAY && now >= until;
+    return forToday(state, now).armed;
 }
 
-export function recordShown(state: TrackReminderState, now: number): TrackReminderState {
-    const current = forToday(state, now);
+export function disarm(state: TrackReminderState, now: number): TrackReminderState {
+    return { ...forToday(state, now), armed: false };
+}
 
-    return {
-        ...current,
-        shownToday: current.shownToday + 1,
-        suppressedUntil: Math.max(current.suppressedUntil, now + COOLDOWN_AFTER_SHOWN_MS)
-    };
+export function rearm(now: number): TrackReminderState {
+    return freshState(now);
 }

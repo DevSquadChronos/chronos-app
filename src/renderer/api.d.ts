@@ -84,6 +84,7 @@ export interface TimeboxApi {
 export interface TrackReminderApi {
     getSettings: () => Promise<TrackReminderSettingsResult>;
     setEnabled: (enabled: boolean) => Promise<TrackReminderSettingsResult>;
+    setFirstReminderMinutes: (minutes: number) => Promise<TrackReminderSettingsResult>;
     onSettingsChanged: (callback: (settings: TrackReminderSettings) => void) => () => void;
 }
 

@@ -62,7 +62,7 @@ import {
 import { readSession } from './services/storage';
 import {
     configureTrackReminder,
-    resetTrackReminderStreak,
+    noteTrackReminderTracking,
     startTrackReminder,
     stopTrackReminder
 } from './services/track-reminder';
@@ -244,8 +244,8 @@ app.whenReady().then(() => {
     });
     configureTimeboxes();
     configureTrackReminder({ onRemind: pullAppToFront });
-    addTrackingStateListener(() => {
-        resetTrackReminderStreak();
+    addTrackingStateListener((snapshot) => {
+        noteTrackReminderTracking(snapshot !== null);
     });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {

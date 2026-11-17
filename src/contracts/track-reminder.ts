@@ -2,6 +2,7 @@ import { BASE_ERROR_CODE, type BaseError } from './errors';
 
 export interface TrackReminderSettings {
     enabled: boolean;
+    firstReminderMinutes: number;
 }
 
 export const TRACK_REMINDER_ERROR_CODE = {

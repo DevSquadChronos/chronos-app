@@ -9,8 +9,7 @@ const FILE_NAME = 'track-reminder-state.json';
 
 const stateSchema = z.object({
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    shownToday: z.number().int().min(0),
-    suppressedUntil: z.number().finite().min(0)
+    armed: z.boolean()
 });
 
 function filePath(): string {

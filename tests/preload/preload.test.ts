@@ -612,6 +612,7 @@ describe('preload', () => {
                 trackReminder: {
                     getSettings: () => Promise<unknown>;
                     setEnabled: (enabled: boolean) => Promise<unknown>;
+                    setFirstReminderMinutes: (minutes: number) => Promise<unknown>;
                 };
             }
         ).trackReminder;
@@ -619,7 +620,8 @@ describe('preload', () => {
         expect(Object.keys(trackReminder).sort()).toEqual([
             'getSettings',
             'onSettingsChanged',
-            'setEnabled'
+            'setEnabled',
+            'setFirstReminderMinutes'
         ]);
 
         await trackReminder.getSettings();
@@ -629,6 +631,12 @@ describe('preload', () => {
         expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('track-reminder:set-enabled', {
             enabled: false
         });
+
+        await trackReminder.setFirstReminderMinutes(15);
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+            'track-reminder:set-first-reminder-minutes',
+            { minutes: 15 }
+        );
     });
 
     it('wires trackReminder.onSettingsChanged without the IPC event and unsubscribes', async () => {

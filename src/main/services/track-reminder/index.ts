@@ -13,9 +13,13 @@ import type {
     TrackReminderDeps,
     TrackReminderState
 } from '@/main/types/track-reminder';
-import { advanceStreak, canRemind, emptyStreak, recordShown, streakComplete } from './policy';
+import { advanceStreak, canRemind, disarm, emptyStreak, rearm, streakComplete } from './policy';
 import { forgetReminderState, readReminderState, writeReminderState } from './state';
-import { isTrackReminderEnabled, onTrackReminderEnabledChange } from './settings';
+import {
+    getTrackReminderSettings,
+    isTrackReminderEnabled,
+    onTrackReminderSettingsChange
+} from './settings';
 
 let deps: TrackReminderDeps | null = null;
 let wanted = false;
@@ -25,6 +29,7 @@ let locked = false;
 let state: TrackReminderState | null = null;
 let settingSubscribed = false;
 let powerListenersAttached = false;
+let trackingActive: boolean | null = null;
 
 function currentState(): TrackReminderState {
     state ??= readReminderState(Date.now());
@@ -71,7 +76,7 @@ function detachPowerListeners(): void {
 
 function fire(): void {
     streak = emptyStreak();
-    recordReminderShown();
+    saveState(disarm(currentState(), Date.now()));
     console.info('[track-reminder] fired');
 
     try {
@@ -81,18 +86,30 @@ function fire(): void {
     }
 }
 
+function noteTracking(active: boolean): void {
+    if (trackingActive === true && !active) saveState(rearm(Date.now()));
+    if (active !== trackingActive) streak = emptyStreak();
+
+    trackingActive = active;
+}
+
 function poll(): void {
     const signal = consumeTrackReminderSignal();
     const now = Date.now();
+    const tracking = getTracking() !== null;
 
-    if (locked || getTracking() !== null || getActiveOrganizationSlug() === null) {
+    noteTracking(tracking);
+
+    if (locked || tracking || getActiveOrganizationSlug() === null) {
         streak = emptyStreak();
         return;
     }
 
     streak = advanceStreak(streak, Math.min(signal.mouseIdleMs, signal.keyboardIdleMs), now);
 
-    if (!streakComplete(streak, now)) return;
+    const thresholdMs = getTrackReminderSettings().firstReminderMinutes * 60_000;
+
+    if (!streakComplete(streak, now, thresholdMs)) return;
     if (!canRemind(currentState(), now)) return;
 
     if (readSession() === null) {
@@ -143,7 +160,7 @@ export function startTrackReminder(): void {
 
     if (!settingSubscribed) {
         settingSubscribed = true;
-        onTrackReminderEnabledChange(apply);
+        onTrackReminderSettingsChange(apply);
     }
 
     apply();
@@ -154,12 +171,9 @@ export function stopTrackReminder(): void {
     halt();
 }
 
-export function resetTrackReminderStreak(): void {
+export function noteTrackReminderTracking(active: boolean): void {
+    noteTracking(active);
     resetStreak();
-}
-
-export function recordReminderShown(): void {
-    saveState(recordShown(currentState(), Date.now()));
 }
 
 export function forgetTrackReminderState(): void {

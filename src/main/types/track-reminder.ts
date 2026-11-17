@@ -1,8 +1,7 @@
-/** Persisted cooldown state; `suppressedUntil` is epoch ms, `day` is a local `YYYY-MM-DD` key. */
+/** Persisted arming state; `armed` is false after a reminder fired until a session ends or the local day changes, `day` is a local `YYYY-MM-DD` key. */
 export interface TrackReminderState {
     day: string;
-    shownToday: number;
-    suppressedUntil: number;
+    armed: boolean;
 }
 
 /** In-memory streak of sustained input; all fields are epoch ms or null when no streak. */

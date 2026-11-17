@@ -1,21 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import {
-    ACTIVE_STREAK_MS,
-    COOLDOWN_AFTER_SHOWN_MS,
-    MAX_PER_DAY,
-    POLL_MS
-} from '@/main/constants/track-reminder';
+import { POLL_MS } from '@/main/constants/track-reminder';
 import {
     advanceStreak,
     canRemind,
     emptyStreak,
+    disarm,
     forToday,
     freshState,
-    recordShown,
+    rearm,
     streakComplete
 } from '@/main/services/track-reminder/policy';
 import type { ReminderStreak } from '@/main/types/track-reminder';
 
+const TWO_MIN = 120_000;
 const T0 = new Date(2026, 5, 10, 10, 0, 0).getTime();
 
 function run(
@@ -38,10 +35,10 @@ function run(
 describe('advanceStreak / streakComplete', () => {
     it('builds to 120 s of sustained activity at 5 s polls', () => {
         const almost = run(emptyStreak(), T0, 23, 1_000);
-        expect(streakComplete(almost.streak, almost.now)).toBe(false);
+        expect(streakComplete(almost.streak, almost.now, TWO_MIN)).toBe(false);
 
         const done = run(almost.streak, almost.now, 2, 1_000);
-        expect(streakComplete(done.streak, done.now)).toBe(true);
+        expect(streakComplete(done.streak, done.now, TWO_MIN)).toBe(true);
     });
 
     it('resets on an idle reading above the gap', () => {
@@ -81,57 +78,49 @@ describe('advanceStreak / streakComplete', () => {
         const active = run(emptyStreak(), T0, 30, 1_000);
         const idle = run(active.streak, active.now, 7, 40_000);
 
-        expect(idle.now - ACTIVE_STREAK_MS).toBeGreaterThan(active.streak.startedAt as number);
-        expect(streakComplete(idle.streak, idle.now)).toBe(false);
+        expect(idle.now - TWO_MIN).toBeGreaterThan(active.streak.startedAt as number);
+        expect(streakComplete(idle.streak, idle.now, TWO_MIN)).toBe(false);
+    });
+
+    it('honours an injected longer threshold', () => {
+        const ten = 10 * 60_000;
+        const at2 = run(emptyStreak(), T0, 24, 1_000);
+        const at10 = run(emptyStreak(), T0, 121, 1_000);
+
+        expect(streakComplete(at2.streak, at2.now, ten)).toBe(false);
+        expect(streakComplete(at10.streak, at10.now, ten)).toBe(true);
     });
 
     it('is not complete for an empty streak', () => {
-        expect(streakComplete(emptyStreak(), T0)).toBe(false);
+        expect(streakComplete(emptyStreak(), T0, TWO_MIN)).toBe(false);
     });
 });
 
-describe('backoff', () => {
+describe('armed', () => {
     it('allows a fresh state', () => {
+        expect(freshState(T0)).toEqual({ day: '2026-06-10', armed: true });
         expect(canRemind(freshState(T0), T0)).toBe(true);
     });
 
-    it('blocks for 60 minutes after a reminder was shown', () => {
-        const state = recordShown(freshState(T0), T0);
+    it('blocks after disarm, however long the same day goes on', () => {
+        const state = disarm(freshState(T0), T0);
 
-        expect(canRemind(state, T0 + COOLDOWN_AFTER_SHOWN_MS - 1)).toBe(false);
-        expect(canRemind(state, T0 + COOLDOWN_AFTER_SHOWN_MS)).toBe(true);
+        expect(state.armed).toBe(false);
+        expect(canRemind(state, T0 + 1)).toBe(false);
+        expect(canRemind(state, T0 + 5 * 60 * 60_000)).toBe(false);
     });
 
-    it('caps reminders per local day', () => {
-        let state = freshState(T0);
-        let now = T0;
-
-        for (let i = 0; i < MAX_PER_DAY; i += 1) {
-            expect(canRemind(state, now)).toBe(true);
-            state = recordShown(state, now);
-            now += COOLDOWN_AFTER_SHOWN_MS;
-        }
-
-        expect(canRemind(state, now)).toBe(false);
-        expect(state.shownToday).toBe(MAX_PER_DAY);
-    });
-
-    it('resets the count at local midnight', () => {
+    it('re-arms on a new local day', () => {
         const evening = new Date(2026, 5, 10, 23, 30, 0).getTime();
         const morning = new Date(2026, 5, 11, 0, 5, 0).getTime();
-        let state = freshState(evening);
-
-        for (let i = 0; i < MAX_PER_DAY; i += 1) state = recordShown(state, evening);
-        state = { ...state, suppressedUntil: 0 };
+        const state = disarm(freshState(evening), evening);
 
         expect(canRemind(state, evening)).toBe(false);
         expect(canRemind(state, morning)).toBe(true);
-        expect(forToday(state, morning)).toMatchObject({ day: '2026-06-11', shownToday: 0 });
+        expect(forToday(state, morning)).toEqual({ day: '2026-06-11', armed: true });
     });
 
-    it('does not block longer than the cooldown when the clock moved back', () => {
-        const state = recordShown(freshState(T0), T0 + 10 * COOLDOWN_AFTER_SHOWN_MS);
-
-        expect(canRemind(state, T0)).toBe(true);
+    it('rearm returns an armed state for today', () => {
+        expect(rearm(T0)).toEqual({ day: '2026-06-10', armed: true });
     });
 });

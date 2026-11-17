@@ -147,6 +147,9 @@ contextBridge.exposeInMainWorld('api', {
         setEnabled: (enabled: boolean): Promise<TrackReminderSettingsResult> =>
             ipcRenderer.invoke('track-reminder:set-enabled', { enabled }),
 
+        setFirstReminderMinutes: (minutes: number): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-first-reminder-minutes', { minutes }),
+
         onSettingsChanged: (callback: (settings: TrackReminderSettings) => void): (() => void) =>
             subscribe('track-reminder:on-settings-changed', callback)
     },

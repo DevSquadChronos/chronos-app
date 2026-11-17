@@ -15,7 +15,12 @@ const getTracking = vi.fn();
 const getActiveOrganizationSlug = vi.fn();
 const readSession = vi.fn();
 let enabled = true;
-const settingListeners = new Set<(value: boolean) => void>();
+let minutes = 2;
+const settingListeners = new Set<() => void>();
+
+function changeSettings(): void {
+    for (const listener of settingListeners) listener();
+}
 
 vi.mock('electron', () => ({
     app: { getPath: () => DIR },
@@ -33,7 +38,8 @@ vi.mock('@/main/services/active-organization', () => ({
 vi.mock('@/main/services/storage', () => ({ readSession: () => readSession() }));
 vi.mock('@/main/services/track-reminder/settings', () => ({
     isTrackReminderEnabled: () => enabled,
-    onTrackReminderEnabledChange: (listener: (value: boolean) => void) => {
+    getTrackReminderSettings: () => ({ enabled, firstReminderMinutes: minutes }),
+    onTrackReminderSettingsChange: (listener: () => void) => {
         settingListeners.add(listener);
         return () => settingListeners.delete(listener);
     }
@@ -71,6 +77,7 @@ beforeEach(() => {
     power.removeAllListeners();
     settingListeners.clear();
     enabled = true;
+    minutes = 2;
     startIdleSidecar.mockReset();
     stopIdleSidecar.mockReset();
     consumeTrackReminderSignal.mockReset();
@@ -100,27 +107,6 @@ describe('track reminder engine', () => {
 
         await activeFor(MIN + 5_000);
         expect(onRemind).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not fire again within the cooldown, then fires after it', async () => {
-        const { onRemind } = await setup();
-
-        await activeFor(3 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(1);
-
-        await activeFor(55 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(1);
-
-        await activeFor(10 * MIN);
-        expect(onRemind).toHaveBeenCalledTimes(2);
-    });
-
-    it('fires at most 3 times per local day', async () => {
-        const { onRemind } = await setup();
-
-        await activeFor(5 * 60 * MIN);
-
-        expect(onRemind).toHaveBeenCalledTimes(3);
     });
 
     it('never fires while a session is running or paused', async () => {
@@ -167,14 +153,14 @@ describe('track reminder engine', () => {
         expect(onRemind).not.toHaveBeenCalled();
 
         enabled = true;
-        for (const listener of settingListeners) listener(true);
+        changeSettings();
         expect(startIdleSidecar).toHaveBeenCalledWith('track-reminder');
 
         await activeFor(3 * MIN);
         expect(onRemind).toHaveBeenCalledTimes(1);
 
         enabled = false;
-        for (const listener of settingListeners) listener(false);
+        changeSettings();
         expect(stopIdleSidecar).toHaveBeenCalledWith('track-reminder');
     });
 
@@ -230,16 +216,6 @@ describe('track reminder engine', () => {
         expect(onRemind).toHaveBeenCalledTimes(1);
     });
 
-    it('resetTrackReminderStreak drops the streak', async () => {
-        const { engine, onRemind } = await setup();
-
-        await activeFor(MIN + 30_000);
-        engine.resetTrackReminderStreak();
-        await activeFor(MIN);
-
-        expect(onRemind).not.toHaveBeenCalled();
-    });
-
     it('catches and logs a throwing handler', async () => {
         const engine = await load();
 
@@ -258,19 +234,6 @@ describe('track reminder engine', () => {
         );
     });
 
-    it('keeps the cooldown across a module reload', async () => {
-        const first = await setup();
-
-        await activeFor(3 * MIN);
-        expect(first.onRemind).toHaveBeenCalledTimes(1);
-        first.engine.stopTrackReminder();
-
-        const second = await setup();
-
-        await activeFor(10 * MIN);
-        expect(second.onRemind).not.toHaveBeenCalled();
-    });
-
     it('stop releases the sidecar owner and stops polling', async () => {
         const { engine, onRemind } = await setup();
 
@@ -283,7 +246,7 @@ describe('track reminder engine', () => {
         expect(onRemind).not.toHaveBeenCalled();
     });
 
-    it('forget deletes the state file and clears the cooldown', async () => {
+    it('forget deletes the state file and re-arms', async () => {
         const { engine, onRemind } = await setup();
 
         await activeFor(3 * MIN);
@@ -294,5 +257,125 @@ describe('track reminder engine', () => {
 
         await activeFor(3 * MIN);
         expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('never fires again however long the user keeps working', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(3 * 60 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-arms when a session ends and needs the full threshold again', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        getTracking.mockReturnValue({ status: 'running' });
+        await activeFor(10 * MIN);
+        getTracking.mockReturnValue(null);
+        await activeFor(MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        await activeFor(MIN + 10_000);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+
+        await activeFor(60 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('a paused session keeps the reminder disarmed', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        getTracking.mockReturnValue({ status: 'running' });
+        await activeFor(MIN);
+        getTracking.mockReturnValue({ status: 'paused' });
+        await activeFor(30 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        getTracking.mockReturnValue({ status: 'running' });
+        await activeFor(MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-arms on a new local day', async () => {
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(new Date(2026, 5, 11, 0, 5, 0));
+        await activeFor(3 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the disarmed state across a module reload', async () => {
+        const first = await setup();
+
+        await activeFor(3 * MIN);
+        expect(first.onRemind).toHaveBeenCalledTimes(1);
+        first.engine.stopTrackReminder();
+
+        const second = await setup();
+
+        await activeFor(10 * MIN);
+        expect(second.onRemind).not.toHaveBeenCalled();
+    });
+
+    it('applies a changed minutes value live', async () => {
+        minutes = 10;
+        const { onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).not.toHaveBeenCalled();
+
+        await activeFor(8 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
+    it('fires on the next poll when the minutes drop below the running streak', async () => {
+        minutes = 30;
+        const { onRemind } = await setup();
+
+        await activeFor(5 * MIN);
+        expect(onRemind).not.toHaveBeenCalled();
+
+        minutes = 3;
+        changeSettings();
+        await activeFor(5_000);
+
+        expect(onRemind).toHaveBeenCalledTimes(1);
+    });
+
+    it('noteTrackReminderTracking re-arms after a session even while halted', async () => {
+        const { engine, onRemind } = await setup();
+
+        await activeFor(3 * MIN);
+        expect(onRemind).toHaveBeenCalledTimes(1);
+
+        engine.stopTrackReminder();
+        engine.noteTrackReminderTracking(true);
+        engine.noteTrackReminderTracking(false);
+        engine.startTrackReminder();
+        await activeFor(3 * MIN);
+
+        expect(onRemind).toHaveBeenCalledTimes(2);
+    });
+
+    it('noteTrackReminderTracking drops the streak', async () => {
+        const { engine, onRemind } = await setup();
+
+        await activeFor(MIN + 30_000);
+        engine.noteTrackReminderTracking(true);
+        engine.noteTrackReminderTracking(false);
+        await activeFor(MIN);
+
+        expect(onRemind).not.toHaveBeenCalled();
     });
 });

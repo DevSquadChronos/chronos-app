@@ -12,7 +12,7 @@ async function load() {
     return import('@/main/services/track-reminder/state');
 }
 
-const FRESH = { day: '2026-06-10', shownToday: 0, suppressedUntil: 0 };
+const FRESH = { day: '2026-06-10', armed: true };
 
 beforeEach(() => {
     rmSync(DIR, { recursive: true, force: true });
@@ -41,9 +41,9 @@ describe('track reminder state', () => {
     });
 
     it.each([
-        ['wrong type', { day: '2026-06-10', shownToday: 'x', suppressedUntil: 0 }],
-        ['bad day', { day: 'today', shownToday: 0, suppressedUntil: 0 }],
-        ['negative count', { day: '2026-06-10', shownToday: -1, suppressedUntil: 0 }],
+        ['wrong type', { day: '2026-06-10', armed: 'no' }],
+        ['bad day', { day: 'today', armed: false }],
+        ['old shape', { day: '2026-06-10', shownToday: 3, suppressedUntil: NOW + 5 }],
         ['missing key', { day: '2026-06-10' }]
     ])('returns a fresh state on schema mismatch (%s)', async (_name, value) => {
         writeFileSync(FILE, JSON.stringify(value));
@@ -54,7 +54,7 @@ describe('track reminder state', () => {
 
     it('round-trips and leaves no tmp file', async () => {
         const { readReminderState, writeReminderState } = await load();
-        const state = { day: '2026-06-10', shownToday: 2, suppressedUntil: NOW + 5 };
+        const state = { day: '2026-06-10', armed: false };
 
         writeReminderState(state);
 

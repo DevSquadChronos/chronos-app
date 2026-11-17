@@ -49,7 +49,7 @@ vi.mock('@/main/services/track-reminder', () => ({
     configureTrackReminder: (...args: unknown[]) => configureTrackReminder(...args),
     startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
     stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
-    resetTrackReminderStreak: vi.fn(),
+    noteTrackReminderTracking: vi.fn(),
     forgetTrackReminderState: vi.fn()
 }));
 
