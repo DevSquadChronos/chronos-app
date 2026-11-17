@@ -211,16 +211,25 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
 
 Track reminder (DTT-282) lives in `src/main/services/track-reminder/`. While signed in, with an
-active organization and no session running or paused, a 5 s poll reads the idle sidecar (shared
+active organization and no session running (a paused one counts as not tracking), a 5 s poll reads the idle sidecar (shared
 owners `idle-watch` / `track-reminder`). It fires after the member's `firstReminderMinutes` (default 2,
 1–120) of sustained activity (input within the last 30 s, gaps of at most 60 s); screen lock, suspend
 and tracking changes reset the streak, and nothing counts while the screen is locked. Rules
 (`policy.ts`, constants in `constants/track-reminder.ts`): it fires once, then is disarmed; it is
-re-armed when a tracking session ends or a new local day starts (state `{ day, armed }` in
+re-armed when a session is paused or ends, when the member comes back after 5 minutes away
+(`AWAY_MS`) or a screen lock / suspend, or when a new local day starts (state `{ day, armed }` in
 `track-reminder-state.json`, deleted on sign-out); no cooldown, no daily cap. A reminder shows no
 notification: it only pulls the Chronos window to the front (`pullAppToFront` in `main.ts`) and never
-starts tracking. The setting is `track-reminder.json` (`{ enabled, firstReminderMinutes }`, on by
-default, kept across sign-out); turning it off stops the engine and releases its sidecar owner.
+starts tracking. The setting lives in the backend per member (`GET`/`PATCH /api/auth/preferences`,
+`track_reminder.{ enabled, first_reminder_minutes }`; `422` → `validation_failed`, nothing applied)
+and is cached in `track-reminder.json` (`{ enabled, firstReminderMinutes }`, on by default, kept across
+sign-out). `services/track-reminder/preferences.ts` serializes every save and pull in one queue: a
+save patches the backend first and stores its answer; if the backend is unreachable (network, `5xx`,
+`401`, `429`, malformed body) the change is applied locally and kept in `track-reminder-pending.json`
+(deleted on sign-out) until the heartbeat, sign-in or startup sync sends it (a rejected `422` queue is
+dropped and the backend values win); with nothing queued that sync pulls and replaces the local cache,
+which pushes `track-reminder:on-settings-changed`. Turning it off stops the engine and releases its
+sidecar owner.
 
 ## Renderer conventions
 
