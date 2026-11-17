@@ -5,6 +5,7 @@ import TimelineTable from '@/renderer/components/timer/TimelineTable';
 import TimeboxSheet from '@/renderer/components/timer/TimeboxSheet';
 import WorkspaceToasts from '@/renderer/components/timer/WorkspaceToasts';
 import UnmonitoredFoldersNotice from '@/renderer/components/timer/UnmonitoredFoldersNotice';
+import SystemMessagePill from '@/renderer/components/timer/SystemMessagePill';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
@@ -62,6 +63,8 @@ export default function Timer() {
                     <PageHeader />
 
                     <UnmonitoredFoldersNotice />
+
+                    <SystemMessagePill />
 
                     <TimerPanel />
 

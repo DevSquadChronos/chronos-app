@@ -85,10 +85,10 @@ const TaskNode = memo(function TaskNode({
                     {daily && (
                         <span
                             className={cn(
-                                'flex items-center gap-1.5 text-xs font-semibold tabular-nums',
+                                'flex items-center gap-1.5 font-mono text-xs tabular-nums',
                                 tracked
-                                    ? 'font-mono font-bold text-brand-electric'
-                                    : 'text-sidenav-text-faint'
+                                    ? 'font-semibold text-brand-electric'
+                                    : 'font-medium text-sidenav-text-faint'
                             )}
                         >
                             {tracked && (

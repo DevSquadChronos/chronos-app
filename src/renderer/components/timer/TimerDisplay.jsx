@@ -21,9 +21,9 @@ export default function TimerDisplay({ ms = 0 }) {
         <div
             role="timer"
             aria-label={spoken(parts)}
-            className="flex items-baseline justify-center font-mono tabular-nums"
+            className="flex items-baseline justify-center tabular-nums"
         >
-            <span className="text-7xl leading-none font-extrabold tracking-[-0.04em] text-ink">
+            <span className="text-7xl leading-none font-extrabold tracking-[-0.03em] text-ink">
                 {pad(parts.hours)}
                 <span className="text-ink-muted">:</span>
                 {pad(parts.minutes)}
