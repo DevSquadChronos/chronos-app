@@ -2,9 +2,7 @@ import {
     ACTIVE_STREAK_MS,
     ACTIVITY_WINDOW_MS,
     COOLDOWN_AFTER_SHOWN_MS,
-    DISMISS_MS,
     MAX_PER_DAY,
-    SNOOZE_MS,
     STREAK_GAP_MS
 } from '@/main/constants/track-reminder';
 import type { ReminderStreak, TrackReminderState } from '@/main/types/track-reminder';
@@ -62,7 +60,8 @@ export function streakComplete(streak: ReminderStreak, now: number): boolean {
 
 export function canRemind(state: TrackReminderState, now: number): boolean {
     const current = forToday(state, now);
-    const until = current.suppressedUntil - now > DISMISS_MS ? now : current.suppressedUntil;
+    const until =
+        current.suppressedUntil - now > COOLDOWN_AFTER_SHOWN_MS ? now : current.suppressedUntil;
 
     return current.shownToday < MAX_PER_DAY && now >= until;
 }
@@ -75,12 +74,4 @@ export function recordShown(state: TrackReminderState, now: number): TrackRemind
         shownToday: current.shownToday + 1,
         suppressedUntil: Math.max(current.suppressedUntil, now + COOLDOWN_AFTER_SHOWN_MS)
     };
-}
-
-export function snooze(state: TrackReminderState, now: number): TrackReminderState {
-    return { ...forToday(state, now), suppressedUntil: now + SNOOZE_MS };
-}
-
-export function dismiss(state: TrackReminderState, now: number): TrackReminderState {
-    return { ...forToday(state, now), suppressedUntil: now + DISMISS_MS };
 }

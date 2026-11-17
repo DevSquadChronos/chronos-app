@@ -2,20 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
     ACTIVE_STREAK_MS,
     COOLDOWN_AFTER_SHOWN_MS,
-    DISMISS_MS,
     MAX_PER_DAY,
-    POLL_MS,
-    SNOOZE_MS
+    POLL_MS
 } from '@/main/constants/track-reminder';
 import {
     advanceStreak,
     canRemind,
-    dismiss,
     emptyStreak,
     forToday,
     freshState,
     recordShown,
-    snooze,
     streakComplete
 } from '@/main/services/track-reminder/policy';
 import type { ReminderStreak } from '@/main/types/track-reminder';
@@ -106,21 +102,6 @@ describe('backoff', () => {
         expect(canRemind(state, T0 + COOLDOWN_AFTER_SHOWN_MS)).toBe(true);
     });
 
-    it('snooze replaces the cooldown with 30 minutes', () => {
-        const shown = recordShown(freshState(T0), T0);
-        const state = snooze(shown, T0 + 1_000);
-
-        expect(canRemind(state, T0 + 1_000 + SNOOZE_MS - 1)).toBe(false);
-        expect(canRemind(state, T0 + 1_000 + SNOOZE_MS)).toBe(true);
-    });
-
-    it('dismiss blocks for 2 hours', () => {
-        const state = dismiss(freshState(T0), T0);
-
-        expect(canRemind(state, T0 + DISMISS_MS - 1)).toBe(false);
-        expect(canRemind(state, T0 + DISMISS_MS)).toBe(true);
-    });
-
     it('caps reminders per local day', () => {
         let state = freshState(T0);
         let now = T0;
@@ -148,8 +129,8 @@ describe('backoff', () => {
         expect(forToday(state, morning)).toMatchObject({ day: '2026-06-11', shownToday: 0 });
     });
 
-    it('does not block longer than a dismiss when the clock moved back', () => {
-        const state = dismiss(freshState(T0), T0 + 10 * DISMISS_MS);
+    it('does not block longer than the cooldown when the clock moved back', () => {
+        const state = recordShown(freshState(T0), T0 + 10 * COOLDOWN_AFTER_SHOWN_MS);
 
         expect(canRemind(state, T0)).toBe(true);
     });
