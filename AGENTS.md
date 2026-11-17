@@ -215,14 +215,16 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 
 Track reminder (DTT-282) lives in `src/main/services/track-reminder/`. While signed in, with an
 active organization and no session running or paused, a 5 s poll reads the idle sidecar (shared
-owners `idle-watch` / `track-reminder`). It fires after 2 minutes of sustained activity (input within
-the last 30 s, gaps of at most 60 s). Screen lock pauses it; suspend and tracking changes reset the streak.
-Rules (`policy.ts`, constants in `constants/track-reminder.ts`): 1 h cooldown after a reminder is shown,
-Snooze 30 min, Dismiss 2 h, at most 3 a day. They are kept in `track-reminder-state.json`, which is deleted on sign-out.
-The OS notification (`native/notifications/track-reminder.ts`) offers Start tracking (`start.ts`: the
-most recent recently-timed task still in the org's task list, else it opens the app) and Snooze;
-clicking it opens the app, closing it dismisses.
-The setting is `track-reminder.json` (`{ enabled }`, on by default); turning it off stops the engine and releases its sidecar owner.
+owners `idle-watch` / `track-reminder`). It fires after 2 minutes of sustained activity (input
+within the last 30 s, gaps of at most 60 s); screen lock, suspend and tracking changes reset the
+streak, and nothing counts while the screen is locked. Rules (`policy.ts`, constants in
+`constants/track-reminder.ts`): 1 h cooldown after each reminder fires, Snooze 30 min, Dismiss 2 h,
+at most 3 a day, kept in `track-reminder-state.json` (deleted on sign-out). The OS notification
+(`native/notifications/track-reminder.ts`) offers Start tracking (`start.ts`: the most recent
+recently-timed task still in the org's task list, else it acts as a click) and Snooze; a click
+opens the app and counts as Dismiss, and so does closing it (an OS timeout does not). Starting a
+session or signing out closes it. The setting is `track-reminder.json` (`{ enabled }`, on by
+default, kept across sign-out); turning it off stops the engine and releases its sidecar owner.
 
 ## Renderer conventions
 
