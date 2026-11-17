@@ -20,6 +20,8 @@ interface MinWindow {
     keyboardIdleMs: number;
 }
 
+export type IdleSidecarOwner = 'idle-watch' | 'track-reminder';
+
 type Sidecar = ChildProcessByStdio<null, Readable, Readable>;
 
 const MAX_RESPAWN_ATTEMPTS = 3;
@@ -28,6 +30,8 @@ const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
 let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
+let trackReminderWindow: MinWindow | null = null;
+const owners = new Set<IdleSidecarOwner>();
 let lastCounters: EventCounts | null = null;
 let pendingCounts: EventCounts | null = null;
 let sidecarFailed = false;
@@ -68,6 +72,7 @@ function reportGivenUp(): void {
 function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
+    trackReminderWindow = null;
     lastCounters = null;
 }
 
@@ -116,6 +121,11 @@ function handleLine(line: string): void {
         idleWatchWindow = trackMin(idleWatchWindow, parsed.mouseIdleMs, parsed.keyboardIdleMs);
         activitySampleWindow = trackMin(
             activitySampleWindow,
+            parsed.mouseIdleMs,
+            parsed.keyboardIdleMs
+        );
+        trackReminderWindow = trackMin(
+            trackReminderWindow,
             parsed.mouseIdleMs,
             parsed.keyboardIdleMs
         );
@@ -188,8 +198,10 @@ function spawnSidecar(): void {
     });
 }
 
-export function startIdleSidecar(): void {
-    stopIdleSidecar();
+export function startIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.add(owner);
+
+    if (child !== null || respawnTimer !== null) return;
 
     stopped = false;
     sidecarFailed = false;
@@ -200,7 +212,11 @@ export function startIdleSidecar(): void {
     spawnSidecar();
 }
 
-export function stopIdleSidecar(): void {
+export function stopIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.delete(owner);
+
+    if (owners.size > 0) return;
+
     stopped = true;
     clearRespawnTimer();
 
@@ -244,6 +260,18 @@ export function consumeActivitySampleSignal(): IdleSignal {
         const signal: IdleSignal = { ...activitySampleWindow, source: 'sidecar' };
 
         activitySampleWindow = null;
+
+        return signal;
+    }
+
+    return fallbackSignal();
+}
+
+export function consumeTrackReminderSignal(): IdleSignal {
+    if (!sidecarFailed && trackReminderWindow) {
+        const signal: IdleSignal = { ...trackReminderWindow, source: 'sidecar' };
+
+        trackReminderWindow = null;
 
         return signal;
     }

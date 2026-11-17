@@ -38,6 +38,11 @@ import {
     stopIdleWatch,
     takePendingIdleInstant
 } from '@/main/services/idle';
+import {
+    forgetTrackReminderState,
+    startTrackReminder,
+    stopTrackReminder
+} from '@/main/services/track-reminder';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import { resumeAllSync } from '@/main/services/sync/account';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
@@ -143,6 +148,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     syncRestoredTracking(getWindow);
     void reconcileMonitoring();
     reconcileLiveConnection();
+    startTrackReminder();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -157,6 +163,8 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     abandonTracking();
     stopIdleWatch();
+    stopTrackReminder();
+    forgetTrackReminderState();
     stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();

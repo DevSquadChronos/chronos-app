@@ -427,4 +427,96 @@ describe('idle sidecar service', () => {
             expect(service.consumeEventCounts()).toEqual({ keystrokes: 2, mouseMovements: 2 });
         });
     });
+
+    describe('multiple owners', () => {
+        it('shares one spawn between two owners', async () => {
+            spawnMock.mockReturnValue(createFakeChild());
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the child while another owner remains', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+            service.stopIdleSidecar('idle-watch');
+
+            expect(child.kill).not.toHaveBeenCalled();
+
+            service.stopIdleSidecar('track-reminder');
+
+            expect(child.kill).toHaveBeenCalledTimes(1);
+        });
+
+        it('schedules no respawn once the last owner stopped', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+            service.stopIdleSidecar('idle-watch');
+            service.stopIdleSidecar('track-reminder');
+            child.emit('exit', null, 'SIGTERM');
+
+            await vi.advanceTimersByTimeAsync(10_000);
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a running child alive when the same owner starts again', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+            expect(child.kill).not.toHaveBeenCalled();
+        });
+
+        it('does not spawn twice when a second owner starts during a pending respawn', async () => {
+            spawnMock.mockImplementation(() => {
+                throw new Error('binary not found');
+            });
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(1_000);
+
+            expect(spawnMock).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps the reminder channel independent from the other channels', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+
+            emitLine(child.stdout, { mouseIdleMs: 700, keyboardIdleMs: 800 });
+            await flush();
+
+            expect(service.consumeTrackReminderSignal()).toEqual({
+                mouseIdleMs: 700,
+                keyboardIdleMs: 800,
+                source: 'sidecar'
+            });
+            expect(service.consumeTrackReminderSignal().source).toBe('fallback');
+            expect(service.consumeIdleWatchSignal().mouseIdleMs).toBe(700);
+            expect(service.consumeActivitySampleSignal().mouseIdleMs).toBe(700);
+        });
+    });
 });

@@ -60,6 +60,12 @@ import {
     takePendingIdleInstant
 } from './services/idle';
 import { readSession } from './services/storage';
+import {
+    configureTrackReminder,
+    resetTrackReminderStreak,
+    startTrackReminder,
+    stopTrackReminder
+} from './services/track-reminder';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
@@ -224,6 +230,8 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    configureTrackReminder({ onRemind: () => console.info('[track-reminder] remind') });
+    addTrackingStateListener(() => resetTrackReminderStreak());
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -260,6 +268,7 @@ app.whenReady().then(() => {
         restoreTracking(storedSession.userId);
         applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
+        startTrackReminder();
     }
 
     void checkConnectivity().then(reconcileLiveConnection);
@@ -275,6 +284,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     destroyTray();
     stopMonitoring();
+    stopTrackReminder();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();
