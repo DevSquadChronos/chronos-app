@@ -92,6 +92,21 @@ function closeStaleOpenEntries(entries: TimelineEntry[]): TimelineEntry[] {
     });
 }
 
+function supersededByRecorded(row: TimelineEntry, server: TimelineEntry[]): boolean {
+    if (row.endedAt === null || !row.task) return false;
+
+    const startedAtMs = Date.parse(row.startedAt);
+    const endedAtMs = Date.parse(row.endedAt);
+
+    return server.some(
+        (entry) =>
+            entry.task?.id === row.task?.id &&
+            entry.endedAt !== null &&
+            Date.parse(entry.startedAt) < endedAtMs &&
+            startedAtMs < Date.parse(entry.endedAt)
+    );
+}
+
 export function mergeTimelineEntries({ server, local }: MergeTimelineInput): MergedTimeline {
     const serverByKey = new Map(
         server.flatMap((entry) =>
@@ -102,6 +117,19 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
     const sessionIds = new Set<string>();
     const unrecordedSessionIds = new Set<string>();
     const merged: TimelineEntry[] = [];
+    const runningSessionIds = new Set(
+        local.filter((row) => row.endedAt === null).map((row) => row.clientSessionId as string)
+    );
+    const settledSessionIds = new Set(
+        local.flatMap((row) => {
+            const match = row.task
+                ? serverByKey.get(matchKey(row.task.id, row.startedAt))
+                : undefined;
+            const sessionId = row.clientSessionId as string;
+
+            return match?.endedAt != null && !runningSessionIds.has(sessionId) ? [sessionId] : [];
+        })
+    );
 
     for (const row of local) {
         const sessionId = row.clientSessionId as string;
@@ -109,6 +137,10 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
         const live = row.endedAt === null;
 
         sessionIds.add(sessionId);
+
+        if (!match && (settledSessionIds.has(sessionId) || supersededByRecorded(row, server))) {
+            continue;
+        }
 
         if (live || !match || match.endedAt === null) unrecordedSessionIds.add(sessionId);
 
