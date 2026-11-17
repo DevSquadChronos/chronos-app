@@ -54,14 +54,23 @@ export function showTrackReminderNotification(handlers: TrackReminderNotificatio
         outcome?.();
     };
 
-    notification.on('action', (_event, index) => {
-        settle(index === 0 ? handlers.onStart : index === 1 ? handlers.onSnooze : null);
+    notification.on('action', (details) => {
+        const index = details.actionIndex;
+
+        if (index === 0) settle(handlers.onStart);
+        else if (index === 1) settle(handlers.onSnooze);
     });
     notification.on('click', () => settle(handlers.onOpen));
-    notification.on('close', (event) => {
-        const reason = (event as { reason?: string } | undefined)?.reason;
+    notification.on('close', (details) => {
+        const reason = details?.reason;
 
-        settle(reason === 'timedOut' ? null : handlers.onDismiss);
+        if (reason === 'timedOut' || reason === 'applicationHidden') return;
+
+        settle(handlers.onDismiss);
+    });
+    notification.on('failed', (_event, error) => {
+        console.warn('[track-reminder] notification failed', error);
+        settle(null);
     });
     current = entry;
     notification.show();

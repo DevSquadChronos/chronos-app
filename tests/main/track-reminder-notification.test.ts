@@ -101,11 +101,11 @@ describe('track reminder notification', () => {
     });
 
     it('routes action 0 to start and action 1 to snooze', async () => {
-        (await show()).listeners.action({}, 0);
+        (await show()).listeners.action({ actionIndex: 0 });
         expectCalled('onStart');
 
         handlers.onStart.mockReset();
-        (await show()).listeners.action({}, 1);
+        (await show()).listeners.action({ actionIndex: 1 });
         expectCalled('onSnooze');
     });
 
@@ -124,16 +124,49 @@ describe('track reminder notification', () => {
         expectCalled('onDismiss');
     });
 
-    it('ignores a close caused by a timeout', async () => {
-        (await show()).listeners.close({ reason: 'timedOut' });
+    it('keeps a timed-out notification actionable from the notification center', async () => {
+        const notification = await show();
 
+        notification.listeners.close({ reason: 'timedOut' });
+        for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
+
+        notification.listeners.action({ actionIndex: 1 });
+        expectCalled('onSnooze');
+    });
+
+    it('closes a timed-out notification when replaced', async () => {
+        const first = await show();
+
+        first.listeners.close({ reason: 'timedOut' });
+        await show();
+
+        expect(first.closed).toBe(1);
+    });
+
+    it('ignores an unknown action index', async () => {
+        const notification = await show();
+
+        notification.listeners.action({ actionIndex: 5 });
+        for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
+
+        notification.listeners.click();
+        expectCalled('onOpen');
+    });
+
+    it('logs a failed show and reports nothing', async () => {
+        const notification = await show();
+
+        notification.listeners.failed({}, 'denied');
+
+        expect(console.warn).toHaveBeenCalledWith('[track-reminder] notification failed', 'denied');
+        notification.listeners.click();
         for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
     });
 
     it('reports one outcome per notification', async () => {
         const notification = await show();
 
-        notification.listeners.action({}, 0);
+        notification.listeners.action({ actionIndex: 0 });
         notification.listeners.close({});
         notification.listeners.click();
 

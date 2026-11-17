@@ -20,7 +20,7 @@ export interface TrackReminderDeps {
     onRemind: () => void;
 }
 
-export type TrackReminderStartOutcome = 'started' | 'busy' | 'fallback';
+export type TrackReminderStartOutcome = 'started' | 'busy' | 'fallback' | 'cancelled';
 
 export interface TrackReminderStartDeps {
     loadTasks: (organizationSlug: string) => Promise<Outcome<WorkspaceTask[], TasksError>>;

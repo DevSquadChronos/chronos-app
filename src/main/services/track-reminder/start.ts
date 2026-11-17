@@ -16,6 +16,12 @@ function fallback(reason: string): TrackReminderStartOutcome {
     return 'fallback';
 }
 
+function cancelled(reason: string): TrackReminderStartOutcome {
+    console.info(`[track-reminder] start cancelled: ${reason}`);
+
+    return 'cancelled';
+}
+
 async function resolveStart(): Promise<TrackReminderStartOutcome> {
     if (getTracking() !== null) return 'busy';
 
@@ -23,7 +29,10 @@ async function resolveStart(): Promise<TrackReminderStartOutcome> {
 
     if (!deps) return fallback('not configured');
     if (slug === null) return fallback('no active organization');
-    if (readSession() === null) return fallback('not signed in');
+
+    const userId = readSession()?.userId;
+
+    if (userId === undefined) return fallback('not signed in');
 
     const records = listRecentTaskRecords();
 
@@ -31,12 +40,9 @@ async function resolveStart(): Promise<TrackReminderStartOutcome> {
 
     const tasks = await deps.loadTasks(slug);
 
+    if (readSession()?.userId !== userId) return cancelled('session changed');
     if (!tasks.ok) return fallback(`task list failed (${tasks.error.code})`);
     if (getTracking() !== null) return 'busy';
-
-    const session = readSession();
-
-    if (session === null) return fallback('session ended');
     if (getActiveOrganizationSlug() !== slug) return fallback('organization changed');
 
     const task = records
@@ -52,7 +58,7 @@ async function resolveStart(): Promise<TrackReminderStartOutcome> {
             taskTitle: task.title,
             projectName: task.project.name
         },
-        session.userId
+        userId
     );
 
     if (!result.ok) return fallback(`start refused (${result.error.code})`);

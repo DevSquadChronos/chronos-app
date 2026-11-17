@@ -115,15 +115,6 @@ describe('startFromTrackReminder', () => {
         ['start refused', () => start.mockReturnValue({ ok: false, error: { code: 'x' } })],
         ['loader throws', () => loadTasks.mockRejectedValue(new Error('boom'))],
         [
-            'session ended while loading',
-            () =>
-                loadTasks.mockImplementation(async () => {
-                    readSession.mockReturnValue(null);
-
-                    return { ok: true, value: [task(9)] };
-                })
-        ],
-        [
             'organization changed while loading',
             () =>
                 loadTasks.mockImplementation(async () => {
@@ -140,6 +131,24 @@ describe('startFromTrackReminder', () => {
 
         if (_name !== 'start refused') expect(start).not.toHaveBeenCalled();
     });
+
+    it.each([
+        ['signed out', null],
+        ['switched account', { token: 't2', userId: 'member-2' }]
+    ])(
+        'cancels without fallback when the session changes while loading: %s',
+        async (_name, next) => {
+            loadTasks.mockImplementation(async () => {
+                readSession.mockReturnValue(next);
+
+                return { ok: true, value: [task(9)] };
+            });
+            const { startFromTrackReminder } = await load();
+
+            await expect(startFromTrackReminder()).resolves.toBe('cancelled');
+            expect(start).not.toHaveBeenCalled();
+        }
+    );
 
     it('falls back when nothing was configured', async () => {
         const { startFromTrackReminder } = await import('@/main/services/track-reminder/start');

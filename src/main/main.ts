@@ -164,9 +164,15 @@ function pullAppToFront(): void {
     if (isMac) app.focus({ steal: true });
 }
 
+function whenSignedIn(action: () => void): () => void {
+    return () => {
+        if (readSession() !== null) action();
+    };
+}
+
 function openFromTrackReminder(): void {
     pullAppToFront();
-    dismissTrackReminder();
+    whenSignedIn(dismissTrackReminder)();
 }
 
 function showTrackReminder(): void {
@@ -175,9 +181,9 @@ function showTrackReminder(): void {
             void startFromTrackReminder().then((outcome) => {
                 if (outcome === 'fallback') openFromTrackReminder();
             }),
-        onSnooze: snoozeTrackReminder,
+        onSnooze: whenSignedIn(snoozeTrackReminder),
         onOpen: openFromTrackReminder,
-        onDismiss: dismissTrackReminder
+        onDismiss: whenSignedIn(dismissTrackReminder)
     });
 }
 
@@ -268,7 +274,7 @@ app.whenReady().then(() => {
     addTrackingStateListener((snapshot) => {
         resetTrackReminderStreak();
 
-        if (snapshot) closeTrackReminderNotification();
+        if (snapshot || readSession() === null) closeTrackReminderNotification();
     });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
