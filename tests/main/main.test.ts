@@ -54,7 +54,8 @@ vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args),
     refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args),
-    getPopupWebContents: () => null
+    getPopupWebContents: () => null,
+    refreshTrayTitle: vi.fn()
 }));
 
 vi.mock('@/main/services/live-updates', () => ({

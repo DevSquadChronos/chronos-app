@@ -29,6 +29,7 @@ import {
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
 import { setTimeboxesReplacedListener } from './services/timebox/cache';
+import { setTimeboxChangedListener } from './services/timebox';
 import { recordTimeboxShown } from './services/timebox/api';
 import { openDashboard } from './services/webapp';
 import { onSyncStateChanged } from './services/sync/events';
@@ -61,7 +62,13 @@ import {
 } from './services/idle';
 import { readSession } from './services/storage';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
-import { destroyTray, getPopupWebContents, initTray, refreshDailyBaseline } from './native/tray';
+import {
+    destroyTray,
+    getPopupWebContents,
+    initTray,
+    refreshDailyBaseline,
+    refreshTrayTitle
+} from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { flushUsbQueue } from './services/usb/queue';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
@@ -185,7 +192,11 @@ function configureTimeboxes(): void {
         }
     });
     addTrackingStateListener(() => reevaluateTimeboxes());
-    setTimeboxesReplacedListener(reevaluateTimeboxes);
+    setTimeboxesReplacedListener(() => {
+        reevaluateTimeboxes();
+        refreshTrayTitle();
+    });
+    setTimeboxChangedListener(refreshTrayTitle);
     powerMonitor.on('resume', reevaluateTimeboxes);
 }
 

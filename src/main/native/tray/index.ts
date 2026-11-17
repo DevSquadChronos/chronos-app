@@ -28,6 +28,7 @@ import {
 import { isOnline } from '@/main/services/sync/heartbeat';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { clearTaskCache, loadTasks } from './tasks';
+import { timeboxCountdown } from '@/main/services/timebox/countdown';
 import { buildTitle, withLogoGap } from './title';
 import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
 import { buildTrayMenu } from './menu';
@@ -159,7 +160,7 @@ function refreshDisplay(): void {
     const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
 
     tray.setImage(isMac ? getLogoIcon() : getIcons()[state]);
-    const title = buildTitle(snapshot);
+    const title = buildTitle(snapshot, timeboxCountdown(snapshot));
 
     tray.setTitle(isMac ? withLogoGap(title) : title);
 
@@ -175,6 +176,10 @@ function refreshDisplay(): void {
     }
 
     if (readSession() === null) forgetUserState();
+}
+
+export function refreshTrayTitle(): void {
+    refreshDisplay();
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
