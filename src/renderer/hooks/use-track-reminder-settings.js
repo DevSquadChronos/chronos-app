@@ -63,27 +63,24 @@ export default function useTrackReminderSettings() {
 
         if (result?.ok) confirmedRef.current = result.settings;
 
-        if (id !== requestsRef.current[field] || !mountedRef.current) return undefined;
+        if (id !== requestsRef.current[field]) return undefined;
 
-        if (result?.ok) {
-            const settled = result.settings[field];
-
-            setSettings((current) => (current ? { ...current, [field]: settled } : current));
-
-            return settled;
+        if (!result?.ok) {
+            toastsRef.current?.push({
+                kind: 'track-reminder',
+                tone: 'warning',
+                title: "Couldn't update the reminder",
+                duration: 4000
+            });
         }
 
-        const restored = confirmedRef.current?.[field];
+        if (!mountedRef.current) return undefined;
 
-        setSettings((current) => (current ? { ...current, [field]: restored } : current));
-        toastsRef.current?.push({
-            kind: 'track-reminder',
-            tone: 'warning',
-            title: "Couldn't update the reminder",
-            duration: 4000
-        });
+        const settled = result?.ok ? result.settings[field] : confirmedRef.current?.[field];
 
-        return restored;
+        setSettings((current) => (current ? { ...current, [field]: settled } : current));
+
+        return settled;
     }, []);
 
     const setEnabled = useCallback(

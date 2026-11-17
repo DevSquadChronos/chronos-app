@@ -232,6 +232,30 @@ describe('RemindersCard minutes input', () => {
         await waitFor(() => expect(input()).toHaveValue(2));
     });
 
+    it('still shows the toast when the write fails after the dialog closed', async () => {
+        const write = deferred();
+        mockApi({ setMinutes: vi.fn(() => write.promise) });
+        const { rerender } = render(
+            <WithToasts>
+                <RemindersCard />
+                <ToastStack />
+            </WithToasts>
+        );
+        await act(async () => {});
+
+        fireEvent.focus(input());
+        fireEvent.change(input(), { target: { value: '30' } });
+        fireEvent.blur(input());
+        rerender(
+            <WithToasts>
+                <ToastStack />
+            </WithToasts>
+        );
+        await act(async () => write.resolve(fail));
+
+        expect(await screen.findByText(/couldn't update the reminder/i)).toBeInTheDocument();
+    });
+
     it('follows pushed settings when not editing', async () => {
         const { push } = mockApi();
         await renderCard();
