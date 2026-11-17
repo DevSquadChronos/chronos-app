@@ -4,15 +4,15 @@ import { useToasts } from '@/renderer/contexts/ToastProvider';
 export default function useTrackReminder() {
     const toasts = useToasts();
     const [enabled, setEnabledState] = useState(null);
-    const enabledRef = useRef(null);
+    const confirmedRef = useRef(null);
     const requestRef = useRef(0);
     const mountedRef = useRef(true);
     const toastsRef = useRef(toasts);
 
     toastsRef.current = toasts;
 
-    const apply = useCallback((value) => {
-        enabledRef.current = value;
+    const confirm = useCallback((value) => {
+        confirmedRef.current = value;
         setEnabledState(value);
     }, []);
 
@@ -31,55 +31,53 @@ export default function useTrackReminder() {
             .then((result) => {
                 if (cancelled || requestRef.current > 0 || !result?.ok) return;
 
-                apply(result.settings.enabled);
+                confirm(result.settings.enabled);
             })
             .catch(() => {});
 
         return () => {
             cancelled = true;
         };
-    }, [apply]);
+    }, [confirm]);
 
     useEffect(() => {
         const unsubscribe = window.api?.trackReminder?.onSettingsChanged?.((settings) =>
-            apply(settings.enabled)
+            confirm(settings.enabled)
         );
 
         return () => unsubscribe?.();
-    }, [apply]);
+    }, [confirm]);
 
-    const setEnabled = useCallback(
-        async (next) => {
-            const previous = enabledRef.current;
-            const id = ++requestRef.current;
+    const setEnabled = useCallback(async (next) => {
+        const id = ++requestRef.current;
 
-            apply(next);
+        setEnabledState(next);
 
-            let result = null;
+        let result = null;
 
-            try {
-                result = await window.api.trackReminder.setEnabled(next);
-            } catch {
-                result = null;
-            }
+        try {
+            result = await window.api.trackReminder.setEnabled(next);
+        } catch {
+            result = null;
+        }
 
-            if (id !== requestRef.current || !mountedRef.current) return;
+        if (result?.ok) confirmedRef.current = result.settings.enabled;
 
-            if (result?.ok) {
-                apply(result.settings.enabled);
-                return;
-            }
+        if (id !== requestRef.current || !mountedRef.current) return;
 
-            apply(previous);
-            toastsRef.current?.push({
-                kind: 'track-reminder',
-                tone: 'warning',
-                title: "Couldn't update the reminder",
-                duration: 4000
-            });
-        },
-        [apply]
-    );
+        if (result?.ok) {
+            setEnabledState(result.settings.enabled);
+            return;
+        }
+
+        setEnabledState(confirmedRef.current);
+        toastsRef.current?.push({
+            kind: 'track-reminder',
+            tone: 'warning',
+            title: "Couldn't update the reminder",
+            duration: 4000
+        });
+    }, []);
 
     return { enabled, setEnabled };
 }

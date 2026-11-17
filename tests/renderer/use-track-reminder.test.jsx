@@ -127,6 +127,56 @@ describe('useTrackReminder', () => {
         expect(result.current.toasts).toHaveLength(0);
     });
 
+    it('rolls back to the stored value when two quick writes both fail', async () => {
+        const first = deferred();
+        const second = deferred();
+        const { result } = setup({
+            setEnabled: vi
+                .fn()
+                .mockReturnValueOnce(first.promise)
+                .mockReturnValueOnce(second.promise)
+        });
+
+        await waitFor(() => expect(result.current.enabled).toBe(true));
+        act(() => {
+            result.current.setEnabled(false);
+        });
+        act(() => {
+            result.current.setEnabled(true);
+        });
+
+        await act(async () => first.resolve(fail));
+        await act(async () => second.resolve(fail));
+
+        expect(result.current.enabled).toBe(true);
+        expect(result.current.toasts).toHaveLength(1);
+    });
+
+    it('rolls back to a value confirmed while the write was in flight', async () => {
+        const first = deferred();
+        const second = deferred();
+        const { result, push } = setup({
+            setEnabled: vi
+                .fn()
+                .mockReturnValueOnce(first.promise)
+                .mockReturnValueOnce(second.promise)
+        });
+
+        await waitFor(() => expect(result.current.enabled).toBe(true));
+        act(() => {
+            result.current.setEnabled(false);
+        });
+        act(() => {
+            result.current.setEnabled(true);
+        });
+
+        push({ enabled: false });
+        await act(async () => first.resolve(ok(false)));
+        await act(async () => second.resolve(fail));
+
+        expect(result.current.enabled).toBe(false);
+    });
+
     it('stays unknown without the bridge and does not crash', async () => {
         window.api = {};
         const { result } = renderHook(() => useTrackReminder());
