@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     getDailyBaselineMs,
+    noteSessionChange,
     reseedDailyMs,
     resetDailyElapsed,
     resetIfNewDay,
@@ -118,5 +119,61 @@ describe('daily elapsed day guard', () => {
         expect(resetIfNewDay()).toBe(true);
         expect(getDailyBaselineMs(501)).toBe(0);
         expect(resetIfNewDay()).toBe(false);
+    });
+});
+
+describe('daily elapsed reseed while the backend lags', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 13, 12, 0, 0));
+        resetDailyElapsed();
+        seedDailyMs([task(501, 60)], null);
+        noteSessionChange(snapshot(501, 300_000));
+        noteSessionChange(null);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('adds the closed session to the task total', () => {
+        expect(getDailyBaselineMs(501)).toBe(360_000);
+    });
+
+    it('keeps the local total when the backend has not recorded the session yet', () => {
+        reseedDailyMs([task(501, 60)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(360_000);
+    });
+
+    it('takes the backend total once it has caught up', () => {
+        reseedDailyMs([task(501, 400)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(400_000);
+    });
+
+    it('trusts the backend again after the grace window, so edits and deletes show', () => {
+        vi.setSystemTime(new Date(2026, 9, 13, 12, 2, 1));
+
+        reseedDailyMs([task(501, 60)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(60_000);
+    });
+
+    it('still lowers a task that was never tracked locally', () => {
+        seedDailyMs([task(502, 600)], null);
+
+        reseedDailyMs([task(502, 120)], null);
+
+        expect(getDailyBaselineMs(502)).toBe(120_000);
+    });
+
+    it('forgets the local gain when the totals are reset', () => {
+        resetDailyElapsed();
+        seedDailyMs([task(501, 60)], null);
+
+        reseedDailyMs([task(501, 30)], null);
+
+        expect(getDailyBaselineMs(501)).toBe(30_000);
     });
 });

@@ -4,7 +4,9 @@ import { isKnownOrganization, listOrganizationTasks } from '@/main/services/work
 import { setTaskPinned } from '@/main/services/task-pins';
 import { createPinnedTask } from '@/main/services/new-task';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
-import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { getSnapshot, listClosedUnsyncedToday } from '@/main/services/tracking';
+import { hasDailyBase, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
+import { emitTrackingStateChanged } from './tracking-events';
 import { readSession } from '@/main/services/storage';
 import { withSession } from './with-session';
 import {
@@ -53,7 +55,7 @@ function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
                     unsyncedTodaySeconds: 0
                 };
 
-                entry.unsyncedTodaySeconds += Math.round(session.durationMs / 1000);
+                entry.unsyncedTodaySeconds += Math.max(1, Math.round(session.durationMs / 1000));
                 entries.set(session.taskId, entry);
             }
         } catch {}
@@ -67,6 +69,15 @@ const organizationSlugSchema = z
     .min(1)
     .max(64)
     .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+function seedDailiesFrom(tasks: WorkspaceTask[], getWindow: () => BrowserWindow | null): void {
+    const snapshot = getSnapshot();
+    const runningTaskWasUnseeded = snapshot !== null && !hasDailyBase(snapshot.task.id);
+
+    seedDailyMs(tasks, snapshot);
+
+    if (runningTaskWasUnseeded) emitTrackingStateChanged(getWindow(), getSnapshot());
+}
 
 const listTasksPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema
@@ -102,9 +113,11 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             listOrganizationTasks(token, organizationSlug)
         );
 
-        return result.ok
-            ? { ok: true, tasks: withRecency(result.value) }
-            : { ok: false, error: result.error };
+        if (!result.ok) return { ok: false, error: result.error };
+
+        seedDailiesFrom(result.value, getWindow);
+
+        return { ok: true, tasks: withRecency(result.value) };
     });
 
     ipc.handle(

@@ -4,6 +4,9 @@ import type { WorkspaceTask } from '@/contracts/organizations';
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
 let day: string | null = null;
+let localGainAt = new Map<number, number>();
+
+const BACKEND_LAG_GRACE_MS = 120_000;
 
 function localDay(): string {
     return new Date().toDateString();
@@ -25,6 +28,7 @@ export function noteSessionChange(snapshot: TrackingSnapshot | null): void {
             lastSession.taskId,
             (dailyMs.get(lastSession.taskId) ?? 0) + lastSession.elapsedMs
         );
+        localGainAt.set(lastSession.taskId, Date.now());
     }
 
     lastSession = snapshot
@@ -64,12 +68,21 @@ export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot |
 
 export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
-        dailyMs.set(task.id, baselineMs(task, snapshot));
+        const backendMs = baselineMs(task, snapshot);
+        const localMs = dailyMs.get(task.id);
+        const gainedAt = localGainAt.get(task.id);
+        const backendMayLag =
+            localMs !== undefined &&
+            gainedAt !== undefined &&
+            Date.now() - gainedAt < BACKEND_LAG_GRACE_MS;
+
+        dailyMs.set(task.id, backendMayLag ? Math.max(localMs, backendMs) : backendMs);
     }
 }
 
 export function resetDailyElapsed(): void {
     dailyMs = new Map();
+    localGainAt = new Map();
     lastSession = null;
     day = null;
 }
