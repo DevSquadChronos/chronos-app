@@ -222,7 +222,7 @@ re-armed when a session is paused or ends, when the member comes back after 5 mi
 notification: it only pulls the Chronos window to the front (`pullAppToFront` in `main.ts`) and never
 starts tracking. The setting lives in the backend per member (`GET`/`PATCH /api/auth/preferences`,
 `track_reminder.{ enabled, first_reminder_minutes }`; `422` → `validation_failed`, nothing applied)
-and is cached in `track-reminder.json` (`{ enabled, firstReminderMinutes }`, on by default, kept across
+and is cached in `track-reminder.json` (`{ enabled, firstReminderMinutes }`, off by default like the backend, kept across
 sign-out). `services/track-reminder/preferences.ts` serializes every save and pull in one queue: a
 save patches the backend first and stores its answer; if the backend is unreachable (network, `5xx`,
 `401`, `429`, malformed body) the change is applied locally and kept in `track-reminder-pending.json`

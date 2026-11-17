@@ -26,7 +26,7 @@ afterEach(() => {
     rmSync(DIR, { recursive: true, force: true });
 });
 
-const DEFAULTS = { enabled: true, firstReminderMinutes: 2 };
+const DEFAULTS = { enabled: false, firstReminderMinutes: 2 };
 
 describe('track reminder settings', () => {
     it('does not touch disk on import', async () => {
@@ -36,11 +36,11 @@ describe('track reminder settings', () => {
         expect(existsSync(FILE)).toBe(false);
     });
 
-    it('defaults to enabled and 2 minutes without a file', async () => {
+    it('defaults to disabled and 2 minutes without a file', async () => {
         const { getTrackReminderSettings, isTrackReminderEnabled } = await load();
 
         expect(getTrackReminderSettings()).toEqual(DEFAULTS);
-        expect(isTrackReminderEnabled()).toBe(true);
+        expect(isTrackReminderEnabled()).toBe(false);
     });
 
     it('reads stored values', async () => {
@@ -99,16 +99,16 @@ describe('track reminder settings', () => {
 
     it('persists both fields across a module reload', async () => {
         const first = await load();
-        first.setTrackReminderEnabled(false);
+        first.setTrackReminderEnabled(true);
         first.setTrackReminderFirstMinutes(10);
 
-        expect(readFileSync(FILE, 'utf8')).toBe('{"enabled":false,"firstReminderMinutes":10}');
+        expect(readFileSync(FILE, 'utf8')).toBe('{"enabled":true,"firstReminderMinutes":10}');
 
         vi.resetModules();
         const second = await load();
 
         expect(second.getTrackReminderSettings()).toEqual({
-            enabled: false,
+            enabled: true,
             firstReminderMinutes: 10
         });
     });
@@ -118,9 +118,9 @@ describe('track reminder settings', () => {
             await load();
 
         setTrackReminderFirstMinutes(7);
-        setTrackReminderEnabled(false);
+        setTrackReminderEnabled(true);
 
-        expect(getTrackReminderSettings()).toEqual({ enabled: false, firstReminderMinutes: 7 });
+        expect(getTrackReminderSettings()).toEqual({ enabled: true, firstReminderMinutes: 7 });
     });
 
     it('does nothing when the value is unchanged', async () => {
@@ -132,7 +132,7 @@ describe('track reminder settings', () => {
         const listener = vi.fn();
         onTrackReminderSettingsChange(listener);
 
-        setTrackReminderEnabled(true);
+        setTrackReminderEnabled(false);
         setTrackReminderFirstMinutes(2);
 
         expect(existsSync(FILE)).toBe(false);
@@ -148,16 +148,16 @@ describe('track reminder settings', () => {
         const listener = vi.fn();
         const unsubscribe = onTrackReminderSettingsChange(listener);
 
-        setTrackReminderEnabled(false);
+        setTrackReminderEnabled(true);
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener).toHaveBeenLastCalledWith({ enabled: false, firstReminderMinutes: 2 });
+        expect(listener).toHaveBeenLastCalledWith({ enabled: true, firstReminderMinutes: 2 });
 
         setTrackReminderFirstMinutes(9);
         expect(listener).toHaveBeenCalledTimes(2);
-        expect(listener).toHaveBeenLastCalledWith({ enabled: false, firstReminderMinutes: 9 });
+        expect(listener).toHaveBeenLastCalledWith({ enabled: true, firstReminderMinutes: 9 });
 
         unsubscribe();
-        setTrackReminderEnabled(true);
+        setTrackReminderEnabled(false);
 
         expect(listener).toHaveBeenCalledTimes(2);
     });
@@ -170,8 +170,8 @@ describe('track reminder settings', () => {
         });
         onTrackReminderSettingsChange(next);
 
-        expect(() => setTrackReminderEnabled(false)).not.toThrow();
-        expect(next).toHaveBeenCalledWith({ enabled: false, firstReminderMinutes: 2 });
+        expect(() => setTrackReminderEnabled(true)).not.toThrow();
+        expect(next).toHaveBeenCalledWith({ enabled: true, firstReminderMinutes: 2 });
     });
 
     it.each([0, 121, 2.5, Number.NaN, -1])(
@@ -203,7 +203,7 @@ describe('track reminder settings', () => {
         onTrackReminderSettingsChange(listener);
         rmSync(DIR, { recursive: true, force: true });
 
-        expect(() => setTrackReminderEnabled(false)).toThrow();
+        expect(() => setTrackReminderEnabled(true)).toThrow();
         expect(() => setTrackReminderFirstMinutes(9)).toThrow();
         expect(getTrackReminderSettings()).toEqual(DEFAULTS);
         expect(listener).not.toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe('track reminder settings', () => {
     it('leaves no temp file after a write', async () => {
         const { setTrackReminderEnabled } = await load();
 
-        setTrackReminderEnabled(false);
+        setTrackReminderEnabled(true);
 
         expect(existsSync(`${FILE}.tmp`)).toBe(false);
     });

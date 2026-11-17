@@ -133,13 +133,13 @@ describe('saveTrackReminderPreference', () => {
         patch.mockImplementation(async () => {
             readSession.mockReturnValue(null);
 
-            return body(false, 2);
+            return body(true, 2);
         });
         const m = await load();
 
-        await m.saveTrackReminderPreference({ enabled: false });
+        await m.saveTrackReminderPreference({ enabled: true });
 
-        expect(m.getTrackReminderSettings().enabled).toBe(true);
+        expect(m.getTrackReminderSettings().enabled).toBe(false);
     });
 
     it('runs concurrent saves one after another', async () => {
@@ -194,7 +194,7 @@ describe('syncTrackReminderPreferences', () => {
 
         await m.syncTrackReminderPreferences();
 
-        expect(m.getTrackReminderSettings()).toEqual({ enabled: true, firstReminderMinutes: 2 });
+        expect(m.getTrackReminderSettings()).toEqual({ enabled: false, firstReminderMinutes: 2 });
     });
 
     it('pushes queued changes instead of pulling, then clears the queue', async () => {

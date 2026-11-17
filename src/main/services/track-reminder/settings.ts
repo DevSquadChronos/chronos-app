@@ -11,7 +11,7 @@ import {
 type Listener = (settings: TrackReminderSettings) => void;
 
 const FILE_NAME = 'track-reminder.json';
-const DEFAULT_ENABLED = true;
+const DEFAULT_ENABLED = false;
 
 let cached: TrackReminderSettings | null = null;
 const listeners = new Set<Listener>();
