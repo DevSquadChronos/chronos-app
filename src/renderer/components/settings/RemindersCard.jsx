@@ -57,13 +57,13 @@ export default function RemindersCard() {
     }
 
     return (
-        <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">Reminders</h3>
+        <section className="space-y-5">
+            <h3 className="text-xl leading-none font-medium text-foreground">Reminders</h3>
 
             <div className="flex items-start justify-between gap-3">
                 <Label htmlFor="track-reminder-enabled" className="grid gap-0.5">
-                    <span className="text-sm font-medium">Remind me to track time</span>
-                    <span className="text-xs font-normal text-muted-foreground">
+                    <span className="text-sm font-semibold">Remind me to track time</span>
+                    <span className="text-sm leading-relaxed font-normal text-muted-foreground">
                         A gentle nudge when you're working without a timer running.
                     </span>
                 </Label>
@@ -76,8 +76,10 @@ export default function RemindersCard() {
                 />
             </div>
 
-            <div className="space-y-1.5">
-                <Label htmlFor="track-reminder-minutes">Remind me after</Label>
+            <div className="space-y-2.5">
+                <Label htmlFor="track-reminder-minutes" className="text-sm font-semibold">
+                    Remind me after
+                </Label>
                 <div className="flex items-center gap-2">
                     <Input
                         id="track-reminder-minutes"
@@ -113,7 +115,10 @@ export default function RemindersCard() {
                     />
                     <span className="text-sm text-muted-foreground">minutes</span>
                 </div>
-                <p id="track-reminder-minutes-help" className="text-xs text-muted-foreground">
+                <p
+                    id="track-reminder-minutes-help"
+                    className="text-sm leading-relaxed text-muted-foreground"
+                >
                     of working without a timer running. You will be reminded once, then again after
                     you stop tracking.
                 </p>
@@ -121,7 +126,7 @@ export default function RemindersCard() {
                     <p
                         id="track-reminder-minutes-error"
                         role="alert"
-                        className="text-xs text-destructive"
+                        className="text-sm text-destructive"
                     >
                         Enter a whole number from {MIN_MINUTES} to {MAX_MINUTES}.
                     </p>
