@@ -43,6 +43,7 @@ import {
     startTrackReminder,
     stopTrackReminder
 } from '@/main/services/track-reminder';
+import { syncTrackReminderPreferences } from '@/main/services/track-reminder/preferences';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import { resumeAllSync } from '@/main/services/sync/account';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
@@ -148,6 +149,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     syncRestoredTracking(getWindow);
     void reconcileMonitoring();
     reconcileLiveConnection();
+    void syncTrackReminderPreferences();
     startTrackReminder();
 }
 

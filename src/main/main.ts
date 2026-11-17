@@ -66,6 +66,7 @@ import {
     startTrackReminder,
     stopTrackReminder
 } from './services/track-reminder';
+import { syncTrackReminderPreferences } from './services/track-reminder/preferences';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { destroyTray, initTray, refreshDailyBaseline } from './native/tray';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
@@ -157,6 +158,7 @@ function showMainWindow(): void {
     if (mainWindow.isMinimized()) mainWindow.restore();
 
     mainWindow.show();
+    mainWindow.moveTop();
     mainWindow.focus();
 }
 
@@ -245,7 +247,7 @@ app.whenReady().then(() => {
     configureTimeboxes();
     configureTrackReminder({ onRemind: pullAppToFront });
     addTrackingStateListener((snapshot) => {
-        noteTrackReminderTracking(snapshot !== null);
+        noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
     });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
@@ -261,6 +263,9 @@ app.whenReady().then(() => {
         await retryControlQueuePending();
         await refreshAndReconcileMonitoring().catch((error: unknown) => {
             console.error('[monitoring] setting refresh failed', error);
+        });
+        await syncTrackReminderPreferences().catch((error: unknown) => {
+            console.error('[track-reminder] preferences sync failed', error);
         });
         await retryQueuedActivityUploads();
         await Promise.all([
@@ -301,6 +306,7 @@ app.whenReady().then(() => {
         restoreTracking(storedSession.userId);
         applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
+        void syncTrackReminderPreferences();
         startTrackReminder();
     }
 

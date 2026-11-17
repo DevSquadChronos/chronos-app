@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getTrackReminderSettings = vi.fn();
-const setTrackReminderEnabled = vi.fn();
-const setTrackReminderFirstMinutes = vi.fn();
+const saveTrackReminderPreference = vi.fn();
 const onTrackReminderSettingsChange = vi.fn();
 const emitTrackReminderSettingsChanged = vi.fn();
 
 vi.mock('@/main/services/track-reminder/settings', () => ({
     getTrackReminderSettings: () => getTrackReminderSettings(),
-    setTrackReminderEnabled: (...args: unknown[]) => setTrackReminderEnabled(...args),
-    setTrackReminderFirstMinutes: (...args: unknown[]) => setTrackReminderFirstMinutes(...args),
     onTrackReminderSettingsChange: (...args: unknown[]) => onTrackReminderSettingsChange(...args)
+}));
+
+vi.mock('@/main/services/track-reminder/preferences', () => ({
+    saveTrackReminderPreference: (...args: unknown[]) => saveTrackReminderPreference(...args)
 }));
 
 vi.mock('@/main/ipc/track-reminder-events', () => ({
@@ -47,14 +48,14 @@ describe('track reminder IPC', () => {
         vi.resetModules();
         for (const mock of [
             getTrackReminderSettings,
-            setTrackReminderEnabled,
-            setTrackReminderFirstMinutes,
+            saveTrackReminderPreference,
             onTrackReminderSettingsChange,
             emitTrackReminderSettingsChanged
         ]) {
             mock.mockReset();
         }
         getTrackReminderSettings.mockReturnValue(SETTINGS);
+        saveTrackReminderPreference.mockResolvedValue('saved');
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
 
@@ -86,36 +87,39 @@ describe('track reminder IPC', () => {
         const { handlers } = await register(win());
 
         expect(handlers['track-reminder:get-settings'](event)).toEqual(forbidden);
-        expect(handlers['track-reminder:set-enabled'](event, { enabled: false })).toEqual(
+        expect(await handlers['track-reminder:set-enabled'](event, { enabled: false })).toEqual(
             forbidden
         );
         expect(
-            handlers['track-reminder:set-first-reminder-minutes'](event, { minutes: 5 })
+            await handlers['track-reminder:set-first-reminder-minutes'](event, { minutes: 5 })
         ).toEqual(forbidden);
-        expect(setTrackReminderEnabled).not.toHaveBeenCalled();
-        expect(setTrackReminderFirstMinutes).not.toHaveBeenCalled();
+        expect(saveTrackReminderPreference).not.toHaveBeenCalled();
     });
 
     it('checks the sender before the payload', async () => {
         const { handlers } = await register();
 
-        expect(handlers['track-reminder:set-enabled']({ sender: {} }, 'junk')).toEqual(forbidden);
+        expect(await handlers['track-reminder:set-enabled']({ sender: {} }, 'junk')).toEqual(
+            forbidden
+        );
         expect(
-            handlers['track-reminder:set-first-reminder-minutes']({ sender: {} }, 'junk')
+            await handlers['track-reminder:set-first-reminder-minutes']({ sender: {} }, 'junk')
         ).toEqual(forbidden);
     });
 
     it('sets the value and answers the current settings', async () => {
         const { handlers } = await register();
-        setTrackReminderEnabled.mockImplementation((enabled: boolean) =>
-            getTrackReminderSettings.mockReturnValue({ ...SETTINGS, enabled })
-        );
+        saveTrackReminderPreference.mockImplementation(async (patch: { enabled: boolean }) => {
+            getTrackReminderSettings.mockReturnValue({ ...SETTINGS, ...patch });
 
-        expect(handlers['track-reminder:set-enabled'](fromMain, { enabled: false })).toEqual({
+            return 'saved';
+        });
+
+        expect(await handlers['track-reminder:set-enabled'](fromMain, { enabled: false })).toEqual({
             ok: true,
             settings: { enabled: false, firstReminderMinutes: 2 }
         });
-        expect(setTrackReminderEnabled).toHaveBeenCalledWith(false);
+        expect(saveTrackReminderPreference).toHaveBeenCalledWith({ enabled: false });
     });
 
     it.each([
@@ -129,20 +133,18 @@ describe('track reminder IPC', () => {
     ])('rejects a %s payload', async (_n, payload) => {
         const { handlers } = await register();
 
-        expect(handlers['track-reminder:set-enabled'](fromMain, payload)).toEqual({
+        expect(await handlers['track-reminder:set-enabled'](fromMain, payload)).toEqual({
             ok: false,
             error: { code: 'validation_failed' }
         });
-        expect(setTrackReminderEnabled).not.toHaveBeenCalled();
+        expect(saveTrackReminderPreference).not.toHaveBeenCalled();
     });
 
     it('answers unknown_error when the service throws', async () => {
-        setTrackReminderEnabled.mockImplementation(() => {
-            throw new Error('disk full');
-        });
+        saveTrackReminderPreference.mockRejectedValue(new Error('disk full'));
         const { handlers } = await register();
 
-        expect(handlers['track-reminder:set-enabled'](fromMain, { enabled: false })).toEqual({
+        expect(await handlers['track-reminder:set-enabled'](fromMain, { enabled: false })).toEqual({
             ok: false,
             error: { code: 'unknown_error' }
         });
@@ -162,14 +164,18 @@ describe('track reminder IPC', () => {
 
     it('sets the first reminder minutes and answers both fields', async () => {
         const { handlers } = await register();
-        setTrackReminderFirstMinutes.mockImplementation((minutes: number) =>
-            getTrackReminderSettings.mockReturnValue({ ...SETTINGS, firstReminderMinutes: minutes })
+        saveTrackReminderPreference.mockImplementation(
+            async (patch: { firstReminderMinutes: number }) => {
+                getTrackReminderSettings.mockReturnValue({ ...SETTINGS, ...patch });
+
+                return 'saved';
+            }
         );
 
         expect(
-            handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes: 15 })
+            await handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes: 15 })
         ).toEqual({ ok: true, settings: { enabled: true, firstReminderMinutes: 15 } });
-        expect(setTrackReminderFirstMinutes).toHaveBeenCalledWith(15);
+        expect(saveTrackReminderPreference).toHaveBeenCalledWith({ firstReminderMinutes: 15 });
     });
 
     it.each([
@@ -184,31 +190,54 @@ describe('track reminder IPC', () => {
     ])('rejects a %s minutes payload', async (_n, payload) => {
         const { handlers } = await register();
 
-        expect(handlers['track-reminder:set-first-reminder-minutes'](fromMain, payload)).toEqual({
+        expect(
+            await handlers['track-reminder:set-first-reminder-minutes'](fromMain, payload)
+        ).toEqual({
             ok: false,
             error: { code: 'validation_failed' }
         });
-        expect(setTrackReminderFirstMinutes).not.toHaveBeenCalled();
+        expect(saveTrackReminderPreference).not.toHaveBeenCalled();
     });
 
     it.each([1, 120])('accepts the bound %i', async (minutes) => {
         const { handlers } = await register();
 
         expect(
-            handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes })
+            await handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes })
         ).toMatchObject({ ok: true });
-        expect(setTrackReminderFirstMinutes).toHaveBeenCalledWith(minutes);
+        expect(saveTrackReminderPreference).toHaveBeenCalledWith({ firstReminderMinutes: minutes });
     });
 
     it('answers unknown_error when setting the minutes throws', async () => {
-        setTrackReminderFirstMinutes.mockImplementation(() => {
-            throw new Error('disk full');
-        });
+        saveTrackReminderPreference.mockRejectedValue(new Error('disk full'));
         const { handlers } = await register();
 
         expect(
-            handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes: 5 })
+            await handlers['track-reminder:set-first-reminder-minutes'](fromMain, { minutes: 5 })
         ).toEqual({ ok: false, error: { code: 'unknown_error' } });
+    });
+
+    it.each([
+        ['track-reminder:set-enabled', { enabled: false }],
+        ['track-reminder:set-first-reminder-minutes', { minutes: 5 }]
+    ])('answers validation_failed when the backend rejects %s', async (channel, payload) => {
+        saveTrackReminderPreference.mockResolvedValue('rejected');
+        const { handlers } = await register();
+
+        expect(await handlers[channel](fromMain, payload)).toEqual({
+            ok: false,
+            error: { code: 'validation_failed' }
+        });
+    });
+
+    it('answers the current settings when the change is queued offline', async () => {
+        saveTrackReminderPreference.mockResolvedValue('queued');
+        const { handlers } = await register();
+
+        expect(await handlers['track-reminder:set-enabled'](fromMain, { enabled: false })).toEqual({
+            ok: true,
+            settings: SETTINGS
+        });
     });
 
     it('forwards service changes with both fields to the main window', async () => {

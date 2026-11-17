@@ -8,11 +8,10 @@ import {
     MAX_FIRST_REMINDER_MINUTES,
     MIN_FIRST_REMINDER_MINUTES
 } from '@/main/constants/track-reminder';
+import { saveTrackReminderPreference } from '@/main/services/track-reminder/preferences';
 import {
     getTrackReminderSettings,
-    onTrackReminderSettingsChange,
-    setTrackReminderEnabled,
-    setTrackReminderFirstMinutes
+    onTrackReminderSettingsChange
 } from '@/main/services/track-reminder/settings';
 import { emitTrackReminderSettingsChanged } from './track-reminder-events';
 
@@ -55,7 +54,10 @@ export function registerTrackReminderHandlers(
 
     ipc.handle(
         'track-reminder:set-enabled',
-        (event: IpcMainInvokeEvent, payload: unknown): TrackReminderSettingsResult => {
+        async (
+            event: IpcMainInvokeEvent,
+            payload: unknown
+        ): Promise<TrackReminderSettingsResult> => {
             if (!isMainWindow(event, getWindow)) {
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.FORBIDDEN } };
             }
@@ -67,7 +69,14 @@ export function registerTrackReminderHandlers(
             }
 
             try {
-                setTrackReminderEnabled(parsed.data.enabled);
+                const outcome = await saveTrackReminderPreference({ enabled: parsed.data.enabled });
+
+                if (outcome === 'rejected') {
+                    return {
+                        ok: false,
+                        error: { code: TRACK_REMINDER_ERROR_CODE.VALIDATION_FAILED }
+                    };
+                }
             } catch (error) {
                 console.error('[track-reminder:set-enabled]', 'failed', error);
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };
@@ -79,7 +88,10 @@ export function registerTrackReminderHandlers(
 
     ipc.handle(
         'track-reminder:set-first-reminder-minutes',
-        (event: IpcMainInvokeEvent, payload: unknown): TrackReminderSettingsResult => {
+        async (
+            event: IpcMainInvokeEvent,
+            payload: unknown
+        ): Promise<TrackReminderSettingsResult> => {
             if (!isMainWindow(event, getWindow)) {
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.FORBIDDEN } };
             }
@@ -91,7 +103,16 @@ export function registerTrackReminderHandlers(
             }
 
             try {
-                setTrackReminderFirstMinutes(parsed.data.minutes);
+                const outcome = await saveTrackReminderPreference({
+                    firstReminderMinutes: parsed.data.minutes
+                });
+
+                if (outcome === 'rejected') {
+                    return {
+                        ok: false,
+                        error: { code: TRACK_REMINDER_ERROR_CODE.VALIDATION_FAILED }
+                    };
+                }
             } catch (error) {
                 console.error('[track-reminder:set-first-reminder-minutes]', 'failed', error);
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };

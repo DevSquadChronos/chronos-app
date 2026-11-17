@@ -109,3 +109,7 @@ export function onTrackReminderSettingsChange(listener: Listener): () => void {
         listeners.delete(listener);
     };
 }
+
+export function replaceTrackReminderSettings(next: TrackReminderSettings): void {
+    write({ ...next });
+}
