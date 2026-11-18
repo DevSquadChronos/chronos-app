@@ -177,6 +177,23 @@ a screenshot's window only from samples that reached it first: the capture flush
 the heartbeat uploads activity before screenshots, and a queued screenshot waits while
 `hasPendingActivity` finds a sample of its session at or before its `captured_at`.
 
+Meeting minutes (DTT-267): each activity sample also carries `meeting_app` — `zoom`, `microsoft_teams`,
+`google_meet`, `slack_huddle`, `discord` or `other`, `null` when the minute was not in a call (never anything else: the
+server answers `422` to an unknown value and the REJECTED path would drop the whole sample). The sidecar's
+poll line gains `meetingApps`, from two signals merged in `src/meeting.rs`: an app capturing the microphone
+(`src/audio_input.rs`, CoreAudio per-process input by bundle id, macOS 14.4+, direct framework calls, no
+permission needed; ids are compared ignoring case because CoreAudio reports some helpers in lowercase, like Arc's
+`company.thebrowser.browser.helper`; Slack counts as `slack_huddle`, Discord (`com.hnc.Discord`) as `discord`, a browser as `other`) and a call window title
+(`CGWindowListCopyWindowInfo`: Zoom Meeting/Webinar, Teams `Meeting compact view`, a browser window on a
+Google Meet tab; titles need Screen Recording permission). Slack huddles cannot be told apart by window
+title, which is why the microphone signal exists. Titles never leave the sidecar: only identifiers are
+emitted. `services/meeting.ts` turns the polls of a minute into one value (call seen in at least half of the
+polls, the app seen most wins, ties by fixed priority). `isInMeeting()` keeps the idle prompt from raising
+during a call and measures idleness from the end of the call. `meeting_app` joins the `activities` seal only
+when non-null (`INTEGRITY_OPTIONAL_FIELDS`) so rows queued before the column existed stay intact;
+`addLaterColumns` adds the column to an existing table instead of dropping the queue. The server counts each
+sample as 60 s, so a partial sample flushed early (pause, screenshot) is overcounted like idle already is.
+
 Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
 `services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed
 sessions, the live session in any sync state, and closed sessions already accepted (`202`) but
