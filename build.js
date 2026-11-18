@@ -1,6 +1,6 @@
-import { buildSync } from 'esbuild';
 import { copyFileSync, mkdirSync, readdirSync } from 'fs';
 import { resolve } from 'path';
+import { buildSync } from 'esbuild';
 
 const dev = process.argv[2] === '--dev';
 
@@ -57,9 +57,17 @@ buildSync({
     minify: !dev
 });
 
+buildSync({
+    entryPoints: ['src/cli/index.ts'],
+    outfile: 'dist/cli.cjs',
+    ...options,
+    minify: !dev
+});
+
 copyFileSync('build/icon.png', 'dist/icon.png');
 
 mkdirSync('dist/tray', { recursive: true });
+
 for (const file of readdirSync('src/main/assets/tray')) {
     copyFileSync(`src/main/assets/tray/${file}`, `dist/tray/${file}`);
 }

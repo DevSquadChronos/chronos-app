@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useSystemMessage from '@/renderer/hooks/use-system-message';
 
 const KEY = 'chronos-system-message';
@@ -180,7 +180,9 @@ describe('useSystemMessage', () => {
         it('keeps only the last 5 messages in the history', () => {
             const { result } = renderHook(() => useSystemMessage());
 
-            for (let i = 0; i < 12; i++) act(() => result.current.next());
+            for (let i = 0; i < 12; i++) {
+                act(() => result.current.next());
+            }
 
             expect(stored().recentIds).toHaveLength(5);
             expect(stored().recentIds.at(-1)).toBe(result.current.message.id);

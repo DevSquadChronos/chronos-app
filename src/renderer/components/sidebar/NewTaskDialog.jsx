@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { TASK_CREATE_ERROR_CODE } from '@/contracts/organizations';
 import { Button } from '@/renderer/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle
-} from '@/renderer/components/ui/sheet';
 import { Input } from '@/renderer/components/ui/input';
 import { Label } from '@/renderer/components/ui/label';
 import {
@@ -18,6 +10,14 @@ import {
     SelectTrigger,
     SelectValue
 } from '@/renderer/components/ui/select';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle
+} from '@/renderer/components/ui/sheet';
 import { Spinner } from '@/renderer/components/ui/spinner';
 import { Textarea } from '@/renderer/components/ui/textarea';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
@@ -36,7 +36,9 @@ function RequiredMark() {
 }
 
 function FieldError({ id, children }) {
-    if (!children) return null;
+    if (!children) {
+        return null;
+    }
 
     return (
         <p id={id} className="text-xs text-red-600 dark:text-red-400">
@@ -68,11 +70,15 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     async function handleSubmit(event) {
         event.preventDefault();
 
-        if (saving) return;
+        if (saving) {
+            return;
+        }
 
         setTried(true);
 
-        if (!title.trim() || !projectId) return;
+        if (!title.trim() || !projectId) {
+            return;
+        }
 
         setSaving(true);
         setFailed(false);
@@ -84,7 +90,9 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
             ...(trimmedDescription ? { description: trimmedDescription } : {})
         });
 
-        if (result.ok) return;
+        if (result.ok) {
+            return;
+        }
 
         setSaving(false);
 
@@ -95,6 +103,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
             Object.keys(fields).length > 0
         ) {
             setServerErrors(fields);
+
             return;
         }
 
@@ -102,7 +111,9 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     }
 
     function preventCloseWhileSaving(event) {
-        if (saving) event.preventDefault();
+        if (saving) {
+            event.preventDefault();
+        }
     }
 
     return (

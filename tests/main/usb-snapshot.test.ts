@@ -114,7 +114,9 @@ describe('scanVolume', () => {
     });
 
     it('stops at the entry cap and flags the snapshot as truncated', async () => {
-        for (let index = 0; index < 5; index += 1) write(`f${index}.txt`);
+        for (let index = 0; index < 5; index += 1) {
+            write(`f${index}.txt`);
+        }
 
         const snapshot = await scan({ maxEntries: 3 });
 
@@ -123,7 +125,9 @@ describe('scanVolume', () => {
     });
 
     it('is not truncated when the volume holds exactly the cap', async () => {
-        for (let index = 0; index < 3; index += 1) write(`f${index}.txt`);
+        for (let index = 0; index < 3; index += 1) {
+            write(`f${index}.txt`);
+        }
 
         const snapshot = await scan({ maxEntries: 3 });
 

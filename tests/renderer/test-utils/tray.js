@@ -108,10 +108,12 @@ export function mockTrayApi(state = makeState()) {
             getMenuState: vi.fn().mockResolvedValue(state),
             onMenuState: vi.fn((callback) => {
                 pushes.state = callback;
+
                 return () => {};
             }),
             onShown: vi.fn((callback) => {
                 pushes.shown = callback;
+
                 return () => {};
             }),
             signOut: vi.fn().mockResolvedValue(undefined),

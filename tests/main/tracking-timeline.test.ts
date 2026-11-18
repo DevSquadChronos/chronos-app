@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
 import type { TimelineEntry } from '@/contracts/time-entries';
+import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
 
 const SESSION_A = 'session-a';
 const SESSION_B = 'session-b';

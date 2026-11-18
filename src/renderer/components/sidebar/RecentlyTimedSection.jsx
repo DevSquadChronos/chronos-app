@@ -1,6 +1,6 @@
-import { formatTaskTime } from '@/renderer/lib/utils';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
 
@@ -12,12 +12,16 @@ export default function RecentlyTimedSection() {
 
     const today = localDayKey(new Date());
 
-    if (searchTerm || recent.length === 0) return null;
+    if (searchTerm || recent.length === 0) {
+        return null;
+    }
 
     function timeLabelFor(task) {
         const running = task.id === runningTaskId;
 
-        if (!running && localDayKey(task.lastTrackedAt) !== today) return '';
+        if (!running && localDayKey(task.lastTrackedAt) !== today) {
+            return '';
+        }
 
         return formatTaskTime(dailyMs[task.id] ?? 0, running);
     }

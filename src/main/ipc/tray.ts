@@ -24,6 +24,7 @@ function assertPopupSender(deps: TrayIpcDeps, event: IpcMainInvokeEvent, channel
         event.senderFrame !== popup.mainFrame
     ) {
         console.error(`[tray] rejected sender for ${channel}`);
+
         throw new Error('tray: unauthorized sender');
     }
 }
@@ -40,7 +41,9 @@ export function registerTrayHandlers(ipc: IpcMain, deps: TrayIpcDeps): void {
 
         const parsed = setHeightPayloadSchema.safeParse(payload);
 
-        if (!parsed.success) throw new Error('tray: invalid height');
+        if (!parsed.success) {
+            throw new Error('tray: invalid height');
+        }
 
         deps.setHeight(parsed.data.height);
     });
@@ -73,5 +76,7 @@ export function registerTrayHandlers(ipc: IpcMain, deps: TrayIpcDeps): void {
 }
 
 export function unregisterTrayHandlers(ipc: IpcMain): void {
-    for (const channel of TRAY_CHANNELS) ipc.removeHandler(channel);
+    for (const channel of TRAY_CHANNELS) {
+        ipc.removeHandler(channel);
+    }
 }

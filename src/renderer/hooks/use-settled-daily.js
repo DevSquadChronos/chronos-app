@@ -17,7 +17,9 @@ function isFloor(value) {
 }
 
 function readFloors(organizationSlug, dayKey) {
-    if (!organizationSlug) return new Map();
+    if (!organizationSlug) {
+        return new Map();
+    }
 
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_PREFIX + organizationSlug));
@@ -53,14 +55,18 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
     }));
     const liveMsRef = useRef(liveMs);
 
-    if (state.key !== key) setState({ key, floors: readFloors(organizationSlug, dayKey) });
+    if (state.key !== key) {
+        setState({ key, floors: readFloors(organizationSlug, dayKey) });
+    }
 
     useEffect(() => {
         liveMsRef.current = liveMs;
     });
 
     useEffect(() => {
-        if (!organizationSlug || trackedTaskId === null) return undefined;
+        if (!organizationSlug || trackedTaskId === null) {
+            return undefined;
+        }
 
         const started = readFloors(organizationSlug, dayKey);
 
@@ -96,7 +102,9 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
     const floors = state.key === key ? state.floors : EMPTY;
 
     useEffect(() => {
-        if (!organizationSlug || floors.size === 0) return;
+        if (!organizationSlug || floors.size === 0) {
+            return;
+        }
 
         const caughtUp = tasks
             .filter((task) => {
@@ -110,7 +118,9 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
             })
             .map((task) => task.id);
 
-        if (caughtUp.length === 0) return;
+        if (caughtUp.length === 0) {
+            return;
+        }
 
         const stored = readFloors(organizationSlug, dayKey);
 
@@ -118,7 +128,9 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
         writeFloors(organizationSlug, dayKey, stored);
 
         setState((current) => {
-            if (current.key !== key) return current;
+            if (current.key !== key) {
+                return current;
+            }
 
             const remaining = new Map(current.floors);
 
@@ -132,7 +144,9 @@ export default function useSettledDaily(organizationSlug, dayKey, trackedTaskId,
         (taskId) => {
             const floor = floors.get(taskId);
 
-            if (!floor) return 0;
+            if (!floor) {
+                return 0;
+            }
 
             return floor.ms <= MIN_SETTLED_MS || Date.now() - floor.at < SETTLE_TTL_MS
                 ? floor.ms

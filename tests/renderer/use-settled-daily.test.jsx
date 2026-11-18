@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useSettledDaily from '@/renderer/hooks/use-settled-daily';
 
 const KEY = 'chronos-settled-today:acme';

@@ -15,12 +15,15 @@ export default function useSidebarCollapse() {
         function handleResize() {
             setIsNarrowViewport(isNarrow());
 
-            if (manuallyCollapsedRef.current) return;
+            if (manuallyCollapsedRef.current) {
+                return;
+            }
 
             setCollapsed(isNarrow());
         }
 
         window.addEventListener('resize', handleResize);
+
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
@@ -36,6 +39,7 @@ export default function useSidebarCollapse() {
         setCollapsed((current) => {
             const next = !current;
             manuallyCollapsedRef.current = next;
+
             return next;
         });
     }, []);

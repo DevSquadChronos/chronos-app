@@ -10,6 +10,7 @@ export const ACTIVITIES_MIGRATION: readonly string[] = [
         keyboard_activity_percent INTEGER NOT NULL,
         keystrokes INTEGER,
         mouse_movements INTEGER,
+        meeting_app TEXT,
         upload_attempts INTEGER NOT NULL DEFAULT 0,
         integrity TEXT
     )`,

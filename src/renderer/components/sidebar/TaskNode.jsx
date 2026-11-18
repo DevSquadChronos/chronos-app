@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { taskLabel } from '@/helpers/task-label';
-import { cn, formatTaskTime } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
+import { cn, formatTaskTime } from '@/renderer/lib/utils';
 import PinButton from './PinButton';
 import RowDragDecor from './RowDragDecor';
 

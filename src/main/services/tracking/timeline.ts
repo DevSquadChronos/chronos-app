@@ -76,7 +76,9 @@ export function localTimelineEntries({
 
 function closeStaleOpenEntries(entries: TimelineEntry[]): TimelineEntry[] {
     return entries.map((entry, index) => {
-        if (entry.endedAt !== null || entry.clientSessionId !== null) return entry;
+        if (entry.endedAt !== null || entry.clientSessionId !== null) {
+            return entry;
+        }
 
         const startedAtMs = Date.parse(entry.startedAt);
         const next = entries[index + 1];
@@ -93,7 +95,9 @@ function closeStaleOpenEntries(entries: TimelineEntry[]): TimelineEntry[] {
 }
 
 function supersededByRecorded(row: TimelineEntry, server: TimelineEntry[]): boolean {
-    if (row.endedAt === null || !row.task) return false;
+    if (row.endedAt === null || !row.task) {
+        return false;
+    }
 
     const startedAtMs = Date.parse(row.startedAt);
     const endedAtMs = Date.parse(row.endedAt);
@@ -142,7 +146,9 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
             continue;
         }
 
-        if (live || !match || match.endedAt === null) unrecordedSessionIds.add(sessionId);
+        if (live || !match || match.endedAt === null) {
+            unrecordedSessionIds.add(sessionId);
+        }
 
         if (!match) {
             merged.push(row);
@@ -160,7 +166,9 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
     }
 
     for (const entry of server) {
-        if (!matchedServerIds.has(entry.id)) merged.push(entry);
+        if (!matchedServerIds.has(entry.id)) {
+            merged.push(entry);
+        }
     }
 
     const ordered = merged.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));

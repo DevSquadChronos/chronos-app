@@ -1,4 +1,5 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import type { ChildProcessByStdio } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
@@ -50,11 +51,16 @@ function toEvent(line: string): UsbMonitorEvent | null {
 
     const parsed = sidecarUsbLineSchema.safeParse(raw);
 
-    if (!parsed.success) return null;
+    if (!parsed.success) {
+        return null;
+    }
 
     const data = parsed.data;
 
-    if (data.type === 'ready') return { kind: 'ready' };
+    if (data.type === 'ready') {
+        return { kind: 'ready' };
+    }
+
     if (data.type === 'unmounted') {
         return { kind: 'unmounted', deviceIdentifier: data.deviceIdentifier };
     }
@@ -69,6 +75,7 @@ function handleLine(line: string): void {
 
     if (!event) {
         console.error('[usb-monitor] invalid line from sidecar, dropped');
+
         return;
     }
 
@@ -77,20 +84,25 @@ function handleLine(line: string): void {
 }
 
 function clearRespawnTimer(): void {
-    if (respawnTimer === null) return;
+    if (respawnTimer === null) {
+        return;
+    }
 
     clearTimeout(respawnTimer);
     respawnTimer = null;
 }
 
 function scheduleRespawn(): void {
-    if (stopped) return;
+    if (stopped) {
+        return;
+    }
 
     if (respawnAttempts >= MAX_RESPAWN_ATTEMPTS) {
         stopped = true;
         console.error(
             `[usb-monitor] gave up respawning after ${MAX_RESPAWN_ATTEMPTS} attempts — next heartbeat reconcile retries`
         );
+
         return;
     }
 
@@ -104,7 +116,9 @@ function scheduleRespawn(): void {
 }
 
 function handleUnexpectedEnd(spawned: UsbSidecar, reason: unknown): void {
-    if (child !== spawned) return;
+    if (child !== spawned) {
+        return;
+    }
 
     child = null;
     console.error('[usb-monitor] sidecar stopped unexpectedly', reason);
@@ -119,6 +133,7 @@ function spawnSidecar(): void {
     } catch (error) {
         console.error('[usb-monitor] failed to spawn sidecar', error);
         scheduleRespawn();
+
         return;
     }
 
@@ -137,7 +152,9 @@ export function isUsbMonitorRunning(): boolean {
 export function startUsbMonitor(onEvent: Listener): void {
     listener = onEvent;
 
-    if (!stopped) return;
+    if (!stopped) {
+        return;
+    }
 
     stopped = false;
     respawnAttempts = 0;
@@ -149,7 +166,9 @@ export function stopUsbMonitor(): void {
     listener = null;
     clearRespawnTimer();
 
-    if (!child) return;
+    if (!child) {
+        return;
+    }
 
     const current = child;
 

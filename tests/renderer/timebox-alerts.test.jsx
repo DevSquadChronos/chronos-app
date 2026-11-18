@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToastStack from '@/renderer/components/toast/ToastStack';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
@@ -52,6 +52,7 @@ function mockApi(tracking) {
         timebox: {
             onAlert: vi.fn((callback) => {
                 emitAlert = callback;
+
                 return unsubscribe;
             })
         }

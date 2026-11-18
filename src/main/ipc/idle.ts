@@ -1,7 +1,8 @@
 import type { IpcMain } from 'electron';
 import { z } from 'zod';
+import { IDLE_ERROR_CODE } from '@/contracts/idle';
+import type { GetIdlePromptResult, IdleResult } from '@/contracts/idle';
 import { dismiss, getPendingPrompt, markNotWorking, markWorking } from '@/main/services/idle';
-import { IDLE_ERROR_CODE, type GetIdlePromptResult, type IdleResult } from '@/contracts/idle';
 
 const episodePayloadSchema = z.object({ episodeId: z.uuid() });
 

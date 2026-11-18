@@ -16,7 +16,9 @@ function withCurrentSession(entries, tracking) {
         return entries;
     }
 
-    if (entries.some((entry) => isRunning(entry, tracking))) return entries;
+    if (entries.some((entry) => isRunning(entry, tracking))) {
+        return entries;
+    }
 
     return [
         ...entries,
@@ -34,7 +36,9 @@ function withCurrentSession(entries, tracking) {
 
 function closeStaleOpenEntries(ordered, tracking) {
     return ordered.map((entry, index) => {
-        if (entry.endedAt !== null || isRunning(entry, tracking)) return entry;
+        if (entry.endedAt !== null || isRunning(entry, tracking)) {
+            return entry;
+        }
 
         const startedAt = Date.parse(entry.startedAt);
         const next = ordered[index + 1];

@@ -53,6 +53,7 @@ class FakeWindow {
     });
     loadURL = vi.fn((url: string) => {
         this.webContents.loadedUrl = url;
+
         return Promise.resolve();
     });
     setVisibleOnAllWorkspaces = vi.fn();
@@ -129,6 +130,7 @@ const trayBounds = { x: 700, y: 0, width: 24, height: 24 };
 
 async function load() {
     vi.resetModules();
+
     return import('@/main/native/tray/popup');
 }
 
@@ -136,13 +138,25 @@ describe('tray popup window', () => {
     beforeEach(() => {
         FakeWindow.last = null;
         FakeWindow.all = [];
-        for (const key of Object.keys(appListeners)) delete appListeners[key];
+
+        for (const key of Object.keys(appListeners)) {
+            delete appListeners[key];
+        }
+
         for (const fn of [appMock.on, appMock.removeListener, appMock.hide, appMock.show]) {
             fn.mockClear();
         }
+
         appMock.isHidden.mockReset().mockReturnValue(false);
-        for (const key of Object.keys(screenListeners)) delete screenListeners[key];
-        for (const key of Object.keys(powerListeners)) delete powerListeners[key];
+
+        for (const key of Object.keys(screenListeners)) {
+            delete screenListeners[key];
+        }
+
+        for (const key of Object.keys(powerListeners)) {
+            delete powerListeners[key];
+        }
+
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-10-05T10:00:00Z'));
     });

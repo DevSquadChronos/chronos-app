@@ -1,12 +1,14 @@
 import { X } from 'lucide-react';
 import { Button } from '@/renderer/components/ui/button';
-import { cn } from '@/renderer/lib/utils';
 import useSystemMessage from '@/renderer/hooks/use-system-message';
+import { cn } from '@/renderer/lib/utils';
 
 export default function SystemMessagePill() {
     const { message, next, hide } = useSystemMessage();
 
-    if (!message) return null;
+    if (!message) {
+        return null;
+    }
 
     return (
         <div className="relative w-fit max-w-full">

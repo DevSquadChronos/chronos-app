@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 
 const EPISODE_ID = '0d6d7f8e-1a2b-4c3d-9e0f-112233445566';
@@ -22,6 +22,7 @@ function mockApi(prompt) {
             dismiss: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             onPromptChanged: vi.fn((callback) => {
                 listeners.push(callback);
+
                 return () => listeners.splice(listeners.indexOf(callback), 1);
             })
         }
@@ -220,5 +221,33 @@ describe('IdlePromptDialog', () => {
         cleanup();
 
         expect(bridge.listeners).toHaveLength(0);
+    });
+
+    it('does not dismiss the episode when closed while an answer is in flight', async () => {
+        const bridge = mockApi(null);
+
+        await renderDialog();
+        await bridge.push(PROMPT);
+
+        let resolveWorking;
+        window.api.idle.working.mockReturnValue(
+            new Promise((resolve) => {
+                resolveWorking = resolve;
+            })
+        );
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /^working$/i }));
+        });
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /close/i }));
+        });
+
+        expect(window.api.idle.dismiss).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolveWorking({ ok: true, tracking: null });
+        });
     });
 });

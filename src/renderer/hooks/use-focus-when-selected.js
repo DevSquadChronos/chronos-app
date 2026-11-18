@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 
 export default function useFocusWhenSelected(ref, selected) {
     useEffect(() => {
-        if (!selected) return;
+        if (!selected) {
+            return;
+        }
 
         const activeElement = document.activeElement;
         const isTyping =
@@ -10,7 +12,9 @@ export default function useFocusWhenSelected(ref, selected) {
             activeElement?.tagName === 'TEXTAREA' ||
             activeElement?.isContentEditable;
 
-        if (isTyping) return;
+        if (isTyping) {
+            return;
+        }
 
         ref.current?.focus();
         ref.current?.scrollIntoView({ block: 'nearest' });

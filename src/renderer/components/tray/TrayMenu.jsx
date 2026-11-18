@@ -28,7 +28,9 @@ export default function TrayMenu({ state, actions, onSearch }) {
         };
         const target = targets[event.key];
 
-        if (!target) return;
+        if (!target) {
+            return;
+        }
 
         event.preventDefault();
         target.focus();

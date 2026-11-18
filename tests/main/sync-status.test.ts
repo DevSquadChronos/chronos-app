@@ -28,6 +28,7 @@ vi.mock('@/main/services/sync/heartbeat', () => ({
 
 async function loadStatus() {
     vi.resetModules();
+
     return import('@/main/services/sync/status');
 }
 

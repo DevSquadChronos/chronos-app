@@ -8,6 +8,7 @@ vi.mock('electron', () => ({
 
 async function load() {
     vi.resetModules();
+
     return import('@/main/native/tray/icons');
 }
 

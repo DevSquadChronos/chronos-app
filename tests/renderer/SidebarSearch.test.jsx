@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
-import { WithTimerWorkspace } from './test-utils/providers';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 const TASKS = [

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import {
     getDailyBaselineMs,
     noteSessionChange,
@@ -7,8 +9,6 @@ import {
     resetIfNewDay,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
-import type { WorkspaceTask } from '@/contracts/organizations';
-import type { TrackingSnapshot } from '@/contracts/tracking';
 
 function task(id: number, trackedSecondsToday: number): WorkspaceTask {
     return {

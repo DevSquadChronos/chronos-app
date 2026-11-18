@@ -190,4 +190,99 @@ describe('git remotes monitor', () => {
 
         expect(spawnMock).toHaveBeenCalledTimes(1);
     });
+
+    it('cancels a pending respawn when stopped during the backoff', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+        child.emit('exit', 1);
+        monitor.stopGitRemoteMonitor();
+        vi.advanceTimersByTime(10_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(monitor.isGitRemoteMonitorRunning()).toBe(false);
+    });
+
+    it('respawns when the sidecar fails to spawn, then recovers', async () => {
+        const child = createFakeChild();
+        spawnMock.mockImplementationOnce(() => {
+            throw new Error('spawn EACCES');
+        });
+        spawnMock.mockReturnValueOnce(child);
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+
+        expect(errorSpy).toHaveBeenCalledWith(
+            '[git-remotes-monitor] failed to spawn sidecar',
+            expect.any(Error)
+        );
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(1_000);
+        emitLine(child, { type: 'ready' });
+        await flush();
+
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        expect(onLine).toHaveBeenCalledWith({ type: 'ready' });
+    });
+
+    it('respawns when the sidecar emits an error event', async () => {
+        const children = [createFakeChild(), createFakeChild()];
+        spawnMock.mockReturnValueOnce(children[0]).mockReturnValueOnce(children[1]);
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+        children[0].emit('error', new Error('kill EPERM'));
+        vi.advanceTimersByTime(1_000);
+
+        expect(errorSpy).toHaveBeenCalledWith(
+            '[git-remotes-monitor] sidecar stopped unexpectedly',
+            expect.any(Error)
+        );
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores stdin errors from the sidecar', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+
+        expect(() => child.stdin.emit('error', new Error('EPIPE'))).not.toThrow();
+        expect(monitor.isGitRemoteMonitorRunning()).toBe(true);
+    });
+
+    it('drops lines that arrive after the monitor has stopped', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+        monitor.stopGitRemoteMonitor();
+        emitLine(child, { type: 'ready' });
+        await flush();
+
+        expect(onLine).not.toHaveBeenCalled();
+    });
+
+    it('resets the respawn backoff after a valid line from the sidecar', async () => {
+        const children = [createFakeChild(), createFakeChild(), createFakeChild()];
+        children.forEach((child) => spawnMock.mockReturnValueOnce(child));
+        const monitor = await loadMonitor();
+
+        monitor.startGitRemoteMonitor({ prepareSpawn, onLine });
+        children[0].emit('exit', 1);
+        vi.advanceTimersByTime(1_000);
+        emitLine(children[1], { type: 'ready' });
+        await flush();
+        children[1].emit('exit', 1);
+        vi.advanceTimersByTime(1_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(3);
+        expect(monitor.isGitRemoteMonitorRunning()).toBe(true);
+    });
 });

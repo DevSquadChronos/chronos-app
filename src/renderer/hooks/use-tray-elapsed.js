@@ -8,7 +8,9 @@ export default function useTrayElapsed(session, status) {
     const runningSince = session?.runningSince ?? null;
 
     useEffect(() => {
-        if (status !== TRAY_STATUS.RUNNING || runningSince === null) return undefined;
+        if (status !== TRAY_STATUS.RUNNING || runningSince === null) {
+            return undefined;
+        }
 
         let timer;
 
@@ -26,7 +28,9 @@ export default function useTrayElapsed(session, status) {
         return () => clearTimeout(timer);
     }, [status, runningSince]);
 
-    if (!session) return 0;
+    if (!session) {
+        return 0;
+    }
 
     const open =
         status === TRAY_STATUS.RUNNING && runningSince !== null

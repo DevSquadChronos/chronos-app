@@ -1,10 +1,10 @@
-import { TRACKING_SESSIONS_MIGRATION } from './tracking-sessions';
-import { SCREENSHOTS_MIGRATION } from './screenshots';
 import { ACTIVITIES_MIGRATION } from './activities';
-import { USB_MIGRATION } from './usb';
-import { TRACKED_TIME_REPORTS_MIGRATION } from './tracked-time-reports';
 import { GIT_REMOTES_MIGRATION } from './git-remotes';
 import { IDLE_EPISODES_MIGRATION } from './idle-episodes';
+import { SCREENSHOTS_MIGRATION } from './screenshots';
+import { TRACKED_TIME_REPORTS_MIGRATION } from './tracked-time-reports';
+import { TRACKING_SESSIONS_MIGRATION } from './tracking-sessions';
+import { USB_MIGRATION } from './usb';
 
 export const MIGRATIONS: readonly string[] = [
     ...TRACKING_SESSIONS_MIGRATION,

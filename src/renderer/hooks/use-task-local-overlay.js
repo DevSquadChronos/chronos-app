@@ -6,13 +6,16 @@ export default function useTaskLocalOverlay(organizationSlug, reloadToken = 0) {
     useEffect(() => {
         if (!organizationSlug) {
             setOverlayByTaskId({});
+
             return undefined;
         }
 
         let cancelled = false;
 
         Promise.resolve(window.api?.tasks?.localOverlay?.(organizationSlug)).then((entries) => {
-            if (cancelled || !entries) return;
+            if (cancelled || !entries) {
+                return;
+            }
 
             setOverlayByTaskId(Object.fromEntries(entries.map((entry) => [entry.taskId, entry])));
         });

@@ -1,7 +1,7 @@
 import { Pin, Plus } from 'lucide-react';
-import { formatDurationShort, formatTaskTime } from '@/renderer/lib/utils';
 import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { formatDurationShort, formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
 
@@ -19,11 +19,15 @@ function NewTaskButton({ onClick }) {
 }
 
 function headingMeta(pinnedCount, totalMs) {
-    if (pinnedCount === 0) return undefined;
+    if (pinnedCount === 0) {
+        return undefined;
+    }
 
     const parts = [`${pinnedCount} pinned`];
 
-    if (totalMs > 0) parts.push(formatDurationShort(totalMs));
+    if (totalMs > 0) {
+        parts.push(formatDurationShort(totalMs));
+    }
 
     return `· ${parts.join(' · ')}`;
 }
@@ -36,7 +40,9 @@ export default function TodaySection() {
     const isDragging = drag.draggingTaskId !== null;
     const selectedTaskId = selectedItem?.section === 'today' ? selectedItem.taskId : null;
 
-    if (searchTerm && tasks.length === 0) return null;
+    if (searchTerm && tasks.length === 0) {
+        return null;
+    }
 
     function handleEmptyDragOver(event) {
         event.preventDefault();

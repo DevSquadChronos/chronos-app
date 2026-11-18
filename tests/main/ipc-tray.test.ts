@@ -60,6 +60,7 @@ async function register() {
 describe('tray IPC (DTT-191)', () => {
     beforeEach(() => {
         vi.resetModules();
+
         for (const fn of [
             buildState,
             setHeight,
@@ -71,6 +72,7 @@ describe('tray IPC (DTT-191)', () => {
         ]) {
             fn.mockReset();
         }
+
         buildState.mockResolvedValue(state);
         currentPopup = popupContents;
         vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import TimerPanel from '@/renderer/components/timer/TimerPanel';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodaySection from '@/renderer/components/sidebar/TodaySection';
+import TimerPanel from '@/renderer/components/timer/TimerPanel';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithKeyboardShortcuts, WithTimerWorkspace } from './test-utils/providers';
 
