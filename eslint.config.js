@@ -194,9 +194,9 @@ export default [
         rules: { 'react/jsx-uses-vars': 'error' }
     },
     {
-        // The tray title strips control characters (ESC would inject ANSI styling), so the
-        // control-character regex is the point.
-        files: ['src/main/native/tray/title.ts'],
+        // The tray title and the CLI output strip control characters (ESC would inject ANSI
+        // styling), so the control-character regex is the point.
+        files: ['src/main/native/tray/title.ts', 'src/cli/format.ts', 'tests/cli/format.test.ts'],
         rules: { 'no-control-regex': 'off' }
     },
     prettier,

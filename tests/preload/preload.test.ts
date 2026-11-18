@@ -71,20 +71,6 @@ describe('preload', () => {
         });
     });
 
-    it('exposes window.api.tasks.recentDayTotals wired to the tasks:recent-day-totals channel', async () => {
-        const { ipcRenderer } = await import('electron');
-        await import('@/preload/preload.ts');
-
-        const api = exposed.api as {
-            tasks: { recentDayTotals: (slug: string) => Promise<unknown> };
-        };
-        await api.tasks.recentDayTotals('atlas-labs');
-
-        expect(ipcRenderer.invoke).toHaveBeenCalledWith('tasks:recent-day-totals', {
-            organizationSlug: 'atlas-labs'
-        });
-    });
-
     it('exposes window.api.timeSummary.get wired to the time-summary:get channel', async () => {
         const { ipcRenderer } = await import('electron');
         await import('@/preload/preload.ts');

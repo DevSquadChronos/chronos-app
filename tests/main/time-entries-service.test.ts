@@ -203,6 +203,14 @@ describe('time entries service', () => {
             error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
         });
     });
+
+    it('passes a timeout through when one is asked for', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [] }));
+
+        await readTimeEntries('token-123', 'atlas-labs', { from: 'a', to: 'b' }, 20_000);
+
+        expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    });
 });
 
 describe('openProjectPage', () => {

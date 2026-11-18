@@ -16,6 +16,7 @@ import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
 import useDayKey from '@/renderer/hooks/use-day-key';
 import useRowFlip from '@/renderer/hooks/use-row-flip';
+import useSettledDaily, { MIN_SETTLED_MS } from '@/renderer/hooks/use-settled-daily';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
 import useTasks from '@/renderer/hooks/use-tasks';
@@ -39,6 +40,7 @@ export function useTimerWorkspaceState() {
     const toasts = useToasts();
 
     const [summaryToken, setSummaryToken] = useState(0);
+    const [timeDataToken, setTimeDataToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
@@ -62,6 +64,7 @@ export function useTimerWorkspaceState() {
             window.api?.timeData?.onChanged(({ organizationSlug }) => {
                 if (organizationSlug === null || organizationSlug === activeOrganizationSlug) {
                     setSummaryToken((token) => token + 1);
+                    setTimeDataToken((token) => token + 1);
                 }
             }),
         [activeOrganizationSlug]
@@ -70,6 +73,7 @@ export function useTimerWorkspaceState() {
     const trackingWithSummaryToken = { ...tracking, summaryToken };
     const dayKey = useDayKey();
     const reloadToken = `${summaryToken}:${dayKey}`;
+    const tasksReloadToken = `${timeDataToken}:${dayKey}`;
 
     const [search, setSearch] = useState('');
     const {
@@ -80,7 +84,7 @@ export function useTimerWorkspaceState() {
         retry: retryTasks,
         patchTask,
         addTask
-    } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, tasksReloadToken);
 
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
     const tasks = useMemo(() => {
@@ -137,15 +141,30 @@ export function useTimerWorkspaceState() {
     const projects = groupTasksByProject(
         searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
     );
+    const trackedTaskId = trackingState?.task.id ?? null;
+    const liveDailyMs = trackingState ? trackingState.dailyBaselineMs + elapsedMs : 0;
+    const settledDailyMs = useSettledDaily(
+        activeOrganizationSlug,
+        dayKey,
+        trackedTaskId,
+        liveDailyMs,
+        tasks
+    );
+
     const dailyMs = Object.fromEntries(
         tasks.map((task) => {
             const baseMs = task.trackedSecondsToday * 1000;
 
-            if (trackingState?.task.id !== task.id) {
-                return [task.id, baseMs];
+            if (trackedTaskId !== task.id) {
+                return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
             }
 
-            return [task.id, trackingState.dailyBaselineMs + elapsedMs];
+            return [
+                task.id,
+                trackingState.status === TRACKING_STATUS.PAUSED
+                    ? Math.max(liveDailyMs, MIN_SETTLED_MS)
+                    : liveDailyMs
+            ];
         })
     );
 
@@ -331,7 +350,6 @@ export function useTimerWorkspaceState() {
         setSelectedTask(null);
     }, [activeOrganizationSlug]);
 
-    const trackedTaskId = trackingState?.task.id ?? null;
     const runningTaskId =
         trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;

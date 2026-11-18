@@ -38,8 +38,7 @@ function mockApi({ tasks = TASKS, tracking = null, setPinned } = {}) {
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks }),
-            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {})),
-            recentDayTotals: vi.fn().mockResolvedValue([])
+            setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
             start: vi.fn().mockReturnValue(new Promise(() => {})),
@@ -173,7 +172,7 @@ describe('TodaySection', () => {
                 'Mobile App'
             );
             expect(screen.getByText('1h 58m')).toBeInTheDocument();
-            expect(screen.getByText('—')).toBeInTheDocument();
+            expect(screen.queryByText('—')).not.toBeInTheDocument();
             expect(screen.getByRole('button', { name: /^Fix timer drift/ })).not.toHaveTextContent(
                 'Today'
             );
@@ -197,8 +196,17 @@ describe('TodaySection', () => {
             );
         });
 
-        it('leaves out the time while the pins add up to under a minute', async () => {
+        it('shows <1m while the pins add up to under a minute', async () => {
             mockApi({ tasks: [pinnedTask(1, 'Fix timer drift', { trackedSecondsToday: 59 })] });
+            await renderSection();
+
+            expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+                'Today· 1 pinned · <1m'
+            );
+        });
+
+        it('leaves out the time while nothing is tracked on the pins', async () => {
+            mockApi({ tasks: [pinnedTask(1, 'Fix timer drift', { trackedSecondsToday: 0 })] });
             await renderSection();
 
             expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Today· 1 pinned');

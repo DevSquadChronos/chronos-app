@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import { readTimeSummary } from '@/main/services/time-summary';
+import { readTimeReport, readTimeSummary } from '@/main/services/time-summary';
 
 const fetchMock = vi.fn();
 
@@ -157,5 +157,58 @@ describe('time summary service', () => {
         const result = await readTimeSummary('token-123', 'atlas-labs');
 
         expect(result).toEqual({ ok: false, error: { code: TASKS_ERROR_CODE.NETWORK_ERROR } });
+    });
+
+    it('reads the activity of each period next to the totals', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({
+                ...FULL_SUMMARY,
+                activity: {
+                    today: { tracked_seconds: 11280, idle_seconds: 600, manual_seconds: 0 },
+                    week: { tracked_seconds: 115920, idle_seconds: 1800, manual_seconds: 3600 },
+                    month: { tracked_seconds: 1, idle_seconds: 'bad', manual_seconds: 60 }
+                }
+            })
+        );
+
+        const result = await readTimeReport('token-123', 'atlas-labs');
+
+        expect(result).toMatchObject({
+            ok: true,
+            value: {
+                summary: { todaySeconds: 11280 },
+                activity: {
+                    today: { trackedSeconds: 11280, idleSeconds: 600, manualSeconds: 0 },
+                    week: { trackedSeconds: 115920, idleSeconds: 1800, manualSeconds: 3600 },
+                    month: { trackedSeconds: 1, idleSeconds: 0, manualSeconds: 60 }
+                }
+            }
+        });
+    });
+
+    it('treats a backend without activity as zero activity', async () => {
+        fetchMock.mockResolvedValue(jsonResponse(FULL_SUMMARY));
+
+        const result = await readTimeReport('token-123', 'atlas-labs');
+
+        expect(result).toMatchObject({
+            ok: true,
+            value: { activity: { today: { idleSeconds: 0, manualSeconds: 0 } } }
+        });
+    });
+
+    it('asks for activity only from the CLI report, with a timeout', async () => {
+        fetchMock.mockResolvedValue(jsonResponse(FULL_SUMMARY));
+
+        await readTimeReport('token-123', 'atlas-labs', 20_000);
+        await readTimeSummary('token-123', 'atlas-labs');
+
+        const [reportUrl, reportInit] = fetchMock.mock.calls[0];
+        const [summaryUrl, summaryInit] = fetchMock.mock.calls[1];
+
+        expect(reportUrl).toContain('with_activity=1');
+        expect(reportInit.signal).toBeInstanceOf(AbortSignal);
+        expect(summaryUrl).not.toContain('with_activity');
+        expect(summaryInit.signal).toBeUndefined();
     });
 });

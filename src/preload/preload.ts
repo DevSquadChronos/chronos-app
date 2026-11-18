@@ -14,7 +14,6 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
-    RecentDayTotal,
     SetTaskPinnedResult,
     CreateTaskResult,
     ListProjectsResult,
@@ -89,9 +88,6 @@ contextBridge.exposeInMainWorld('api', {
 
         localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
             ipcRenderer.invoke('tasks:local-overlay', { organizationSlug }),
-
-        recentDayTotals: (organizationSlug: string): Promise<RecentDayTotal[]> =>
-            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug }),
 
         setPinned: (
             organizationSlug: string,

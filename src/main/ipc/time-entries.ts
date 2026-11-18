@@ -1,18 +1,11 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
-import { startOfDay } from '@/helpers/periods';
-import { readSession } from '@/main/services/storage';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
-import {
-    forgetAwaitingRecord,
-    getTracking,
-    listAwaitingRecordToday,
-    listClosedUnsyncedToday
-} from '@/main/services/tracking';
-import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
+import { forgetAwaitingRecord } from '@/main/services/tracking';
+import { localEntriesToday } from '@/main/services/tracking/local-entries';
+import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
 import { withSession } from './with-session';
 
 const organizationSlugSchema = z
@@ -27,31 +20,6 @@ const openProjectPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema,
     projectId: z.number().int().positive()
 });
-
-function localEntriesToday(organizationSlug: string): TimelineEntry[] {
-    const stored = readSession();
-
-    if (!stored) {
-        return [];
-    }
-
-    let closed: (TrackingSession | AwaitingRecordSession)[] = [];
-
-    try {
-        closed = [
-            ...listClosedUnsyncedToday(stored.userId, organizationSlug),
-            ...listAwaitingRecordToday(stored.userId, organizationSlug)
-        ];
-    } catch {}
-
-    const live = getTracking();
-
-    return localTimelineEntries({
-        closed,
-        live: live && live.organizationSlug === organizationSlug ? live : null,
-        dayStart: startOfDay(new Date()).getTime()
-    });
-}
 
 export function registerTimeEntriesHandlers(
     ipc: IpcMain,

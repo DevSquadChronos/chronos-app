@@ -24,7 +24,11 @@ export default defineConfig({
                 test: {
                     name: 'node',
                     environment: 'node',
-                    include: ['tests/main/**/*.test.ts', 'tests/preload/**/*.test.ts']
+                    include: [
+                        'tests/main/**/*.test.ts',
+                        'tests/preload/**/*.test.ts',
+                        'tests/cli/**/*.test.ts'
+                    ]
                 }
             },
             {
