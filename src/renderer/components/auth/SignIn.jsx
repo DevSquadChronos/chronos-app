@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
 import { CircleAlert, ExternalLink } from 'lucide-react';
-import { Spinner } from '@/renderer/components/ui/spinner';
-import { cn } from '@/renderer/lib/utils';
+import { useRef, useState } from 'react';
 import SignInSidebar from '@/renderer/components/auth/SignInSidebar';
 import SignInThemeToggle from '@/renderer/components/auth/SignInThemeToggle';
+import { Spinner } from '@/renderer/components/ui/spinner';
+import { cn } from '@/renderer/lib/utils';
 
 const ERROR_COPY = {
     sign_in_cancelled: 'Sign-in was not completed. Please try again.',
@@ -40,16 +40,20 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
         setWaiting(true);
 
         let result = null;
+
         try {
             result = await window.api?.auth.signIn();
         } catch {
             result = null;
         }
 
-        if (attempt !== attemptRef.current) return;
+        if (attempt !== attemptRef.current) {
+            return;
+        }
 
         if (result?.ok) {
             onSignedIn?.(result.session);
+
             return;
         }
 

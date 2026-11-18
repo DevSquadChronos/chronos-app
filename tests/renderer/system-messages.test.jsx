@@ -19,7 +19,10 @@ function chainPicks(count, now) {
 
         picks.push(picked);
         recentIds.push(picked.id);
-        if (recentIds.length > RECENT_LIMIT) recentIds.shift();
+
+        if (recentIds.length > RECENT_LIMIT) {
+            recentIds.shift();
+        }
     }
 
     return picks;

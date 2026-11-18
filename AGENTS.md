@@ -36,10 +36,11 @@ Be concise in replies — focus on what matters.
 | `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
 | `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                                                                            |
 | `pnpm format`                       | Prettier over the repo                                                                                             |
+| `pnpm lint` / `pnpm lint:check`     | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
 | `pnpm typecheck`                    | `tsc --noEmit` over `src/`                                                                                         |
 
-Use **pnpm** only — never npm or yarn. No lint script today; `pnpm typecheck`, `pnpm build`
-and `pnpm test` are the verification gates — esbuild and Vite strip types without checking
+Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `pnpm build` and
+`pnpm test` are the verification gates — esbuild and Vite strip types without checking
 them, so only `pnpm typecheck` catches a type error. Format with Prettier before handoff.
 
 ## Testing
@@ -47,15 +48,15 @@ them, so only `pnpm typecheck` catches a type error. Format with Prettier before
 Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
-`pnpm test:watch` for local development.
+`pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
 A test rendering a context provider directly reuses the `WithX` wrapper components in
 `tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 
 ## Git hooks
 
-Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs ESLint `--fix`, then Prettier, on staged files (a remaining lint error blocks the commit);
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm lint:check`, then `pnpm typecheck`, then
 `pnpm test`, then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
@@ -277,6 +278,10 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
 No narration comments. Docblocks/JSDoc are for types only.
+ESLint (`eslint.config.js`, flat config, mirrors dtt-admin): braces on every control statement, blank
+lines around control statements, alphabetized imports, `import type` for types. One block per area;
+relaxed rules carry a reason in the config, not inline disables. typescript-eslint cannot load
+TypeScript 7, so `.pnpmfile.cjs` gives it `@typescript/typescript6` — drop both once it supports TS 7.
 
 ## Spec-driven workflow
 

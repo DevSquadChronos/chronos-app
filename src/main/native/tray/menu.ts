@@ -1,12 +1,12 @@
 import { Menu } from 'electron';
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
-import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import { seedDailyMs } from '@/main/services/tracking/daily-elapsed';
+import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '@/main/types/tray';
 import { groupTasksByProject, splitProjectTasks } from './groups';
 import { loadTasks } from './tasks';
 import { truncateTaskTitle, MAX_MENU_ITEM_TASK_TITLE_LENGTH } from './title';
-import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '@/main/types/tray';
 
 function buildTaskItem(
     task: WorkspaceTask,
@@ -55,6 +55,7 @@ async function buildTaskListItems(
 
     if (!result.ok) {
         console.error('[tray] task list failed', result.error.code);
+
         return [{ label: 'Unable to load tasks', enabled: false }];
     }
 

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ThemeSwitcher from '@/renderer/components/theme/ThemeSwitcher';
 import { WithColorScheme } from './test-utils/providers';
 

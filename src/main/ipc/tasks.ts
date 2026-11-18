@@ -1,24 +1,26 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
-import { setTaskPinned } from '@/main/services/task-pins';
-import { createPinnedTask } from '@/main/services/new-task';
-import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
-import { listClosedUnsyncedToday } from '@/main/services/tracking';
-import { readRecentDayTotals } from '@/main/services/recent-day-totals';
-import { readSession } from '@/main/services/storage';
-import { withSession } from './with-session';
 import {
     TASK_CREATE_ERROR_CODE,
     TASK_PIN_ERROR_CODE,
-    TASKS_ERROR_CODE,
-    type CreateTaskResult,
-    type ListTasksResult,
-    type RecentDayTotal,
-    type SetTaskPinnedResult,
-    type TaskLocalOverlayEntry,
-    type WorkspaceTask
+    TASKS_ERROR_CODE
 } from '@/contracts/organizations';
+import type {
+    CreateTaskResult,
+    ListTasksResult,
+    RecentDayTotal,
+    SetTaskPinnedResult,
+    TaskLocalOverlayEntry,
+    WorkspaceTask
+} from '@/contracts/organizations';
+import { createPinnedTask } from '@/main/services/new-task';
+import { readRecentDayTotals } from '@/main/services/recent-day-totals';
+import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
+import { readSession } from '@/main/services/storage';
+import { setTaskPinned } from '@/main/services/task-pins';
+import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
+import { withSession } from './with-session';
 
 function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
     let lastTrackedAtByTaskId: Map<number, string>;
@@ -123,7 +125,9 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         async (_event, payload: unknown): Promise<RecentDayTotal[]> => {
             const parsed = listTasksPayloadSchema.safeParse(payload);
 
-            if (!parsed.success) return [];
+            if (!parsed.success) {
+                return [];
+            }
 
             const { organizationSlug } = parsed.data;
             const result = await withSession(getWindow, (token) =>
@@ -158,6 +162,7 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
                     : { ok: false, error: result.error };
             } catch (error) {
                 console.error('[tasks:set-pinned]', 'failed', error);
+
                 return { ok: false, error: { code: TASK_PIN_ERROR_CODE.UNKNOWN_ERROR } };
             }
         }
@@ -190,6 +195,7 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
                 : { ok: false, error: result.error };
         } catch (error) {
             console.error('[tasks:create]', 'failed', error);
+
             return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
         }
     });

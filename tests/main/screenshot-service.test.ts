@@ -1,14 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedScreenshot } from '@/contracts/screenshots';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-screenshot';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const SCREENSHOTS_DIR = join(USER_DATA_DIR, 'screenshots');
 const DEFAULT_INTERVAL_MS = 60_000;
-const FALLBACK_INTERVAL_MS = 10 * 60_000;
 
 const captureAllDisplays = vi.fn();
 const getTracking = vi.fn();
@@ -77,11 +76,13 @@ async function loadService() {
     vi.resetModules();
     const service = await import('@/main/services/screenshot');
     service.setMainWindowProvider(() => fakeWindow as never);
+
     return service;
 }
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -147,8 +148,13 @@ function queuedEntry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreensho
 }
 
 function clearDir(dir: string) {
-    if (!existsSync(dir)) return;
-    for (const file of readdirSync(dir)) rmSync(join(dir, file), { force: true });
+    if (!existsSync(dir)) {
+        return;
+    }
+
+    for (const file of readdirSync(dir)) {
+        rmSync(join(dir, file), { force: true });
+    }
 }
 
 async function flushMicrotasks(): Promise<void> {
@@ -198,13 +204,21 @@ describe('screenshot service', () => {
         webContentsExecuteJavaScript.mockResolvedValue(Buffer.from('blurred').toString('base64'));
 
         mkdirSync(SCREENSHOTS_DIR, { recursive: true });
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
+
         clearDir(SCREENSHOTS_DIR);
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
+
         clearDir(SCREENSHOTS_DIR);
     });
 
@@ -529,9 +543,11 @@ describe('screenshot service', () => {
         it('discards only the screenshots of the given session, files included', async () => {
             const screenshot = await loadService();
             const db = await getDb();
+
             for (const id of ['shot-1', 'shot-2', 'shot-3']) {
                 writeFileSync(join(SCREENSHOTS_DIR, `${id}.png`), Buffer.from([9]));
             }
+
             insertPendingScreenshot(
                 db,
                 queuedEntry({

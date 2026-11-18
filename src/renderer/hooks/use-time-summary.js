@@ -17,23 +17,29 @@ export default function useTimeSummary(organizationSlug, reloadToken = 0) {
     }, [organizationSlug]);
 
     useEffect(() => {
-        if (!organizationSlug) return undefined;
+        if (!organizationSlug) {
+            return undefined;
+        }
 
         let cancelled = false;
 
         Promise.resolve(window.api?.timeSummary?.get(organizationSlug)).then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (result?.ok) {
                 summaryRef.current = result.summary;
                 setSummary(result.summary);
                 setStatus(LOAD_STATUS.READY);
                 setStale(false);
+
                 return;
             }
 
             if (summaryRef.current) {
                 setStale(true);
+
                 return;
             }
 
@@ -46,7 +52,10 @@ export default function useTimeSummary(organizationSlug, reloadToken = 0) {
     }, [organizationSlug, reloadToken, retryToken]);
 
     const retry = useCallback(() => {
-        if (!summaryRef.current) setStatus(LOAD_STATUS.LOADING);
+        if (!summaryRef.current) {
+            setStatus(LOAD_STATUS.LOADING);
+        }
+
         setRetryToken((token) => token + 1);
     }, []);
 

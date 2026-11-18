@@ -1,14 +1,14 @@
-import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
-import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import TimeboxButton from '@/renderer/components/timer/TimeboxButton';
 import TimerControl from '@/renderer/components/timer/TimerControl';
+import TimerDisplay from '@/renderer/components/timer/TimerDisplay';
+import TimerStatusBadge from '@/renderer/components/timer/TimerStatusBadge';
 import UserAvatar from '@/renderer/components/ui/user-avatar';
-import { cn } from '@/renderer/lib/utils';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useScreenshotWarning from '@/renderer/hooks/use-screenshot-warning';
 import useSyncStatus from '@/renderer/hooks/use-sync-status';
 import { TIMER_STATUS } from '@/renderer/lib/status';
-import { TRACKING_ERROR_CODE, TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { cn } from '@/renderer/lib/utils';
 
 const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
@@ -23,9 +23,17 @@ const NO_INTERNET_MESSAGE = 'No internet connection — buffering.';
 const SERVER_UNREACHABLE_MESSAGE = "Can't reach the server — buffering.";
 
 function syncStatusMessage(syncStatus) {
-    if (!syncStatus) return null;
-    if (!syncStatus.online) return NO_INTERNET_MESSAGE;
-    if (syncStatus.syncStuck) return SERVER_UNREACHABLE_MESSAGE;
+    if (!syncStatus) {
+        return null;
+    }
+
+    if (!syncStatus.online) {
+        return NO_INTERNET_MESSAGE;
+    }
+
+    if (syncStatus.syncStuck) {
+        return SERVER_UNREACHABLE_MESSAGE;
+    }
 
     return null;
 }
@@ -35,26 +43,37 @@ function trackingMessage(tracking) {
         return 'The server refused this session. It will not be saved.';
     }
 
-    if (tracking?.syncState === TRACKING_SYNC_STATE.FAILED) return 'Not saved to the server yet.';
+    if (tracking?.syncState === TRACKING_SYNC_STATE.FAILED) {
+        return 'Not saved to the server yet.';
+    }
 
     return null;
 }
 
 function panelMessage(error, tracking, screenshotWarning) {
-    if (error) return ERROR_MESSAGES[error] ?? 'We could not update the timer.';
+    if (error) {
+        return ERROR_MESSAGES[error] ?? 'We could not update the timer.';
+    }
 
     return trackingMessage(tracking) ?? (screenshotWarning ? SCREENSHOT_WARNING_MESSAGE : null);
 }
 
 function panelStatus(tracking) {
-    if (tracking?.status === TRACKING_STATUS.RUNNING) return TIMER_STATUS.RUNNING;
-    if (tracking?.status === TRACKING_STATUS.PAUSED) return TIMER_STATUS.PAUSED;
+    if (tracking?.status === TRACKING_STATUS.RUNNING) {
+        return TIMER_STATUS.RUNNING;
+    }
+
+    if (tracking?.status === TRACKING_STATUS.PAUSED) {
+        return TIMER_STATUS.PAUSED;
+    }
 
     return TIMER_STATUS.IDLE;
 }
 
 function panelSubtitle(tracking, inTodaysPlan) {
-    if (!tracking) return 'Pick a task on the left to start the timer';
+    if (!tracking) {
+        return 'Pick a task on the left to start the timer';
+    }
 
     return inTodaysPlan
         ? `${tracking.task.projectName} · In today’s plan`

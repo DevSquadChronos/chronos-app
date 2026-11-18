@@ -47,9 +47,11 @@ describe('tray action IPC (DTT-191)', () => {
     beforeEach(() => {
         vi.resetModules();
         order.length = 0;
+
         for (const fn of [buildState, setHeight, hidePopup, dismissPopup, signOut, quit]) {
             fn.mockClear();
         }
+
         currentPopup = popupContents;
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });

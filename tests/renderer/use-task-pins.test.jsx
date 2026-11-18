@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEffect, useState } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
 
 const TASKS = [
@@ -13,6 +13,7 @@ function deferred() {
     const promise = new Promise((res) => {
         resolve = res;
     });
+
     return { promise, resolve };
 }
 

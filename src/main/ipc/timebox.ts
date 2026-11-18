@@ -1,14 +1,11 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { isKnownOrganization } from '@/main/services/workspace';
-import { createTimebox, removeTimebox, updateTimebox } from '@/main/services/timebox/api';
+import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
+import type { RemoveTimeboxResult, SaveTimeboxResult } from '@/contracts/timebox';
 import { applyRemovedTimebox, applySavedTimebox } from '@/main/services/timebox';
+import { createTimebox, removeTimebox, updateTimebox } from '@/main/services/timebox/api';
+import { isKnownOrganization } from '@/main/services/workspace';
 import { withSession } from './with-session';
-import {
-    TIMEBOX_ERROR_CODE,
-    type RemoveTimeboxResult,
-    type SaveTimeboxResult
-} from '@/contracts/timebox';
 
 const MAX_TODAY_LIMIT_SECONDS = 86_400;
 const MAX_ALL_TIME_LIMIT_SECONDS = 3_600_000;
@@ -62,13 +59,16 @@ export function registerTimeboxHandlers(ipc: IpcMain, getWindow: () => BrowserWi
                     save(token, organizationSlug, taskId, draft)
                 );
 
-                if (!result.ok) return { ok: false, error: result.error };
+                if (!result.ok) {
+                    return { ok: false, error: result.error };
+                }
 
                 applySavedTimebox(organizationSlug, result.value);
 
                 return { ok: true, timebox: result.value };
             } catch (error) {
                 console.error(`[${channel}]`, 'failed', error);
+
                 return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
             }
         };
@@ -94,13 +94,16 @@ export function registerTimeboxHandlers(ipc: IpcMain, getWindow: () => BrowserWi
                 removeTimebox(token, organizationSlug, taskId)
             );
 
-            if (!result.ok) return { ok: false, error: result.error };
+            if (!result.ok) {
+                return { ok: false, error: result.error };
+            }
 
             applyRemovedTimebox(organizationSlug, taskId);
 
             return { ok: true, taskId };
         } catch (error) {
             console.error('[timebox:remove]', 'failed', error);
+
             return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
         }
     });

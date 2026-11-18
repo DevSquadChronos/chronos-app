@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';

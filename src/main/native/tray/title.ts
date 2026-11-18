@@ -1,8 +1,8 @@
 import { TIMEBOX_ON_LIMIT } from '@/contracts/timebox';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import { formatElapsedCompact } from '@/helpers/duration';
-import type { TimeboxCountdown } from '@/main/types/timebox';
 import { totalElapsedMs } from '@/main/services/tracking/daily-elapsed';
+import type { TimeboxCountdown } from '@/main/types/timebox';
 
 export const MAX_TITLE_BAR_TASK_TITLE_LENGTH = 20;
 export const MAX_MENU_ITEM_TASK_TITLE_LENGTH = 36;
@@ -18,7 +18,9 @@ export function truncateTaskTitle(title: string, maxLength: number): string {
 }
 
 export function formatTimeboxCountdown({ remainingSeconds, onLimit }: TimeboxCountdown): string {
-    if (remainingSeconds > 0) return formatElapsedCompact(remainingSeconds * 1000);
+    if (remainingSeconds > 0) {
+        return formatElapsedCompact(remainingSeconds * 1000);
+    }
 
     return onLimit === TIMEBOX_ON_LIMIT.NOTIFY
         ? `+${formatElapsedCompact(-remainingSeconds * 1000)}`
@@ -29,7 +31,9 @@ export function buildTitle(
     snapshot: TrackingSnapshot | null,
     countdown: TimeboxCountdown | null = null
 ): string {
-    if (!snapshot) return '';
+    if (!snapshot) {
+        return '';
+    }
 
     const taskTitle = truncateTaskTitle(
         snapshot.task.title.replace(CONTROL_CHARACTERS, ''),

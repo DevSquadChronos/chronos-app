@@ -460,8 +460,14 @@ describe('idle sidecar meeting detection', () => {
     it('flags the minute with the app seen in most polls, then starts a new minute', async () => {
         const { child, service } = await started();
 
-        for (let poll = 0; poll < 40; poll += 1) pollLine(child, ['slack_huddle']);
-        for (let poll = 0; poll < 20; poll += 1) pollLine(child, []);
+        for (let poll = 0; poll < 40; poll += 1) {
+            pollLine(child, ['slack_huddle']);
+        }
+
+        for (let poll = 0; poll < 20; poll += 1) {
+            pollLine(child, []);
+        }
+
         await flush();
 
         expect(service.consumeMeetingApp()).toBe('slack_huddle');
@@ -471,7 +477,10 @@ describe('idle sidecar meeting detection', () => {
     it('flags nothing when the sidecar never reports a call', async () => {
         const { child, service } = await started();
 
-        for (let poll = 0; poll < 30; poll += 1) pollLine(child, []);
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, []);
+        }
+
         await flush();
 
         expect(service.consumeMeetingApp()).toBeNull();
@@ -490,7 +499,10 @@ describe('idle sidecar meeting detection', () => {
     it('ignores an app it does not know', async () => {
         const { child, service } = await started();
 
-        for (let poll = 0; poll < 30; poll += 1) pollLine(child, ['Weekly sync - Q4 roadmap']);
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, ['Weekly sync - Q4 roadmap']);
+        }
+
         await flush();
 
         expect(service.consumeMeetingApp()).toBeNull();
@@ -512,7 +524,10 @@ describe('idle sidecar meeting detection', () => {
     it('reports no meeting once the sidecar has failed, whatever it saw before', async () => {
         const { child, service } = await started();
 
-        for (let poll = 0; poll < 30; poll += 1) pollLine(child, ['zoom']);
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, ['zoom']);
+        }
+
         await flush();
         child.emit('exit');
 

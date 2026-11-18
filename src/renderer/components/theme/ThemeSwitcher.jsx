@@ -1,8 +1,8 @@
+import { cva } from 'class-variance-authority';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { ToggleGroup } from 'radix-ui';
-import { cva } from 'class-variance-authority';
-import { cn } from '@/renderer/lib/utils';
 import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
+import { cn } from '@/renderer/lib/utils';
 
 export const THEME_OPTIONS = [
     { value: 'light', icon: Sun },
@@ -11,7 +11,9 @@ export const THEME_OPTIONS = [
 ];
 
 export function themeOptionLabel(value, systemDark) {
-    if (value === 'system') return `System (${systemDark ? 'dark' : 'light'})`;
+    if (value === 'system') {
+        return `System (${systemDark ? 'dark' : 'light'})`;
+    }
 
     return value === 'dark' ? 'Dark' : 'Light';
 }

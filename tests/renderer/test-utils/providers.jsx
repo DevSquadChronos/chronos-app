@@ -1,6 +1,10 @@
 import { AuthProvider, useAuthState } from '@/renderer/contexts/AuthProvider';
 import { ColorSchemeProvider, useColorSchemeState } from '@/renderer/contexts/ColorSchemeProvider';
 import {
+    KeyboardShortcutsProvider,
+    useKeyboardShortcutsState
+} from '@/renderer/contexts/KeyboardShortcutsProvider';
+import {
     OrganizationsProvider,
     useOrganizationsState
 } from '@/renderer/contexts/OrganizationsProvider';
@@ -9,10 +13,6 @@ import {
     useTimerWorkspaceState
 } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
-import {
-    KeyboardShortcutsProvider,
-    useKeyboardShortcutsState
-} from '@/renderer/contexts/KeyboardShortcutsProvider';
 
 export function WithAuth({ children }) {
     return <AuthProvider value={useAuthState()}>{children}</AuthProvider>;

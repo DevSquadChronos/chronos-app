@@ -1,13 +1,15 @@
 import { Search, X } from 'lucide-react';
 import { Input } from '@/renderer/components/ui/input.jsx';
-import { LOAD_STATUS } from '@/renderer/lib/status';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 
 export default function SidebarSearch({ ref }) {
     const { taskList, newTask } = useTimerWorkspace();
     const { search: value, onSearchChange: onChange, status, noMatches, searchTerm } = taskList;
 
-    if (status === LOAD_STATUS.EMPTY) return null;
+    if (status === LOAD_STATUS.EMPTY) {
+        return null;
+    }
 
     return (
         <div className="relative px-3 pt-1 pb-4">
@@ -19,7 +21,9 @@ export default function SidebarSearch({ ref }) {
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || !noMatches) return;
+                    if (event.key !== 'Enter' || !noMatches) {
+                        return;
+                    }
 
                     event.preventDefault();
                     newTask.openNewTask(searchTerm, true);

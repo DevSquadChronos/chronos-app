@@ -1,4 +1,5 @@
-import { MEETING_APP, type MeetingApp } from '@/contracts/activity';
+import { MEETING_APP } from '@/contracts/activity';
+import type { MeetingApp } from '@/contracts/activity';
 
 export interface MeetingTally {
     polls: number;
@@ -20,7 +21,9 @@ export function createMeetingTally(): MeetingTally {
 }
 
 export function parseMeetingApps(value: unknown): MeetingApp[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return APP_PRIORITY.filter((app) => value.includes(app));
 }
@@ -28,7 +31,9 @@ export function parseMeetingApps(value: unknown): MeetingApp[] {
 export function recordMeetingPoll(tally: MeetingTally, apps: readonly MeetingApp[]): void {
     tally.polls += 1;
 
-    if (apps.length === 0) return;
+    if (apps.length === 0) {
+        return;
+    }
 
     tally.flaggedPolls += 1;
 
@@ -38,7 +43,9 @@ export function recordMeetingPoll(tally: MeetingTally, apps: readonly MeetingApp
 }
 
 export function classifyMeetingMinute(tally: MeetingTally): MeetingApp | null {
-    if (tally.polls === 0 || tally.flaggedPolls * 2 < tally.polls) return null;
+    if (tally.polls === 0 || tally.flaggedPolls * 2 < tally.polls) {
+        return null;
+    }
 
     let winner: MeetingApp | null = null;
     let winnerPolls = 0;

@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
+import type { OpenTaskInput } from '@/contracts/alerts';
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
@@ -7,6 +8,8 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
     ListOrganizationsResult,
     ListTasksResult,
@@ -18,24 +21,21 @@ import type {
     NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
+import type { ScreenRecordingStatus } from '@/contracts/permissions';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
+import type { SyncStatus } from '@/contracts/sync';
+import type { TimeDataChange } from '@/contracts/time-data';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
-import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
-import type { ScreenshotWarning } from '@/contracts/screenshots';
-import type { ScreenRecordingStatus } from '@/contracts/permissions';
-import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
-import type { SyncStatus } from '@/contracts/sync';
-import type { GitRemotesStatus } from '@/contracts/git-remotes';
-import type { TrayMenuState } from '@/contracts/tray';
-import type { TimeDataChange } from '@/contracts/time-data';
-import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
-import type { OpenTaskInput } from '@/contracts/alerts';
 import type {
     RemoveTimeboxResult,
     SaveTimeboxResult,
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { TrayMenuState } from '@/contracts/tray';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
     const handler = (_event: IpcRendererEvent, payload: T) => callback(payload);
