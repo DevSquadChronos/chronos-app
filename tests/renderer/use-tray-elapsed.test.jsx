@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useTrayElapsed from '@/renderer/hooks/use-tray-elapsed';
 
 const START = new Date('2026-10-05T10:00:00.000Z').getTime();

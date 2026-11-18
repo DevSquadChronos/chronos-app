@@ -1,14 +1,16 @@
 import type { TimelineEntry } from '@/contracts/time-entries';
 import { startOfDay } from '@/helpers/periods';
-import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
 import { readSession } from '@/main/services/storage';
-import { getTracking, listAwaitingRecordToday, listClosedUnsyncedToday } from './index';
+import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
 import { localTimelineEntries } from './timeline';
+import { getTracking, listAwaitingRecordToday, listClosedUnsyncedToday } from './index';
 
 export function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     const stored = readSession();
 
-    if (!stored) return [];
+    if (!stored) {
+        return [];
+    }
 
     let closed: (TrackingSession | AwaitingRecordSession)[] = [];
 
@@ -22,6 +24,7 @@ export function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     }
 
     const live = getTracking();
+
     return localTimelineEntries({
         closed,
         live: live && live.organizationSlug === organizationSlug ? live : null,

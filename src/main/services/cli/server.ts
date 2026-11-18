@@ -1,6 +1,8 @@
 import { chmodSync, statSync, unlinkSync } from 'node:fs';
-import { connect, createServer, type Server, type Socket } from 'node:net';
-import { CLI_ERROR_CODE, type CliErrorCode, type CliResponse } from '@/contracts/cli';
+import { connect, createServer } from 'node:net';
+import type { Server, Socket } from 'node:net';
+import { CLI_ERROR_CODE } from '@/contracts/cli';
+import type { CliErrorCode, CliResponse } from '@/contracts/cli';
 import {
     CLI_IDLE_TIMEOUT_MS,
     CLI_MAX_CONNECTIONS,
@@ -21,7 +23,9 @@ let listeningInode: number | null = null;
 let closing = false;
 
 function reply(socket: Socket, response: CliResponse): void {
-    if (socket.destroyed) return;
+    if (socket.destroyed) {
+        return;
+    }
 
     socket.end(`${JSON.stringify(response)}\n`);
 }
@@ -44,7 +48,9 @@ function handleConnection(
     socket.on('close', () => clearTimeout(deadline));
 
     socket.on('data', (chunk: string) => {
-        if (answered) return;
+        if (answered) {
+            return;
+        }
 
         buffer += chunk;
 
@@ -52,12 +58,15 @@ function handleConnection(
             answered = true;
             clearTimeout(deadline);
             reply(socket, failure(CLI_ERROR_CODE.BAD_REQUEST, 'Request too large.'));
+
             return;
         }
 
         const newline = buffer.indexOf('\n');
 
-        if (newline === -1) return;
+        if (newline === -1) {
+            return;
+        }
 
         answered = true;
         clearTimeout(deadline);
@@ -68,6 +77,7 @@ function handleConnection(
                 socket,
                 failure(CLI_ERROR_CODE.QUITTING, 'Chronos is quitting. Try again once it is open.')
             );
+
             return;
         }
 
@@ -77,6 +87,7 @@ function handleConnection(
             payload = JSON.parse(buffer.slice(0, newline));
         } catch {
             reply(socket, failure(CLI_ERROR_CODE.BAD_REQUEST, 'Invalid JSON.'));
+
             return;
         }
 
@@ -87,7 +98,9 @@ function handleConnection(
     });
 
     socket.on('end', () => {
-        if (!answered) socket.destroy();
+        if (!answered) {
+            socket.destroy();
+        }
     });
     socket.on('error', () => socket.destroy());
 }
@@ -118,10 +131,13 @@ function listen(
     options: Required<ServerOptions>
 ): void {
     try {
-        if (inodeOf(socketPath) !== null) unlinkSync(socketPath);
+        if (inodeOf(socketPath) !== null) {
+            unlinkSync(socketPath);
+        }
     } catch (error) {
         console.error('[cli]', 'could not remove the old socket', error);
         server = null;
+
         return;
     }
 
@@ -133,7 +149,9 @@ function listen(
     created.on('error', (error) => {
         console.error('[cli]', 'server error', error);
 
-        if (!listeningPath) server = null;
+        if (!listeningPath) {
+            server = null;
+        }
     });
     created.listen(socketPath, () => {
         try {
@@ -142,6 +160,7 @@ function listen(
             console.error('[cli]', 'could not restrict the socket', error);
             created.close();
             server = null;
+
             return;
         }
 
@@ -160,16 +179,21 @@ export async function startCliServer(
         requestLineDeadlineMs = CLI_REQUEST_LINE_DEADLINE_MS
     }: ServerOptions = {}
 ): Promise<boolean> {
-    if (server) return false;
+    if (server) {
+        return false;
+    }
 
     closing = false;
 
     if (await isAnswering(socketPath)) {
         console.error('[cli]', 'another Chronos already serves the CLI; this one will not');
+
         return false;
     }
 
-    if (closing || server) return false;
+    if (closing || server) {
+        return false;
+    }
 
     listen(socketPath, handle, { idleTimeoutMs, requestLineDeadlineMs });
 

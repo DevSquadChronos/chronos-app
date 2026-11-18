@@ -1,6 +1,6 @@
-import type { TrackingSnapshot } from './tracking';
 import type { TimelineEntry } from './time-entries';
 import type { TimeSummary } from './time-summary';
+import type { TrackingSnapshot } from './tracking';
 
 export const CLI_SOCKET_FILE_NAME = 'cli.sock';
 

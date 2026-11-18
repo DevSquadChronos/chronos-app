@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 const SRC = resolve(import.meta.dirname, '../../src/main');
 
@@ -16,7 +16,9 @@ const GUARDED = [
 ];
 
 function sourceFiles(path: string): string[] {
-    if (!statSync(path).isDirectory()) return [path];
+    if (!statSync(path).isDirectory()) {
+        return [path];
+    }
 
     return readdirSync(path).flatMap((entry) => sourceFiles(join(path, entry)));
 }

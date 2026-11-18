@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { CLI_COMMAND, type CliRequest } from '@/contracts/cli';
+import { CLI_COMMAND } from '@/contracts/cli';
+import type { CliRequest } from '@/contracts/cli';
 import { isCalendarDate } from '@/helpers/calendar';
 
 export const USAGE = `Usage: chronos <command> [options]
@@ -68,7 +69,9 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
     const [command, ...rest] = positionals;
     const argument = rest.join(' ').trim();
 
-    if (values.help || !command || command === 'help') return { kind: 'help' };
+    if (values.help || !command || command === 'help') {
+        return { kind: 'help' };
+    }
 
     const error = (message: string): ParsedArgs => ({ kind: 'error', message });
     const missing = (what: string): ParsedArgs => error(`${command} needs ${what}.`);
@@ -103,7 +106,9 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
     });
 
     if (NO_ARGUMENT_COMMANDS.has(command)) {
-        if (argument) return error(`${command} does not take "${argument}".`);
+        if (argument) {
+            return error(`${command} does not take "${argument}".`);
+        }
 
         return done({ ...base, command } as CliRequest);
     }

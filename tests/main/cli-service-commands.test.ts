@@ -148,6 +148,7 @@ describe('cli commands', () => {
                     error: { code: 'signed_out' }
                 });
             }
+
             expect(deps.stopTrackedSession).not.toHaveBeenCalled();
         });
 

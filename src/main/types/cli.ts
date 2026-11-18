@@ -1,7 +1,7 @@
 import type { BaseError } from '@/contracts/errors';
 import type { TasksError } from '@/contracts/organizations';
-import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
 import type { TimelineEntry } from '@/contracts/time-entries';
+import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
 import type { Outcome } from './global';
 
 export interface CliDeps {

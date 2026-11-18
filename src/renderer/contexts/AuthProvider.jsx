@@ -24,7 +24,9 @@ export function useAuthState() {
         let cancelled = false;
 
         window.api?.auth.getSession().then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (result?.signedIn) {
                 setSession(result);
@@ -47,6 +49,15 @@ export function useAuthState() {
             setSession(null);
             setSignInNotice(null);
             setStatus(AUTH_STATUS.SIGNED_OUT);
+        });
+
+        return () => unsubscribe?.();
+    }, []);
+
+    useEffect(() => {
+        const unsubscribe = window.api?.auth.onSessionUpdated?.((updatedSession) => {
+            setSession(updatedSession);
+            setStatus(AUTH_STATUS.SIGNED_IN);
         });
 
         return () => unsubscribe?.();

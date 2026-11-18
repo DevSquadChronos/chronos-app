@@ -1,8 +1,5 @@
-import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
-import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { ChevronsUpDown, LogOut } from 'lucide-react';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
-import { cn } from '@/renderer/lib/utils';
-import { useAuth } from '@/renderer/contexts/AuthProvider';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -11,6 +8,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger
 } from '@/renderer/components/ui/dropdown-menu';
+import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { useAuth } from '@/renderer/contexts/AuthProvider';
+import { cn } from '@/renderer/lib/utils';
 
 export default function ProfileDropdown({ compact = false, onOpenChange, ref }) {
     const { name, email, avatar, signOut } = useAuth();
@@ -47,25 +47,13 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
             <DropdownMenuContent align="start" sideOffset={4} className="min-w-56 rounded-lg">
                 <DropdownMenuLabel className="p-0 font-normal">
                     <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                        <UserAvatar
-                            user={{ name, avatar }}
-                            square
-                            className="rounded-sm"
-                            fallbackClassName="rounded-sm"
-                        />
+                        <UserAvatar user={{ name, avatar }} />
                         <div className="grid flex-1 text-left leading-tight">
                             <span className="truncate text-sm font-medium">{name}</span>
                             <span className="truncate text-xs text-muted-foreground">{email}</span>
                         </div>
                     </div>
                 </DropdownMenuLabel>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem onSelect={() => {}}>
-                    <Settings />
-                    Settings
-                </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
 

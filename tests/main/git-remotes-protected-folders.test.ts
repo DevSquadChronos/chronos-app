@@ -14,7 +14,10 @@ function errno(code: string): NodeJS.ErrnoException {
 
 function denyFolders(...names: string[]): void {
     readdir.mockImplementation(async (path: string) => {
-        if (names.some((name) => path === `${HOME}/${name}`)) throw errno('EPERM');
+        if (names.some((name) => path === `${HOME}/${name}`)) {
+            throw errno('EPERM');
+        }
+
         return [];
     });
 }

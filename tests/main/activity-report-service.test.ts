@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedActivityReport } from '@/contracts/activity';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-activity-report';
@@ -15,6 +15,7 @@ const uploadActivityReport = vi.fn();
 const startActivitySampling = vi.fn();
 const stopActivitySampling = vi.fn();
 const takeIntervalActivity = vi.fn();
+const hasFullSample = vi.fn();
 const isSessionSynced = vi.fn();
 const isBackedOff = vi.fn();
 const noteThrottled = vi.fn();
@@ -40,7 +41,8 @@ vi.mock('@/main/services/sync/account', () => ({
 vi.mock('@/main/services/activity', () => ({
     startActivitySampling: (...args: unknown[]) => startActivitySampling(...args),
     stopActivitySampling: (...args: unknown[]) => stopActivitySampling(...args),
-    takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args)
+    takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args),
+    hasFullSample: (...args: unknown[]) => hasFullSample(...args)
 }));
 
 vi.mock('@/main/services/sync/backoff', () => ({
@@ -55,11 +57,13 @@ vi.mock('@/main/services/activity-report/api', () => ({
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/activity-report');
 }
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -71,8 +75,9 @@ function insertPendingReport(db: DatabaseSync, entry: QueuedActivityReport): voi
     db.prepare(
         `INSERT INTO activities (
             id, client_session_id, organization_slug, task_id, user_id,
-            captured_at, mouse_activity_percent, keyboard_activity_percent, upload_attempts
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            captured_at, mouse_activity_percent, keyboard_activity_percent,
+            keystrokes, mouse_movements, meeting_app, upload_attempts
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
         entry.id,
         entry.clientSessionId,
@@ -82,6 +87,9 @@ function insertPendingReport(db: DatabaseSync, entry: QueuedActivityReport): voi
         entry.capturedAt,
         entry.mouseActivityPercent,
         entry.keyboardActivityPercent,
+        entry.keystrokes,
+        entry.mouseMovements,
+        entry.meetingApp,
         entry.uploadAttempts
     );
 }
@@ -115,6 +123,9 @@ function queuedEntry(overrides: Partial<QueuedActivityReport> = {}): QueuedActiv
         capturedAt: '2026-09-04T13:00:00.000Z',
         mouseActivityPercent: 40,
         keyboardActivityPercent: 40,
+        keystrokes: 57,
+        mouseMovements: 210,
+        meetingApp: null,
         uploadAttempts: 0,
         ...overrides
     };
@@ -132,6 +143,7 @@ describe('activity report service', () => {
         startActivitySampling.mockReset();
         stopActivitySampling.mockReset();
         takeIntervalActivity.mockReset();
+        hasFullSample.mockReset();
         isSessionSynced.mockReset();
         isSessionSynced.mockReturnValue(true);
         isBackedOff.mockReset();
@@ -145,12 +157,18 @@ describe('activity report service', () => {
         takeIntervalActivity.mockReturnValue(null);
 
         mkdirSync(USER_DATA_DIR, { recursive: true });
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     describe('report timer', () => {
@@ -165,7 +183,13 @@ describe('activity report service', () => {
 
         it('persists a report once per interval while a session is running', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue({ mousePercent: 35, keyboardPercent: 20 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 35,
+                keyboardPercent: 20,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -182,7 +206,13 @@ describe('activity report service', () => {
         });
 
         it('drains the sample window without persisting when no session is running', async () => {
-            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 20,
+                keyboardPercent: 20,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -195,7 +225,13 @@ describe('activity report service', () => {
 
         it('drains the sample window without persisting while paused', async () => {
             getTracking.mockReturnValue(trackingSession({ status: 'paused' }));
-            takeIntervalActivity.mockReturnValue({ mousePercent: 20, keyboardPercent: 20 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 20,
+                keyboardPercent: 20,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -207,7 +243,13 @@ describe('activity report service', () => {
 
         it('flushes the in-flight window and stops sampling when the timer stops', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue({ mousePercent: 15, keyboardPercent: 5 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 15,
+                keyboardPercent: 5,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -222,7 +264,13 @@ describe('activity report service', () => {
 
         it('stops the recurring tick once the timer is stopped', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 10,
+                keyboardPercent: 10,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -241,7 +289,13 @@ describe('activity report service', () => {
         it('attributes the flush to the given session rather than the current one', async () => {
             const closed = trackingSession({ clientSessionId: 'closed-session', taskId: 501 });
             getTracking.mockReturnValue(trackingSession({ clientSessionId: 'opened-session' }));
-            takeIntervalActivity.mockReturnValue({ mousePercent: 25, keyboardPercent: 30 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 25,
+                keyboardPercent: 30,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -263,6 +317,47 @@ describe('activity report service', () => {
 
             activityReport.reportNowFor(trackingSession());
 
+            expect(activityReport.getQueue()).toHaveLength(0);
+        });
+    });
+
+    describe('reportBeforeCapture (screenshot about to be taken)', () => {
+        it('flushes the open interval once it covers a full sample', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            hasFullSample.mockReturnValue(true);
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 40,
+                keyboardPercent: 60,
+                keystrokes: 12,
+                mouseMovements: 30,
+                meetingApp: null
+            });
+
+            const activityReport = await loadService();
+
+            activityReport.reportBeforeCapture(trackingSession());
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ keystrokes: 12, mouseMovements: 30 })
+            ]);
+        });
+
+        it('leaves an interval shorter than a sample for the next report', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            hasFullSample.mockReturnValue(false);
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 0,
+                keyboardPercent: 0,
+                keystrokes: null,
+                mouseMovements: null,
+                meetingApp: null
+            });
+
+            const activityReport = await loadService();
+
+            activityReport.reportBeforeCapture(trackingSession());
+
+            expect(takeIntervalActivity).not.toHaveBeenCalled();
             expect(activityReport.getQueue()).toHaveLength(0);
         });
     });
@@ -406,7 +501,7 @@ describe('activity report service', () => {
         });
 
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {
-            const activityReport = await loadService();
+            await loadService();
             insertPendingReport(await getDb(), queuedEntry());
 
             expect((await loadActivityQueue()).getActivityQueueState()).toBe('idle');
@@ -469,10 +564,85 @@ describe('activity report service', () => {
         });
     });
 
+    describe('hasPendingActivity (activity before screenshot)', () => {
+        it('reports queued samples of the session captured up to the given instant', async () => {
+            const activityReport = await loadService();
+            insertPendingReport(await getDb(), queuedEntry());
+
+            expect(
+                activityReport.hasPendingActivity(
+                    'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+                    '2026-09-04T13:00:00.000Z'
+                )
+            ).toBe(true);
+        });
+
+        it('ignores samples captured after the instant or from another session', async () => {
+            const activityReport = await loadService();
+            const db = await getDb();
+            insertPendingReport(db, queuedEntry({ capturedAt: '2026-09-04T13:05:00.000Z' }));
+            insertPendingReport(db, queuedEntry({ id: 'report-2', clientSessionId: 'other' }));
+
+            expect(
+                activityReport.hasPendingActivity(
+                    'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+                    '2026-09-04T13:01:00.000Z'
+                )
+            ).toBe(false);
+            expect(
+                activityReport.hasPendingActivity(
+                    'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+                    '2026-09-04T13:05:00.000Z'
+                )
+            ).toBe(true);
+        });
+    });
+
+    describe('meeting app', () => {
+        it.each(['zoom', null] as const)(
+            'persists the meeting app of the minute (%s) and queues it for upload',
+            async (meetingApp) => {
+                getTracking.mockReturnValue(trackingSession());
+                takeIntervalActivity.mockReturnValue({
+                    mousePercent: 0,
+                    keyboardPercent: 0,
+                    keystrokes: 0,
+                    mouseMovements: 0,
+                    meetingApp
+                });
+
+                const activityReport = await loadService();
+
+                activityReport.startActivityReportTimer();
+                await vi.advanceTimersByTimeAsync(REPORT_INTERVAL_MS);
+
+                expect(activityReport.getQueue()).toEqual([
+                    expect.objectContaining({ meetingApp })
+                ]);
+            }
+        );
+
+        it('reads a queued row written before the column existed as no meeting', async () => {
+            const activityReport = await loadService();
+
+            insertPendingReport(await getDb(), queuedEntry());
+
+            expect(activityReport.getQueue()).toEqual([
+                expect.objectContaining({ id: 'report-1', meetingApp: null })
+            ]);
+        });
+    });
+
     describe('field shape', () => {
         it('persists nothing beyond the fields the queue declares', async () => {
             getTracking.mockReturnValue(trackingSession());
-            takeIntervalActivity.mockReturnValue({ mousePercent: 10, keyboardPercent: 10 });
+            takeIntervalActivity.mockReturnValue({
+                mousePercent: 10,
+                keyboardPercent: 10,
+                keystrokes: 7,
+                mouseMovements: 9,
+                meetingApp: null
+            });
 
             const activityReport = await loadService();
 
@@ -484,7 +654,10 @@ describe('activity report service', () => {
                 'clientSessionId',
                 'id',
                 'keyboardActivityPercent',
+                'keystrokes',
+                'meetingApp',
                 'mouseActivityPercent',
+                'mouseMovements',
                 'organizationSlug',
                 'taskId',
                 'uploadAttempts',

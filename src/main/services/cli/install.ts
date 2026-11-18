@@ -32,18 +32,28 @@ export function installCliLink(resourcesPath: string, home: string = homedir()):
     const target = cliShimPath(resourcesPath);
     const linkPath = cliLinkPath(home);
 
-    if (!existsSync(target) || isTemporaryLocation(resourcesPath)) return false;
+    if (!existsSync(target) || isTemporaryLocation(resourcesPath)) {
+        return false;
+    }
 
     const existing = currentLinkTarget(linkPath);
 
-    if (existing === target) return false;
+    if (existing === target) {
+        return false;
+    }
 
-    if (existing === null) return false;
+    if (existing === null) {
+        return false;
+    }
 
-    if (typeof existing === 'string' && !existing.endsWith(APP_SHIM_SUFFIX)) return false;
+    if (typeof existing === 'string' && !existing.endsWith(APP_SHIM_SUFFIX)) {
+        return false;
+    }
 
     try {
-        if (typeof existing === 'string') unlinkSync(linkPath);
+        if (typeof existing === 'string') {
+            unlinkSync(linkPath);
+        }
 
         mkdirSync(dirname(linkPath), { recursive: true });
         symlinkSync(target, linkPath);

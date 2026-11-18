@@ -78,11 +78,13 @@ async function request<T>(
         });
     } catch (error) {
         console.error('[api]', method, path, 'network error', error);
+
         return { kind: 'network-error' };
     }
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
+
         return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
 
@@ -96,6 +98,7 @@ async function request<T>(
 
     try {
         const data = (await response.json()) as T;
+
         return { kind: 'success', data };
     } catch {
         if (response.status === 202) {

@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { connect, createServer, type Server } from 'node:net';
+import { connect, createServer } from 'node:net';
+import type { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startCliServer, stopCliServer } from '@/main/services/cli/server';
-import { CLI_MAX_REQUEST_BYTES } from '@/main/constants/cli';
 import type { CliResponse } from '@/contracts/cli';
+import { CLI_MAX_REQUEST_BYTES } from '@/main/constants/cli';
+import { startCliServer, stopCliServer } from '@/main/services/cli/server';
 
 let dir: string;
 let socketPath: string;
@@ -30,8 +31,11 @@ function ask(raw: string, path = socketPath): Promise<CliResponse> {
 async function listening(path = socketPath): Promise<void> {
     for (let attempt = 0; attempt < 100; attempt += 1) {
         try {
-            if ((statSync(path).mode & 0o777) === 0o600) return;
+            if ((statSync(path).mode & 0o777) === 0o600) {
+                return;
+            }
         } catch {}
+
         await new Promise((resolve) => setTimeout(resolve, 10));
     }
 

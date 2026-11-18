@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EXIT, NOT_RUNNING_MESSAGE, runCli } from '@/cli/run';
 import { AppNotRunningError, isCliResponse } from '@/cli/client';
+import { EXIT, NOT_RUNNING_MESSAGE, runCli } from '@/cli/run';
 import type { CliResponse } from '@/contracts/cli';
 
 function io() {

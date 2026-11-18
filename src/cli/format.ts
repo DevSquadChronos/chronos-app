@@ -1,15 +1,9 @@
-import {
-    CLI_COMMAND,
-    type CliCommand,
-    type CliError,
-    type CliResult,
-    type CliStatus,
-    type PeriodActivity
-} from '@/contracts/cli';
+import { CLI_COMMAND } from '@/contracts/cli';
+import type { CliCommand, CliError, CliResult, CliStatus, PeriodActivity } from '@/contracts/cli';
 import type { TimelineEntry } from '@/contracts/time-entries';
 import type { TrackingSnapshot } from '@/contracts/tracking';
-import { splitDuration } from '@/helpers/duration';
 import { localClock, localDate } from '@/helpers/calendar';
+import { splitDuration } from '@/helpers/duration';
 
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
 
@@ -26,7 +20,9 @@ export function formatDuration(seconds: number): string {
 export function activePercent(activity: PeriodActivity): number | null {
     const measured = activity.trackedSeconds - activity.manualSeconds;
 
-    if (measured <= 0) return null;
+    if (measured <= 0) {
+        return null;
+    }
 
     const active = Math.max(0, measured - activity.idleSeconds);
 
@@ -40,7 +36,9 @@ function taskTodayMs(tracking: TrackingSnapshot, now: number): number {
 }
 
 function trackingLine(tracking: TrackingSnapshot | null, now: number): string {
-    if (!tracking) return 'No timer running.';
+    if (!tracking) {
+        return 'No timer running.';
+    }
 
     const label = tracking.status === 'running' ? 'Running' : 'Paused';
     const elapsed = formatDuration(Math.floor(taskTodayMs(tracking, now) / 1000));
@@ -49,7 +47,9 @@ function trackingLine(tracking: TrackingSnapshot | null, now: number): string {
 }
 
 function todayLine(status: CliStatus): string {
-    if (!status.organization) return 'Today: open Chronos and pick an organization to see it.';
+    if (!status.organization) {
+        return 'Today: open Chronos and pick an organization to see it.';
+    }
 
     if (status.todaySeconds === null) {
         return `Today: unavailable${status.offline ? ', Chronos is offline' : ''} (${clean(status.organization)})`;
@@ -97,7 +97,9 @@ export function formatResult(
         case 'status':
             return [trackingLine(result.status.tracking, now), todayLine(result.status)].join('\n');
         case 'tasks':
-            if (result.tasks.length === 0) return 'No tasks found.';
+            if (result.tasks.length === 0) {
+                return 'No tasks found.';
+            }
 
             return result.tasks
                 .map(
@@ -133,7 +135,9 @@ export function formatResult(
             const { entries, date, offline } = result.entries;
             const notice = offline ? ['Chronos is offline: showing only time not synced yet.'] : [];
 
-            if (entries.length === 0) return [...notice, `No entries on ${date}.`].join('\n');
+            if (entries.length === 0) {
+                return [...notice, `No entries on ${date}.`].join('\n');
+            }
 
             const total = entries.reduce((sum, entry) => sum + entry.trackedSeconds, 0);
 

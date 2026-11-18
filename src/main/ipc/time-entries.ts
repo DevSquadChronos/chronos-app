@@ -1,12 +1,12 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
-import { forgetAwaitingRecord } from '@/main/services/tracking';
-import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import { localEntriesToday } from '@/main/services/tracking/local-entries';
-import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
+import { forgetAwaitingRecord } from '@/main/services/tracking';
+import { localEntriesToday } from '@/main/services/tracking/local-entries';
+import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
+import { withSession } from './with-session';
 
 const organizationSlugSchema = z
     .string()
@@ -62,7 +62,9 @@ export function registerTimeEntriesHandlers(
     ipc.handle('time-entries:open-project', async (_event, payload: unknown): Promise<void> => {
         const parsed = openProjectPayloadSchema.safeParse(payload);
 
-        if (!parsed.success) return;
+        if (!parsed.success) {
+            return;
+        }
 
         await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
     });

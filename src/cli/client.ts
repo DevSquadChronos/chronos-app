@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { CLI_SOCKET_FILE_NAME, type CliRequest, type CliResponse } from '@/contracts/cli';
+import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import type { CliRequest, CliResponse } from '@/contracts/cli';
 
 const RESPONSE_TIMEOUT_MS = 90_000;
 
@@ -11,7 +12,9 @@ const USER_DATA_FOLDERS = ['Chronos', 'chronos-app'];
 export class AppNotRunningError extends Error {}
 
 function socketCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
-    if (env.CHRONOS_CLI_SOCKET) return [env.CHRONOS_CLI_SOCKET];
+    if (env.CHRONOS_CLI_SOCKET) {
+        return [env.CHRONOS_CLI_SOCKET];
+    }
 
     const support = join(homedir(), 'Library', 'Application Support');
 
@@ -29,7 +32,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function isCliResponse(value: unknown): value is CliResponse {
-    if (!isObject(value) || typeof value.ok !== 'boolean') return false;
+    if (!isObject(value) || typeof value.ok !== 'boolean') {
+        return false;
+    }
 
     return value.ok
         ? isObject(value.result) && typeof value.result.kind === 'string'
@@ -61,6 +66,7 @@ export function sendRequest(socketPath: string, request: CliRequest): Promise<Cl
         socket.on('end', () => {
             if (buffer.trim() === '') {
                 reject(new Error(NO_ANSWER));
+
                 return;
             }
 
@@ -70,6 +76,7 @@ export function sendRequest(socketPath: string, request: CliRequest): Promise<Cl
                 parsed = JSON.parse(buffer.trim());
             } catch {
                 reject(new Error(UNREADABLE));
+
                 return;
             }
 

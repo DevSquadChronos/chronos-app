@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { TimelineEntry } from '@/contracts/time-entries';
 import {
     findPeriodAdjustments,
     findRemovedPeriods,
     matchPeriodEntries
 } from '@/main/services/tracking/reconcile';
-import type { TimelineEntry } from '@/contracts/time-entries';
 import type { AcceptedPeriod, RunningPeriod } from '@/main/types/models';
 
 const WINDOW = { from: '2026-10-02T03:00:00.000Z', to: '2026-10-03T03:00:00.000Z' };

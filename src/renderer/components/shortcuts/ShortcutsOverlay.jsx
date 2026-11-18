@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog';
-import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
 
 export default function ShortcutsOverlay() {
     const { isShortcutsOverlayOpen, setIsShortcutsOverlayOpen } = useKeyboardShortcutsContext();

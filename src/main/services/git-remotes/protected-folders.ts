@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PROTECTED_FOLDER, type ProtectedFolder } from '@/contracts/git-remotes';
+import { PROTECTED_FOLDER } from '@/contracts/git-remotes';
+import type { ProtectedFolder } from '@/contracts/git-remotes';
 
 type Listener = (folders: ProtectedFolder[]) => void;
 
@@ -30,6 +31,7 @@ function isPermissionDenied(error: unknown): boolean {
 async function isDenied(path: string): Promise<boolean> {
     try {
         await readdir(path);
+
         return false;
     } catch (error) {
         return isPermissionDenied(error);
@@ -39,16 +41,24 @@ async function isDenied(path: string): Promise<boolean> {
 function notify(): void {
     const folders = getUnmonitoredFolders();
 
-    for (const listener of listeners) listener(folders);
+    for (const listener of listeners) {
+        listener(folders);
+    }
 }
 
 function replaceDenied(next: Set<ProtectedFolder>): void {
     const changed = next.size !== denied.size || [...next].some((folder) => !denied.has(folder));
 
-    if (!changed) return;
+    if (!changed) {
+        return;
+    }
 
     denied.clear();
-    for (const folder of next) denied.add(folder);
+
+    for (const folder of next) {
+        denied.add(folder);
+    }
+
     notify();
 }
 
@@ -56,7 +66,9 @@ export async function probeProtectedFolders(home: string): Promise<void> {
     const next = new Set<ProtectedFolder>();
 
     for (const folder of FOLDER_ORDER) {
-        if (await isDenied(protectedFolderPath(home, folder))) next.add(folder);
+        if (await isDenied(protectedFolderPath(home, folder))) {
+            next.add(folder);
+        }
     }
 
     replaceDenied(next);
@@ -67,7 +79,9 @@ export function noteReadDenied(home: string, filePath: string): void {
         filePath.startsWith(`${protectedFolderPath(home, candidate)}/`)
     );
 
-    if (!folder || denied.has(folder)) return;
+    if (!folder || denied.has(folder)) {
+        return;
+    }
 
     denied.add(folder);
     notify();
@@ -82,7 +96,9 @@ export async function reprobeDenied(home: string): Promise<string[]> {
         }
     }
 
-    if (granted.length === 0) return [];
+    if (granted.length === 0) {
+        return [];
+    }
 
     replaceDenied(new Set([...denied].filter((folder) => !granted.includes(folder))));
 
@@ -104,7 +120,9 @@ export function onUnmonitoredFoldersChanged(listener: Listener): () => void {
 }
 
 export function resetProtectedFolders(): void {
-    if (denied.size === 0) return;
+    if (denied.size === 0) {
+        return;
+    }
 
     denied.clear();
     notify();

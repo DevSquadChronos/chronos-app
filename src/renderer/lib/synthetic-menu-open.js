@@ -1,7 +1,9 @@
 const MARKER = Symbol('syntheticMenuOpen');
 
 export function dispatchMenuOpenKeydown(target) {
-    if (!target) return;
+    if (!target) {
+        return;
+    }
 
     const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true });
     event[MARKER] = true;

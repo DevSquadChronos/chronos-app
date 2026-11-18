@@ -1,33 +1,29 @@
 import { z } from 'zod';
-import {
-    CLI_COMMAND,
-    CLI_ERROR_CODE,
-    type CliError,
-    type CliRequest,
-    type CliResponse,
-    type CliResult,
-    type CliTaskMatch,
-    type CliTrackingNote
+import { CLI_COMMAND, CLI_ERROR_CODE } from '@/contracts/cli';
+import type {
+    CliError,
+    CliRequest,
+    CliResponse,
+    CliResult,
+    CliTaskMatch,
+    CliTrackingNote
 } from '@/contracts/cli';
-import { TASKS_ERROR_CODE, type WorkspaceTask } from '@/contracts/organizations';
-import {
-    TRACKING_ERROR_CODE,
-    TRACKING_STATUS,
-    type StartTrackingInput,
-    type TrackingResult
-} from '@/contracts/tracking';
-import type { TimelineEntry } from '@/contracts/time-entries';
 import type { BaseError } from '@/contracts/errors';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TimelineEntry } from '@/contracts/time-entries';
+import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '@/contracts/tracking';
+import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
 import { isCalendarDate, localDate, localDayWindow } from '@/helpers/calendar';
-import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
-import { readTimeReport, readTimeSummary } from '@/main/services/time-summary';
 import { CLI_REQUEST_TIMEOUT_MS } from '@/main/constants/cli';
+import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { readTimeEntries } from '@/main/services/time-entries';
+import { readTimeReport, readTimeSummary } from '@/main/services/time-summary';
 import { getSnapshot, getTracking } from '@/main/services/tracking';
 import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import type { Outcome } from '@/main/types/global';
+import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
 import type { CliDeps } from '@/main/types/cli';
+import type { Outcome } from '@/main/types/global';
 
 const MAX_CANDIDATES = 10;
 
@@ -124,11 +120,15 @@ export function matchTasks(tasks: WorkspaceTask[], query: string): WorkspaceTask
 
     const byKey = tasks.filter((task) => task.jiraKey?.toLowerCase() === needle);
 
-    if (byKey.length > 0) return byKey;
+    if (byKey.length > 0) {
+        return byKey;
+    }
 
     const exact = tasks.filter((task) => task.title.toLowerCase() === needle);
 
-    if (exact.length > 0) return exact;
+    if (exact.length > 0) {
+        return exact;
+    }
 
     return tasks.filter((task) => task.title.toLowerCase().includes(needle));
 }
@@ -150,7 +150,9 @@ function withLiveSeconds(entries: TimelineEntry[], now: number): TimelineEntry[]
 function liveTodaySeconds(storedSeconds: number, organization: string): number {
     const tracking = getSnapshot();
 
-    if (!tracking || tracking.organizationSlug !== organization) return storedSeconds;
+    if (!tracking || tracking.organizationSlug !== organization) {
+        return storedSeconds;
+    }
 
     const elapsedMs =
         tracking.durationMs +
@@ -166,7 +168,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
     function forgetOtherUsers(): void {
         const owner = deps.sessionUserId();
 
-        if (owner === cacheOwner) return;
+        if (owner === cacheOwner) {
+            return;
+        }
 
         cacheOwner = owner;
         lastTasks.clear();
@@ -181,6 +185,7 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
 
         if (result.ok) {
             lastTasks.set(organization, result.value);
+
             return result;
         }
 
@@ -199,7 +204,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
     ): Promise<Outcome<WorkspaceTask, CliError>> {
         const tasks = await organizationTasks(organization);
 
-        if (!tasks.ok) return tasks;
+        if (!tasks.ok) {
+            return tasks;
+        }
 
         const matches = matchTasks(tasks.value, query);
 
@@ -226,7 +233,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
 
         const task = await resolveTask(organization, query);
 
-        if (!task.ok) return task;
+        if (!task.ok) {
+            return task;
+        }
 
         const current = getTracking();
         const isCurrent =
@@ -263,7 +272,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
             : fromBaseError(result.error);
         const offline = !server.ok && server.error.code === CLI_ERROR_CODE.NETWORK_ERROR;
 
-        if (!server.ok && (!offline || !isToday)) return server;
+        if (!server.ok && (!offline || !isToday)) {
+            return server;
+        }
 
         const merged = mergeTimelineEntries({
             server: server.ok ? server.value : [],
@@ -351,7 +362,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
             case CLI_COMMAND.TASKS: {
                 const tasks = await organizationTasks(organization);
 
-                if (!tasks.ok) return tasks;
+                if (!tasks.ok) {
+                    return tasks;
+                }
 
                 const listed = request.search
                     ? matchTasks(tasks.value, request.search)
@@ -367,7 +380,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
                     readTimeReport(token, organization, CLI_REQUEST_TIMEOUT_MS)
                 );
 
-                if (!report.ok) return fromBaseError(report.error);
+                if (!report.ok) {
+                    return fromBaseError(report.error);
+                }
 
                 const { summary, activity } = report.value;
 
@@ -397,8 +412,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
     async function dispatch(requested: string | undefined, request: CliRequest): Promise<Done> {
         forgetOtherUsers();
 
-        if (!deps.isSignedIn())
+        if (!deps.isSignedIn()) {
             return fail(CLI_ERROR_CODE.SIGNED_OUT, { message: ERROR_MESSAGES.session_expired });
+        }
 
         if (
             request.command === CLI_COMMAND.STOP ||
@@ -414,7 +430,9 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
             return fail(CLI_ERROR_CODE.FORBIDDEN, { message: ERROR_MESSAGES.forbidden });
         }
 
-        if (request.command === CLI_COMMAND.STATUS) return status(organization);
+        if (request.command === CLI_COMMAND.STATUS) {
+            return status(organization);
+        }
 
         if (!organization) {
             return fail(CLI_ERROR_CODE.NO_ORGANIZATION, {

@@ -1,3 +1,4 @@
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import {
     CommandDialog,
     CommandEmpty,
@@ -8,12 +9,11 @@ import {
     CommandShortcut
 } from '@/renderer/components/ui/command';
 import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
-import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
-import { TRACKING_STATUS } from '@/contracts/tracking';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 export default function CommandPalette() {
-    const { scheme, toggleScheme } = useColorScheme();
+    const { preference, systemDark, setPreference } = useColorScheme();
     const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
     const { tracking, pause, resume } = trackingSlice;
     const { selectedTask } = taskSelection;
@@ -71,9 +71,22 @@ export default function CommandPalette() {
             onRun: handleOpenTaskCreate
         },
         {
-            id: 'toggle-theme',
-            label: scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
-            onRun: toggleScheme
+            id: 'theme-light',
+            label: 'Use light theme',
+            disabled: preference === 'light',
+            onRun: () => setPreference('light')
+        },
+        {
+            id: 'theme-dark',
+            label: 'Use dark theme',
+            disabled: preference === 'dark',
+            onRun: () => setPreference('dark')
+        },
+        {
+            id: 'theme-system',
+            label: `Use system theme (${systemDark ? 'dark' : 'light'})`,
+            disabled: preference === 'system',
+            onRun: () => setPreference('system')
         },
         {
             id: 'toggle-sidebar',
@@ -101,7 +114,9 @@ export default function CommandPalette() {
                             value={action.id}
                             disabled={action.disabled}
                             onSelect={() => {
-                                if (action.disabled) return;
+                                if (action.disabled) {
+                                    return;
+                                }
 
                                 setIsCommandPaletteOpen(false);
                                 action.onRun();

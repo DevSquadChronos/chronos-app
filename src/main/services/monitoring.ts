@@ -1,14 +1,16 @@
-import { readSession } from '@/main/services/storage';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { refreshMonitoringSettings } from './monitoring-settings';
+import { readSession } from '@/main/services/storage';
 import * as gitRemotes from './git-remotes';
+import { refreshMonitoringSettings } from './monitoring-settings';
 import * as usb from './usb';
 
 export async function refreshAndReconcileMonitoring(): Promise<void> {
     const session = readSession();
     const slug = getActiveOrganizationSlug();
 
-    if (session && slug) await refreshMonitoringSettings(session.token, session.userId, slug);
+    if (session && slug) {
+        await refreshMonitoringSettings(session.token, session.userId, slug);
+    }
 
     await Promise.all([
         usb.applyUsbMonitoringSetting().catch((error: unknown) => {

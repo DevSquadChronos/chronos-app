@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
-import type { TimeSummary } from '@/contracts/time-summary';
 import type { PeriodActivity, TimeActivity } from '@/contracts/cli';
-import type { Outcome } from '@/main/types/global';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksError } from '@/contracts/organizations';
+import type { TimeSummary } from '@/contracts/time-summary';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
+import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
 

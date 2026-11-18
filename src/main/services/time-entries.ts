@@ -1,9 +1,11 @@
-import { z } from 'zod';
-import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
-import type { TimelineEntry } from '@/contracts/time-entries';
-import type { Outcome } from '@/main/types/global';
-import { TIME_SUMMARY_PERIOD, buildPeriodWindows, type PeriodWindow } from '@/helpers/periods';
 import { shell } from 'electron';
+import { z } from 'zod';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksError } from '@/contracts/organizations';
+import type { TimelineEntry } from '@/contracts/time-entries';
+import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
+import type { PeriodWindow } from '@/helpers/periods';
+import type { Outcome } from '@/main/types/global';
 import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
 
@@ -28,7 +30,9 @@ function toEntries(data: unknown): TimelineEntry[] {
     return entries.flatMap((entry) => {
         const parsed = entrySchema.safeParse(entry);
 
-        if (!parsed.success) return [];
+        if (!parsed.success) {
+            return [];
+        }
 
         return [
             {

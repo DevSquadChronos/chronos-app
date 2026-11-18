@@ -1,9 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { AlarmClock, Hourglass } from 'lucide-react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
-import { WithTimerWorkspace } from './test-utils/providers';
+import {
+    TimerWorkspaceProvider,
+    useTimerWorkspace,
+    useTimerWorkspaceState
+} from '@/renderer/contexts/TimerWorkspaceProvider';
+import { ToastProvider, useToasts } from '@/renderer/contexts/ToastProvider';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { WithOrganizations, WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -24,12 +31,26 @@ function trackingSnapshot(overrides = {}) {
 
 let trackingStateCallback;
 let timeDataCallback;
+let openTaskCallback;
+let timeboxAlertCallback;
 const unsubscribeTimeData = vi.fn();
 
-function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTask, start } = {}) {
+function mockApi({
+    tracking = null,
+    tasksList,
+    localOverlay,
+    setPinned,
+    createTask,
+    start,
+    organizations = ORGANIZATIONS,
+    timeboxApi = {}
+} = {}) {
+    const pending = () => new Promise(() => {});
+
     window.api = {
         organizations: {
-            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+            list: vi.fn().mockResolvedValue({ ok: true, organizations }),
+            setActive: vi.fn()
         },
         tasks: {
             list: tasksList ?? vi.fn().mockResolvedValue({ ok: true, tasks: [] }),
@@ -41,9 +62,28 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             start: start ?? vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             resume: vi.fn().mockResolvedValue({ ok: true, tracking }),
+            pause: vi.fn().mockResolvedValue({ ok: true, tracking }),
             switchTask: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
+
+                return () => {};
+            })
+        },
+        alerts: {
+            onOpenTask: vi.fn((callback) => {
+                openTaskCallback = callback;
+
+                return () => {};
+            })
+        },
+        timebox: {
+            create: timeboxApi.create ?? vi.fn(pending),
+            update: timeboxApi.update ?? vi.fn(pending),
+            remove: timeboxApi.remove ?? vi.fn(pending),
+            onAlert: vi.fn((callback) => {
+                timeboxAlertCallback = callback;
+
                 return () => {};
             })
         },
@@ -51,6 +91,7 @@ function mockApi({ tracking = null, tasksList, localOverlay, setPinned, createTa
         timeData: {
             onChanged: vi.fn((callback) => {
                 timeDataCallback = callback;
+
                 return unsubscribeTimeData;
             })
         },
@@ -813,6 +854,7 @@ describe('TimerWorkspaceProvider new task (DTT-167)', () => {
         let switchOrganization;
         function SwitchProbe() {
             switchOrganization = useOrganizations().setActiveOrganizationId;
+
             return null;
         }
 
@@ -1054,5 +1096,707 @@ describe('TimerWorkspaceProvider sidebar resume (DTT-187)', () => {
             projectName: 'Mobile App'
         });
         expect(window.api.tracking.resume).not.toHaveBeenCalled();
+    });
+});
+
+let workspace;
+let toastState;
+let changeOrganization;
+
+function WorkspaceProbe() {
+    workspace = useTimerWorkspace();
+
+    return null;
+}
+
+function ToastProbe() {
+    toastState = useToasts();
+
+    return null;
+}
+
+function OrganizationProbe() {
+    changeOrganization = useOrganizations().setActiveOrganizationId;
+
+    return null;
+}
+
+function StubToastLayer({ children }) {
+    return (
+        <TimerWorkspaceProvider value={useTimerWorkspaceState()}>{children}</TimerWorkspaceProvider>
+    );
+}
+
+const flush = () => act(async () => {});
+
+async function renderWorkspace({ tasks = [], ...props } = {}) {
+    mockApi({ tasksList: vi.fn().mockResolvedValue({ ok: true, tasks }), ...props });
+
+    render(
+        <WithTimerWorkspace>
+            <WorkspaceProbe />
+            <ToastProbe />
+            <OrganizationProbe />
+        </WithTimerWorkspace>
+    );
+
+    await flush();
+    await flush();
+}
+
+const taskById = (id) => workspace.taskList.tasks.find((task) => task.id === id);
+
+function cleanupWorkspace() {
+    cleanup();
+    delete window.api;
+    localStorage.clear();
+    trackingStateCallback = undefined;
+    openTaskCallback = undefined;
+    timeboxAlertCallback = undefined;
+}
+
+describe('TimerWorkspaceProvider pin confirmations (DTT-165)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(cleanupWorkspace);
+
+    it('confirms a pin with a toast that can be dismissed', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1)],
+            setPinned: vi.fn().mockResolvedValue({ ok: true, pinnedToday: true })
+        });
+
+        await act(async () => {
+            workspace.todayPlan.togglePin(taskById(1));
+        });
+        await flush();
+
+        expect(workspace.toasts.items).toEqual([
+            expect.objectContaining({ title: 'Pinned to today', tone: 'neutral' })
+        ]);
+
+        act(() => workspace.toasts.dismiss(workspace.toasts.items[0].id));
+
+        expect(workspace.toasts.items).toEqual([]);
+    });
+
+    it('confirms an unpin with its own toast', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1, { pinnedToday: true })],
+            setPinned: vi.fn().mockResolvedValue({ ok: true, pinnedToday: false })
+        });
+
+        await act(async () => {
+            workspace.todayPlan.togglePin(taskById(1));
+        });
+        await flush();
+
+        expect(workspace.toasts.items).toEqual([
+            expect.objectContaining({ title: 'Unpinned', tone: 'neutral' })
+        ]);
+    });
+});
+
+describe('TimerWorkspaceProvider local overlay merge (DTT-179)', () => {
+    afterEach(cleanupWorkspace);
+
+    it('keeps tasks without an overlay as they are and falls back to the task last-tracked time', async () => {
+        await renderWorkspace({
+            tasks: [
+                planTask(1, {
+                    trackedSecondsToday: 60,
+                    lastTrackedAt: '2026-09-01T08:00:00.000Z'
+                }),
+                planTask(2, {
+                    trackedSecondsToday: 60,
+                    lastTrackedAt: '2026-09-02T08:00:00.000Z'
+                })
+            ],
+            localOverlay: vi
+                .fn()
+                .mockResolvedValue([{ taskId: 1, lastTrackedAt: null, unsyncedTodaySeconds: 30 }])
+        });
+
+        expect(taskById(1)).toEqual(
+            expect.objectContaining({
+                trackedSecondsToday: 90,
+                lastTrackedAt: '2026-09-01T08:00:00.000Z'
+            })
+        );
+        expect(taskById(2)).toEqual(
+            expect.objectContaining({
+                trackedSecondsToday: 60,
+                lastTrackedAt: '2026-09-02T08:00:00.000Z'
+            })
+        );
+    });
+});
+
+describe('TimerWorkspaceProvider without an active organization (DTT-204)', () => {
+    afterEach(cleanupWorkspace);
+
+    it('has an empty task list and selects a task without starting tracking', async () => {
+        await renderWorkspace({ organizations: [] });
+
+        expect(workspace.taskList.tasks).toEqual([]);
+        expect(workspace.taskList.status).toBe(LOAD_STATUS.EMPTY);
+
+        act(() => workspace.taskSelection.selectTask(planTask(1)));
+
+        expect(workspace.taskSelection.selectedItem).toEqual({ section: 'projects', taskId: 1 });
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+});
+
+describe('TimerWorkspaceProvider keyboard navigation edges (DTT-160)', () => {
+    afterEach(cleanupWorkspace);
+
+    it('does not move when there are no tasks', async () => {
+        await renderWorkspace({ tasks: [] });
+
+        let moved;
+        act(() => {
+            moved = workspace.taskSelection.navigateTask('down');
+        });
+
+        expect(moved).toBe(false);
+        expect(workspace.taskSelection.selectedItem).toBeNull();
+    });
+
+    it('steps up from no selection to the last task', async () => {
+        await renderWorkspace({ tasks: [planTask(1), planTask(2)] });
+
+        act(() => {
+            workspace.taskSelection.navigateTask('up');
+        });
+
+        expect(workspace.taskSelection.selectedItem).toEqual({ section: 'projects', taskId: 2 });
+    });
+
+    it('wraps upward from a task chosen by click', async () => {
+        await renderWorkspace({ tasks: [planTask(1), planTask(2)] });
+
+        act(() => workspace.taskSelection.selectTask(taskById(1)));
+        act(() => {
+            workspace.taskSelection.navigateTask('up');
+        });
+
+        expect(workspace.taskSelection.selectedItem).toEqual({ section: 'projects', taskId: 2 });
+    });
+});
+
+describe('TimerWorkspaceProvider drag into Today (DTT-165)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(cleanupWorkspace);
+
+    it('drops a task into an empty Today at the bottom and pins it', async () => {
+        await renderWorkspace({ tasks: [planTask(1), planTask(2)] });
+
+        act(() => workspace.todayPlan.drag.startTask(taskById(2)));
+        act(() => workspace.todayPlan.drag.hoverEmpty());
+        act(() => workspace.todayPlan.drag.drop());
+
+        expect(workspace.todayPlan.tasks.map((task) => task.id)).toEqual([2]);
+        expect(window.api.tasks.setPinned).toHaveBeenCalledWith('acme', 2, true);
+    });
+
+    it('moves a pinned task to the marked spot in Today', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1, { pinnedToday: true }), planTask(2, { pinnedToday: true })]
+        });
+
+        act(() => workspace.todayPlan.drag.startTask(taskById(1)));
+        act(() => workspace.todayPlan.drag.hoverTask(taskById(2), 'after'));
+        act(() => workspace.todayPlan.drag.drop());
+
+        expect(workspace.todayPlan.tasks.map((task) => task.id)).toEqual([2, 1]);
+    });
+});
+
+describe('TimerWorkspaceProvider create into an empty Today (DTT-167)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(cleanupWorkspace);
+
+    it('pins a created task as the first item of an empty Today', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1)],
+            createTask: vi.fn().mockResolvedValue({
+                ok: true,
+                task: planTask(9, { pinnedToday: true })
+            })
+        });
+
+        act(() => workspace.newTask.openNewTask());
+        await act(async () => {
+            await workspace.newTask.create({ title: 'Nine', projectId: 7 });
+        });
+
+        expect(workspace.todayPlan.tasks.map((task) => task.id)).toEqual([9]);
+        expect(workspace.newTask.open).toBe(false);
+    });
+});
+
+describe('TimerWorkspaceProvider open task from an alert (DTT-220)', () => {
+    afterEach(cleanupWorkspace);
+
+    it.each([
+        [1, 'today:1'],
+        [2, 'recently-timed:2'],
+        [3, 'projects:3']
+    ])('focuses task %s in its section (%s)', async (taskId, expected) => {
+        await renderWorkspace({
+            tasks: [
+                planTask(1, { pinnedToday: true }),
+                planTask(2, { lastTrackedAt: '2026-09-22T10:00:00.000Z' }),
+                planTask(3)
+            ]
+        });
+
+        act(() => openTaskCallback({ organizationSlug: 'acme', taskId }));
+
+        expect(workspace.taskSelection.selectedItem).toEqual({
+            section: expected.split(':')[0],
+            taskId
+        });
+    });
+
+    it('keeps an alert for a task that is not listed yet until the task appears', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1)],
+            createTask: vi.fn().mockResolvedValue({
+                ok: true,
+                task: planTask(9, { pinnedToday: true })
+            })
+        });
+
+        act(() => openTaskCallback({ organizationSlug: 'acme', taskId: 9 }));
+
+        expect(workspace.taskSelection.selectedItem).toBeNull();
+
+        act(() => trackingStateCallback(trackingSnapshot()));
+
+        expect(workspace.taskSelection.selectedItem).toBeNull();
+
+        act(() => workspace.newTask.openNewTask());
+        await act(async () => {
+            await workspace.newTask.create({ title: 'Nine', projectId: 7 });
+        });
+
+        expect(workspace.taskSelection.selectedItem).toEqual({ section: 'today', taskId: 9 });
+    });
+
+    it('switches to another organization and opens the task once it is shown', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1, { pinnedToday: true })],
+            organizations: [
+                ...ORGANIZATIONS,
+                { id: 2, slug: 'other', name: 'Other', isCurrent: false }
+            ]
+        });
+
+        act(() => openTaskCallback({ organizationSlug: 'other', taskId: 1 }));
+
+        expect(window.api.organizations.setActive).toHaveBeenCalledWith('other');
+        expect(workspace.taskSelection.selectedItem).toBeNull();
+
+        act(() => trackingStateCallback(trackingSnapshot()));
+
+        expect(workspace.taskSelection.selectedItem).toBeNull();
+
+        await act(async () => changeOrganization(2));
+        await flush();
+
+        expect(workspace.taskSelection.selectedItem).toEqual({ section: 'today', taskId: 1 });
+    });
+});
+
+describe('TimerWorkspaceProvider timebox sheet (DTT-220)', () => {
+    afterEach(cleanupWorkspace);
+
+    it('opens the sheet on the given task and closes it', async () => {
+        await renderWorkspace({ tasks: [planTask(1), planTask(7)] });
+
+        act(() => workspace.timebox.open(7));
+
+        expect(workspace.timebox.sheet).toEqual({ open: true, taskId: 7 });
+
+        act(() => workspace.timebox.close());
+
+        expect(workspace.timebox.sheet.open).toBe(false);
+    });
+
+    it('defaults to the running task when no task is given', async () => {
+        await renderWorkspace({ tasks: [planTask(1)], tracking: trackingSnapshot() });
+
+        act(() => workspace.timebox.open());
+
+        expect(workspace.timebox.sheet).toEqual({ open: true, taskId: 501 });
+    });
+
+    it('defaults to the selected task when nothing is tracked', async () => {
+        await renderWorkspace({ tasks: [planTask(1), planTask(2)] });
+
+        act(() => workspace.taskSelection.selectTask(taskById(2)));
+        act(() => workspace.timebox.open());
+
+        expect(workspace.timebox.sheet).toEqual({ open: true, taskId: 2 });
+    });
+
+    it('defaults to the first pinned task when nothing is tracked or selected', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1), planTask(2, { pinnedToday: true })]
+        });
+
+        act(() => workspace.timebox.open());
+
+        expect(workspace.timebox.sheet).toEqual({ open: true, taskId: 2 });
+    });
+
+    it('has no task to open on when there are no tasks', async () => {
+        await renderWorkspace({ tasks: [] });
+
+        act(() => workspace.timebox.open());
+
+        expect(workspace.timebox.sheet).toEqual({ open: true, taskId: null });
+    });
+
+    it('closes an open sheet when the organization changes', async () => {
+        await renderWorkspace({
+            tasks: [planTask(1)],
+            organizations: [
+                ...ORGANIZATIONS,
+                { id: 2, slug: 'other', name: 'Other', isCurrent: false }
+            ]
+        });
+
+        act(() => workspace.timebox.open(1));
+        await act(async () => changeOrganization(2));
+
+        expect(workspace.timebox.sheet.open).toBe(false);
+    });
+
+    it('measures used time against the Today or All time count', async () => {
+        await renderWorkspace({
+            tasks: [
+                planTask(1, {
+                    trackedSecondsToday: 600,
+                    trackedSecondsAllTime: 18_000,
+                    timebox: { counts: 'today' }
+                }),
+                planTask(2, {
+                    trackedSecondsToday: 600,
+                    trackedSecondsAllTime: 3000,
+                    timebox: { counts: 'all_time' }
+                })
+            ]
+        });
+
+        expect(workspace.timebox.usedMs(taskById(1))).toBe(600_000);
+        expect(workspace.timebox.usedMs(taskById(2))).toBe(3_000_000);
+        expect(workspace.timebox.usedMs(taskById(2), 'today')).toBe(600_000);
+        expect(workspace.timebox.usedMs({ id: 99, trackedSecondsToday: 60 })).toBe(60_000);
+    });
+});
+
+describe('TimerWorkspaceProvider timebox save and remove (DTT-220)', () => {
+    const draft = { limitSeconds: 1800, counts: 'today', onLimit: 'notify', warnBeforeLimit: true };
+    const existing = {
+        taskId: 1,
+        ...draft,
+        warningSent: false,
+        limitSent: false
+    };
+
+    afterEach(cleanupWorkspace);
+
+    it('creates a timebox, patches the task, closes the sheet and confirms the limit', async () => {
+        const create = vi.fn().mockResolvedValue({ ok: true, timebox: existing });
+        await renderWorkspace({ tasks: [planTask(1)], timeboxApi: { create } });
+
+        act(() => workspace.timebox.open(1));
+        let result;
+        await act(async () => {
+            result = await workspace.timebox.save(1, draft);
+        });
+
+        expect(create).toHaveBeenCalledWith('acme', 1, draft);
+        expect(result).toEqual({ ok: true, timebox: existing });
+        expect(taskById(1).timebox).toEqual(existing);
+        expect(workspace.timebox.sheet.open).toBe(false);
+        expect(toastState.toasts).toEqual([
+            expect.objectContaining({
+                kind: 'confirmation',
+                tone: 'success',
+                title: 'Timebox set · 30m'
+            })
+        ]);
+    });
+
+    it('updates an existing timebox and confirms the update', async () => {
+        const update = vi
+            .fn()
+            .mockResolvedValue({ ok: true, timebox: { ...existing, limitSeconds: 3600 } });
+        await renderWorkspace({
+            tasks: [planTask(1, { timebox: existing })],
+            timeboxApi: { update }
+        });
+
+        await act(async () => {
+            await workspace.timebox.save(1, { ...draft, limitSeconds: 3600 });
+        });
+
+        expect(update).toHaveBeenCalledWith('acme', 1, { ...draft, limitSeconds: 3600 });
+        expect(taskById(1).timebox.limitSeconds).toBe(3600);
+        expect(toastState.toasts).toEqual([
+            expect.objectContaining({ title: 'Timebox updated', tone: 'success' })
+        ]);
+    });
+
+    it('clears the timebox on the task when an update finds it gone', async () => {
+        const update = vi.fn().mockResolvedValue({ ok: false, error: { code: 'not_found' } });
+        await renderWorkspace({
+            tasks: [planTask(1, { timebox: existing })],
+            timeboxApi: { update }
+        });
+
+        let result;
+        await act(async () => {
+            result = await workspace.timebox.save(1, draft);
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'not_found' } });
+        expect(taskById(1).timebox).toBeNull();
+    });
+
+    it.each([
+        ['a new timebox', 'create', null],
+        ['an existing timebox', 'update', existing]
+    ])(
+        'reports a rejected draft for %s and leaves the task alone',
+        async (_label, method, current) => {
+            const failure = {
+                ok: false,
+                error: { code: 'validation_failed', fields: { limitSeconds: 'Too long' } }
+            };
+            const timeboxApi = { [method]: vi.fn().mockResolvedValue(failure) };
+            await renderWorkspace({ tasks: [planTask(1, { timebox: current })], timeboxApi });
+
+            act(() => workspace.timebox.open(1));
+            let result;
+            await act(async () => {
+                result = await workspace.timebox.save(1, draft);
+            });
+
+            expect(result).toEqual(failure);
+            expect(taskById(1).timebox).toEqual(current);
+            expect(workspace.timebox.sheet.open).toBe(true);
+        }
+    );
+
+    it('reports unknown_error when the timebox call rejects', async () => {
+        const create = vi.fn().mockRejectedValue(new Error('bridge down'));
+        await renderWorkspace({ tasks: [planTask(1, { timebox: null })], timeboxApi: { create } });
+
+        let result;
+        await act(async () => {
+            result = await workspace.timebox.save(1, draft);
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(taskById(1).timebox).toBeNull();
+    });
+
+    it('removes a timebox, clears it on the task, closes the sheet and confirms', async () => {
+        const remove = vi.fn().mockResolvedValue({ ok: true, taskId: 1 });
+        await renderWorkspace({
+            tasks: [planTask(1, { timebox: existing })],
+            timeboxApi: { remove }
+        });
+
+        act(() => workspace.timebox.open(1));
+        await act(async () => {
+            await workspace.timebox.remove(1);
+        });
+
+        expect(remove).toHaveBeenCalledWith('acme', 1);
+        expect(taskById(1).timebox).toBeNull();
+        expect(workspace.timebox.sheet.open).toBe(false);
+        expect(toastState.toasts).toEqual([
+            expect.objectContaining({ title: 'Timebox removed', tone: 'neutral' })
+        ]);
+    });
+
+    it('keeps the timebox when removing it fails', async () => {
+        const remove = vi.fn().mockResolvedValue({ ok: false, error: { code: 'network_error' } });
+        await renderWorkspace({
+            tasks: [planTask(1, { timebox: existing })],
+            timeboxApi: { remove }
+        });
+
+        let result;
+        await act(async () => {
+            result = await workspace.timebox.remove(1);
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'network_error' } });
+        expect(taskById(1).timebox).toEqual(existing);
+    });
+
+    it('reports unknown_error when removing rejects', async () => {
+        const remove = vi.fn().mockRejectedValue(new Error('bridge down'));
+        await renderWorkspace({
+            tasks: [planTask(1, { timebox: existing })],
+            timeboxApi: { remove }
+        });
+
+        let result;
+        await act(async () => {
+            result = await workspace.timebox.remove(1);
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'unknown_error' } });
+        expect(taskById(1).timebox).toEqual(existing);
+    });
+});
+
+describe('TimerWorkspaceProvider timebox alerts (DTT-220)', () => {
+    afterEach(cleanupWorkspace);
+
+    function timeboxAlert(overrides = {}) {
+        return {
+            organizationSlug: 'acme',
+            taskId: 501,
+            taskTitle: 'Offline sync',
+            kind: 'limit',
+            limitSeconds: 1800,
+            paused: true,
+            ...overrides
+        };
+    }
+
+    it('shows a warning as a neutral alert that lasts eight seconds', async () => {
+        await renderWorkspace();
+
+        act(() =>
+            timeboxAlertCallback(
+                timeboxAlert({ kind: 'warning', limitSeconds: 3600, paused: false })
+            )
+        );
+
+        expect(toastState.toasts).toEqual([
+            expect.objectContaining({
+                kind: 'alert',
+                tone: 'neutral',
+                icon: Hourglass,
+                title: '10 minutes left',
+                body: 'Offline sync · 1h timebox',
+                duration: 8000,
+                action: expect.objectContaining({ label: 'Pause' })
+            })
+        ]);
+    });
+
+    it('shows a limit as a warning alert that waits for a choice', async () => {
+        await renderWorkspace();
+
+        act(() => timeboxAlertCallback(timeboxAlert()));
+
+        expect(toastState.toasts).toEqual([
+            expect.objectContaining({
+                kind: 'alert',
+                tone: 'warning',
+                icon: AlarmClock,
+                title: 'Timebox reached',
+                body: 'Offline sync · 30m · Timer paused',
+                duration: 0,
+                action: expect.objectContaining({ label: 'Resume' })
+            })
+        ]);
+    });
+
+    it('replaces a confirmation toast when an alert arrives', async () => {
+        const create = vi.fn().mockResolvedValue({
+            ok: true,
+            timebox: {
+                taskId: 1,
+                limitSeconds: 1800,
+                counts: 'today',
+                onLimit: 'notify',
+                warnBeforeLimit: true,
+                warningSent: false,
+                limitSent: false
+            }
+        });
+        await renderWorkspace({ tasks: [planTask(1)], timeboxApi: { create } });
+
+        await act(async () => {
+            await workspace.timebox.save(1, { limitSeconds: 1800 });
+        });
+
+        expect(toastState.toasts).toHaveLength(1);
+
+        act(() => timeboxAlertCallback(timeboxAlert()));
+
+        expect(toastState.toasts).toEqual([expect.objectContaining({ kind: 'alert' })]);
+    });
+
+    it.each([
+        ['resumes a paused task that reached its limit', 'paused', {}, 'resume'],
+        ['pauses a running task that reached its limit', 'running', { paused: false }, 'pause'],
+        ['leaves a running task alone when the alert resumes', 'running', {}, null],
+        ['leaves a paused task alone when the alert pauses', 'paused', { paused: false }, null],
+        [
+            'leaves the tracked task alone for an alert about another task',
+            'running',
+            { paused: false, taskId: 999 },
+            null
+        ]
+    ])('%s', async (_label, status, overrides, expected) => {
+        await renderWorkspace({
+            tracking: trackingSnapshot({
+                status,
+                task: { id: 501, title: 'Offline sync', projectName: 'Mobile App' }
+            })
+        });
+
+        act(() => timeboxAlertCallback(timeboxAlert(overrides)));
+        act(() => toastState.toasts[0].action.onClick());
+
+        expect(window.api.tracking.resume).toHaveBeenCalledTimes(expected === 'resume' ? 1 : 0);
+        expect(window.api.tracking.pause).toHaveBeenCalledTimes(expected === 'pause' ? 1 : 0);
+        expect(toastState.toasts).toEqual([]);
+    });
+
+    it('does not dismiss an alert toast that was never given an id', async () => {
+        let pushed;
+        const toasts = {
+            push: vi.fn((toast) => {
+                pushed = toast;
+            }),
+            clear: vi.fn(),
+            dismiss: vi.fn()
+        };
+        mockApi({ tracking: trackingSnapshot() });
+
+        render(
+            <WithOrganizations>
+                <ToastProvider value={toasts}>
+                    <StubToastLayer>
+                        <WorkspaceProbe />
+                    </StubToastLayer>
+                </ToastProvider>
+            </WithOrganizations>
+        );
+        await flush();
+        await flush();
+
+        act(() => timeboxAlertCallback(timeboxAlert({ paused: false })));
+        act(() => pushed.action.onClick());
+
+        expect(toasts.dismiss).not.toHaveBeenCalled();
+        expect(window.api.tracking.pause).toHaveBeenCalledTimes(1);
     });
 });
