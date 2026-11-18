@@ -1,16 +1,17 @@
 import { CircleAlert, ExternalLink } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import SignInSidebar from '@/renderer/components/auth/SignInSidebar';
 import SignInThemeToggle from '@/renderer/components/auth/SignInThemeToggle';
 import { Spinner } from '@/renderer/components/ui/spinner';
 import { cn } from '@/renderer/lib/utils';
 
-const ERROR_COPY = {
-    sign_in_cancelled: 'Sign-in was not completed. Please try again.',
-    sign_in_failed: 'Sign-in failed, please try again.',
-    network_error: "Can't reach the server. Check your connection and try again.",
-    session_expired: 'Your session has expired. Please sign in again.',
-    unknown_error: 'Something went wrong. Please try again.'
+const ERROR_KEY = {
+    sign_in_cancelled: 'auth.errors.signInCancelled',
+    sign_in_failed: 'auth.errors.signInFailed',
+    network_error: 'auth.errors.networkError',
+    session_expired: 'auth.errors.sessionExpired',
+    unknown_error: 'auth.errors.unknownError'
 };
 
 // Native buttons: the shadcn `Button` variants force `rounded-sm!` from `@layer components`,
@@ -23,11 +24,12 @@ const QUIET_HOVER = 'hover:bg-[#F3F0F7] dark:hover:bg-white/8';
 const GRID_LINES =
     'linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)';
 
-function errorMessage(code) {
-    return ERROR_COPY[code] ?? ERROR_COPY.unknown_error;
+function errorMessage(code, t) {
+    return t(ERROR_KEY[code] ?? ERROR_KEY.unknown_error);
 }
 
 export default function SignIn({ initialMessage = null, onSignedIn }) {
+    const { t } = useTranslation();
     const [waiting, setWaiting] = useState(false);
     const [message, setMessage] = useState(initialMessage);
     const attemptRef = useRef(0);
@@ -58,7 +60,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
         }
 
         setWaiting(false);
-        setMessage(errorMessage(result?.error?.code));
+        setMessage(errorMessage(result?.error?.code, t));
     }
 
     function handleCancel() {
@@ -87,16 +89,16 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                 >
                     <div className="flex w-[min(100%,432px)] flex-col">
                         <span className="text-[11px] font-bold tracking-[0.14em] text-tekhelet uppercase dark:text-[#C9B3EE]">
-                            Sign in
+                            {t('auth.signIn.eyebrow')}
                         </span>
                         <h1
                             id="sign-in-title"
                             className="mt-1.5 mb-1 text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]"
                         >
-                            Welcome back
+                            {t('auth.signIn.welcome')}
                         </h1>
                         <p className="text-[#4A5168] dark:text-[#B8BCCB]">
-                            Sign in to your Chronos workspace.
+                            {t('auth.signIn.subtitle')}
                         </p>
 
                         <div className="mt-7 flex flex-col gap-4">
@@ -117,7 +119,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         className="flex items-center justify-center gap-2 text-[#4A5168] dark:text-[#B8BCCB]"
                                     >
                                         <Spinner />
-                                        Finish signing in in your browser
+                                        {t('auth.signIn.finishInBrowser')}
                                     </p>
                                     <button
                                         type="button"
@@ -129,7 +131,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         onClick={handleSignIn}
                                     >
                                         <ExternalLink />
-                                        Reopen browser
+                                        {t('auth.signIn.reopenBrowser')}
                                     </button>
                                     <button
                                         type="button"
@@ -140,7 +142,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         )}
                                         onClick={handleCancel}
                                     >
-                                        Cancel
+                                        {t('auth.signIn.cancel')}
                                     </button>
                                 </div>
                             ) : (
@@ -153,7 +155,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                     onClick={handleSignIn}
                                 >
                                     <ExternalLink />
-                                    Sign in with Chronos
+                                    {t('auth.signIn.signInWithChronos')}
                                 </button>
                             )}
                         </div>

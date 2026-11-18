@@ -1,15 +1,17 @@
+import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
 
 export default function ShortcutsOverlay() {
+    const { t } = useTranslation();
     const { isShortcutsOverlayOpen, setIsShortcutsOverlayOpen } = useKeyboardShortcutsContext();
 
     return (
         <Dialog open={isShortcutsOverlayOpen} onOpenChange={setIsShortcutsOverlayOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Keyboard shortcuts</DialogTitle>
+                    <DialogTitle>{t('shortcuts.title')}</DialogTitle>
                 </DialogHeader>
 
                 <ul className="flex flex-col gap-2">

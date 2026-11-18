@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import useTrayElapsed from '@/renderer/hooks/use-tray-elapsed';
 import TrayMenuItem from './TrayMenuItem';
 import TraySeparator from './TraySeparator';
@@ -9,6 +10,7 @@ const ENABLED_ITEMS =
     '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"])';
 
 export default function TrayMenu({ state, actions, onSearch }) {
+    const { t } = useTranslation();
     const menuRef = useRef(null);
     const elapsedMs = useTrayElapsed(state.session, state.status);
     const hasTask = Boolean(state.session || state.lastTask);
@@ -54,13 +56,13 @@ export default function TrayMenu({ state, actions, onSearch }) {
                 actions={actions}
             />
             <TrayTaskSection
-                label="Today"
+                label={t('tray.today')}
                 rows={state.today}
                 activeElapsedMs={elapsedMs}
                 onPick={actions.pick}
             />
             <TrayTaskSection
-                label="Recently timed"
+                label={t('tray.recentlyTimed')}
                 rows={state.recent}
                 activeElapsedMs={elapsedMs}
                 onPick={actions.pick}
@@ -68,30 +70,32 @@ export default function TrayMenu({ state, actions, onSearch }) {
             {state.tasksUnavailable && (
                 <>
                     <TraySeparator />
-                    <TrayMenuItem aria-disabled="true">Unable to load tasks</TrayMenuItem>
+                    <TrayMenuItem aria-disabled="true">{t('tray.unableToLoadTasks')}</TrayMenuItem>
                 </>
             )}
             <TraySeparator />
             <TrayMenuItem shortcut="⌘F" onClick={onSearch}>
-                Search projects &amp; tasks…
+                {t('tray.searchProjectsTasks')}
             </TrayMenuItem>
             <TrayMenuItem
                 shortcut="⌘E"
                 aria-disabled={!hasTask || undefined}
                 onClick={hasTask ? actions.editTime : undefined}
             >
-                Edit time…
+                {t('tray.editTime')}
             </TrayMenuItem>
             <TrayMenuItem shortcut="⌘O" onClick={actions.openWindow}>
-                Open Chronos
+                {t('tray.openChronos')}
             </TrayMenuItem>
             <TraySeparator />
             <TrayMenuItem shortcut="⌘," onClick={actions.openWindow}>
-                Settings…
+                {t('tray.settings')}
             </TrayMenuItem>
-            {state.signedIn && <TrayMenuItem onClick={actions.signOut}>Sign out</TrayMenuItem>}
+            {state.signedIn && (
+                <TrayMenuItem onClick={actions.signOut}>{t('tray.signOut')}</TrayMenuItem>
+            )}
             <TrayMenuItem shortcut="⌘Q" onClick={actions.quit}>
-                Quit Chronos
+                {t('tray.quitChronos')}
             </TrayMenuItem>
         </div>
     );

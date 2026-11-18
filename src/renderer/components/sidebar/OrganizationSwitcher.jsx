@@ -1,4 +1,5 @@
 import { Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -10,6 +11,7 @@ import {
 import { cn } from '@/renderer/lib/utils';
 
 export default function OrganizationSwitcher({ organizations, activeOrganizationId, onSelect }) {
+    const { t } = useTranslation();
     const activeOrganization = organizations.find(
         (organization) => organization.id === activeOrganizationId
     );
@@ -33,7 +35,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                             {activeOrganization.name}
                         </span>
                         <span className="truncate text-xs text-sidenav-text-faint">
-                            Organization
+                            {t('sidebar.organization.label')}
                         </span>
                     </span>
                     <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidenav-icon" />
@@ -42,7 +44,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
 
             <DropdownMenuContent align="start" sideOffset={4} className="w-64">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Organizations
+                    {t('sidebar.organization.heading')}
                 </DropdownMenuLabel>
 
                 {organizations.map((organization) => {

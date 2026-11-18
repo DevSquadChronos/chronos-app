@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/renderer/components/ui/button';
 import {
     Dialog,
@@ -14,6 +15,7 @@ import { formatElapsed } from '@/renderer/lib/utils';
 const TICK_MS = 1000;
 
 export default function IdlePromptDialog() {
+    const { t } = useTranslation();
     const { prompt, deciding, working, notWorking, dismiss } = useIdlePrompt();
     const [now, setNow] = useState(() => Date.now());
     const idleStartedAt = prompt?.idleStartedAt ?? null;
@@ -68,15 +70,18 @@ export default function IdlePromptDialog() {
             >
                 <DialogHeader className="gap-3">
                     <DialogTitle className="text-2xl leading-snug font-semibold">
-                        Hi. It seems kind of quiet. Are you still working?
+                        {t('idle.title')}
                     </DialogTitle>
                     <DialogDescription className="text-base">
-                        Still tracking {prompt.task.title} · {prompt.task.projectName}.
+                        {t('idle.stillTracking', {
+                            task: prompt.task.title,
+                            project: prompt.task.projectName
+                        })}
                     </DialogDescription>
                 </DialogHeader>
 
                 <p className="text-center text-lg font-medium tabular-nums">
-                    You&apos;ve been idle for {formatElapsed(idleMs)}
+                    {t('idle.idleFor', { duration: formatElapsed(idleMs) })}
                 </p>
 
                 <DialogFooter className="gap-3">
@@ -87,7 +92,7 @@ export default function IdlePromptDialog() {
                         disabled={deciding}
                         onClick={() => notWorking(prompt.episodeId)}
                     >
-                        Not working
+                        {t('idle.notWorking')}
                     </Button>
                     <Button
                         size="lg"
@@ -95,7 +100,7 @@ export default function IdlePromptDialog() {
                         disabled={deciding}
                         onClick={() => working(prompt.episodeId)}
                     >
-                        Working
+                        {t('idle.working')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

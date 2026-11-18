@@ -1,5 +1,6 @@
 import { CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/renderer/lib/utils';
 
 const TONES = {
@@ -17,6 +18,7 @@ export default function Toast({
     duration,
     onDismiss
 }) {
+    const { t } = useTranslation();
     const palette = TONES[tone] ?? TONES.neutral;
     const Icon = icon ?? palette.icon;
     const pill = !body;
@@ -75,7 +77,7 @@ export default function Toast({
 
             <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={t('toast.dismiss')}
                 onClick={onDismiss}
                 className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >

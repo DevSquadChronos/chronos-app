@@ -1,4 +1,5 @@
 import { CalendarDays, Clock, RotateCw, TrendingUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
@@ -19,18 +20,22 @@ function comparisonTrend(currentSeconds, previousSeconds) {
     return currentSeconds > previousSeconds ? 'up' : 'down';
 }
 
-function comparisonNote(currentSeconds, previousSeconds, periodLabel) {
+function comparisonNote(t, currentSeconds, previousSeconds, period) {
     if (previousSeconds === 0) {
-        return `No time tracked last ${periodLabel}`;
+        return t(period === 'week' ? 'timer.stats.noTimeLastWeek' : 'timer.stats.noTimeLastMonth');
     }
 
     const differenceMs = (currentSeconds - previousSeconds) * 1000;
     const sign = differenceMs < 0 ? '−' : '+';
+    const diff = `${sign}${formatDurationShort(Math.abs(differenceMs)) || '0m'}`;
 
-    return `${sign}${formatDurationShort(Math.abs(differenceMs)) || '0m'} vs. last ${periodLabel}`;
+    return t(period === 'week' ? 'timer.stats.diffVsLastWeek' : 'timer.stats.diffVsLastMonth', {
+        diff
+    });
 }
 
 export default function StatCards() {
+    const { t } = useTranslation();
     const { activeOrganizationSlug } = useOrganizations();
     const { tracking: trackingSlice } = useTimerWorkspace();
     const { tracking, elapsedMs, summaryToken } = trackingSlice;
@@ -55,12 +60,10 @@ export default function StatCards() {
     if (status === LOAD_STATUS.ERROR || (!summary && status !== LOAD_STATUS.LOADING)) {
         return (
             <Card className="flex flex-col items-center gap-3 px-5 py-6 text-center">
-                <p className="text-sm text-ink-muted">
-                    Your tracked totals are unavailable right now.
-                </p>
+                <p className="text-sm text-ink-muted">{t('timer.stats.errorBody')}</p>
                 <Button variant="outline-neutral" size="sm" onClick={onRetry}>
                     <RotateCw />
-                    Try again
+                    {t('timer.tryAgain')}
                 </Button>
             </Card>
         );
@@ -80,26 +83,32 @@ export default function StatCards() {
         <div className="flex flex-col gap-2">
             <div className={GRID_CLASSES}>
                 <StatCard
-                    label="Worked today"
+                    label={t('timer.stats.workedToday')}
                     icon={Clock}
                     tone="brand"
                     valueMs={todayMs}
-                    note={`${goalPercent}% of 8h daily goal`}
+                    note={t('timer.stats.dailyGoal', { percent: goalPercent })}
                     goal={{ value: Math.min(100, goalPercent) }}
                 />
                 <StatCard
-                    label="Tracked this week"
+                    label={t('timer.stats.trackedThisWeek')}
                     icon={CalendarDays}
                     trend={comparisonTrend(summary.weekSeconds, summary.previousWeekSeconds)}
                     valueMs={summary.weekSeconds * 1000}
-                    note={comparisonNote(summary.weekSeconds, summary.previousWeekSeconds, 'week')}
+                    note={comparisonNote(
+                        t,
+                        summary.weekSeconds,
+                        summary.previousWeekSeconds,
+                        'week'
+                    )}
                 />
                 <StatCard
-                    label="Tracked this month"
+                    label={t('timer.stats.trackedThisMonth')}
                     icon={TrendingUp}
                     trend={comparisonTrend(summary.monthSeconds, summary.previousMonthSeconds)}
                     valueMs={summary.monthSeconds * 1000}
                     note={comparisonNote(
+                        t,
                         summary.monthSeconds,
                         summary.previousMonthSeconds,
                         'month'
@@ -109,9 +118,9 @@ export default function StatCards() {
 
             {stale && (
                 <div className="flex items-center justify-center gap-2" role="status">
-                    <span className="text-xs text-ink-muted">Not up to date</span>
+                    <span className="text-xs text-ink-muted">{t('timer.notUpToDate')}</span>
                     <Button variant="link" size="xs" onClick={onRetry}>
-                        Try again
+                        {t('timer.tryAgain')}
                     </Button>
                 </div>
             )}

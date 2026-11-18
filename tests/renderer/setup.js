@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
+import '@/renderer/lib/i18n';
 
 configure({ asyncUtilTimeout: 3000 });
 

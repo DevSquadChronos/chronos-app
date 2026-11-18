@@ -1,0 +1,364 @@
+{
+    "common": {
+        "loading": "Carregando…",
+        "yesterday": "Ontem"
+    },
+    "settings": {
+        "title": "Configurações",
+        "description": "Informações do app e atualizações.",
+        "language": {
+            "title": "Idioma",
+            "english": "English",
+            "portuguese": "Português"
+        },
+        "about": {
+            "title": "Sobre",
+            "name": "Nome",
+            "version": "Versão",
+            "copyright": "Copyright"
+        },
+        "updates": {
+            "title": "Atualizações",
+            "check": "Verificar atualizações",
+            "checking": "Verificando…",
+            "restart": "Reiniciar para atualizar",
+            "downloadInstall": "Baixar e instalar",
+            "cancel": "Cancelar",
+            "pauseConfirmTitle": "Pausar o rastreamento e atualizar?",
+            "pauseConfirmBody": "O timer está rodando. Atualizar reinicia o Chronos, então o timer é pausado antes e o tempo registrado até agora é salvo. Retome assim que a nova versão abrir.",
+            "pauseButton": "Pausar o rastreamento e atualizar",
+            "pausing": "Pausando…",
+            "status": {
+                "idle": "Verifique a versão mais recente.",
+                "checking": "Verificando atualizações…",
+                "upToDate": "Você está na versão mais recente.",
+                "downloading": "Baixando atualização…",
+                "installing": "Instalando atualização…",
+                "error": "Não foi possível verificar atualizações.",
+                "availableGeneric": "Uma atualização está disponível.",
+                "availableVersion": "Chronos {{version}} está disponível.",
+                "readyGeneric": "Atualização pronta para instalar.",
+                "readyVersion": "Chronos {{version}} está pronto para instalar."
+            }
+        }
+    },
+    "sidebar": {
+        "search": {
+            "placeholder": "Buscar projetos e tarefas",
+            "clear": "Limpar busca",
+            "ariaLabel": "Buscar projetos e tarefas"
+        },
+        "nav": {
+            "ariaLabel": "Tarefas"
+        },
+        "toggle": {
+            "expand": "Expandir barra lateral",
+            "collapse": "Recolher barra lateral"
+        },
+        "tree": {
+            "loadingProjects": "Carregando projetos",
+            "emptyNoProjects": "Você ainda não está em nenhum projeto com tarefas. Entre em contato com seu Product Manager ou Owner para obter acesso.",
+            "forbidden": "Você não tem mais acesso a esta organização.",
+            "loadError": "Não foi possível carregar seus projetos.",
+            "noTasksFound": "Nenhuma tarefa encontrada",
+            "createAsNewTask": "Criar “{{term}}” como uma nova tarefa.",
+            "createTask": "Criar tarefa"
+        },
+        "tryAgain": "Tentar de novo",
+        "sections": {
+            "projects": "Projetos",
+            "today": "Hoje",
+            "recentlyTimed": "Cronometradas recentemente",
+            "calendar": "Calendário"
+        },
+        "today": {
+            "newTask": "Nova tarefa",
+            "pinnedCount": "{{count}} fixadas",
+            "emptyTitle": "Fixe um item para planejá-lo",
+            "emptyBody": "Fixe ou arraste tarefas aqui para o resto do dia de hoje. Você pode iniciar qualquer tarefa sem planejá-la."
+        },
+        "calendar": {
+            "connect": "Conectar",
+            "connectTitle": "Conectar o Google Calendar",
+            "connectBody": "Vincule seu Google Calendar no Chronos para iniciar reuniões a partir daqui.",
+            "errorTitle": "Não foi possível carregar sua agenda",
+            "errorBody": "Tentaremos novamente em breve.",
+            "allCaughtUpTitle": "Tudo em dia",
+            "allCaughtUpBody": "Seus eventos de hoje e amanhã já estão fixados ou cronometrados.",
+            "noEventsTitle": "Nenhum evento próximo",
+            "noEventsBody": "Eventos do seu Google Calendar para hoje e amanhã aparecem aqui.",
+            "googleCalendar": "Google Calendar"
+        },
+        "project": {
+            "noTasks": "Nenhuma tarefa ainda."
+        },
+        "pin": {
+            "unpin": "Desafixar {{title}}",
+            "pinToday": "Fixar em Hoje: {{title}}"
+        },
+        "profile": {
+            "accountMenu": "Menu da conta de {{name}}",
+            "settings": "Configurações",
+            "logOut": "Sair"
+        },
+        "organization": {
+            "label": "Organização",
+            "heading": "Organizações"
+        },
+        "newTask": {
+            "title": "Nova tarefa",
+            "description": "Ela será fixada no plano de hoje.",
+            "nameLabel": "Nome da tarefa",
+            "namePlaceholder": "ex.: Revisar texto de onboarding",
+            "projectLabel": "Projeto",
+            "loadingProjects": "Carregando projetos…",
+            "selectProject": "Selecione um projeto",
+            "noProjects": "Nenhum projeto disponível.",
+            "loadError": "Não foi possível carregar seus projetos.",
+            "descriptionLabel": "Descrição",
+            "descriptionPlaceholder": "ex.: Notas ou critérios de aceitação",
+            "createError": "Não foi possível criar a tarefa. Tente novamente.",
+            "cancel": "Cancelar",
+            "create": "Criar tarefa",
+            "errors": {
+                "nameRequired": "Insira um nome para a tarefa.",
+                "projectRequired": "Escolha um projeto para esta tarefa."
+            }
+        },
+        "footer": {
+            "theme": "Tema",
+            "themeTip": "Tema: {{label}}",
+            "changeTo": "{{tip}}. Mudar para {{label}}"
+        }
+    },
+    "timer": {
+        "pageTitle": "Rastreador de tempo",
+        "pageSubtitle": "Rastreie seu trabalho sem interromper seu fluxo de trabalho.",
+        "tryAgain": "Tentar novamente",
+        "notUpToDate": "Desatualizado",
+        "control": {
+            "pause": "Pausar",
+            "resume": "Retomar",
+            "startTracking": "Iniciar rastreamento"
+        },
+        "statusBadge": {
+            "idle": "Sem rastreamento",
+            "running": "Rastreando",
+            "paused": "Pausado"
+        },
+        "display": {
+            "hours_one": "{{count}} hora",
+            "hours_other": "{{count}} horas",
+            "minutes_one": "{{count}} minuto",
+            "minutes_other": "{{count}} minutos",
+            "seconds_one": "{{count}} segundo",
+            "seconds_other": "{{count}} segundos",
+            "elapsedAria": "{{duration}} decorrido"
+        },
+        "systemMessage": {
+            "showAnother": "Mostrar outra mensagem",
+            "hideForToday": "Ocultar por hoje"
+        },
+        "unmonitoredFolders": {
+            "documents": "Documentos",
+            "desktop": "Área de Trabalho",
+            "downloads": "Downloads",
+            "labelJoin": "{{list}} e {{last}}",
+            "title": "Algumas pastas não são monitoradas",
+            "body": "O Chronos não consegue verificar repositórios git em {{folders}}. Permita o acesso nas Configurações do Sistema.",
+            "openSettings": "Abrir Configurações do Sistema"
+        },
+        "statCard": {
+            "progressAria": "Progresso de {{label}}"
+        },
+        "stats": {
+            "errorBody": "Seus totais rastreados estão indisponíveis no momento.",
+            "workedToday": "Trabalhado hoje",
+            "dailyGoal": "{{percent}}% da meta diária de 8h",
+            "trackedThisWeek": "Rastreado nesta semana",
+            "trackedThisMonth": "Rastreado neste mês",
+            "noTimeLastWeek": "Nenhum tempo rastreado na semana passada",
+            "noTimeLastMonth": "Nenhum tempo rastreado no mês passado",
+            "diffVsLastWeek": "{{diff}} vs. semana passada",
+            "diffVsLastMonth": "{{diff}} vs. mês passado"
+        },
+        "timeline": {
+            "columnProject": "Projeto",
+            "columnTask": "Tarefa",
+            "columnStarted": "Início",
+            "columnEnded": "Fim",
+            "columnTotal": "Total",
+            "columnAction": "Ação",
+            "noEntries": "Nenhum registro ainda",
+            "entries_one": "{{count}} registro · {{day}}",
+            "entries_other": "{{count}} registros · {{day}}",
+            "title": "Linha do tempo de hoje",
+            "emptyTitle": "Nenhum tempo rastreado hoje",
+            "emptyBody": "Inicie uma tarefa na barra lateral e os registros dela aparecem aqui.",
+            "errorBody": "Sua linha do tempo está indisponível no momento.",
+            "editEntryAria": "Editar registro de {{name}}"
+        },
+        "panel": {
+            "ariaLabel": "Timer",
+            "noTaskSelected": "Nenhuma tarefa selecionada",
+            "subtitleNoTask": "Escolha uma tarefa à esquerda para iniciar o timer",
+            "subtitleInPlan": "{{project}} · No plano de hoje",
+            "requestedBy": "Solicitado por",
+            "error": {
+                "alreadyTracking": "Você já está rastreando uma tarefa.",
+                "notTracking": "Não há sessão para alterar.",
+                "notRunning": "O timer já está pausado.",
+                "notPaused": "O timer já está rodando.",
+                "sessionExpired": "Sua sessão expirou.",
+                "generic": "Não foi possível atualizar o timer."
+            },
+            "noInternet": "Sem conexão com a internet — armazenando em buffer.",
+            "serverUnreachable": "Não é possível alcançar o servidor — armazenando em buffer.",
+            "sessionRejected": "O servidor recusou esta sessão. Ela não será salva.",
+            "notSavedYet": "Ainda não salvo no servidor.",
+            "screenshotWarning": "As capturas de tela pararam de funcionar. O rastreamento continua normalmente."
+        },
+        "timebox": {
+            "setTimebox": "Definir timebox",
+            "saveTimebox": "Salvar timebox",
+            "editTimebox": "Editar timebox",
+            "editAria": "Editar timebox desta tarefa",
+            "setAria": "Definir um timebox para esta tarefa",
+            "sheetDescription": "Receba uma notificação na área de trabalho quando uma tarefa atingir o tempo que você definiu. Só você vê.",
+            "close": "Fechar",
+            "taskLabel": "Tarefa",
+            "taskPlaceholder": "Selecione uma tarefa",
+            "limitLabel": "Timebox",
+            "limitHint": "O tempo rastreado nesta tarefa conta para ele.",
+            "limitHintPast": "Esta tarefa já passou do limite. Você será avisado assim que salvar.",
+            "countsLabel": "Contagem",
+            "countsTodayLabel": "Hoje",
+            "countsTodayHint": "Recomeça do zero a cada dia.",
+            "countsAllTimeLabel": "Todo o tempo",
+            "countsAllTimeHint": "Inclui todos os registros desta tarefa.",
+            "onLimitLabel": "Quando o tempo acabar",
+            "onLimitNotifyLabel": "Me avisar",
+            "onLimitNotifyDescription": "O timer continua rodando.",
+            "onLimitNotifyPauseLabel": "Me avisar e pausar o timer",
+            "onLimitNotifyPauseDescription": "Retome quando quiser continuar.",
+            "warnLabel": "Me avisar 10 minutos antes",
+            "removeButton": "Remover timebox",
+            "removedNotice": "Este timebox foi removido.",
+            "saveFailed": "Não foi possível salvar o timebox. Tente novamente.",
+            "cancel": "Cancelar",
+            "footerTrackedToday": "{{duration}} rastreado hoje",
+            "footerTrackedTotal": "{{duration}} rastreado no total"
+        },
+        "toasts": {
+            "label": "Notificação"
+        }
+    },
+    "auth": {
+        "errors": {
+            "signInCancelled": "O login não foi concluído. Tente de novo.",
+            "signInFailed": "Falha ao entrar, tente de novo.",
+            "networkError": "Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.",
+            "sessionExpired": "Sua sessão expirou. Entre novamente.",
+            "unknownError": "Algo deu errado. Tente de novo."
+        },
+        "signIn": {
+            "eyebrow": "Entrar",
+            "welcome": "Bem-vindo de volta",
+            "subtitle": "Entre no seu workspace do Chronos.",
+            "finishInBrowser": "Conclua o login no seu navegador",
+            "reopenBrowser": "Reabrir o navegador",
+            "cancel": "Cancelar",
+            "signInWithChronos": "Entrar com o Chronos"
+        },
+        "sidebar": {
+            "headline": "Cada hora, contabilizada.",
+            "tagline": "O Chronos transforma o tempo registrado em clareza — para você e toda a sua equipe.",
+            "builtFor": "Feito para equipes como a DevSquad"
+        },
+        "signOut": {
+            "trigger": "Sair",
+            "titleOffline": "Você está offline",
+            "titleBlocked": "Ainda não é possível sair",
+            "titlePause": "Pausar o rastreamento e sair?",
+            "title": "Sair?",
+            "bodyOffline": "Reconecte-se à internet antes de sair para que o tempo registrado termine de sincronizar.",
+            "blockedBody_one": "{{count}} item não sincronizado não pôde ser enviado ao servidor. Verifique sua conexão e tente de novo — sair agora correria o risco de perdê-lo.",
+            "blockedBody_other": "{{count}} itens não sincronizados não puderam ser enviados ao servidor. Verifique sua conexão e tente de novo — sair agora correria o risco de perdê-los.",
+            "bodyPause": "O timer está rodando. Sair pausa ele antes para que o tempo registrado até agora seja salvo.",
+            "bodySaved": "Seu registro de tempo pausado já está salvo. Ele estará esperando quando você entrar de novo.",
+            "bodyDefault": "Você precisará entrar de novo para continuar registrando o tempo.",
+            "cancel": "Cancelar",
+            "pending": "Saindo…",
+            "tryAgain": "Tentar de novo",
+            "pauseAndSignOut": "Pausar o rastreamento e sair",
+            "confirm": "Sair"
+        }
+    },
+    "tray": {
+        "noTimerRunning": "Nenhum timer em execução",
+        "pausedTask": "Pausado · {{title}}",
+        "pauseTimer": "Pausar timer",
+        "stopTimer": "Parar timer",
+        "resumeTimer": "Retomar timer",
+        "startTask": "Iniciar {{title}}",
+        "workedToday": "Trabalhado hoje",
+        "today": "Hoje",
+        "recentlyTimed": "Cronometradas recentemente",
+        "unableToLoadTasks": "Não foi possível carregar as tarefas",
+        "searchProjectsTasks": "Buscar projetos e tarefas…",
+        "editTime": "Editar tempo…",
+        "openChronos": "Abrir Chronos",
+        "settings": "Configurações…",
+        "signOut": "Sair",
+        "quitChronos": "Encerrar Chronos",
+        "back": "Voltar",
+        "noMatchingTasks": "Nenhuma tarefa correspondente"
+    },
+    "toast": {
+        "dismiss": "Descartar"
+    },
+    "idle": {
+        "title": "Olá. Parece meio quieto por aqui. Você ainda está trabalhando?",
+        "stillTracking": "Ainda rastreando {{task}} · {{project}}.",
+        "idleFor": "Você está inativo há {{duration}}",
+        "notWorking": "Não estou trabalhando",
+        "working": "Trabalhando"
+    },
+    "permissions": {
+        "screenRecordingTitle": "Permissão de gravação de tela necessária",
+        "screenRecordingBody": "O rastreamento de tempo precisa de acesso à gravação de tela para capturar screenshots de atividade. Conceda a permissão nas Configurações do Sistema e esta janela será fechada automaticamente.",
+        "openSystemSettings": "Abrir Configurações do Sistema"
+    },
+    "shortcuts": {
+        "title": "Atalhos de teclado"
+    },
+    "commandPalette": {
+        "focusSearch": "Focar na busca",
+        "startSelectedTask": "Iniciar tarefa selecionada",
+        "pauseCurrentTask": "Pausar tarefa atual",
+        "resumeCurrentTask": "Retomar tarefa atual",
+        "editTime": "Editar tempo da tarefa selecionada (web app)",
+        "createTask": "Criar nova tarefa (web app)",
+        "useLightTheme": "Usar tema claro",
+        "useDarkTheme": "Usar tema escuro",
+        "useSystemTheme": "Usar tema do sistema ({{mode}})",
+        "toggleSidebar": "Alternar barra lateral",
+        "openProfileMenu": "Abrir menu de perfil",
+        "searchPlaceholder": "Buscar ações...",
+        "empty": "Nenhuma ação correspondente."
+    },
+    "theme": {
+        "light": "Claro",
+        "dark": "Escuro",
+        "system": "Sistema ({{mode}})",
+        "modeDark": "escuro",
+        "modeLight": "claro",
+        "ariaLabel": "Tema"
+    },
+    "ui": {
+        "close": "Fechar",
+        "dismiss": "Descartar",
+        "commandPaletteTitle": "Paleta de comandos",
+        "commandPaletteDescription": "Busque um comando para executar..."
+    }
+}

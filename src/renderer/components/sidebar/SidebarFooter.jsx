@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import ThemeSwitcher, {
     THEME_OPTIONS,
     themeOptionLabel
@@ -7,10 +8,12 @@ import { cn } from '@/renderer/lib/utils';
 import ProfileDropdown from './ProfileDropdown';
 
 function ThemeRow() {
+    const { t } = useTranslation();
+
     return (
         <div className="flex h-10 items-center justify-between gap-2 pr-1 pl-2.5">
             <span className="text-sm font-medium whitespace-nowrap text-sidenav-text-muted">
-                Theme
+                {t('sidebar.footer.theme')}
             </span>
             <ThemeSwitcher variant="sidenav" />
         </div>
@@ -18,16 +21,22 @@ function ThemeRow() {
 }
 
 function ThemeCycleButton() {
+    const { t } = useTranslation();
     const { preference, systemDark, setPreference } = useColorScheme();
     const index = THEME_OPTIONS.findIndex((option) => option.value === preference);
     const { icon: Icon } = THEME_OPTIONS[index];
     const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length].value;
-    const tip = `Theme: ${themeOptionLabel(preference, systemDark)}`;
+    const tip = t('sidebar.footer.themeTip', {
+        label: themeOptionLabel(preference, systemDark, t)
+    });
 
     return (
         <button
             type="button"
-            aria-label={`${tip}. Change to ${themeOptionLabel(next, systemDark)}`}
+            aria-label={t('sidebar.footer.changeTo', {
+                tip,
+                label: themeOptionLabel(next, systemDark, t)
+            })}
             title={tip}
             onClick={() => setPreference(next)}
             className="flex size-10 items-center justify-center rounded-xl text-sidenav-text-muted transition-colors outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"

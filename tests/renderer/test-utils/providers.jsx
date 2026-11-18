@@ -4,6 +4,7 @@ import {
     KeyboardShortcutsProvider,
     useKeyboardShortcutsState
 } from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { LocaleProvider, useLocaleState } from '@/renderer/contexts/LocaleProvider';
 import {
     OrganizationsProvider,
     useOrganizationsState
@@ -20,6 +21,10 @@ export function WithAuth({ children }) {
 
 export function WithColorScheme({ children }) {
     return <ColorSchemeProvider value={useColorSchemeState()}>{children}</ColorSchemeProvider>;
+}
+
+export function WithLocale({ children }) {
+    return <LocaleProvider value={useLocaleState()}>{children}</LocaleProvider>;
 }
 
 export function WithOrganizations({ children }) {

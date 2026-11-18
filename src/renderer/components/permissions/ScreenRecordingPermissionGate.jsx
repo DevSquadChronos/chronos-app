@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/renderer/components/ui/button';
 import {
     Dialog,
@@ -12,6 +13,7 @@ import {
 const RECHECK_INTERVAL_MS = 3000;
 
 export default function ScreenRecordingPermissionGate() {
+    const { t } = useTranslation();
     const [denied, setDenied] = useState(false);
 
     useEffect(() => {
@@ -55,17 +57,13 @@ export default function ScreenRecordingPermissionGate() {
                 onInteractOutside={(event) => event.preventDefault()}
             >
                 <DialogHeader>
-                    <DialogTitle>Screen recording permission required</DialogTitle>
-                    <DialogDescription>
-                        Time tracking needs screen-recording access to capture activity screenshots.
-                        Grant the permission in System Settings, then this dialog will close on its
-                        own.
-                    </DialogDescription>
+                    <DialogTitle>{t('permissions.screenRecordingTitle')}</DialogTitle>
+                    <DialogDescription>{t('permissions.screenRecordingBody')}</DialogDescription>
                 </DialogHeader>
 
                 <DialogFooter>
                     <Button onClick={() => window.api?.permissions?.openScreenRecordingSettings()}>
-                        Open System Settings
+                        {t('permissions.openSystemSettings')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

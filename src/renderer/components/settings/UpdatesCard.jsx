@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { UPDATE_STATE } from '@/contracts/update';
 import { Button } from '@/renderer/components/ui/button';
@@ -14,38 +15,39 @@ import { Progress } from '@/renderer/components/ui/progress';
 
 const INITIAL = { state: UPDATE_STATE.IDLE, version: null, percent: null, message: null };
 
-const STATUS_TEXT = {
-    [UPDATE_STATE.IDLE]: 'Check for the latest version.',
-    [UPDATE_STATE.CHECKING]: 'Checking for updates…',
-    [UPDATE_STATE.UP_TO_DATE]: "You're on the latest version.",
-    [UPDATE_STATE.DOWNLOADING]: 'Downloading update…'
+const STATUS_KEY = {
+    [UPDATE_STATE.IDLE]: 'settings.updates.status.idle',
+    [UPDATE_STATE.CHECKING]: 'settings.updates.status.checking',
+    [UPDATE_STATE.UP_TO_DATE]: 'settings.updates.status.upToDate',
+    [UPDATE_STATE.DOWNLOADING]: 'settings.updates.status.downloading'
 };
 
-function statusText(status) {
+function statusText(status, t) {
     if (status.state === UPDATE_STATE.ERROR) {
-        return status.message ?? 'Could not check for updates.';
+        return status.message ?? t('settings.updates.status.error');
     }
 
     if (status.state === UPDATE_STATE.AVAILABLE) {
         return status.version
-            ? `Chronos ${status.version} is available.`
-            : 'An update is available.';
+            ? t('settings.updates.status.availableVersion', { version: status.version })
+            : t('settings.updates.status.availableGeneric');
     }
 
     if (status.state === UPDATE_STATE.DOWNLOADING && status.percent === 100) {
-        return 'Installing update…';
+        return t('settings.updates.status.installing');
     }
 
     if (status.state === UPDATE_STATE.DOWNLOADED) {
         return status.version
-            ? `Chronos ${status.version} is ready to install.`
-            : 'Update ready to install.';
+            ? t('settings.updates.status.readyVersion', { version: status.version })
+            : t('settings.updates.status.readyGeneric');
     }
 
-    return STATUS_TEXT[status.state] ?? '';
+    return STATUS_KEY[status.state] ? t(STATUS_KEY[status.state]) : '';
 }
 
 export default function UpdatesCard() {
+    const { t } = useTranslation();
     const [status, setStatus] = useState(INITIAL);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [pausing, setPausing] = useState(false);
@@ -102,8 +104,8 @@ export default function UpdatesCard() {
 
     return (
         <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">Updates</h3>
-            <p className="text-sm text-muted-foreground">{statusText(status)}</p>
+            <h3 className="text-sm font-semibold text-foreground">{t('settings.updates.title')}</h3>
+            <p className="text-sm text-muted-foreground">{statusText(status, t)}</p>
 
             {status.state === UPDATE_STATE.DOWNLOADING && status.percent !== null && (
                 <Progress value={status.percent} />
@@ -115,12 +117,16 @@ export default function UpdatesCard() {
                     disabled={busy}
                     onClick={() => window.api?.updates.check()}
                 >
-                    {status.state === UPDATE_STATE.CHECKING ? 'Checking…' : 'Check for updates'}
+                    {status.state === UPDATE_STATE.CHECKING
+                        ? t('settings.updates.checking')
+                        : t('settings.updates.check')}
                 </Button>
 
                 {(available || downloaded) && (
                     <Button onClick={startInstall}>
-                        {downloaded ? 'Restart to update' : 'Download & install'}
+                        {downloaded
+                            ? t('settings.updates.restart')
+                            : t('settings.updates.downloadInstall')}
                     </Button>
                 )}
             </div>
@@ -128,11 +134,9 @@ export default function UpdatesCard() {
             <Dialog open={confirmOpen} onOpenChange={(next) => !pausing && setConfirmOpen(next)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Pause tracking and update?</DialogTitle>
+                        <DialogTitle>{t('settings.updates.pauseConfirmTitle')}</DialogTitle>
                         <DialogDescription>
-                            The timer is running. Updating restarts Chronos, so the timer is paused
-                            first and the time tracked so far is saved. Resume it once the new
-                            version opens.
+                            {t('settings.updates.pauseConfirmBody')}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -142,10 +146,12 @@ export default function UpdatesCard() {
                             disabled={pausing}
                             onClick={() => setConfirmOpen(false)}
                         >
-                            Cancel
+                            {t('settings.updates.cancel')}
                         </Button>
                         <Button disabled={pausing} onClick={pauseAndInstall}>
-                            {pausing ? 'Pausing…' : 'Pause tracking and update'}
+                            {pausing
+                                ? t('settings.updates.pausing')
+                                : t('settings.updates.pauseButton')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

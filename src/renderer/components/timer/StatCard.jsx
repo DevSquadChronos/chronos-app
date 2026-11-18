@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Card } from '@/renderer/components/ui/card';
 import { Progress } from '@/renderer/components/ui/progress';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -31,6 +32,7 @@ export default function StatCard({
     goal = null,
     className
 }) {
+    const { t } = useTranslation();
     const brand = tone === 'brand';
 
     return (
@@ -79,7 +81,7 @@ export default function StatCard({
             {goal && (
                 <Progress
                     value={goal.value}
-                    aria-label={`${label} progress`}
+                    aria-label={t('timer.statCard.progressAria', { label })}
                     className={cn('mt-4 h-1.5', brand && 'bg-white/20')}
                     indicatorClassName={cn('duration-300', brand && 'bg-white')}
                 />
