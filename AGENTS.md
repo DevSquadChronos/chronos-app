@@ -45,7 +45,7 @@ them, so only `pnpm typecheck` catches a type error. Format with Prettier before
 
 ## Testing
 
-Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
 `pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
@@ -68,6 +68,7 @@ reformatted) and `pnpm-lock.yaml`.
 | main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
 | preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
+| cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
@@ -90,7 +91,7 @@ reformatted) and `pnpm-lock.yaml`.
 - `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
   `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
   cross to preload/renderer
-- `contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `contracts/` — types that cross a process boundary (main ↔ preload ↔ renderer, or main ↔ the `chronos` CLI process) only;
   never add a type there that nothing outside `main/` consumes
 - `helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
   importable from both `main/` and `renderer/`
@@ -229,6 +230,35 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 (`TimeboxButton`), the Set timebox sidesheet (`TimeboxSheet`, shadcn `sheet`/`radio-group`/`checkbox`/
 `toggle-group`), the Today plan row ("1h 46m / 3h") and the in-house toast stack (`ToastProvider`,
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
+
+CLI (DTT-255, macOS only): `chronos` drives the running app; it is not a second tracker. Commands: `status`,
+`tasks`, `start`, `switch`, `pause`, `resume`, `stop`, `hours`, `entries`. There are no manual entry commands yet
+(the app has no time editing). `src/cli/` (bundled by `build.js` to `dist/cli.cjs`, shipped as
+`app.asar/dist/cli.cjs` with the `bin/chronos` shim in `extraResources`) runs through the app binary with
+`ELECTRON_RUN_AS_NODE=1`, so it depends on the RunAsNode fuse staying on (no fuses are configured today; turning it
+off breaks the CLI). It sends one JSON line to the Unix socket `<userData>/cli.sock` (`CHRONOS_CLI_SOCKET` overrides
+the path; the client tries each candidate, skips dead ones, waits up to 90 s and refuses answers that are not shaped
+like a `CliResponse`). `src/main/services/cli/server.ts` serves it: mode `0600`, 64 KB cap, 10 s idle and 15 s
+request-line limits, at most 8 connections, half-open connections dropped at once; it never takes over a socket
+another running Chronos answers on, removes only a socket it owns (same inode) on quit, and answers `quitting` once
+quit has started. Trust model: any process running as the same macOS user can use the socket and act as the
+signed-in member (start/stop timers, read own hours and entries), like the tray can; other users cannot. The token
+never leaves main. `src/main/services/cli/commands.ts` (wired in `main.ts` with the window-bound tracking functions
+as `CliDeps`, `src/main/types/cli.ts`) validates with zod and calls the same functions the window and tray use
+(`startTrackedTask` / `switchTrackedTask` / `stopTrackedSession` / `pauseTrackedSession` / `resumeTrackedSession`),
+so one timer runs at a time; asking for the paused task resumes it, asking for the running one changes nothing, and
+`start`/`switch` need Screen Recording permission like the window (offline they use the last task list seen for the
+same signed-in user). `stop`/`pause`/`resume` work with no organization loaded; everything else needs an
+organization from `isKnownOrganization()` (default: the active one) and a signed-in session. `status`/`hours` show
+the same numbers as the Timer page: periods in the Mac's timezone, today adds the running timer like `StatCards`,
+and `status` shows the running task's total for today like the Timer hero. `entries` lists the Mac's day like
+Today's timeline and merges unsynced local rows (`services/tracking/local-entries.ts`); it works offline for
+today. `chronos hours` asks `time-summary` for activity with `with_activity=1`; the app's own summary call never
+does. Every CLI server call passes `CLI_REQUEST_TIMEOUT_MS` (`src/main/constants/cli.ts`, with the other CLI
+limits). The CLI strips terminal control characters from everything the server sends. Packaged builds link
+`~/.local/bin/chronos` to the shim on start (`services/cli/install.ts`; never from a DMG or App Translocation,
+never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
+`src/contracts/cli.ts`.
 
 ## Renderer conventions
 

@@ -1,5 +1,7 @@
-import { resolve } from 'path';
+import { join, resolve } from 'path';
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
@@ -24,11 +26,15 @@ import {
     reconcileTrackedPeriods,
     registerTrackingHandlers,
     resumeTrackedSession,
+    startTrackedTask,
+    stopTrackedSession,
+    switchTrackedTask,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
 import { addTrackingStateListener } from './ipc/tracking-events';
 import { registerWebAppHandlers } from './ipc/webapp';
+import { withSession } from './ipc/with-session';
 import {
     configureAlertNotifications,
     showAlertNotification,
@@ -37,6 +43,9 @@ import {
 import { destroyTray, initTray, refreshDailyBaseline, refreshTrayTitle } from './native/tray';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
+import { createCliCommandHandler } from './services/cli/commands';
+import { installCliLink } from './services/cli/install';
+import { startCliServer, stopCliServer } from './services/cli/server';
 import { getDb } from './services/db';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import {
@@ -48,6 +57,7 @@ import {
 } from './services/idle';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
+import { getScreenRecordingStatus } from './services/permissions/screen-recording';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { readSession } from './services/storage';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
@@ -64,6 +74,7 @@ import {
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
 import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
+import { localEntriesToday } from './services/tracking/local-entries';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
 
@@ -280,6 +291,28 @@ app.whenReady().then(() => {
     mainWindow = createWindow();
     initTray(() => mainWindow, pullAppToFront);
 
+    if (isMac) {
+        startCliServer(
+            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
+            createCliCommandHandler({
+                withSession: (read) => withSession(() => mainWindow, read),
+                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+                localEntriesToday,
+                isSignedIn: () => readSession() !== null,
+                sessionUserId: () => readSession()?.userId ?? null,
+                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+            })
+        );
+
+        if (app.isPackaged) {
+            installCliLink(process.resourcesPath);
+        }
+    }
+
     app.on('activate', (_event, hasVisibleWindows) => {
         if (!hasVisibleWindows) {
             showMainWindow();
@@ -288,6 +321,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+    stopCliServer();
     destroyTray();
     stopMonitoring();
     pauseTracking(takePendingIdleInstant() ?? undefined);

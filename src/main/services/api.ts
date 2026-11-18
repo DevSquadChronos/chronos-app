@@ -9,6 +9,7 @@ export interface ApiRequestOptions {
     body?: unknown;
     token?: string;
     headers?: Record<string, string>;
+    timeoutMs?: number;
 }
 
 export function apiBaseUrl(): string {
@@ -60,6 +61,7 @@ async function request<T>(
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
             method,
+            ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',

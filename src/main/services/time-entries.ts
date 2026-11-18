@@ -51,14 +51,15 @@ function toEntries(data: unknown): TimelineEntry[] {
 export async function readTimeEntries(
     token: string,
     organizationSlug: string,
-    window: PeriodWindow = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY]
+    window: PeriodWindow = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY],
+    timeoutMs?: number
 ): Promise<Outcome<TimelineEntry[], TasksError>> {
     const { from, to } = window;
     const query = new URLSearchParams({ from, to });
 
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/time-entries')}?${query.toString()}`,
-        { token }
+        { token, ...(timeoutMs ? { timeoutMs } : {}) }
     );
 
     return toOutcome(result, {

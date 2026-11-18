@@ -1,0 +1,20 @@
+import type { BaseError } from '@/contracts/errors';
+import type { TasksError } from '@/contracts/organizations';
+import type { TimelineEntry } from '@/contracts/time-entries';
+import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
+import type { Outcome } from './global';
+
+export interface CliDeps {
+    withSession: <T, E extends BaseError<string> = TasksError>(
+        read: (token: string) => Promise<Outcome<T, E>>
+    ) => Promise<Outcome<T, E | TasksError>>;
+    startTrackedTask: (input: StartTrackingInput) => TrackingResult;
+    switchTrackedTask: (input: StartTrackingInput) => TrackingResult;
+    stopTrackedSession: () => TrackingResult;
+    pauseTrackedSession: () => TrackingResult;
+    resumeTrackedSession: () => TrackingResult;
+    localEntriesToday: (organizationSlug: string) => TimelineEntry[];
+    isSignedIn: () => boolean;
+    sessionUserId: () => string | null;
+    canTrack: () => boolean;
+}
