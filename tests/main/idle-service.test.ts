@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 const consumeIdleWatchSignal = vi.fn();
+const isInMeeting = vi.fn();
 const startIdleSidecar = vi.fn();
 const stopIdleSidecar = vi.fn();
 const getTracking = vi.fn();
@@ -21,6 +22,7 @@ const requestAttention = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
     consumeIdleWatchSignal: () => consumeIdleWatchSignal(),
+    isInMeeting: () => isInMeeting(),
     startIdleSidecar: () => startIdleSidecar(),
     stopIdleSidecar: () => stopIdleSidecar()
 }));
@@ -101,6 +103,8 @@ describe('idle service', () => {
         mkdirSync(DB_DIR, { recursive: true });
         removeDbFiles();
         consumeIdleWatchSignal.mockReset();
+        isInMeeting.mockReset();
+        isInMeeting.mockReturnValue(false);
         startIdleSidecar.mockReset();
         stopIdleSidecar.mockReset();
         getTracking.mockReset();
@@ -356,6 +360,50 @@ describe('idle service', () => {
             idleStartedAt: new Date(Date.now() - 310_000).toISOString()
         });
     });
+    describe('while a call is open', () => {
+        it('raises nothing however long the member sits without input', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            isInMeeting.mockReturnValue(true);
+            service.startIdleWatch();
+            idleFor(1800, 360);
+
+            expect(service.getPendingPrompt()).toBeNull();
+            expect(sentPrompts(win)).toEqual([]);
+        });
+
+        it('measures idleness from the end of the call rather than from the last input', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            isInMeeting.mockReturnValue(true);
+            service.startIdleWatch();
+            idleFor(1800, 360);
+
+            isInMeeting.mockReturnValue(false);
+            idleFor(1805);
+
+            expect(service.getPendingPrompt()).toBeNull();
+
+            idleFor(1805 + 295, 59);
+
+            expect(service.getPendingPrompt()).toEqual(
+                expect.objectContaining({ idleMs: DEFAULT_THRESHOLD_MS })
+            );
+        });
+
+        it('still raises a prompt for idleness that had nothing to do with a call', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            service.startIdleWatch();
+            idleFor(300);
+
+            expect(service.getPendingPrompt()).not.toBeNull();
+        });
+    });
+
     describe('answering the prompt', () => {
         async function raisePrompt(win: ReturnType<typeof createWindow>) {
             const service = await loadService(win);

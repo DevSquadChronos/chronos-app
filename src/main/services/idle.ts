@@ -12,6 +12,7 @@ import { emitIdlePrompt } from '@/main/ipc/idle-events';
 import { getDb } from '@/main/services/db';
 import {
     consumeIdleWatchSignal,
+    isInMeeting,
     startIdleSidecar,
     stopIdleSidecar
 } from '@/main/services/idle-sidecar';
@@ -43,6 +44,7 @@ let requestAttention: (() => void) | null = null;
 let thresholdMs = DEFAULT_IDLE_REMINDER_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let episode: IdleEpisode | null = null;
+let lastMeetingMono: number | null = null;
 
 export function setIdleTransitions(value: IdleTransitions): void {
     transitions = value;
@@ -164,14 +166,26 @@ function poll(): void {
 
     const { mouseIdleMs, keyboardIdleMs } = consumeIdleWatchSignal();
 
+    if (isInMeeting()) {
+        lastMeetingMono = performance.now();
+        return;
+    }
+
     if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) return;
 
-    raiseEpisode(Math.min(mouseIdleMs, keyboardIdleMs));
+    const sinceMeetingMs =
+        lastMeetingMono === null ? Infinity : performance.now() - lastMeetingMono;
+    const idleMs = Math.min(mouseIdleMs, keyboardIdleMs, sinceMeetingMs);
+
+    if (idleMs < thresholdMs) return;
+
+    raiseEpisode(idleMs);
 }
 
 export function startIdleWatch(): void {
     stopIdleWatch();
 
+    lastMeetingMono = null;
     startIdleSidecar();
     pollTimer = setInterval(poll, IDLE_POLL_MS);
 }
