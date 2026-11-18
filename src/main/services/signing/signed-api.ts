@@ -1,9 +1,10 @@
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import { api } from '@/main/services/api';
 import type { BackendResult } from '@/main/types/global';
 import type { SigningKey } from '@/main/types/signing';
-import { api } from '@/main/services/api';
 import { getSigningKey, refreshSigningKey } from './key';
-import { digestJson, digestMultipart, signRequest, type SignedMethod } from './sign';
+import { digestJson, digestMultipart, signRequest } from './sign';
+import type { SignedMethod } from './sign';
 
 export interface SignedRequestOptions {
     token: string;
@@ -63,18 +64,24 @@ async function send<T>(
 ): Promise<BackendResult<T>> {
     const keyResult = await getSigningKey(options.token);
 
-    if (keyResult.kind !== 'success') return keyResult;
+    if (keyResult.kind !== 'success') {
+        return keyResult;
+    }
 
     const prepared = await prepareBody(options.body);
     const result = await sendWithKey<T>(method, path, options.token, prepared, keyResult.data);
 
-    if (result.kind !== 'http-error' || result.status !== HTTP_STATUS.CONFLICT) return result;
+    if (result.kind !== 'http-error' || result.status !== HTTP_STATUS.CONFLICT) {
+        return result;
+    }
 
     console.error('[signing] key outdated, refreshing', method, path);
 
     const refreshed = await refreshSigningKey(options.token);
 
-    if (refreshed.kind !== 'success') return refreshed;
+    if (refreshed.kind !== 'success') {
+        return refreshed;
+    }
 
     return sendWithKey<T>(method, path, options.token, prepared, refreshed.data);
 }

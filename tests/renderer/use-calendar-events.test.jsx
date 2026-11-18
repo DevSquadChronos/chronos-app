@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useCalendarEvents from '@/renderer/hooks/use-calendar-events';
 
 const EVENT = {
@@ -12,7 +12,10 @@ const EVENT = {
 function mockList(...results) {
     const listEvents = vi.fn();
 
-    for (const result of results) listEvents.mockResolvedValueOnce(result);
+    for (const result of results) {
+        listEvents.mockResolvedValueOnce(result);
+    }
+
     listEvents.mockResolvedValue(results.at(-1));
     window.api = { calendar: { listEvents } };
 

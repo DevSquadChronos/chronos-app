@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-reconcile-flow';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -10,7 +10,9 @@ const readTimeEntries = vi.fn();
 const entryIds = new Map<string, number>();
 
 function entryIdFor(startedAt: string): number {
-    if (!entryIds.has(startedAt)) entryIds.set(startedAt, 100 + entryIds.size);
+    if (!entryIds.has(startedAt)) {
+        entryIds.set(startedAt, 100 + entryIds.size);
+    }
 
     return entryIds.get(startedAt) as number;
 }
@@ -66,7 +68,9 @@ vi.mock('@/main/services/recent-tracked-tasks', () => ({ recordTaskTracked: vi.f
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
 function removeDbFiles() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
 }
 
 function entry(period: { startedAt: string; endedAt: string | null }, trackedSeconds?: number) {

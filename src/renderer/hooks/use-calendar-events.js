@@ -23,7 +23,9 @@ export default function useCalendarEvents(dayKey) {
         Promise.resolve(window.api?.calendar?.listEvents?.())
             .catch(() => null)
             .then((result) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
 
                 if (result?.ok) {
                     setState(
@@ -31,6 +33,7 @@ export default function useCalendarEvents(dayKey) {
                             ? { status: CALENDAR_STATUS.READY, events: result.events }
                             : { status: CALENDAR_STATUS.NOT_CONNECTED, events: [] }
                     );
+
                     return;
                 }
 

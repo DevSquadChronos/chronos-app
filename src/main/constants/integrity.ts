@@ -26,7 +26,9 @@ export const INTEGRITY_FIELDS = {
         'user_id',
         'captured_at',
         'mouse_activity_percent',
-        'keyboard_activity_percent'
+        'keyboard_activity_percent',
+        'keystrokes',
+        'mouse_movements'
     ],
     screenshots: [
         'id',
@@ -39,6 +41,10 @@ export const INTEGRITY_FIELDS = {
         'file_path'
     ]
 } as const;
+
+export const INTEGRITY_OPTIONAL_FIELDS: Partial<
+    Record<keyof typeof INTEGRITY_FIELDS, readonly string[]>
+> = { activities: ['meeting_app'] };
 
 export type IntegrityTable = keyof typeof INTEGRITY_FIELDS;
 

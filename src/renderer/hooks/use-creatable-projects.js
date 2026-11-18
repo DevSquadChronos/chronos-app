@@ -9,6 +9,7 @@ export default function useCreatableProjects(organizationSlug, open) {
     useEffect(() => {
         if (!open || !organizationSlug) {
             setState(IDLE);
+
             return undefined;
         }
 
@@ -19,10 +20,13 @@ export default function useCreatableProjects(organizationSlug, open) {
         Promise.resolve(window.api?.projects?.list?.(organizationSlug))
             .catch(() => null)
             .then((result) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
 
                 if (!result?.ok) {
                     setState({ status: 'error', projects: [] });
+
                     return;
                 }
 

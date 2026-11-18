@@ -10,7 +10,9 @@ export default function useBridgeState({ read, subscribe, onPush, initial = null
         let cancelled = false;
 
         Promise.resolve(handlers.current.read?.()).then((result) => {
-            if (cancelled || result === undefined) return;
+            if (cancelled || result === undefined) {
+                return;
+            }
 
             setValue(result);
         });

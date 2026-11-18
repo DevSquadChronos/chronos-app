@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useCalendarPlan from '@/renderer/hooks/use-calendar-plan';
 
 const NOW = new Date(2026, 10, 6, 14, 0);

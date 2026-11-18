@@ -199,4 +199,120 @@ describe('usb monitor', () => {
 
         expect(spawnMock).toHaveBeenCalledTimes(1);
     });
+
+    it('retries after a failed spawn and recovers once the sidecar starts', async () => {
+        const recovered = createFakeChild();
+        spawnMock
+            .mockImplementationOnce(() => {
+                throw new Error('spawn EACCES');
+            })
+            .mockReturnValueOnce(recovered);
+        const listener = vi.fn();
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(listener);
+
+        expect(errorSpy).toHaveBeenCalledWith(
+            '[usb-monitor] failed to spawn sidecar',
+            expect.any(Error)
+        );
+        expect(monitor.isUsbMonitorRunning()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(1_000);
+        emitLine(recovered, JSON.stringify({ type: 'ready' }));
+        await flush();
+
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        expect(listener).toHaveBeenCalledWith({ kind: 'ready' });
+    });
+
+    it('gives up after repeated failed spawns', async () => {
+        spawnMock.mockImplementation(() => {
+            throw new Error('spawn EACCES');
+        });
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+
+        await vi.advanceTimersByTimeAsync(1_000 + 2_000 + 4_000);
+        expect(spawnMock).toHaveBeenCalledTimes(4);
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(spawnMock).toHaveBeenCalledTimes(4);
+        expect(monitor.isUsbMonitorRunning()).toBe(false);
+    });
+
+    it('stops cleanly when the sidecar never spawned', async () => {
+        spawnMock.mockImplementation(() => {
+            throw new Error('spawn EACCES');
+        });
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+        monitor.stopUsbMonitor();
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(monitor.isUsbMonitorRunning()).toBe(false);
+    });
+
+    it('cancels a pending respawn when stopped', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+        child.emit('exit', 1);
+        monitor.stopUsbMonitor();
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(monitor.isUsbMonitorRunning()).toBe(false);
+    });
+
+    it('treats a sidecar error event like an unexpected exit', async () => {
+        const children = [createFakeChild(), createFakeChild()];
+        children.forEach((child) => spawnMock.mockReturnValueOnce(child));
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+        children[0].emit('error', new Error('kill EPIPE'));
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(errorSpy).toHaveBeenCalledWith(
+            '[usb-monitor] sidecar stopped unexpectedly',
+            expect.any(Error)
+        );
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores late events from a sidecar that was already replaced', async () => {
+        const children = [createFakeChild(), createFakeChild()];
+        children.forEach((child) => spawnMock.mockReturnValueOnce(child));
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+        children[0].emit('exit', 1);
+        await vi.advanceTimersByTimeAsync(1_000);
+        children[0].emit('error', new Error('late'));
+        children[0].emit('exit', 1);
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+        expect(monitor.isUsbMonitorRunning()).toBe(true);
+    });
+
+    it('swallows stdin errors without restarting the sidecar', async () => {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const monitor = await loadMonitor();
+        monitor.startUsbMonitor(vi.fn());
+
+        expect(() => child.stdin.emit('error', new Error('EPIPE'))).not.toThrow();
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(monitor.isUsbMonitorRunning()).toBe(true);
+    });
 });

@@ -1,4 +1,6 @@
+mod audio_input;
 mod git;
+mod meeting;
 mod usb;
 
 use std::io::{self, Read, Write};
@@ -18,6 +20,27 @@ const MOUSE_EVENT_TYPES: &[CGEventType] = &[
 ];
 
 const KEYBOARD_EVENT_TYPES: &[CGEventType] = &[CGEventType::KeyDown, CGEventType::FlagsChanged];
+
+const MOUSE_MOVEMENT_EVENT_TYPES: &[CGEventType] = &[
+    CGEventType::MouseMoved,
+    CGEventType::LeftMouseDragged,
+    CGEventType::RightMouseDragged,
+    CGEventType::OtherMouseDragged,
+];
+
+fn event_count(event_type: CGEventType) -> u64 {
+    CGEventSource::counter_for_event_type(CGEventSourceStateID::CombinedSessionState, event_type)
+        as u64
+}
+
+fn keystroke_count() -> u64 {
+    // FlagsChanged fires on both press and release of a modifier.
+    event_count(CGEventType::KeyDown) + event_count(CGEventType::FlagsChanged) / 2
+}
+
+fn mouse_movement_count() -> u64 {
+    MOUSE_MOVEMENT_EVENT_TYPES.iter().map(|&event_type| event_count(event_type)).sum()
+}
 
 fn min_idle_ms(event_types: &[CGEventType]) -> u64 {
     let mut min_seconds = f64::INFINITY;
@@ -100,11 +123,21 @@ fn main() {
         let mouse_idle_ms = min_idle_ms(MOUSE_EVENT_TYPES);
         let keyboard_idle_ms = min_idle_ms(KEYBOARD_EVENT_TYPES);
 
+        let meeting_apps = meeting::active_meeting_apps()
+            .iter()
+            .map(|app| json_string(app))
+            .collect::<Vec<_>>()
+            .join(",");
+
         let mut handle = stdout.lock();
         let _ = writeln!(
             handle,
-            "{{\"mouseIdleMs\":{},\"keyboardIdleMs\":{}}}",
-            mouse_idle_ms, keyboard_idle_ms
+            "{{\"mouseIdleMs\":{},\"keyboardIdleMs\":{},\"keystrokes\":{},\"mouseMovements\":{},\"meetingApps\":[{}]}}",
+            mouse_idle_ms,
+            keyboard_idle_ms,
+            keystroke_count(),
+            mouse_movement_count(),
+            meeting_apps
         );
         let _ = handle.flush();
         drop(handle);

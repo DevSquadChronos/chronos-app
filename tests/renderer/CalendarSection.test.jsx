@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarSection from '@/renderer/components/sidebar/CalendarSection';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import { WithTimerWorkspace } from './test-utils/providers';

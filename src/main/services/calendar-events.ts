@@ -1,15 +1,11 @@
 import { z } from 'zod';
-import {
-    CALENDAR_ERROR_CODE,
-    type CalendarError,
-    type CalendarErrorCode,
-    type CalendarEvent
-} from '@/contracts/calendar';
+import { CALENDAR_ERROR_CODE } from '@/contracts/calendar';
+import type { CalendarError, CalendarErrorCode, CalendarEvent } from '@/contracts/calendar';
 import type { WorkspaceTask } from '@/contracts/organizations';
-import type { Outcome } from '@/main/types/global';
-import { HTTP_STATUS } from '@/main/constants/http-status';
-import { CALENDAR_EVENT_ID_PATTERN } from '@/main/constants/calendar';
 import { buildCalendarWindow } from '@/helpers/periods';
+import { CALENDAR_EVENT_ID_PATTERN } from '@/main/constants/calendar';
+import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 import { workspaceTaskSchema } from './workspace';
 
@@ -43,12 +39,16 @@ export function forgetKnownCalendarEvents(): void {
 }
 
 function toEvents(value: unknown): CalendarEvent[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value.flatMap((entry) => {
         const parsed = calendarEventSchema.safeParse(entry);
 
-        if (!parsed.success || parsed.data.all_day) return [];
+        if (!parsed.success || parsed.data.all_day) {
+            return [];
+        }
 
         const { id, name, starts_at: startsAt, ends_at: endsAt } = parsed.data;
 
@@ -74,6 +74,7 @@ function httpErrorCode(codes: Record<number, CalendarErrorCode>, status: number)
 
 function failure<T>(code: CalendarErrorCode): Outcome<T, CalendarError> {
     console.error('[calendar]', 'list failed', code);
+
     return { ok: false, error: { code } };
 }
 
@@ -83,14 +84,19 @@ export async function listCalendarEvents(
     const query = new URLSearchParams({ ...buildCalendarWindow() });
     const result = await api.get<unknown>(`/api/calendar/events?${query}`, { token });
 
-    if (result.kind === 'network-error') return failure(CALENDAR_ERROR_CODE.NETWORK_ERROR);
+    if (result.kind === 'network-error') {
+        return failure(CALENDAR_ERROR_CODE.NETWORK_ERROR);
+    }
+
     if (result.kind === 'http-error') {
         return failure(httpErrorCode(LIST_ERROR_CODES, result.status));
     }
 
     const envelope = eventsEnvelopeSchema.safeParse(result.data);
 
-    if (!envelope.success) return failure(CALENDAR_ERROR_CODE.UNKNOWN_ERROR);
+    if (!envelope.success) {
+        return failure(CALENDAR_ERROR_CODE.UNKNOWN_ERROR);
+    }
 
     const { connected } = envelope.data;
     const events = connected ? toEvents(envelope.data.events) : [];
@@ -118,7 +124,9 @@ export async function createEventTask(
         httpError: (status) => httpErrorCode(CREATE_ERROR_CODES, status)
     });
 
-    if (!outcome.ok) return outcome;
+    if (!outcome.ok) {
+        return outcome;
+    }
 
     return outcome.value.success
         ? { ok: true, value: outcome.value.data.task }

@@ -56,6 +56,7 @@ vi.mock('electron', () => ({
     Menu: {
         buildFromTemplate: vi.fn((template: MenuItem[]) => {
             lastTemplate = template;
+
             return { template };
         })
     },

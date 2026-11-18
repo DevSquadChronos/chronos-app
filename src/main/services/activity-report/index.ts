@@ -1,23 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import type { QueuedActivityReport } from '@/contracts/activity';
+import type { MeetingApp, QueuedActivityReport } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
-import type { TrackingSession } from '@/main/types/models';
-import { getTracking, isSessionSynced } from '@/main/services/tracking';
-import { readSession } from '@/main/services/storage';
+import {
+    startActivitySampling,
+    stopActivitySampling,
+    takeIntervalActivity,
+    hasFullSample
+} from '@/main/services/activity';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
+import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
-import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isActivityQueuePaused,
     setActivityQueuePendingProvider
 } from '@/main/services/sync/activity-queue';
-import {
-    startActivitySampling,
-    stopActivitySampling,
-    takeIntervalActivity
-} from '@/main/services/activity';
+import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { uploadActivityReport } from './api';
 
 const REPORT_INTERVAL_MS = 60_000;
@@ -31,6 +32,9 @@ interface PendingActivityRow {
     captured_at: string;
     mouse_activity_percent: number;
     keyboard_activity_percent: number;
+    keystrokes: number | null;
+    mouse_movements: number | null;
+    meeting_app: MeetingApp | null;
     upload_attempts: number;
     integrity: string | null;
 }
@@ -45,6 +49,9 @@ function rowToEntry(row: PendingActivityRow): QueuedActivityReport {
         capturedAt: row.captured_at,
         mouseActivityPercent: row.mouse_activity_percent,
         keyboardActivityPercent: row.keyboard_activity_percent,
+        keystrokes: row.keystrokes,
+        mouseMovements: row.mouse_movements,
+        meetingApp: row.meeting_app,
         uploadAttempts: row.upload_attempts
     };
 }
@@ -58,6 +65,12 @@ export function getQueue(): readonly QueuedActivityReport[] {
 }
 
 setActivityQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
+
+export function hasPendingActivity(clientSessionId: string, upTo: string): boolean {
+    return getQueue().some(
+        (entry) => entry.clientSessionId === clientSessionId && entry.capturedAt <= upTo
+    );
+}
 
 function removeQueueEntry(id: string): void {
     getDb().prepare('DELETE FROM activities WHERE id = ?').run(id);
@@ -87,6 +100,9 @@ function persistReport(
         | 'capturedAt'
         | 'mouseActivityPercent'
         | 'keyboardActivityPercent'
+        | 'keystrokes'
+        | 'mouseMovements'
+        | 'meetingApp'
     >
 ): void {
     try {
@@ -99,7 +115,10 @@ function persistReport(
             user_id: meta.userId,
             captured_at: meta.capturedAt,
             mouse_activity_percent: meta.mouseActivityPercent,
-            keyboard_activity_percent: meta.keyboardActivityPercent
+            keyboard_activity_percent: meta.keyboardActivityPercent,
+            keystrokes: meta.keystrokes,
+            mouse_movements: meta.mouseMovements,
+            meeting_app: meta.meetingApp
         });
 
         getDb()
@@ -107,8 +126,8 @@ function persistReport(
                 `INSERT INTO activities (
                     id, client_session_id, organization_slug, task_id, user_id,
                     captured_at, mouse_activity_percent, keyboard_activity_percent,
-                    upload_attempts, integrity
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+                    keystrokes, mouse_movements, meeting_app, upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
             )
             .run(
                 id,
@@ -119,6 +138,9 @@ function persistReport(
                 meta.capturedAt,
                 meta.mouseActivityPercent,
                 meta.keyboardActivityPercent,
+                meta.keystrokes,
+                meta.mouseMovements,
+                meta.meetingApp,
                 integrity
             );
     } catch (error) {
@@ -130,7 +152,9 @@ export async function retryQueuedUploads(): Promise<void> {
     const stored = readSession();
     const queue = getQueue();
 
-    if (isActivityQueuePaused() || !stored || queue.length === 0) return;
+    if (isActivityQueuePaused() || !stored || queue.length === 0) {
+        return;
+    }
 
     for (const entry of queue) {
         if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
@@ -180,7 +204,9 @@ export async function retryQueuedUploads(): Promise<void> {
 function flushInterval(session: TrackingSession | null): void {
     const interval = takeIntervalActivity();
 
-    if (!session || interval === null) return;
+    if (!session || interval === null) {
+        return;
+    }
 
     persistReport({
         clientSessionId: session.clientSessionId,
@@ -189,7 +215,10 @@ function flushInterval(session: TrackingSession | null): void {
         userId: session.userId,
         capturedAt: new Date().toISOString(),
         mouseActivityPercent: interval.mousePercent,
-        keyboardActivityPercent: interval.keyboardPercent
+        keyboardActivityPercent: interval.keyboardPercent,
+        keystrokes: interval.keystrokes,
+        mouseMovements: interval.mouseMovements,
+        meetingApp: interval.meetingApp
     });
 }
 
@@ -198,6 +227,7 @@ function reportTick(): void {
 
     if (!session || session.status !== TRACKING_STATUS.RUNNING) {
         takeIntervalActivity();
+
         return;
     }
 
@@ -210,6 +240,12 @@ export function reportNow(): void {
 
 export function reportNowFor(session: TrackingSession): void {
     flushInterval(session);
+}
+
+export function reportBeforeCapture(session: TrackingSession): void {
+    if (hasFullSample()) {
+        flushInterval(session);
+    }
 }
 
 let reportTimer: ReturnType<typeof setInterval> | null = null;

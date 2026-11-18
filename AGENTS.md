@@ -36,26 +36,27 @@ Be concise in replies — focus on what matters.
 | `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
 | `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                                                                            |
 | `pnpm format`                       | Prettier over the repo                                                                                             |
+| `pnpm lint` / `pnpm lint:check`     | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
 | `pnpm typecheck`                    | `tsc --noEmit` over `src/`                                                                                         |
 
-Use **pnpm** only — never npm or yarn. No lint script today; `pnpm typecheck`, `pnpm build`
-and `pnpm test` are the verification gates — esbuild and Vite strip types without checking
+Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `pnpm build` and
+`pnpm test` are the verification gates — esbuild and Vite strip types without checking
 them, so only `pnpm typecheck` catches a type error. Format with Prettier before handoff.
 
 ## Testing
 
-Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
-`pnpm test:watch` for local development.
+`pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
 A test rendering a context provider directly reuses the `WithX` wrapper components in
 `tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 
 ## Git hooks
 
-Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs ESLint `--fix`, then Prettier, on staged files (a remaining lint error blocks the commit);
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm lint:check`, then `pnpm typecheck`, then
 `pnpm test`, then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
@@ -67,6 +68,7 @@ reformatted) and `pnpm-lock.yaml`.
 | main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
 | preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
+| cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
@@ -89,7 +91,7 @@ reformatted) and `pnpm-lock.yaml`.
 - `types/` — main-only types, one file per domain (e.g. `types/tray.ts`,
   `types/models.ts`), mirroring how `src/contracts/` is one file per domain; never
   cross to preload/renderer
-- `contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `contracts/` — types that cross a process boundary (main ↔ preload ↔ renderer, or main ↔ the `chronos` CLI process) only;
   never add a type there that nothing outside `main/` consumes
 - `helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
   importable from both `main/` and `renderer/`
@@ -129,8 +131,7 @@ attempt at a time, 5-minute timeout, main-window sender only; the token, code an
 reach the renderer); `sync:get-status` /
 `sync:on-state-changed` → `window.api.sync.getStatus()` / `window.api.sync.onStateChanged()`;
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
-`tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
-`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
+`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone); a successful `tasks:list` also seeds main's per-task daily baselines (`seedDailyMs`, only tasks without one, then re-pushes the tracking state if the running task had none), so a switch resumes the logged time without the tray's own `GET …/tasks` (which can `429`, and a failed seed is never retried); `reseedDailyMs` (after a live update) never lowers a task's baseline within 2 min of a session of it closing locally (the backend lags a `202` by ~30 s, so its total would drop the time just tracked), then trusts the backend again so web edits and deletes show;
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `calendar:list-events` → `window.api.calendar.listEvents()` (DTT-178: the user's timed events for the local today and tomorrow from `GET /api/calendar/events`; main drops all-day events and the Google account, keeps the served event ids for the create check and forgets them at sign-out; `connected: false` → connect prompt) and `calendar:create-event-task` → `window.api.calendar.createEventTask()` (find-or-create the event's task, `POST …/calendar/events/{id}/task`; strict zod, known organizations and served event ids only); `webApp:open-integrations` → `window.api.webApp.openIntegrations()` (Chronos Integrations page, URL built in main). Tasks carry `calendarEventId`; event tasks live in Chronos's hidden "Google Calendar" project and never show in the Projects tree or the tray menu groups;
 `organizations:set-active` → `window.api.organizations.setActive()` (tells main which org
@@ -139,7 +140,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
-`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`, else macOS) live through the `storage` event.
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
 report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
@@ -170,13 +171,42 @@ activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a r
 its queued dependents. Release this app before or with the backend change (an old app resends time
 reports on `202`).
 
+Activity raw counts (DTT-221): each activity sample also carries `keystrokes` / `mouse_movements`,
+the delta since the previous sample (sidecar cumulative `CGEventSourceCounterForEventType`, drained
+per sample, capped at 1,000,000; `null` when the sidecar gave no counts — never `0`). The server sums
+a screenshot's window only from samples that reached it first: the capture flushes the open sample
+(`reportBeforeCapture`, skipped when it covers less than one 10 s sample so it never sends a near-empty one),
+the heartbeat uploads activity before screenshots, and a queued screenshot waits while
+`hasPendingActivity` finds a sample of its session at or before its `captured_at`.
+
+Meeting minutes (DTT-267): each activity sample also carries `meeting_app` — `zoom`, `microsoft_teams`,
+`google_meet`, `slack_huddle`, `discord` or `other`, `null` when the minute was not in a call (never anything else: the
+server answers `422` to an unknown value and the REJECTED path would drop the whole sample). The sidecar's
+poll line gains `meetingApps`, from two signals merged in `src/meeting.rs`: an app capturing the microphone
+(`src/audio_input.rs`, CoreAudio per-process input by bundle id, macOS 14.4+, direct framework calls, no
+permission needed; ids are compared ignoring case because CoreAudio reports some helpers in lowercase, like Arc's
+`company.thebrowser.browser.helper`; Slack counts as `slack_huddle`, Discord (`com.hnc.Discord`) as `discord`, a browser as `other`) and a call window title
+(`CGWindowListCopyWindowInfo`: Zoom Meeting/Webinar, Teams `Meeting compact view`, a browser window on a
+Google Meet tab; titles need Screen Recording permission). Slack huddles cannot be told apart by window
+title, which is why the microphone signal exists. Titles never leave the sidecar: only identifiers are
+emitted. `services/meeting.ts` turns the polls of a minute into one value (call seen in at least half of the
+polls, the app seen most wins, ties by fixed priority). `isInMeeting()` keeps the idle prompt from raising
+during a call and measures idleness from the end of the call. `meeting_app` joins the `activities` seal only
+when non-null (`INTEGRITY_OPTIONAL_FIELDS`) so rows queued before the column existed stay intact;
+`addLaterColumns` adds the column to an existing table instead of dropping the queue. The server counts each
+sample as 60 s, so a partial sample flushed early (pause, screenshot) is overcounted like idle already is.
+
 Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
 `services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed
 sessions, the live session in any sync state, and closed sessions already accepted (`202`) but
 not yet recorded — kept in memory (`listAwaitingRecordToday`, 10 min TTL, cleared by
 `abandonTracking()`) until the server returns them. Only the current session's open row runs in
 the renderer (`clientSessionId === sessionId`); any other open entry is closed at the next row.
-The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
+Once one period of a closed session matches an ended server entry the session counts as
+recorded: its other unmatched local periods are dropped (a web edit moves their start instants),
+unless the session is still running. A closed local period that overlaps an ended server entry of
+the same task is dropped too (a web edit can move its start); an overlapping entry of another task
+never drops it. The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
 `TimeEntryChanged` broadcast.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
@@ -204,6 +234,35 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 (`TimeboxButton`), the Set timebox sidesheet (`TimeboxSheet`, shadcn `sheet`/`radio-group`/`checkbox`/
 `toggle-group`), the Today plan row ("1h 46m / 3h") and the in-house toast stack (`ToastProvider`,
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
+
+CLI (DTT-255, macOS only): `chronos` drives the running app; it is not a second tracker. Commands: `status`,
+`tasks`, `start`, `switch`, `pause`, `resume`, `stop`, `hours`, `entries`. There are no manual entry commands yet
+(the app has no time editing). `src/cli/` (bundled by `build.js` to `dist/cli.cjs`, shipped as
+`app.asar/dist/cli.cjs` with the `bin/chronos` shim in `extraResources`) runs through the app binary with
+`ELECTRON_RUN_AS_NODE=1`, so it depends on the RunAsNode fuse staying on (no fuses are configured today; turning it
+off breaks the CLI). It sends one JSON line to the Unix socket `<userData>/cli.sock` (`CHRONOS_CLI_SOCKET` overrides
+the path; the client tries each candidate, skips dead ones, waits up to 90 s and refuses answers that are not shaped
+like a `CliResponse`). `src/main/services/cli/server.ts` serves it: mode `0600`, 64 KB cap, 10 s idle and 15 s
+request-line limits, at most 8 connections, half-open connections dropped at once; it never takes over a socket
+another running Chronos answers on, removes only a socket it owns (same inode) on quit, and answers `quitting` once
+quit has started. Trust model: any process running as the same macOS user can use the socket and act as the
+signed-in member (start/stop timers, read own hours and entries), like the tray can; other users cannot. The token
+never leaves main. `src/main/services/cli/commands.ts` (wired in `main.ts` with the window-bound tracking functions
+as `CliDeps`, `src/main/types/cli.ts`) validates with zod and calls the same functions the window and tray use
+(`startTrackedTask` / `switchTrackedTask` / `stopTrackedSession` / `pauseTrackedSession` / `resumeTrackedSession`),
+so one timer runs at a time; asking for the paused task resumes it, asking for the running one changes nothing, and
+`start`/`switch` need Screen Recording permission like the window (offline they use the last task list seen for the
+same signed-in user). `stop`/`pause`/`resume` work with no organization loaded; everything else needs an
+organization from `isKnownOrganization()` (default: the active one) and a signed-in session. `status`/`hours` show
+the same numbers as the Timer page: periods in the Mac's timezone, today adds the running timer like `StatCards`,
+and `status` shows the running task's total for today like the Timer hero. `entries` lists the Mac's day like
+Today's timeline and merges unsynced local rows (`services/tracking/local-entries.ts`); it works offline for
+today. `chronos hours` asks `time-summary` for activity with `with_activity=1`; the app's own summary call never
+does. Every CLI server call passes `CLI_REQUEST_TIMEOUT_MS` (`src/main/constants/cli.ts`, with the other CLI
+limits). The CLI strips terminal control characters from everything the server sends. Packaged builds link
+`~/.local/bin/chronos` to the shim on start (`services/cli/install.ts`; never from a DMG or App Translocation,
+never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
+`src/contracts/cli.ts`.
 
 ## Renderer conventions
 
@@ -250,14 +309,27 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
   `hooks/use-task-pins.js` (one request in flight per task, last click wins). The order
   lives in `localStorage` `chronos-today-order:<slug>` (`{ day, taskIds }`, ids only) and
   starts fresh each local day; `hooks/use-day-key.js` (midnight + 5 s, window focus)
-  refetches the task list at the day change. Drag uses native HTML5 DnD with Today as the
+  refetches the task list at the day change. Tracking changes (start, pause, resume, switch, sync state) never call `GET …/tasks` (it answers `429` under that churn): they only reload the local overlay (`tasks:local-overlay`); the list reloads on `time-data:on-changed`, the day change and an organization switch (`tasksReloadToken`). Anything that changes the list locally must update it in place (`patchTask` / `addTask`; `addTask` also leaves the empty state), since nothing refetches it. Drag uses native HTML5 DnD with Today as the
   only drop target (`hooks/use-today-drag.js`); rows animate via `hooks/use-row-flip.js`
-  (skipped under reduced motion)
+  (skipped under reduced motion).
+  Settled totals (DTT-280): the sidebar rows show `task.trackedSecondsToday` from Chronos, which
+  lags a `202` by ~30 s, so `hooks/use-settled-daily.js` remembers the live total of the task
+  tracking just left (switch, stop, window hide, unmount) in `localStorage`
+  `chronos-settled-today:<slug>` (`{ day, byTaskId: { id: { ms, at } } }`, per local day, trusted
+  for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. A settled total is
+  dropped as soon as `trackedSecondsToday` reaches it (1 s tolerance). A task gets a 1 s floor the moment tracking starts on it; a floor of 1 s is kept all day (no 10 min window, never dropped as "caught up", because the local overlay's synthetic second would drop it early), and a paused task never reads below 1 s, so a task tracked for a split second always reads `<1m`, so a later lower server value
+  (trimmed entry, integrity drop) wins at once. Any time under
+  one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
+  timed rows from an earlier day show only the day, no time.
 
 ## Style
 
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
 No narration comments. Docblocks/JSDoc are for types only.
+ESLint (`eslint.config.js`, flat config, mirrors dtt-admin): braces on every control statement, blank
+lines around control statements, alphabetized imports, `import type` for types. One block per area;
+relaxed rules carry a reason in the config, not inline disables. typescript-eslint cannot load
+TypeScript 7, so `.pnpmfile.cjs` gives it `@typescript/typescript6` — drop both once it supports TS 7.
 
 ## Spec-driven workflow
 

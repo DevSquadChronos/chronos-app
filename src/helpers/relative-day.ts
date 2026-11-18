@@ -15,8 +15,13 @@ export function formatRelativeDay(iso: string, now: Date = new Date()): string {
         (startOfDay(now).getTime() - startOfDay(new Date(iso)).getTime()) / DAY_MS
     );
 
-    if (days <= 0) return 'Today';
-    if (days === 1) return 'Yesterday';
+    if (days <= 0) {
+        return 'Today';
+    }
+
+    if (days === 1) {
+        return 'Yesterday';
+    }
 
     return `${days} days ago`;
 }

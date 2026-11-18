@@ -1,18 +1,15 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
+import { CALENDAR_ERROR_CODE } from '@/contracts/calendar';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
+import { CALENDAR_EVENT_ID_PATTERN } from '@/main/constants/calendar';
 import {
     createEventTask,
     isKnownCalendarEvent,
     listCalendarEvents
 } from '@/main/services/calendar-events';
-import { CALENDAR_EVENT_ID_PATTERN } from '@/main/constants/calendar';
 import { isKnownOrganization } from '@/main/services/workspace';
 import { withSession } from './with-session';
-import {
-    CALENDAR_ERROR_CODE,
-    type CreateEventTaskResult,
-    type ListCalendarEventsResult
-} from '@/contracts/calendar';
 
 const createEventTaskPayloadSchema = z
     .object({
@@ -36,6 +33,7 @@ export function registerCalendarHandlers(
             return result.ok ? { ok: true, ...result.value } : { ok: false, error: result.error };
         } catch (error) {
             console.error('[calendar:list-events]', 'failed', error);
+
             return { ok: false, error: { code: CALENDAR_ERROR_CODE.UNKNOWN_ERROR } };
         }
     });
@@ -65,6 +63,7 @@ export function registerCalendarHandlers(
                     : { ok: false, error: result.error };
             } catch (error) {
                 console.error('[calendar:create-event-task]', 'failed', error);
+
                 return { ok: false, error: { code: CALENDAR_ERROR_CODE.UNKNOWN_ERROR } };
             }
         }

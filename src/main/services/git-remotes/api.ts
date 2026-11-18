@@ -1,7 +1,8 @@
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath } from '@/main/services/api';
+import { GIT_REMOTE_ACTION } from '@/main/types/git-remotes';
+import type { QueuedGitRemoteEvent } from '@/main/types/git-remotes';
 import type { BackendResult } from '@/main/types/global';
-import { GIT_REMOTE_ACTION, type QueuedGitRemoteEvent } from '@/main/types/git-remotes';
 
 export const GIT_REMOTE_SEND_OUTCOME = {
     ACCEPTED: 'accepted',
@@ -23,8 +24,13 @@ const OUTCOME_BY_STATUS: Record<number, GitRemoteSendOutcome> = {
 };
 
 function toOutcome(result: BackendResult<unknown>): GitRemoteSendOutcome {
-    if (result.kind === 'success') return GIT_REMOTE_SEND_OUTCOME.ACCEPTED;
-    if (result.kind === 'network-error') return GIT_REMOTE_SEND_OUTCOME.RETRYABLE;
+    if (result.kind === 'success') {
+        return GIT_REMOTE_SEND_OUTCOME.ACCEPTED;
+    }
+
+    if (result.kind === 'network-error') {
+        return GIT_REMOTE_SEND_OUTCOME.RETRYABLE;
+    }
 
     return OUTCOME_BY_STATUS[result.status] ?? GIT_REMOTE_SEND_OUTCOME.RETRYABLE;
 }
@@ -39,7 +45,9 @@ function eventBody(event: QueuedGitRemoteEvent): Record<string, unknown> {
         occurred_at: event.occurredAt
     };
 
-    if (event.action === GIT_REMOTE_ACTION.CHANGED) body.previous_url = event.previousUrl;
+    if (event.action === GIT_REMOTE_ACTION.CHANGED) {
+        body.previous_url = event.previousUrl;
+    }
 
     return body;
 }

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TimeboxDraft } from '@/contracts/timebox';
 import {
     createTimebox,
     recordTimeboxShown,
     removeTimebox,
     updateTimebox
 } from '@/main/services/timebox/api';
-import type { TimeboxDraft } from '@/contracts/timebox';
 
 const fetchMock = vi.fn();
 

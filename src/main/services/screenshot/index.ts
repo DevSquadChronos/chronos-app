@@ -1,7 +1,8 @@
-import { app, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
+import type { BrowserWindow } from 'electron';
 import type {
     MonitoringSettings,
     QueuedScreenshot,
@@ -9,18 +10,19 @@ import type {
 } from '@/contracts/screenshots';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
-import type { TrackingSession } from '@/main/types/models';
-import { getTracking, isSessionSynced } from '@/main/services/tracking';
-import { readSession } from '@/main/services/storage';
-import { getDb } from '@/main/services/db';
-import { intactRows, sealRow } from '@/main/services/integrity';
 import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
+import { hasPendingActivity, reportBeforeCapture } from '@/main/services/activity-report';
+import { getDb } from '@/main/services/db';
 import { setIdleThresholdMinutes } from '@/main/services/idle';
+import { intactRows, sealRow } from '@/main/services/integrity';
+import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import { isMediaQueuePaused, setMediaQueuePendingProvider } from '@/main/services/sync/media-queue';
-import { captureAllDisplays } from './capture';
+import { getTracking, isSessionSynced } from '@/main/services/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { fetchMonitoringSettings, uploadQueuedScreenshot } from './api';
+import { captureAllDisplays } from './capture';
 
 const SCREENSHOTS_DIR_NAME = 'screenshots';
 const DEFAULT_SCREENSHOT_INTERVAL_MINUTES = 10;
@@ -120,14 +122,18 @@ async function blurImage(png: Buffer): Promise<Buffer> {
 }
 
 function reportCaptureFailure(): void {
-    if (currentWarning !== null) return;
+    if (currentWarning !== null) {
+        return;
+    }
 
     currentWarning = {};
     emitScreenshotCaptureWarning(getMainWindow?.() ?? null, currentWarning);
 }
 
 function reportCaptureSuccess(): void {
-    if (currentWarning === null) return;
+    if (currentWarning === null) {
+        return;
+    }
 
     currentWarning = null;
     emitScreenshotCaptureWarning(getMainWindow?.() ?? null, null);
@@ -174,7 +180,9 @@ function removeQueueEntry(id: string): void {
 
     db.prepare('DELETE FROM screenshots WHERE id = ?').run(id);
 
-    if (!row) return;
+    if (!row) {
+        return;
+    }
 
     removeCaptureFile(id, row.file_path);
 }
@@ -256,11 +264,13 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
     } catch (error) {
         console.error('[screenshot] failed to enumerate displays', error);
         reportCaptureFailure();
+
         return;
     }
 
     if (captures.length === 0) {
         reportCaptureFailure();
+
         return;
     }
 
@@ -308,6 +318,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
             }
 
             console.error('[screenshot] blur failed after max attempts, dropping this cycle');
+
             return;
         }
     }
@@ -327,10 +338,16 @@ export async function retryQueuedUploads(): Promise<void> {
     const stored = readSession();
     const queue = getQueue();
 
-    if (isMediaQueuePaused() || !stored || queue.length === 0) return;
+    if (isMediaQueuePaused() || !stored || queue.length === 0) {
+        return;
+    }
 
     for (const entry of queue) {
-        if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
+        if (
+            !isSessionSynced(entry.clientSessionId) ||
+            isBackedOff(entry.clientSessionId) ||
+            hasPendingActivity(entry.clientSessionId, entry.capturedAt)
+        ) {
             continue;
         }
 
@@ -349,7 +366,11 @@ export async function retryQueuedUploads(): Promise<void> {
         if (result.ok) {
             removeQueueEntry(entry.id);
             clearBackoff(entry.clientSessionId);
-            if (result.settings) applyMonitoringSettings(result.settings);
+
+            if (result.settings) {
+                applyMonitoringSettings(result.settings);
+            }
+
             continue;
         }
 
@@ -389,6 +410,8 @@ async function captureTick(): Promise<void> {
     const session = getTracking();
 
     if (captureEnabled && session && session.status === TRACKING_STATUS.RUNNING) {
+        // The server sums only the activity that reaches it before this screenshot.
+        reportBeforeCapture(session);
         await captureForAllDisplays(session);
     }
 }
@@ -396,7 +419,9 @@ async function captureTick(): Promise<void> {
 function scheduleNextTick(): void {
     captureTimer = setTimeout(() => {
         void captureTick().finally(() => {
-            if (timerRunning) scheduleNextTick();
+            if (timerRunning) {
+                scheduleNextTick();
+            }
         });
     }, getScreenshotIntervalMs());
 }
@@ -405,11 +430,15 @@ async function bootstrapMonitoringSettings(): Promise<void> {
     const session = getTracking();
     const stored = readSession();
 
-    if (!session || !stored) return;
+    if (!session || !stored) {
+        return;
+    }
 
     const settings = await fetchMonitoringSettings(stored.token, session.organizationSlug);
 
-    if (settings) applyMonitoringSettings(settings);
+    if (settings) {
+        applyMonitoringSettings(settings);
+    }
 }
 
 export function startCaptureTimer(): void {
@@ -417,14 +446,18 @@ export function startCaptureTimer(): void {
     timerRunning = true;
 
     void bootstrapMonitoringSettings().finally(() => {
-        if (timerRunning) scheduleNextTick();
+        if (timerRunning) {
+            scheduleNextTick();
+        }
     });
 }
 
 export function stopCaptureTimer(): void {
     timerRunning = false;
 
-    if (captureTimer === null) return;
+    if (captureTimer === null) {
+        return;
+    }
 
     clearTimeout(captureTimer);
     captureTimer = null;

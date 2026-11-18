@@ -1,4 +1,5 @@
-import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import type { SyncFailureKind } from '@/contracts/sync';
 
 export const HTTP_STATUS = {
     BAD_REQUEST: 400,
@@ -21,10 +22,21 @@ const REJECTING_STATUSES: readonly number[] = [
 ];
 
 export function classifyHttpFailure(status: number): SyncFailureKind {
-    if (ACCOUNT_STATUSES.includes(status)) return SYNC_FAILURE_KIND.ACCOUNT;
-    if (REJECTING_STATUSES.includes(status)) return SYNC_FAILURE_KIND.REJECTED;
-    if (SIGNATURE_STATUSES.includes(status)) return SYNC_FAILURE_KIND.SIGNATURE;
-    if (status === HTTP_STATUS.TOO_MANY_REQUESTS) return SYNC_FAILURE_KIND.THROTTLED;
+    if (ACCOUNT_STATUSES.includes(status)) {
+        return SYNC_FAILURE_KIND.ACCOUNT;
+    }
+
+    if (REJECTING_STATUSES.includes(status)) {
+        return SYNC_FAILURE_KIND.REJECTED;
+    }
+
+    if (SIGNATURE_STATUSES.includes(status)) {
+        return SYNC_FAILURE_KIND.SIGNATURE;
+    }
+
+    if (status === HTTP_STATUS.TOO_MANY_REQUESTS) {
+        return SYNC_FAILURE_KIND.THROTTLED;
+    }
 
     return SYNC_FAILURE_KIND.RETRYABLE;
 }

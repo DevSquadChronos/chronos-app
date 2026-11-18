@@ -1,3 +1,4 @@
+import { AlarmClock, Hourglass } from 'lucide-react';
 import {
     createContext,
     useCallback,
@@ -7,28 +8,28 @@ import {
     useRef,
     useState
 } from 'react';
-import useTracking from '@/renderer/hooks/use-tracking';
-import useTasks from '@/renderer/hooks/use-tasks';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
+import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { formatTimeboxMinutes, timeboxAlertText, timeboxUsedMs } from '@/helpers/timebox';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import { useToasts } from '@/renderer/contexts/ToastProvider';
+import useCalendarPlan, { CALENDAR_ROW_PREFIX } from '@/renderer/hooks/use-calendar-plan';
+import useDayKey from '@/renderer/hooks/use-day-key';
+import useRowFlip from '@/renderer/hooks/use-row-flip';
+import useSettledDaily, { MIN_SETTLED_MS } from '@/renderer/hooks/use-settled-daily';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
-import useTodayOrder from '@/renderer/hooks/use-today-order';
-import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
-import useDayKey from '@/renderer/hooks/use-day-key';
+import useTasks from '@/renderer/hooks/use-tasks';
 import useTodayDrag from '@/renderer/hooks/use-today-drag';
-import useRowFlip from '@/renderer/hooks/use-row-flip';
-import useCalendarPlan, { CALENDAR_ROW_PREFIX } from '@/renderer/hooks/use-calendar-plan';
+import useTodayOrder from '@/renderer/hooks/use-today-order';
+import useTracking from '@/renderer/hooks/use-tracking';
 import {
     filterTasksForTree,
     getRecentlyTimedTasks,
     groupTasksByProject
 } from '@/renderer/lib/task-grouping';
-import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
-import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
-import { formatTimeboxMinutes, timeboxAlertText, timeboxUsedMs } from '@/helpers/timebox';
-import { AlarmClock, Hourglass } from 'lucide-react';
-import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
-import { useToasts } from '@/renderer/contexts/ToastProvider';
+import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/today-plan';
 
 const MAX_TOASTS = 3;
 
@@ -40,6 +41,7 @@ export function useTimerWorkspaceState() {
     const toasts = useToasts();
 
     const [summaryToken, setSummaryToken] = useState(0);
+    const [timeDataToken, setTimeDataToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
@@ -50,7 +52,9 @@ export function useTimerWorkspaceState() {
                   ? `${trackingState.sessionId}:synced:${trackingState.durationMs}:${trackingState.status}`
                   : `${trackingState.sessionId}:pending`;
 
-        if (syncedCheckpointRef.current === checkpoint) return;
+        if (syncedCheckpointRef.current === checkpoint) {
+            return;
+        }
 
         syncedCheckpointRef.current = checkpoint;
         setSummaryToken((token) => token + 1);
@@ -61,6 +65,7 @@ export function useTimerWorkspaceState() {
             window.api?.timeData?.onChanged(({ organizationSlug }) => {
                 if (organizationSlug === null || organizationSlug === activeOrganizationSlug) {
                     setSummaryToken((token) => token + 1);
+                    setTimeDataToken((token) => token + 1);
                 }
             }),
         [activeOrganizationSlug]
@@ -69,6 +74,7 @@ export function useTimerWorkspaceState() {
     const trackingWithSummaryToken = { ...tracking, summaryToken };
     const dayKey = useDayKey();
     const reloadToken = `${summaryToken}:${dayKey}`;
+    const tasksReloadToken = `${timeDataToken}:${dayKey}`;
 
     const [search, setSearch] = useState('');
     const {
@@ -79,16 +85,20 @@ export function useTimerWorkspaceState() {
         retry: retryTasks,
         patchTask,
         addTask
-    } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, tasksReloadToken);
 
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
     const tasks = useMemo(() => {
-        if (Object.keys(localOverlayByTaskId).length === 0) return fetchedTasks;
+        if (Object.keys(localOverlayByTaskId).length === 0) {
+            return fetchedTasks;
+        }
 
         return fetchedTasks.map((task) => {
             const overlay = localOverlayByTaskId[task.id];
 
-            if (!overlay) return task;
+            if (!overlay) {
+                return task;
+            }
 
             return {
                 ...task,
@@ -132,13 +142,30 @@ export function useTimerWorkspaceState() {
     const projects = groupTasksByProject(
         searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
     );
+    const trackedTaskId = trackingState?.task.id ?? null;
+    const liveDailyMs = trackingState ? trackingState.dailyBaselineMs + elapsedMs : 0;
+    const settledDailyMs = useSettledDaily(
+        activeOrganizationSlug,
+        dayKey,
+        trackedTaskId,
+        liveDailyMs,
+        tasks
+    );
+
     const dailyMs = Object.fromEntries(
         tasks.map((task) => {
             const baseMs = task.trackedSecondsToday * 1000;
 
-            if (trackingState?.task.id !== task.id) return [task.id, baseMs];
+            if (trackedTaskId !== task.id) {
+                return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
+            }
 
-            return [task.id, trackingState.dailyBaselineMs + elapsedMs];
+            return [
+                task.id,
+                trackingState.status === TRACKING_STATUS.PAUSED
+                    ? Math.max(liveDailyMs, MIN_SETTLED_MS)
+                    : liveDailyMs
+            ];
         })
     );
 
@@ -151,7 +178,6 @@ export function useTimerWorkspaceState() {
         setSelectedTask(null);
     }, [activeOrganizationSlug]);
 
-    const trackedTaskId = trackingState?.task.id ?? null;
     const runningTaskId =
         trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
     const autoExpandProjectId = selectedTask?.project.id ?? null;
@@ -163,10 +189,14 @@ export function useTimerWorkspaceState() {
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
 
-            if (!activeOrganizationSlug) return;
+            if (!activeOrganizationSlug) {
+                return;
+            }
 
             if (trackingState?.task.id === task.id) {
-                if (trackingState.status === TRACKING_STATUS.PAUSED) void resume();
+                if (trackingState.status === TRACKING_STATUS.PAUSED) {
+                    void resume();
+                }
 
                 return;
             }
@@ -180,10 +210,13 @@ export function useTimerWorkspaceState() {
 
             if (trackingState) {
                 void switchTask(input);
+
                 return;
             }
 
-            if (startingRef.current) return;
+            if (startingRef.current) {
+                return;
+            }
 
             startingRef.current = true;
             void start(input).finally(() => {
@@ -336,14 +369,23 @@ export function useTimerWorkspaceState() {
                 window.api?.tasks?.create?.(activeOrganizationSlug, draft)
             ).catch(() => null);
 
-            if (!result) return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
-            if (!result.ok) return result;
+            if (!result) {
+                return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
+            }
+
+            if (!result.ok) {
+                return result;
+            }
 
             const currentIds = pinnedIdsKey ? pinnedIdsKey.split(',').map(Number) : [];
 
             addTask(result.task);
             saveTodayOrder(insertInOrder(currentIds, result.task.id));
-            if (newTaskState.fromSearch) setSearch('');
+
+            if (newTaskState.fromSearch) {
+                setSearch('');
+            }
+
             setNewTaskState((current) => ({ ...current, open: false }));
             notify('Task created and pinned', 'success');
 
@@ -403,7 +445,9 @@ export function useTimerWorkspaceState() {
         (taskId) => {
             const task = tasks.find((candidate) => candidate.id === taskId);
 
-            if (!task) return false;
+            if (!task) {
+                return false;
+            }
 
             const section = isPinned(task.id)
                 ? 'today'
@@ -439,9 +483,13 @@ export function useTimerWorkspaceState() {
     useEffect(() => {
         const pending = pendingOpenRef.current;
 
-        if (!pending || pending.organizationSlug !== activeOrganizationSlug) return;
+        if (!pending || pending.organizationSlug !== activeOrganizationSlug) {
+            return;
+        }
 
-        if (focusTaskById(pending.taskId)) pendingOpenRef.current = null;
+        if (focusTaskById(pending.taskId)) {
+            pendingOpenRef.current = null;
+        }
     }, [tasks, activeOrganizationSlug, focusTaskById]);
 
     const recentlyTimedIds = useMemo(
@@ -465,7 +513,9 @@ export function useTimerWorkspaceState() {
 
     const navigateTask = useCallback(
         (direction) => {
-            if (visibleTaskIds.length === 0) return false;
+            if (visibleTaskIds.length === 0) {
+                return false;
+            }
 
             const selectedTaskId = selectedItem?.taskId ?? null;
             const trackedIndex = lastIndexRef.current;
@@ -507,7 +557,9 @@ export function useTimerWorkspaceState() {
                       : 'projects';
             const task = tasks.find((candidate) => candidate.id === taskId);
 
-            if (!task) return true;
+            if (!task) {
+                return true;
+            }
 
             setSelectedItem({ section, taskId: task.id });
             setSelectedTask(task);
@@ -574,7 +626,9 @@ export function useTimerWorkspaceState() {
                 save?.(activeOrganizationSlug, taskId, draft)
             ).catch(() => null);
 
-            if (!result) return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
+            if (!result) {
+                return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
+            }
 
             if (!result.ok) {
                 if (existing && result.error.code === TIMEBOX_ERROR_CODE.NOT_FOUND) {
@@ -606,8 +660,13 @@ export function useTimerWorkspaceState() {
                 window.api?.timebox?.remove?.(activeOrganizationSlug, taskId)
             ).catch(() => null);
 
-            if (!result) return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
-            if (!result.ok) return result;
+            if (!result) {
+                return { ok: false, error: { code: TIMEBOX_ERROR_CODE.UNKNOWN_ERROR } };
+            }
+
+            if (!result.ok) {
+                return result;
+            }
 
             patchTask(taskId, { timebox: null });
             setTimeboxSheet((current) => ({ ...current, open: false }));
@@ -635,11 +694,18 @@ export function useTimerWorkspaceState() {
                     const current = trackingRef.current;
 
                     if (current?.task.id === alert.taskId) {
-                        if (resumes && current.status === TRACKING_STATUS.PAUSED) void resume();
-                        if (!resumes && current.status === TRACKING_STATUS.RUNNING) void pause();
+                        if (resumes && current.status === TRACKING_STATUS.PAUSED) {
+                            void resume();
+                        }
+
+                        if (!resumes && current.status === TRACKING_STATUS.RUNNING) {
+                            void pause();
+                        }
                     }
 
-                    if (id !== null) toastsRef.current?.dismiss(id);
+                    if (id !== null) {
+                        toastsRef.current?.dismiss(id);
+                    }
                 };
 
                 toastsRef.current?.clear('confirmation');

@@ -74,7 +74,9 @@ export default function CalendarSection() {
     const { selectedItem } = taskSelection;
     const selectedRowId = selectedItem?.section === 'calendar' ? selectedItem.taskId : null;
 
-    if (taskList.searchTerm && calendar.rows.length === 0) return null;
+    if (taskList.searchTerm && calendar.rows.length === 0) {
+        return null;
+    }
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">

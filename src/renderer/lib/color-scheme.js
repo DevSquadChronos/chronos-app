@@ -1,11 +1,25 @@
 export const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
-export function readStoredTheme() {
+export const THEME_PREFERENCES = ['light', 'dark', 'system'];
+
+export function readThemePreference() {
     try {
-        return localStorage.getItem(THEME_STORAGE_KEY);
+        const stored = localStorage.getItem(THEME_STORAGE_KEY);
+
+        return THEME_PREFERENCES.includes(stored) ? stored : 'light';
     } catch {
-        return null;
+        return 'light';
     }
+}
+
+export function writeThemePreference(value) {
+    if (!THEME_PREFERENCES.includes(value)) {
+        return;
+    }
+
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, value);
+    } catch {}
 }
 
 export function prefersDark() {
@@ -16,12 +30,10 @@ export function prefersDark() {
     }
 }
 
-export function resolveDark() {
-    const stored = readStoredTheme();
+export function resolveDark(preference = readThemePreference()) {
+    if (preference === 'system') {
+        return prefersDark();
+    }
 
-    if (stored === 'dark') return true;
-
-    if (stored === 'light') return false;
-
-    return prefersDark();
+    return preference === 'dark';
 }

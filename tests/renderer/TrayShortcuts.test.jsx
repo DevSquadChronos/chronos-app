@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import TrayApp from '@/renderer/components/tray/TrayApp';
 import { makeState, mockTrayApi, runningState, stoppedState } from './test-utils/tray';
 

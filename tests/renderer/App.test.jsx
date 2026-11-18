@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/renderer/App';
 
 describe('App', () => {
@@ -60,30 +60,31 @@ describe('App', () => {
         expect((await screen.findAllByText('member@example.com')).length).toBeGreaterThan(0);
     });
 
-    it('toggles dark mode from the sidebar footer (DTT-204)', async () => {
+    it('switches to dark from the sidebar Theme row (DTT-242)', async () => {
         render(<App />);
 
-        fireEvent.click(await screen.findByRole('button', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('radio', { name: 'Dark' }));
 
         expect(document.documentElement.classList.contains('dark')).toBe(true);
-        expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('persists the dark mode choice across remounts', async () => {
+    it('persists the theme choice across remounts', async () => {
         const { unmount } = render(<App />);
 
-        fireEvent.click(await screen.findByRole('button', { name: /switch to dark mode/i }));
+        fireEvent.click(await screen.findByRole('radio', { name: 'Dark' }));
         unmount();
 
         render(<App />);
 
-        expect(
-            await screen.findByRole('button', { name: /switch to light mode/i })
-        ).toBeInTheDocument();
+        expect(await screen.findByRole('radio', { name: 'Dark' })).toHaveAttribute(
+            'aria-checked',
+            'true'
+        );
         expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
-    it('defaults to dark mode when the OS prefers it and nothing is stored', async () => {
+    it('defaults to light when nothing is stored, even when the OS prefers dark (DTT-242)', async () => {
         const matchMediaMock = vi.fn().mockReturnValue({
             matches: true,
             addEventListener: vi.fn(),
@@ -93,9 +94,11 @@ describe('App', () => {
 
         render(<App />);
 
-        expect(
-            await screen.findByRole('button', { name: /switch to light mode/i })
-        ).toBeInTheDocument();
+        expect(await screen.findByRole('radio', { name: 'Light' })).toHaveAttribute(
+            'aria-checked',
+            'true'
+        );
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
 
         vi.unstubAllGlobals();
     });

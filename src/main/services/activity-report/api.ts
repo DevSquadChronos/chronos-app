@@ -18,7 +18,10 @@ export async function uploadActivityReport(
         body: {
             captured_at: toBackendTimestamp(entry.capturedAt),
             mouse_activity_percent: entry.mouseActivityPercent,
-            keyboard_activity_percent: entry.keyboardActivityPercent
+            keyboard_activity_percent: entry.keyboardActivityPercent,
+            keystrokes: entry.keystrokes,
+            mouse_movements: entry.mouseMovements,
+            meeting_app: entry.meetingApp
         }
     });
 

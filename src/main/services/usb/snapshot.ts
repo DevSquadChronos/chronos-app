@@ -37,6 +37,7 @@ async function resolveVolumeRoot(volumePath: string, allowedRoot: string): Promi
             : null;
     } catch (error) {
         console.error('[usb] volume path unavailable for snapshot', errorCode(error));
+
         return null;
     }
 }
@@ -59,6 +60,7 @@ export async function scanVolume(
 
     if (!volumeRoot) {
         console.error('[usb] refusing to snapshot a path outside the volumes root');
+
         return EMPTY_SNAPSHOT;
     }
 
@@ -85,9 +87,13 @@ export async function scanVolume(
         children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
         for (const child of children) {
-            if (parentPath === '/' && ROOT_METADATA_FOLDERS.has(child.name)) continue;
+            if (parentPath === '/' && ROOT_METADATA_FOLDERS.has(child.name)) {
+                continue;
+            }
 
-            if (entries.length >= maxEntries) return { entries, truncated: true };
+            if (entries.length >= maxEntries) {
+                return { entries, truncated: true };
+            }
 
             if (
                 Buffer.byteLength(child.name) > MAX_NAME_BYTES ||

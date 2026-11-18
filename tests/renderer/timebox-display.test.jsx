@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import TimerPanel from '@/renderer/components/timer/TimerPanel';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodaySection from '@/renderer/components/sidebar/TodaySection';
+import TimerPanel from '@/renderer/components/timer/TimerPanel';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithKeyboardShortcuts, WithTimerWorkspace } from './test-utils/providers';
 
@@ -213,12 +213,12 @@ describe('timebox on the Today plan', () => {
         expect(screen.getByText('1h 46m / 3h')).toBeInTheDocument();
     });
 
-    it('shows a dash under a minute', async () => {
+    it('shows <1m under a minute', async () => {
         mockApi({ tasks: [task({ trackedSecondsToday: 20, timebox: timebox() })] });
 
         await renderToday();
 
-        expect(screen.getByText('— / 3h')).toBeInTheDocument();
+        expect(screen.getByText('<1m / 3h')).toBeInTheDocument();
     });
 
     it('shows all-time usage for an All time timebox', async () => {

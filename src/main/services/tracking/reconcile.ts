@@ -19,7 +19,9 @@ export function findRemovedPeriods({
     return eligible.filter((period) => {
         const start = Date.parse(period.startedAt);
 
-        if (period.endedAt === null || start < from || start >= to) return false;
+        if (period.endedAt === null || start < from || start >= to) {
+            return false;
+        }
 
         return !entryIds.has(period.timeEntryId);
     });
@@ -58,7 +60,9 @@ export function findPeriodAdjustments({
         const expected = expectedSeconds.get(period.startedAt);
         const tracked = trackedSeconds.get(period.timeEntryId);
 
-        if (expected === undefined || tracked === undefined || expected === tracked) continue;
+        if (expected === undefined || tracked === undefined || expected === tracked) {
+            continue;
+        }
 
         adjustments.set(period.startedAt, (expected - tracked) * 1000);
     }

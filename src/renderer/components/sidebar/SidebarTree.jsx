@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
 import { Plus, SearchX } from 'lucide-react';
-import { LOAD_STATUS } from '@/renderer/lib/status';
+import { useEffect, useState } from 'react';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { Button } from '@/renderer/components/ui/button.jsx';
 import { Skeleton } from '@/renderer/components/ui/skeleton.jsx';
-import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useExpandedProjects from '@/renderer/hooks/use-expanded-projects';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 import ProjectNode from './ProjectNode';
 import SectionHeading from './SectionHeading';
 
@@ -65,13 +65,17 @@ export default function SidebarTree() {
     }, [searchTerm]);
 
     useEffect(() => {
-        if (sectionAutoExpandProjectId === null) return;
+        if (sectionAutoExpandProjectId === null) {
+            return;
+        }
 
         expand(sectionAutoExpandProjectId);
     }, [sectionAutoExpandProjectId, selectedTaskId, expand]);
 
     function isProjectExpanded(project) {
-        if (searchTerm) return !collapsedProjectIds.includes(project.id);
+        if (searchTerm) {
+            return !collapsedProjectIds.includes(project.id);
+        }
 
         return isExpanded(project.id);
     }
@@ -84,6 +88,7 @@ export default function SidebarTree() {
                     ? collapsedProjectIds.filter((id) => id !== projectId)
                     : [...collapsedProjectIds, projectId]
             });
+
             return;
         }
 
@@ -121,7 +126,9 @@ export default function SidebarTree() {
     }
 
     if (searchTerm && projects.length === 0) {
-        if (!noMatches) return null;
+        if (!noMatches) {
+            return null;
+        }
 
         return (
             <div className="mx-3 mt-2 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-sidenav-field-border px-5 py-7 text-center">

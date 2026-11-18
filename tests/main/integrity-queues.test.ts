@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-integrity-queues';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
@@ -55,7 +55,8 @@ vi.mock('@/main/services/activity-report/api', () => ({
 vi.mock('@/main/services/activity', () => ({
     startActivitySampling: vi.fn(),
     stopActivitySampling: vi.fn(),
-    takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args)
+    takeIntervalActivity: (...args: unknown[]) => takeIntervalActivity(...args),
+    hasFullSample: vi.fn().mockReturnValue(false)
 }));
 
 vi.mock('@/main/services/screenshot/capture', () => ({
@@ -92,6 +93,7 @@ function trackingSession() {
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -100,7 +102,10 @@ function rowOf(db: DatabaseSync, table: string): Record<string, unknown> {
 }
 
 function cleanup() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
     rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { force: true });
     rmSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true, force: true });
 }
@@ -131,7 +136,13 @@ describe('queue integrity', () => {
         uploadActivityReport.mockResolvedValue({ ok: false, errorKind: 'retryable' });
         uploadQueuedScreenshot.mockResolvedValue({ ok: false });
         captureAllDisplays.mockResolvedValue([{ displayIndex: 0, png: Buffer.from([1]) }]);
-        takeIntervalActivity.mockReturnValue({ mousePercent: 35, keyboardPercent: 20 });
+        takeIntervalActivity.mockReturnValue({
+            mousePercent: 35,
+            keyboardPercent: 20,
+            keystrokes: 57,
+            mouseMovements: 210,
+            meetingApp: null
+        });
 
         mkdirSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true });
         cleanup();
@@ -248,6 +259,14 @@ describe('queue integrity', () => {
             await service.retryQueuedUploads();
 
             expect(uploadActivityReport).not.toHaveBeenCalled();
+        });
+
+        it('discards a report whose raw counts were edited', async () => {
+            const { service, db } = await persistOne();
+
+            db.exec('UPDATE activities SET keystrokes = 999999');
+
+            expect(service.getQueue()).toHaveLength(0);
         });
     });
 

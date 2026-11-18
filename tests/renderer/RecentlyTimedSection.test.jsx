@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import TodaySection from '@/renderer/components/sidebar/TodaySection';
@@ -43,14 +43,13 @@ const TASKS = [
     }
 ];
 
-function mockApi({ tasks = TASKS, totals = [], setPinned } = {}) {
+function mockApi({ tasks = TASKS, setPinned } = {}) {
     window.api = {
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
         },
         tasks: {
             list: vi.fn().mockResolvedValue({ ok: true, tasks }),
-            recentDayTotals: vi.fn().mockResolvedValue(totals),
             setPinned: setPinned ?? vi.fn().mockReturnValue(new Promise(() => {}))
         },
         tracking: {
@@ -96,6 +95,7 @@ describe('RecentlyTimedSection', () => {
     afterEach(() => {
         cleanup();
         vi.useRealTimers();
+        localStorage.clear();
         delete window.api;
     });
 
@@ -148,55 +148,98 @@ describe('RecentlyTimedSection', () => {
         expect(within(row('Design review sync')).getByText('Today')).toBeInTheDocument();
     });
 
-    it('shows a dash for a task tracked today for under a minute', async () => {
+    it('shows <1m for a task tracked today for under a minute', async () => {
         mockApi({ tasks: [{ ...TASKS[1], trackedSecondsToday: 40 }] });
         await renderSection();
 
-        expect(within(row('Design review sync')).getByText('—')).toBeInTheDocument();
+        expect(within(row('Design review sync')).getByText('<1m')).toBeInTheDocument();
     });
 
-    it("shows the total of the task's last tracked day for an earlier day", async () => {
-        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
+    it('shows only the day, no time, for a task last tracked on an earlier day', async () => {
+        mockApi();
         await renderSection();
 
-        expect(window.api.tasks.recentDayTotals).toHaveBeenCalledWith('acme');
-        expect(within(row('Notion sync spike')).getByText('1h 46m')).toBeInTheDocument();
-        expect(within(row('Notion sync spike')).getByText('Yesterday')).toBeInTheDocument();
+        const yesterday = within(row('Notion sync spike'));
+
+        const earlier = within(row('QA pass on mobile app'));
+
+        expect(yesterday.getByText('Yesterday')).toBeInTheDocument();
+        expect(earlier.getByText('2 days ago')).toBeInTheDocument();
+        expect(yesterday.queryByText(/\d+m|<1m|—/)).not.toBeInTheDocument();
+        expect(earlier.queryByText(/\d+m|<1m|—/)).not.toBeInTheDocument();
     });
 
-    it('shows a dash but keeps the day when the earlier total is unknown', async () => {
-        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
-        await renderSection();
-
-        expect(within(row('QA pass on mobile app')).getByText('—')).toBeInTheDocument();
-        expect(within(row('QA pass on mobile app')).getByText('2 days ago')).toBeInTheDocument();
-    });
-
-    it('reloads the earlier total when time data changes', async () => {
-        mockApi({ totals: [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }] });
-        let notifyChange;
-        window.api.timeData = {
-            onChanged: vi.fn((callback) => {
-                notifyChange = callback;
-                return () => {};
-            })
+    it('keeps the total of a task after tracking moves to another task', async () => {
+        const other = {
+            id: 505,
+            title: 'Other task',
+            project: { id: 7, name: 'Chronos' },
+            trackedSecondsToday: 0,
+            lastTrackedAt: at(9, 13)
         };
+        const snapshot = (task) => ({
+            sessionId: `session-${task.id}`,
+            organizationSlug: 'acme',
+            task: { id: task.id, title: task.title, projectName: task.project.name },
+            status: 'paused',
+            startedAt: at(9, 9),
+            durationMs: 600_000,
+            runningSince: null,
+            syncState: 'pending',
+            dailyBaselineMs: 0
+        });
+        let notify = () => {};
+
+        mockApi({ tasks: [{ ...TASKS[1], trackedSecondsToday: 0 }, other] });
+        window.api.tracking.getState = vi
+            .fn()
+            .mockResolvedValue({ ok: true, tracking: snapshot(TASKS[1]) });
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            notify = callback;
+
+            return () => {};
+        });
         await renderSection();
 
-        window.api.tasks.recentDayTotals.mockResolvedValue([
-            { taskId: 501, day: '2026-10-08', trackedSeconds: 7200 }
-        ]);
-        await act(async () => notifyChange({ organizationSlug: 'acme' }));
-        await act(async () => {});
+        expect(within(row('Design review sync')).getByText('10m')).toBeInTheDocument();
 
-        expect(within(row('Notion sync spike')).getByText('2h 0m')).toBeInTheDocument();
+        await act(async () => notify(snapshot(other)));
+
+        expect(within(row('Design review sync')).getByText('10m')).toBeInTheDocument();
     });
 
-    it('does not ask for earlier totals when every recent task was tracked today', async () => {
-        mockApi({ tasks: [TASKS[1]] });
+    it('keeps the total of a stopped task after the app is reloaded', async () => {
+        const snapshot = {
+            sessionId: 'session-502',
+            organizationSlug: 'acme',
+            task: { id: 502, title: 'Design review sync', projectName: 'Automatic Digital' },
+            status: 'paused',
+            startedAt: at(9, 9),
+            durationMs: 600_000,
+            runningSince: null,
+            syncState: 'pending',
+            dailyBaselineMs: 0
+        };
+        let notify = () => {};
+
+        mockApi({ tasks: [{ ...TASKS[1], trackedSecondsToday: 0 }] });
+        window.api.tracking.getState = vi.fn().mockResolvedValue({ ok: true, tracking: snapshot });
+        window.api.tracking.onStateChanged = vi.fn((callback) => {
+            notify = callback;
+
+            return () => {};
+        });
+        const first = await renderSection();
+
+        await act(async () => notify(null));
+
+        expect(within(row('Design review sync')).getByText('10m')).toBeInTheDocument();
+
+        first.unmount();
+        mockApi({ tasks: [{ ...TASKS[1], trackedSecondsToday: 0 }] });
         await renderSection();
 
-        expect(window.api.tasks.recentDayTotals).not.toHaveBeenCalled();
+        expect(within(row('Design review sync')).getByText('10m')).toBeInTheDocument();
     });
 
     it('marks the picked task as selected', async () => {

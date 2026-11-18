@@ -71,6 +71,7 @@ async function register(win = createWindow()) {
 describe('timebox IPC', () => {
     beforeEach(() => {
         vi.resetModules();
+
         for (const mock of [
             readSession,
             clearSession,
@@ -83,6 +84,7 @@ describe('timebox IPC', () => {
         ]) {
             mock.mockReset();
         }
+
         isKnownOrganization.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         vi.spyOn(console, 'error').mockImplementation(() => {});

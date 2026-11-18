@@ -361,4 +361,177 @@ describe('idle sidecar service', () => {
             });
         });
     });
+
+    describe('event counts', () => {
+        async function startWithChild() {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            return { child, service };
+        }
+
+        function emitCounters(child: FakeChild, keystrokes: number, mouseMovements: number) {
+            emitLine(child.stdout, {
+                mouseIdleMs: 0,
+                keyboardIdleMs: 0,
+                keystrokes,
+                mouseMovements
+            });
+        }
+
+        it('counts the events since the first reading, not the running total', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 1_004, 50_030);
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 10, mouseMovements: 100 });
+        });
+
+        it('starts from zero after the counts are consumed', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+            service.consumeEventCounts();
+
+            emitCounters(child, 1_010, 50_100);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 0, mouseMovements: 0 });
+        });
+
+        it('reports null when the sidecar sent no counts since the last read', async () => {
+            const { child, service } = await startWithChild();
+
+            emitLine(child.stdout, { mouseIdleMs: 0, keyboardIdleMs: 0 });
+            await flush();
+
+            expect(service.consumeEventCounts()).toBeNull();
+        });
+
+        it('never counts backwards when the system counter restarts', async () => {
+            const { child, service } = await startWithChild();
+
+            emitCounters(child, 1_000, 50_000);
+            emitCounters(child, 3, 7);
+            emitCounters(child, 5, 9);
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 2, mouseMovements: 2 });
+        });
+    });
+});
+
+describe('idle sidecar meeting detection', () => {
+    beforeEach(() => {
+        spawnMock.mockReset();
+        getSystemIdleTime.mockReset();
+        getSystemIdleTime.mockReturnValue(42);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    async function started() {
+        const child = createFakeChild();
+        spawnMock.mockReturnValue(child);
+
+        const service = await loadService();
+        service.startIdleSidecar();
+
+        return { child, service };
+    }
+
+    function pollLine(child: FakeChild, meetingApps?: unknown) {
+        emitLine(child.stdout, { mouseIdleMs: 1, keyboardIdleMs: 1, meetingApps });
+    }
+
+    it('flags the minute with the app seen in most polls, then starts a new minute', async () => {
+        const { child, service } = await started();
+
+        for (let poll = 0; poll < 40; poll += 1) {
+            pollLine(child, ['slack_huddle']);
+        }
+
+        for (let poll = 0; poll < 20; poll += 1) {
+            pollLine(child, []);
+        }
+
+        await flush();
+
+        expect(service.consumeMeetingApp()).toBe('slack_huddle');
+        expect(service.consumeMeetingApp()).toBeNull();
+    });
+
+    it('flags nothing when the sidecar never reports a call', async () => {
+        const { child, service } = await started();
+
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, []);
+        }
+
+        await flush();
+
+        expect(service.consumeMeetingApp()).toBeNull();
+    });
+
+    it('reads a line from a sidecar that sends no meeting field as no call', async () => {
+        const { child, service } = await started();
+
+        pollLine(child);
+        await flush();
+
+        expect(service.consumeMeetingApp()).toBeNull();
+        expect(service.isInMeeting()).toBe(false);
+    });
+
+    it('ignores an app it does not know', async () => {
+        const { child, service } = await started();
+
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, ['Weekly sync - Q4 roadmap']);
+        }
+
+        await flush();
+
+        expect(service.consumeMeetingApp()).toBeNull();
+        expect(service.isInMeeting()).toBe(false);
+    });
+
+    it('is in a meeting while the latest poll sees a call and not once it stops', async () => {
+        const { child, service } = await started();
+
+        pollLine(child, ['zoom']);
+        await flush();
+        expect(service.isInMeeting()).toBe(true);
+
+        pollLine(child, []);
+        await flush();
+        expect(service.isInMeeting()).toBe(false);
+    });
+
+    it('reports no meeting once the sidecar has failed, whatever it saw before', async () => {
+        const { child, service } = await started();
+
+        for (let poll = 0; poll < 30; poll += 1) {
+            pollLine(child, ['zoom']);
+        }
+
+        await flush();
+        child.emit('exit');
+
+        expect(service.isInMeeting()).toBe(false);
+        expect(service.consumeMeetingApp()).toBeNull();
+    });
 });

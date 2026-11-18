@@ -1,16 +1,12 @@
-import { toBackendTimestamp } from '@/main/services/api';
-import { readSession } from '@/main/services/storage';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { USB_ACTION, type MountedVolume, type UsbMonitorEvent } from '@/main/types/usb';
-import { isUsbMonitorRunning, startUsbMonitor, stopUsbMonitor } from './monitor';
-import {
-    discardFor,
-    flushUsbQueue,
-    persistConnected,
-    persistRemoved,
-    type NewUsbEvent
-} from './queue';
+import { toBackendTimestamp } from '@/main/services/api';
 import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
+import { readSession } from '@/main/services/storage';
+import { USB_ACTION } from '@/main/types/usb';
+import type { MountedVolume, UsbMonitorEvent } from '@/main/types/usb';
+import { isUsbMonitorRunning, startUsbMonitor, stopUsbMonitor } from './monitor';
+import { discardFor, flushUsbQueue, persistConnected, persistRemoved } from './queue';
+import type { NewUsbEvent } from './queue';
 import { scanVolume } from './snapshot';
 
 interface CaptureContext {
@@ -32,7 +28,9 @@ function captureContext(): CaptureContext | null {
     const session = readSession();
     const organizationSlug = getActiveOrganizationSlug();
 
-    if (!session || !organizationSlug) return null;
+    if (!session || !organizationSlug) {
+        return null;
+    }
 
     return {
         userId: session.userId,
@@ -84,7 +82,9 @@ async function captureConnected(volume: MountedVolume, context: CaptureContext):
         }
     );
 
-    if (controller.signal.reason === ABORT_REASON.STOPPED) return;
+    if (controller.signal.reason === ABORT_REASON.STOPPED) {
+        return;
+    }
 
     try {
         persistConnected(
@@ -97,6 +97,7 @@ async function captureConnected(volume: MountedVolume, context: CaptureContext):
         );
     } catch (error) {
         console.error('[usb] failed to persist connected event', error);
+
         return;
     }
 
@@ -110,6 +111,7 @@ async function captureRemoved(volume: MountedVolume, context: CaptureContext): P
         persistRemoved(toNewEvent(volume, USB_ACTION.REMOVED, context));
     } catch (error) {
         console.error('[usb] failed to persist removed event', error);
+
         return;
     }
 
@@ -127,36 +129,49 @@ function track(deviceIdentifier: string, capture: Promise<void>): void {
 }
 
 function handleMonitorEvent(event: UsbMonitorEvent): void {
-    if (event.kind === 'ready') return;
+    if (event.kind === 'ready') {
+        return;
+    }
 
     if (event.kind === 'mounted') {
         mountedVolumes.set(event.volume.deviceIdentifier, event.volume);
 
-        if (event.initial) return;
+        if (event.initial) {
+            return;
+        }
 
         const context = captureContext();
 
-        if (context) track(event.volume.deviceIdentifier, captureConnected(event.volume, context));
+        if (context) {
+            track(event.volume.deviceIdentifier, captureConnected(event.volume, context));
+        }
+
         return;
     }
 
     const volume = mountedVolumes.get(event.deviceIdentifier);
 
-    if (!volume) return;
+    if (!volume) {
+        return;
+    }
 
     mountedVolumes.delete(event.deviceIdentifier);
     scansInFlight.get(event.deviceIdentifier)?.abort(ABORT_REASON.UNMOUNTED);
 
     const context = captureContext();
 
-    if (context) track(event.deviceIdentifier, captureRemoved(volume, context));
+    if (context) {
+        track(event.deviceIdentifier, captureRemoved(volume, context));
+    }
 }
 
 export function stopUsbMonitoring(): void {
     stopUsbMonitor();
     mountedVolumes.clear();
 
-    for (const controller of scansInFlight.values()) controller.abort(ABORT_REASON.STOPPED);
+    for (const controller of scansInFlight.values()) {
+        controller.abort(ABORT_REASON.STOPPED);
+    }
 }
 
 export async function reconcileUsbMonitoring(): Promise<void> {
@@ -167,10 +182,13 @@ export async function reconcileUsbMonitoring(): Promise<void> {
 
     if (shouldRun && !isUsbMonitorRunning()) {
         startUsbMonitor(handleMonitorEvent);
+
         return;
     }
 
-    if (!shouldRun && isUsbMonitorRunning()) stopUsbMonitoring();
+    if (!shouldRun && isUsbMonitorRunning()) {
+        stopUsbMonitoring();
+    }
 }
 
 export async function applyUsbMonitoringSetting(): Promise<void> {

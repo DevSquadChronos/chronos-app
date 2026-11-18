@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 import type { Timebox } from './timebox';
 
 export interface OrganizationSummary {
@@ -16,7 +17,7 @@ export const TASKS_ERROR_CODE = {
 
 export type TasksErrorCode = (typeof TASKS_ERROR_CODE)[keyof typeof TASKS_ERROR_CODE];
 
-export interface TasksError extends BaseError<TasksErrorCode> {}
+export type TasksError = BaseError<TasksErrorCode>;
 
 export const SET_ACTIVE_ORGANIZATION_ERROR_CODE = {
     INVALID_ORGANIZATION: 'invalid_organization',
@@ -67,7 +68,7 @@ export const TASK_PIN_ERROR_CODE = {
 
 export type TaskPinErrorCode = (typeof TASK_PIN_ERROR_CODE)[keyof typeof TASK_PIN_ERROR_CODE];
 
-export interface TaskPinError extends BaseError<TaskPinErrorCode> {}
+export type TaskPinError = BaseError<TaskPinErrorCode>;
 
 export type SetTaskPinnedResult =
     { ok: true; taskId: number; pinnedToday: boolean } | { ok: false; error: TaskPinError };
@@ -111,10 +112,4 @@ export interface TaskLocalOverlayEntry {
     taskId: number;
     lastTrackedAt: string | null;
     unsyncedTodaySeconds: number;
-}
-
-export interface RecentDayTotal {
-    taskId: number;
-    day: string;
-    trackedSeconds: number;
 }

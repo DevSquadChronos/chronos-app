@@ -1,25 +1,38 @@
-import { Moon, Sun } from 'lucide-react';
-import { cn } from '@/renderer/lib/utils';
+import ThemeSwitcher, {
+    THEME_OPTIONS,
+    themeOptionLabel
+} from '@/renderer/components/theme/ThemeSwitcher';
 import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
+import { cn } from '@/renderer/lib/utils';
 import ProfileDropdown from './ProfileDropdown';
 
-function ThemeToggle({ compact }) {
-    const { scheme, toggleScheme } = useColorScheme();
-    const dark = scheme === 'dark';
-    const Icon = dark ? Sun : Moon;
+function ThemeRow() {
+    return (
+        <div className="flex h-10 items-center justify-between gap-2 pr-1 pl-2.5">
+            <span className="text-sm font-medium whitespace-nowrap text-sidenav-text-muted">
+                Theme
+            </span>
+            <ThemeSwitcher variant="sidenav" />
+        </div>
+    );
+}
+
+function ThemeCycleButton() {
+    const { preference, systemDark, setPreference } = useColorScheme();
+    const index = THEME_OPTIONS.findIndex((option) => option.value === preference);
+    const { icon: Icon } = THEME_OPTIONS[index];
+    const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length].value;
+    const tip = `Theme: ${themeOptionLabel(preference, systemDark)}`;
 
     return (
         <button
             type="button"
-            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={toggleScheme}
-            className={cn(
-                'flex h-10 items-center gap-2.5 rounded-xl text-[13px] font-semibold text-sidenav-text-item transition-colors outline-none hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric',
-                compact ? 'w-10 justify-center' : 'w-full px-3'
-            )}
+            aria-label={`${tip}. Change to ${themeOptionLabel(next, systemDark)}`}
+            title={tip}
+            onClick={() => setPreference(next)}
+            className="flex size-10 items-center justify-center rounded-xl text-sidenav-text-muted transition-colors outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
         >
-            <Icon className="size-4 shrink-0 text-sidenav-icon" aria-hidden="true" />
-            {!compact && (dark ? 'Light mode' : 'Dark mode')}
+            <Icon className="size-[18px] shrink-0 text-sidenav-icon" aria-hidden="true" />
         </button>
     );
 }
@@ -32,7 +45,7 @@ export default function SidebarFooter({ compact = false, onProfileMenuOpenChange
                 compact && 'items-center'
             )}
         >
-            <ThemeToggle compact={compact} />
+            {compact ? <ThemeCycleButton /> : <ThemeRow />}
             <ProfileDropdown
                 ref={triggerRef}
                 compact={compact}

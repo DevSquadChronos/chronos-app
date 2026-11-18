@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { WEBAPP_ERROR_CODE, type WebAppError, type WebAppOpenResult } from '@/contracts/webapp';
+import { WEBAPP_ERROR_CODE } from '@/contracts/webapp';
+import type { WebAppError, WebAppOpenResult } from '@/contracts/webapp';
 import { openIntegrationsPage, openTimeEditPage } from '@/main/services/webapp';
 import { isKnownOrganization } from '@/main/services/workspace';
 import type { Outcome } from '@/main/types/global';

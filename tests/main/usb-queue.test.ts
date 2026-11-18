@@ -88,7 +88,11 @@ function fileCount(): number {
 describe('usb queue', () => {
     beforeEach(() => {
         db = new DatabaseSync(':memory:');
-        for (const statement of USB_MIGRATION) db.exec(statement);
+
+        for (const statement of USB_MIGRATION) {
+            db.exec(statement);
+        }
+
         vi.clearAllMocks();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         postUsbEvent.mockResolvedValue('accepted');

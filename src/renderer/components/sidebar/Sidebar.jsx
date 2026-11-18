@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { cn } from '@/renderer/lib/utils';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollArea } from '@/renderer/components/ui/scroll-area';
-import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
 import { dispatchMenuOpenKeydown } from '@/renderer/lib/synthetic-menu-open';
-import SidebarBrandHeader from './SidebarBrandHeader';
+import { cn } from '@/renderer/lib/utils';
+import CalendarSection from './CalendarSection';
+import NewTaskDialog from './NewTaskDialog';
 import OrganizationSwitcher from './OrganizationSwitcher';
 import RecentlyTimedSection from './RecentlyTimedSection';
-import TodaySection from './TodaySection';
+import SidebarBrandHeader from './SidebarBrandHeader';
+import SidebarFooter from './SidebarFooter';
 import SidebarSearch from './SidebarSearch';
 import SidebarTree from './SidebarTree';
-import CalendarSection from './CalendarSection';
-import SidebarFooter from './SidebarFooter';
-import NewTaskDialog from './NewTaskDialog';
+import TodaySection from './TodaySection';
 
 const RAIL_WIDTH_CLASS = 'w-20';
 const EXPANDED_WIDTH_CLASS = 'w-80 xl:w-[340px]';
@@ -42,8 +42,10 @@ export default function Sidebar({ ref }) {
     const handleToggle = useCallback(() => {
         if (isNarrowViewport) {
             setPeeking((current) => !current);
+
             return;
         }
+
         toggle();
     }, [isNarrowViewport, toggle]);
 
@@ -60,19 +62,27 @@ export default function Sidebar({ ref }) {
     const focusSearch = useCallback(() => {
         if (isSearchVisible) {
             searchInputRef?.current?.focus();
+
             return;
         }
+
         pendingSearchFocusRef.current = true;
+
         if (isNarrowViewport) {
             setPeeking(true);
+
             return;
         }
+
         suppressHoverPeek();
         expand();
     }, [isSearchVisible, isNarrowViewport, expand, searchInputRef]);
 
     useEffect(() => {
-        if (!pendingSearchFocusRef.current || !isSearchVisible) return;
+        if (!pendingSearchFocusRef.current || !isSearchVisible) {
+            return;
+        }
+
         pendingSearchFocusRef.current = false;
         searchInputRef?.current?.focus();
     }, [isSearchVisible, searchInputRef]);
@@ -89,7 +99,10 @@ export default function Sidebar({ ref }) {
 
     function handleProfileMenuOpenChange(open) {
         setMenuOpen(open);
-        if (!open) setPeeking(false);
+
+        if (!open) {
+            setPeeking(false);
+        }
     }
 
     function handleExpand() {
@@ -103,7 +116,10 @@ export default function Sidebar({ ref }) {
     }
 
     function handleRailHover() {
-        if (Date.now() < suppressPeekUntilRef.current) return;
+        if (Date.now() < suppressPeekUntilRef.current) {
+            return;
+        }
+
         setPeeking(true);
     }
 

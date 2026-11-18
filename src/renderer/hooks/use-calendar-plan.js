@@ -49,8 +49,7 @@ export default function useCalendarPlan({
         inFlightRef.current = new Map();
     }, [organizationSlug]);
 
-    // dayKey: Today / Tomorrow labels shift at midnight even when the reload fails.
-    const allRows = useMemo(() => events.map(toRow), [events, dayKey]);
+    const allRows = useMemo(() => events.map(toRow), [events]);
 
     const taskByEventId = useMemo(
         () =>
@@ -71,8 +70,9 @@ export default function useCalendarPlan({
     const rows = allRows.filter((row) => {
         const task = taskByEventId.get(row.event.id);
 
-        if (term)
+        if (term) {
             return row.event.name.toLowerCase().includes(term) && !(task && isPinned(task.id));
+        }
 
         return !task || (!isPinned(task.id) && !trackedToday(task));
     });
@@ -81,12 +81,16 @@ export default function useCalendarPlan({
         (event) => {
             const existing = taskByEventId.get(event.id);
 
-            if (existing) return Promise.resolve({ task: existing });
+            if (existing) {
+                return Promise.resolve({ task: existing });
+            }
 
             const pending = inFlightRef.current;
             const inFlight = pending.get(event.id);
 
-            if (inFlight) return inFlight;
+            if (inFlight) {
+                return inFlight;
+            }
 
             const slug = slugRef.current;
             const request = Promise.resolve(window.api?.calendar?.createEventTask?.(slug, event.id))
@@ -94,9 +98,17 @@ export default function useCalendarPlan({
                 .then((result) => {
                     pending.delete(event.id);
 
-                    if (slugRef.current !== slug) return { stale: true };
-                    if (result?.error?.code === CALENDAR_ERROR_CODE.NOT_CONNECTED) reload();
-                    if (!result?.ok) return { task: null };
+                    if (slugRef.current !== slug) {
+                        return { stale: true };
+                    }
+
+                    if (result?.error?.code === CALENDAR_ERROR_CODE.NOT_CONNECTED) {
+                        reload();
+                    }
+
+                    if (!result?.ok) {
+                        return { task: null };
+                    }
 
                     addTask(result.task);
 
@@ -114,11 +126,15 @@ export default function useCalendarPlan({
         async (rowId, failureNotice) => {
             const row = allRows.find((candidate) => candidate.rowId === rowId);
 
-            if (!row) return null;
+            if (!row) {
+                return null;
+            }
 
             const { task = null, stale = false } = await resolveTask(row.event);
 
-            if (!task && !stale) notify(failureNotice, 'neutral');
+            if (!task && !stale) {
+                notify(failureNotice, 'neutral');
+            }
 
             return task;
         },
@@ -129,7 +145,9 @@ export default function useCalendarPlan({
         async (rowTask) => {
             const task = await resolveRow(rowTask.id, START_FAILED);
 
-            if (task) selectTask('recently-timed', task);
+            if (task) {
+                selectTask('recently-timed', task);
+            }
         },
         [resolveRow, selectTask]
     );
@@ -138,7 +156,9 @@ export default function useCalendarPlan({
         async (rowTask) => {
             const task = await resolveRow(rowTask.id, PIN_FAILED);
 
-            if (task) togglePin(task);
+            if (task) {
+                togglePin(task);
+            }
         },
         [resolveRow, togglePin]
     );
@@ -147,13 +167,17 @@ export default function useCalendarPlan({
         async (rowId, target) => {
             const task = await resolveRow(rowId, PIN_FAILED);
 
-            if (task) pinInToday(task.id, target);
+            if (task) {
+                pinInToday(task.id, target);
+            }
         },
         [resolveRow, pinInToday]
     );
 
     const openIntegrations = useCallback(() => {
-        if (organizationSlug) void window.api?.webApp?.openIntegrations?.(organizationSlug);
+        if (organizationSlug) {
+            void window.api?.webApp?.openIntegrations?.(organizationSlug);
+        }
     }, [organizationSlug]);
 
     return {

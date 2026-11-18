@@ -1,14 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedScreenshot } from '@/contracts/screenshots';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-screenshot';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const SCREENSHOTS_DIR = join(USER_DATA_DIR, 'screenshots');
 const DEFAULT_INTERVAL_MS = 60_000;
-const FALLBACK_INTERVAL_MS = 10 * 60_000;
 
 const captureAllDisplays = vi.fn();
 const getTracking = vi.fn();
@@ -22,6 +21,8 @@ const isSessionSynced = vi.fn();
 const isBackedOff = vi.fn();
 const noteThrottled = vi.fn();
 const clearBackoff = vi.fn();
+const hasPendingActivity = vi.fn();
+const reportBeforeCapture = vi.fn();
 
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(USER_DATA_DIR) }
@@ -57,6 +58,11 @@ vi.mock('@/main/services/sync/backoff', () => ({
     clearBackoff: (...args: unknown[]) => clearBackoff(...args)
 }));
 
+vi.mock('@/main/services/activity-report', () => ({
+    hasPendingActivity: (...args: unknown[]) => hasPendingActivity(...args),
+    reportBeforeCapture: (...args: unknown[]) => reportBeforeCapture(...args)
+}));
+
 vi.mock('@/main/services/screenshot/api', () => ({
     fetchMonitoringSettings: (...args: unknown[]) => fetchMonitoringSettings(...args),
     uploadQueuedScreenshot: (...args: unknown[]) => uploadQueuedScreenshot(...args)
@@ -70,11 +76,13 @@ async function loadService() {
     vi.resetModules();
     const service = await import('@/main/services/screenshot');
     service.setMainWindowProvider(() => fakeWindow as never);
+
     return service;
 }
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -140,8 +148,13 @@ function queuedEntry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreensho
 }
 
 function clearDir(dir: string) {
-    if (!existsSync(dir)) return;
-    for (const file of readdirSync(dir)) rmSync(join(dir, file), { force: true });
+    if (!existsSync(dir)) {
+        return;
+    }
+
+    for (const file of readdirSync(dir)) {
+        rmSync(join(dir, file), { force: true });
+    }
 }
 
 async function flushMicrotasks(): Promise<void> {
@@ -174,6 +187,9 @@ describe('screenshot service', () => {
         noteThrottled.mockReset();
         clearBackoff.mockReset();
         isBackedOff.mockReturnValue(false);
+        hasPendingActivity.mockReset();
+        hasPendingActivity.mockReturnValue(false);
+        reportBeforeCapture.mockReset();
 
         captureAllDisplays.mockResolvedValue([fakeCapture(0, 1)]);
         getTracking.mockReturnValue(null);
@@ -188,13 +204,21 @@ describe('screenshot service', () => {
         webContentsExecuteJavaScript.mockResolvedValue(Buffer.from('blurred').toString('base64'));
 
         mkdirSync(SCREENSHOTS_DIR, { recursive: true });
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
+
         clearDir(SCREENSHOTS_DIR);
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
+
         clearDir(SCREENSHOTS_DIR);
     });
 
@@ -311,6 +335,23 @@ describe('screenshot service', () => {
             expect(queue[1]).toMatchObject({ displayIndex: 1 });
             expect(existsSync(queue[0].filePath)).toBe(true);
             expect(existsSync(queue[1].filePath)).toBe(true);
+        });
+
+        it('flushes the open activity sample of the session before capturing', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+
+            expect(reportBeforeCapture).toHaveBeenCalledWith(
+                expect.objectContaining({ clientSessionId: 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566' })
+            );
+            expect(reportBeforeCapture.mock.invocationCallOrder[0]).toBeLessThan(
+                captureAllDisplays.mock.invocationCallOrder[0]
+            );
         });
 
         it('stops capturing immediately once the timer is stopped (pause)', async () => {
@@ -431,6 +472,21 @@ describe('screenshot service', () => {
             expect(screenshot.getQueue()).toHaveLength(1);
         });
 
+        it('holds a screenshot while activity of its window is still queued', async () => {
+            const screenshot = await loadService();
+            await seedQueuedRow();
+            hasPendingActivity.mockReturnValue(true);
+
+            await screenshot.retryQueuedUploads();
+
+            expect(hasPendingActivity).toHaveBeenCalledWith(
+                'a1b2c3d4-1a2b-4c3d-9e0f-112233445566',
+                '2026-09-04T13:00:00.000Z'
+            );
+            expect(uploadQueuedScreenshot).not.toHaveBeenCalled();
+            expect(screenshot.getQueue()).toHaveLength(1);
+        });
+
         it('clears the backoff of a session once one of its screenshots is accepted', async () => {
             const screenshot = await loadService();
             await seedQueuedRow();
@@ -487,9 +543,11 @@ describe('screenshot service', () => {
         it('discards only the screenshots of the given session, files included', async () => {
             const screenshot = await loadService();
             const db = await getDb();
+
             for (const id of ['shot-1', 'shot-2', 'shot-3']) {
                 writeFileSync(join(SCREENSHOTS_DIR, `${id}.png`), Buffer.from([9]));
             }
+
             insertPendingScreenshot(
                 db,
                 queuedEntry({

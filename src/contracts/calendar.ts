@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 import type { WorkspaceTask } from './organizations';
 
 export interface CalendarEvent {
@@ -17,7 +18,7 @@ export const CALENDAR_ERROR_CODE = {
 
 export type CalendarErrorCode = (typeof CALENDAR_ERROR_CODE)[keyof typeof CALENDAR_ERROR_CODE];
 
-export interface CalendarError extends BaseError<CalendarErrorCode> {}
+export type CalendarError = BaseError<CalendarErrorCode>;
 
 export type ListCalendarEventsResult =
     { ok: true; connected: boolean; events: CalendarEvent[] } | { ok: false; error: CalendarError };

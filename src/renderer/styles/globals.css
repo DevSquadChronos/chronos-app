@@ -121,6 +121,18 @@
     --animate-logo-mark:
         sheen 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite,
         orbit 10s cubic-bezier(0.45, 0, 0.25, 1) 2s infinite;
+    --animate-system-message-in: system-message-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    @keyframes system-message-in {
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
 
     @keyframes sheen {
         0% {

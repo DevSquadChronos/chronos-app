@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
 import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';

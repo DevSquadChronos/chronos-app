@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import useTodayDrag from '@/renderer/hooks/use-today-drag';
 
 function setup({ enabled = true, pinned = [1, 2] } = {}) {

@@ -58,6 +58,7 @@ vi.mock('electron', () => ({
     Menu: {
         buildFromTemplate: vi.fn((template: MenuItem[]) => {
             lastTemplate = template;
+
             return { template };
         })
     },
@@ -129,7 +130,11 @@ async function openTrayMenu(): Promise<FakeTray> {
 
 function findItem(label: string): MenuItem {
     const item = lastTemplate.find((entry) => entry.label === label);
-    if (!item) throw new Error(`menu item "${label}" not found`);
+
+    if (!item) {
+        throw new Error(`menu item "${label}" not found`);
+    }
+
     return item;
 }
 
