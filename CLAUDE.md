@@ -123,8 +123,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
-`tasks:recent-day-totals` → `window.api.tasks.recentDayTotals()` (per-task total on the last tracked day, for Recently timed rows from earlier days; main derives the window from `recent-tasks.json` and reads the admin `time-entries`, up to 44 days back — failures resolve to `[]`);
-`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone);
+`tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone); a successful `tasks:list` also seeds main's per-task daily baselines (`seedDailyMs`, only tasks without one, then re-pushes the tracking state if the running task had none), so a switch resumes the logged time without the tray's own `GET …/tasks` (which can `429`, and a failed seed is never retried); `reseedDailyMs` (after a live update) never lowers a task's baseline within 2 min of a session of it closing locally (the backend lags a `202` by ~30 s, so its total would drop the time just tracked), then trusts the backend again so web edits and deletes show;
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
@@ -189,7 +188,11 @@ sessions, the live session in any sync state, and closed sessions already accept
 not yet recorded — kept in memory (`listAwaitingRecordToday`, 10 min TTL, cleared by
 `abandonTracking()`) until the server returns them. Only the current session's open row runs in
 the renderer (`clientSessionId === sessionId`); any other open entry is closed at the next row.
-The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
+Once one period of a closed session matches an ended server entry the session counts as
+recorded: its other unmatched local periods are dropped (a web edit moves their start instants),
+unless the session is still running. A closed local period that overlaps an ended server entry of
+the same task is dropped too (a web edit can move its start); an overlapping entry of another task
+never drops it. The settled-reconcile timer also emits `time-data:on-changed` as a fallback for the
 `TimeEntryChanged` broadcast.
 
 USB storage audit (DTT-157) lives in `src/main/services/usb/`: the sidecar binary runs a
@@ -290,9 +293,18 @@ never replacing a file or link the user put there); `~/.local/bin` is not on the
   `hooks/use-task-pins.js` (one request in flight per task, last click wins). The order
   lives in `localStorage` `chronos-today-order:<slug>` (`{ day, taskIds }`, ids only) and
   starts fresh each local day; `hooks/use-day-key.js` (midnight + 5 s, window focus)
-  refetches the task list at the day change. Drag uses native HTML5 DnD with Today as the
+  refetches the task list at the day change. Tracking changes (start, pause, resume, switch, sync state) never call `GET …/tasks` (it answers `429` under that churn): they only reload the local overlay (`tasks:local-overlay`); the list reloads on `time-data:on-changed`, the day change and an organization switch (`tasksReloadToken`). Anything that changes the list locally must update it in place (`patchTask` / `addTask`; `addTask` also leaves the empty state), since nothing refetches it. Drag uses native HTML5 DnD with Today as the
   only drop target (`hooks/use-today-drag.js`); rows animate via `hooks/use-row-flip.js`
-  (skipped under reduced motion)
+  (skipped under reduced motion).
+  Settled totals (DTT-280): the sidebar rows show `task.trackedSecondsToday` from Chronos, which
+  lags a `202` by ~30 s, so `hooks/use-settled-daily.js` remembers the live total of the task
+  tracking just left (switch, stop, window hide, unmount) in `localStorage`
+  `chronos-settled-today:<slug>` (`{ day, byTaskId: { id: { ms, at } } }`, per local day, trusted
+  for 10 minutes only) and `TimerWorkspaceProvider` shows the larger of the two. A settled total is
+  dropped as soon as `trackedSecondsToday` reaches it (1 s tolerance). A task gets a 1 s floor the moment tracking starts on it; a floor of 1 s is kept all day (no 10 min window, never dropped as "caught up", because the local overlay's synthetic second would drop it early), and a paused task never reads below 1 s, so a task tracked for a split second always reads `<1m`, so a later lower server value
+  (trimmed entry, integrity drop) wins at once. Any time under
+  one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
+  timed rows from an earlier day show only the day, no time.
 
 ## Style
 

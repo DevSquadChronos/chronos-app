@@ -167,10 +167,11 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         expect(tokenAfterResume).toBeGreaterThan(tokenAfterPause);
     });
 
-    it('refetches the task list when tracking switches to a different task, offline included, so the sidebar reorders (DTT-179)', async () => {
+    it('reloads the local overlay, not the task list, when tracking switches to a different task so the sidebar reorders offline (DTT-179)', async () => {
         await renderProbe({ tracking: null });
 
-        const callsAfterMount = window.api.tasks.list.mock.calls.length;
+        const listCallsAfterMount = window.api.tasks.list.mock.calls.length;
+        const overlayCallsAfterMount = window.api.tasks.localOverlay.mock.calls.length;
 
         await act(async () => {
             trackingStateCallback(
@@ -181,7 +182,10 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
             );
         });
 
-        expect(window.api.tasks.list.mock.calls.length).toBeGreaterThan(callsAfterMount);
+        expect(window.api.tasks.list.mock.calls.length).toBe(listCallsAfterMount);
+        expect(window.api.tasks.localOverlay.mock.calls.length).toBeGreaterThan(
+            overlayCallsAfterMount
+        );
     });
 
     it('does not refetch the task list on a pause/resume of the same session', async () => {
@@ -198,6 +202,43 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         });
 
         expect(window.api.tasks.list.mock.calls.length).toBe(callsAfterMount);
+    });
+
+    it('does not call the tasks endpoint on tracking changes, only the local overlay, and refetches when time data changes', async () => {
+        const task = {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 7, name: 'Mobile App' },
+            trackedSecondsToday: 0,
+            lastTrackedAt: null,
+            requestedBy: null
+        };
+        const tasksList = vi.fn().mockResolvedValue({ ok: true, tasks: [task] });
+        const localOverlay = vi.fn().mockResolvedValue([]);
+
+        await renderProbe({ tracking: null, tasksList, localOverlay });
+
+        expect(tasksList).toHaveBeenCalledTimes(1);
+        const overlayCalls = localOverlay.mock.calls.length;
+
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ syncState: 'pending' }));
+        });
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ status: 'paused', runningSince: null }));
+        });
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ status: 'paused', syncState: 'synced' }));
+        });
+
+        expect(tasksList).toHaveBeenCalledTimes(1);
+        expect(localOverlay.mock.calls.length).toBeGreaterThan(overlayCalls);
+
+        await act(async () => {
+            timeDataCallback({ organizationSlug: 'acme' });
+        });
+
+        expect(tasksList).toHaveBeenCalledTimes(2);
     });
 
     it('moves a task into recently-tracked from the local overlay even when the list refetch fails offline (DTT-179)', async () => {

@@ -11,7 +11,6 @@ import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
-    RecentDayTotal,
     SetTaskPinnedResult,
     CreateTaskResult,
     ListProjectsResult,
@@ -52,7 +51,6 @@ export interface OrganizationsApi {
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
     localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
-    recentDayTotals: (organizationSlug: string) => Promise<RecentDayTotal[]>;
     setPinned: (
         organizationSlug: string,
         taskId: number,
