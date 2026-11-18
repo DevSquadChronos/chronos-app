@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readSession = vi.fn();
 const clearSession = vi.fn();
@@ -646,6 +646,7 @@ describe('tracking IPC', () => {
 
         it('stops every tracked timer before ending the session', async () => {
             const order: string[] = [];
+
             for (const [name, fn] of [
                 ['capture', stopCaptureTimer],
                 ['activity', stopActivityReportTimer],
@@ -654,8 +655,10 @@ describe('tracking IPC', () => {
             ] as const) {
                 fn.mockImplementation(() => order.push(name));
             }
+
             stopTracking.mockImplementation(() => {
                 order.push('stop');
+
                 return { ok: true, value: CLOSED };
             });
             const handlers = await register(createWindow());
@@ -1337,7 +1340,10 @@ describe('tracking IPC', () => {
         const handlers = await register(win);
         await handlers['tracking:start']({}, VALID_START);
 
-        for (let i = 0; i < 5; i += 1) await Promise.resolve();
+        for (let i = 0; i < 5; i += 1) {
+            await Promise.resolve();
+        }
+
         expect(upsertTrackingSession).toHaveBeenCalledTimes(1);
 
         const { getControlQueueState, retryPending } =
@@ -1395,6 +1401,7 @@ describe('tracking IPC', () => {
 describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
     beforeEach(() => {
         vi.resetModules();
+
         for (const mock of [
             readSession,
             clearSession,
@@ -1426,7 +1433,6 @@ describe('tracking IPC: periods the backend accepted (DTT-164)', () => {
     });
 
     const FIRST = { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' };
-    const OPEN = { startedAt: '2026-09-04T13:02:00.000Z', endedAt: null };
 
     describe('reconcileTrackedPeriods', () => {
         const SECOND = {

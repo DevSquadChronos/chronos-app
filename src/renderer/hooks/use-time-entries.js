@@ -17,23 +17,29 @@ export default function useTimeEntries(organizationSlug, reloadToken = 0) {
     }, [organizationSlug]);
 
     useEffect(() => {
-        if (!organizationSlug) return undefined;
+        if (!organizationSlug) {
+            return undefined;
+        }
 
         let cancelled = false;
 
         Promise.resolve(window.api?.timeEntries?.list(organizationSlug)).then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (result?.ok) {
                 entriesRef.current = result.entries;
                 setEntries(result.entries);
                 setStatus(result.entries.length === 0 ? LOAD_STATUS.EMPTY : LOAD_STATUS.READY);
                 setStale(false);
+
                 return;
             }
 
             if (entriesRef.current) {
                 setStale(true);
+
                 return;
             }
 
@@ -46,7 +52,10 @@ export default function useTimeEntries(organizationSlug, reloadToken = 0) {
     }, [organizationSlug, reloadToken, retryToken]);
 
     const retry = useCallback(() => {
-        if (!entriesRef.current) setStatus(LOAD_STATUS.LOADING);
+        if (!entriesRef.current) {
+            setStatus(LOAD_STATUS.LOADING);
+        }
+
         setRetryToken((token) => token + 1);
     }, []);
 

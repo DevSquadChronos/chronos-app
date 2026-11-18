@@ -1,9 +1,9 @@
-import { cn } from '@/renderer/lib/utils';
-import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
 import ThemeSwitcher, {
     THEME_OPTIONS,
     themeOptionLabel
 } from '@/renderer/components/theme/ThemeSwitcher';
+import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
+import { cn } from '@/renderer/lib/utils';
 import ProfileDropdown from './ProfileDropdown';
 
 function ThemeRow() {

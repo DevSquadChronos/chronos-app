@@ -1,26 +1,30 @@
 import { CalendarDays, Clock, RotateCw, TrendingUp } from 'lucide-react';
+import { formatTimeboxMinutes } from '@/helpers/timebox';
+import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
-import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
-import { formatTimeboxMinutes } from '@/helpers/timebox';
-import { formatDurationShort } from '@/renderer/lib/utils';
-import { dailyGoalPercent, isWeekendGoal } from '@/renderer/lib/daily-goal';
-import { LOAD_STATUS } from '@/renderer/lib/status';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useDailyGoal from '@/renderer/hooks/use-daily-goal';
 import useTimeSummary from '@/renderer/hooks/use-time-summary';
+import { dailyGoalPercent, isWeekendGoal } from '@/renderer/lib/daily-goal';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { formatDurationShort } from '@/renderer/lib/utils';
 
 const GRID_CLASSES = 'grid gap-4 md:grid-cols-3';
 
 function comparisonTrend(currentSeconds, previousSeconds) {
-    if (previousSeconds === 0 || currentSeconds === previousSeconds) return null;
+    if (previousSeconds === 0 || currentSeconds === previousSeconds) {
+        return null;
+    }
 
     return currentSeconds > previousSeconds ? 'up' : 'down';
 }
 
 function comparisonNote(currentSeconds, previousSeconds, periodLabel) {
-    if (previousSeconds === 0) return `No time tracked last ${periodLabel}`;
+    if (previousSeconds === 0) {
+        return `No time tracked last ${periodLabel}`;
+    }
 
     const differenceMs = (currentSeconds - previousSeconds) * 1000;
     const sign = differenceMs < 0 ? '−' : '+';

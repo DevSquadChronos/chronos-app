@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TimelineTable from '@/renderer/components/timer/TimelineTable';
 import { WithTimerWorkspace } from './test-utils/providers';
 
@@ -55,6 +55,7 @@ async function renderTable({ entries = ENTRIES, tracking = null, listMock } = {}
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
+
                 return () => {};
             })
         },

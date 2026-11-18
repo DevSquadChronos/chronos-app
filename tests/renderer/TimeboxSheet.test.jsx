@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import TimeboxSheet from '@/renderer/components/timer/TimeboxSheet';
 import ToastStack from '@/renderer/components/toast/ToastStack';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';

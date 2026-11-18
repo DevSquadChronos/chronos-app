@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 
 export type SignInMethod = 'chronos' | 'password' | 'google';
 
@@ -18,7 +19,7 @@ export const AUTH_ERROR_CODE = {
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODE)[keyof typeof AUTH_ERROR_CODE];
 
-export interface AuthError extends BaseError<AuthErrorCode> {}
+export type AuthError = BaseError<AuthErrorCode>;
 
 export type SignInResult = { ok: true; session: SessionSummary } | { ok: false; error: AuthError };
 

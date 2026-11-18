@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
+import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
-import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import type { QueuedUsbEvent, QueuedUsbFile, UsbAction, UsbFileEntry } from '@/main/types/usb';
-import { postUsbEvent, postUsbFiles, USB_SEND_OUTCOME, type UsbSendOutcome } from './api';
+import { postUsbEvent, postUsbFiles, USB_SEND_OUTCOME } from './api';
+import type { UsbSendOutcome } from './api';
 
 export type NewUsbEvent = Omit<QueuedUsbEvent, 'id' | 'delivered' | 'uploadAttempts'>;
 
@@ -143,6 +144,7 @@ export function persistConnected(event: NewUsbEvent, files: readonly UsbFileEntr
         return id;
     } catch (error) {
         db.exec('ROLLBACK');
+
         throw error;
     }
 }
@@ -215,7 +217,9 @@ function nextFileChunk(eventId: string): QueuedUsbFile[] {
 function deleteFiles(chunk: readonly QueuedUsbFile[]): void {
     const statement = getDb().prepare('DELETE FROM usb_volume_files WHERE id = ?');
 
-    for (const file of chunk) statement.run(file.id);
+    for (const file of chunk) {
+        statement.run(file.id);
+    }
 }
 
 function markDelivered(id: string): void {
@@ -238,22 +242,29 @@ type PassResult = (typeof PASS_RESULT)[keyof typeof PASS_RESULT];
 function settleEvent(event: QueuedUsbEvent, outcome: UsbSendOutcome): PassResult {
     switch (outcome) {
         case USB_SEND_OUTCOME.ACCEPTED:
-            if (hasPendingFiles(event.id)) markDelivered(event.id);
-            else deleteEvent(event.id);
+            if (hasPendingFiles(event.id)) {
+                markDelivered(event.id);
+            } else {
+                deleteEvent(event.id);
+            }
+
             return PASS_RESULT.CONTINUE;
         case USB_SEND_OUTCOME.UNAUTHORIZED:
             console.error('[usb] account-level error, pausing sync', event.id);
             pauseAllSync();
+
             return PASS_RESULT.STOP;
         case USB_SEND_OUTCOME.FORBIDDEN:
         case USB_SEND_OUTCOME.NOT_FOUND:
         case USB_SEND_OUTCOME.INVALID:
             console.error('[usb] dropping rejected event', event.id, outcome);
             deleteEvent(event.id);
+
             return PASS_RESULT.CONTINUE;
         case USB_SEND_OUTCOME.RETRYABLE:
             console.error('[usb] event upload failed, will retry', event.id);
             incrementUploadAttempts(event);
+
             return PASS_RESULT.STOP;
     }
 }
@@ -280,15 +291,18 @@ async function sendFiles(token: string, event: QueuedUsbEvent): Promise<FilesRes
                 break;
             case USB_SEND_OUTCOME.FORBIDDEN:
                 console.error('[usb] dropping files of a forbidden event', event.id);
+
                 return FILES_RESULT.DONE;
             case USB_SEND_OUTCOME.NOT_FOUND:
                 return FILES_RESULT.WAIT;
             case USB_SEND_OUTCOME.UNAUTHORIZED:
                 console.error('[usb] account-level error, pausing sync', event.id);
                 pauseAllSync();
+
                 return FILES_RESULT.STOP;
             case USB_SEND_OUTCOME.RETRYABLE:
                 console.error('[usb] file chunk upload failed, will retry', event.id);
+
                 return FILES_RESULT.STOP;
         }
     }
@@ -299,23 +313,40 @@ async function sendFiles(token: string, event: QueuedUsbEvent): Promise<FilesRes
 async function runPass(): Promise<void> {
     const session = readSession();
 
-    if (isUsbQueuePaused() || !session) return;
+    if (isUsbQueuePaused() || !session) {
+        return;
+    }
 
     for (const event of listPendingEvents()) {
-        if (event.userId !== session.userId) continue;
-        if (!isUsbMonitoringEnabled(event.userId, event.organizationSlug)) continue;
+        if (event.userId !== session.userId) {
+            continue;
+        }
+
+        if (!isUsbMonitoringEnabled(event.userId, event.organizationSlug)) {
+            continue;
+        }
 
         if (!event.delivered) {
             const outcome = await postUsbEvent(session.token, event);
 
-            if (settleEvent(event, outcome) === PASS_RESULT.STOP) return;
-            if (outcome !== USB_SEND_OUTCOME.ACCEPTED || !hasPendingFiles(event.id)) continue;
+            if (settleEvent(event, outcome) === PASS_RESULT.STOP) {
+                return;
+            }
+
+            if (outcome !== USB_SEND_OUTCOME.ACCEPTED || !hasPendingFiles(event.id)) {
+                continue;
+            }
         }
 
         const result = await sendFiles(session.token, event);
 
-        if (result === FILES_RESULT.DONE) deleteEvent(event.id);
-        if (result === FILES_RESULT.STOP) return;
+        if (result === FILES_RESULT.DONE) {
+            deleteEvent(event.id);
+        }
+
+        if (result === FILES_RESULT.STOP) {
+            return;
+        }
     }
 }
 

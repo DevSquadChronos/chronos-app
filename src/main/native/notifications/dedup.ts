@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 
 const SHOWN_IDS_FILE_NAME = 'shown-alert-notifications.json';
 const MAX_IDS = 200;
@@ -12,7 +12,9 @@ function shownIdsFilePath(): string {
 function readShownIds(): string[] {
     const filePath = shownIdsFilePath();
 
-    if (!existsSync(filePath)) return [];
+    if (!existsSync(filePath)) {
+        return [];
+    }
 
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));

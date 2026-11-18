@@ -1,12 +1,8 @@
-import type { BackendMember, BackendTokenResponse, Session } from '@/main/types/models';
-import type { Outcome } from '@/main/types/global';
-import {
-    AUTH_ERROR_CODE,
-    type AuthError,
-    type SessionSummary,
-    type SignInMethod
-} from '@/contracts/auth';
+import { AUTH_ERROR_CODE } from '@/contracts/auth';
+import type { AuthError, SessionSummary, SignInMethod } from '@/contracts/auth';
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
+import type { BackendMember, BackendTokenResponse, Session } from '@/main/types/models';
 import { api } from './api';
 
 function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): Session {
@@ -65,6 +61,7 @@ export async function validateSession(token: string): Promise<Outcome<BackendMem
             if (result.status === HTTP_STATUS.UNAUTHORIZED) {
                 return { ok: false, error: { code: AUTH_ERROR_CODE.SESSION_EXPIRED } };
             }
+
             return { ok: false, error: { code: AUTH_ERROR_CODE.UNKNOWN_ERROR } };
     }
 }

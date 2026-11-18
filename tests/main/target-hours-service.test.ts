@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readDailyGoal } from '@/main/services/target-hours';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { readDailyGoal } from '@/main/services/target-hours';
 
 const fetchMock = vi.fn();
 

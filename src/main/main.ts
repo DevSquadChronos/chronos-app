@@ -1,43 +1,23 @@
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
 import { resolve } from 'path';
-import { getDb } from './services/db';
+import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
+import { emitSessionInvalidated } from './ipc/auth-events';
+import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { registerIdleHandlers } from './ipc/idle';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
-import { registerTaskHandlers } from './ipc/tasks';
 import { registerProjectHandlers } from './ipc/projects';
-import { registerTimeboxHandlers } from './ipc/timebox';
-import { emitTimeboxAlert } from './ipc/timebox-events';
-import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerSyncHandlers } from './ipc/sync';
+import { emitSyncStatusChanged } from './ipc/sync-events';
+import { registerTargetHoursHandlers } from './ipc/target-hours';
+import { registerTaskHandlers } from './ipc/tasks';
+import { emitTimeDataChanged } from './ipc/time-data-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
-import { registerTargetHoursHandlers } from './ipc/target-hours';
-import { registerIdleHandlers } from './ipc/idle';
-import { registerSyncHandlers } from './ipc/sync';
-import { registerWebAppHandlers } from './ipc/webapp';
-import { emitSyncStatusChanged } from './ipc/sync-events';
-import { emitTimeDataChanged } from './ipc/time-data-events';
-import { emitSessionInvalidated } from './ipc/auth-events';
-import { emitOpenTask } from './ipc/alerts-events';
-import {
-    configureAlertNotifications,
-    showAlertNotification,
-    showTimeboxNotification
-} from './native/notifications';
-import {
-    configureTimeboxMonitor,
-    reevaluate as reevaluateTimeboxes,
-    retryReports as retryTimeboxReports
-} from './services/timebox/monitor';
-import { setTimeboxesReplacedListener } from './services/timebox/cache';
-import { setTimeboxChangedListener } from './services/timebox';
-import { recordTimeboxShown } from './services/timebox/api';
-import { openDashboard } from './services/webapp';
-import { onSyncStateChanged } from './services/sync/events';
-import { getSyncStatus } from './services/sync/status';
-import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
-import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
-import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
+import { registerTimeboxHandlers } from './ipc/timebox';
+import { emitTimeboxAlert } from './ipc/timebox-events';
 import {
     excludeIdleSpanFrom,
     pauseTrackedSession,
@@ -48,11 +28,18 @@ import {
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
-import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
-import { TRACKING_STATUS } from '@/contracts/tracking';
-import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerWebAppHandlers } from './ipc/webapp';
+import {
+    configureAlertNotifications,
+    showAlertNotification,
+    showTimeboxNotification
+} from './native/notifications';
+import { destroyTray, initTray, refreshDailyBaseline, refreshTrayTitle } from './native/tray';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
-import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
+import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
+import { getDb } from './services/db';
+import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import {
     applyPersistedIdleEpisode,
     setIdleAttentionHandler,
@@ -60,13 +47,26 @@ import {
     setIdleWindowProvider,
     takePendingIdleInstant
 } from './services/idle';
-import { readSession } from './services/storage';
-import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
-import { destroyTray, initTray, refreshDailyBaseline, refreshTrayTitle } from './native/tray';
+import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
+import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { readSession } from './services/storage';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { onSyncStateChanged } from './services/sync/events';
+import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { getSyncStatus } from './services/sync/status';
+import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
+import { setTimeboxChangedListener } from './services/timebox';
+import { recordTimeboxShown } from './services/timebox/api';
+import { setTimeboxesReplacedListener } from './services/timebox/cache';
+import {
+    configureTimeboxMonitor,
+    reevaluate as reevaluateTimeboxes,
+    retryReports as retryTimeboxReports
+} from './services/timebox/monitor';
+import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
 import { flushUsbQueue } from './services/usb/queue';
-import { flushGitRemoteQueue } from './services/git-remotes/queue';
-import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { openDashboard } from './services/webapp';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -84,7 +84,10 @@ if (!gotSingleInstanceLock) {
         handleSecondInstanceArgv(argv);
 
         if (mainWindow) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
+            if (mainWindow.isMinimized()) {
+                mainWindow.restore();
+            }
+
             mainWindow.focus();
         }
     });
@@ -135,10 +138,13 @@ function createWindow(): BrowserWindow {
 function showMainWindow(): void {
     if (!mainWindow || mainWindow.isDestroyed()) {
         mainWindow = createWindow();
+
         return;
     }
 
-    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+    }
 
     mainWindow.show();
     mainWindow.focus();
@@ -147,7 +153,9 @@ function showMainWindow(): void {
 function pullAppToFront(): void {
     showMainWindow();
 
-    if (isMac) app.focus({ steal: true });
+    if (isMac) {
+        app.focus({ steal: true });
+    }
 }
 
 function isTrackedTask(taskId: number, status: string): boolean {
@@ -179,7 +187,9 @@ function configureTimeboxes(): void {
         report: async (organizationSlug, taskId, kind) => {
             const session = readSession();
 
-            if (!session) return 'session_expired';
+            if (!session) {
+                return 'session_expired';
+            }
 
             return recordTimeboxShown(session.token, organizationSlug, taskId, kind);
         }
@@ -273,7 +283,9 @@ app.whenReady().then(() => {
     initTray(() => mainWindow, pullAppToFront);
 
     app.on('activate', (_event, hasVisibleWindows) => {
-        if (!hasVisibleWindows) showMainWindow();
+        if (!hasVisibleWindows) {
+            showMainWindow();
+        }
     });
 });
 

@@ -1,9 +1,9 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { readDailyGoal } from '@/main/services/target-hours';
-import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { GetDailyGoalResult } from '@/contracts/target-hours';
+import { readDailyGoal } from '@/main/services/target-hours';
+import { withSession } from './with-session';
 
 const getDailyGoalPayloadSchema = z.object({
     organizationSlug: z

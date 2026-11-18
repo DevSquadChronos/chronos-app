@@ -13,7 +13,9 @@ export function readThemePreference() {
 }
 
 export function writeThemePreference(value) {
-    if (!THEME_PREFERENCES.includes(value)) return;
+    if (!THEME_PREFERENCES.includes(value)) {
+        return;
+    }
 
     try {
         localStorage.setItem(THEME_STORAGE_KEY, value);
@@ -29,7 +31,9 @@ export function prefersDark() {
 }
 
 export function resolveDark(preference = readThemePreference()) {
-    if (preference === 'system') return prefersDark();
+    if (preference === 'system') {
+        return prefersDark();
+    }
 
     return preference === 'dark';
 }

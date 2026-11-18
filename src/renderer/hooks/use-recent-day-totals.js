@@ -8,6 +8,7 @@ export default function useRecentDayTotals(organizationSlug, pastKeys, reloadTok
     useEffect(() => {
         if (!organizationSlug || !pastKeys) {
             setTotals(EMPTY);
+
             return undefined;
         }
 
@@ -15,7 +16,9 @@ export default function useRecentDayTotals(organizationSlug, pastKeys, reloadTok
 
         Promise.resolve(window.api?.tasks?.recentDayTotals?.(organizationSlug))
             .then((entries) => {
-                if (cancelled) return;
+                if (cancelled) {
+                    return;
+                }
 
                 setTotals(
                     new Map(
@@ -27,7 +30,9 @@ export default function useRecentDayTotals(organizationSlug, pastKeys, reloadTok
                 );
             })
             .catch(() => {
-                if (!cancelled) setTotals(EMPTY);
+                if (!cancelled) {
+                    setTotals(EMPTY);
+                }
             });
 
         return () => {

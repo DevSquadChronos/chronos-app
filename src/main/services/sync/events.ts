@@ -11,5 +11,7 @@ export function onSyncStateChanged(listener: Listener): () => void {
 }
 
 export function notifySyncStateChanged(): void {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+        listener();
+    }
 }

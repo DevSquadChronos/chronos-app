@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RecentlyTimedSection from '@/renderer/components/sidebar/RecentlyTimedSection';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
 import TodaySection from '@/renderer/components/sidebar/TodaySection';
@@ -178,6 +178,7 @@ describe('RecentlyTimedSection', () => {
         window.api.timeData = {
             onChanged: vi.fn((callback) => {
                 notifyChange = callback;
+
                 return () => {};
             })
         };

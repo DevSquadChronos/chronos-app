@@ -104,6 +104,7 @@ vi.mock('@/main/services/tracking/daily-elapsed', async (importOriginal) => {
         ...actual,
         noteSessionChange: (...args: unknown[]) => {
             noteSessionChange(...args);
+
             return actual.noteSessionChange(
                 ...(args as Parameters<typeof actual.noteSessionChange>)
             );
@@ -180,6 +181,7 @@ describe('tray index on macOS (DTT-191)', () => {
         vi.resetModules();
         vi.useRealTimers();
         FakeTray.instances = [];
+
         for (const fn of [
             getSnapshot,
             getTracking,
@@ -206,6 +208,7 @@ describe('tray index on macOS (DTT-191)', () => {
         ]) {
             fn.mockReset();
         }
+
         trayImages.length = 0;
         trayTitles.length = 0;
         getSnapshot.mockReturnValue(snapshot());
@@ -366,7 +369,11 @@ describe('tray index on macOS (DTT-191)', () => {
             await setup('darwin');
 
             expect(trayImages.length).toBeGreaterThan(0);
-            for (const image of trayImages) expect(image.path).toMatch(/logo\.png$/);
+
+            for (const image of trayImages) {
+                expect(image.path).toMatch(/logo\.png$/);
+            }
+
             expect(trayImages.every((image) => image.template)).toBe(true);
             expect(trayTitles.at(-1)).toMatch(title);
         }
@@ -568,6 +575,7 @@ describe('tray index on other platforms (DTT-191)', () => {
     beforeEach(() => {
         vi.resetModules();
         FakeTray.instances = [];
+
         for (const fn of [
             createPopup,
             registerTrayHandlers,
@@ -578,6 +586,7 @@ describe('tray index on other platforms (DTT-191)', () => {
         ]) {
             fn.mockReset();
         }
+
         getSnapshot.mockReset();
         getSnapshot.mockReturnValue(null);
         timeboxCountdown.mockReset();

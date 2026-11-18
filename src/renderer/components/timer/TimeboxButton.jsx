@@ -1,13 +1,15 @@
 import { AlarmClock, Hourglass } from 'lucide-react';
-import { Button } from '@/renderer/components/ui/button';
 import { timeboxLeftLabel, timeboxLeftMs } from '@/helpers/timebox';
+import { Button } from '@/renderer/components/ui/button';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { cn } from '@/renderer/lib/utils';
 
 export default function TimeboxButton({ task }) {
     const { timebox } = useTimerWorkspace();
 
-    if (!task) return null;
+    if (!task) {
+        return null;
+    }
 
     const box = task.timebox;
     const leftMs = box ? timeboxLeftMs(box, timebox.usedMs(task)) : null;

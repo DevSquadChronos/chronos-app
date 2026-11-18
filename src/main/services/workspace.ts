@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import {
-    TASKS_ERROR_CODE,
-    type OrganizationSummary,
-    type TasksError,
-    type TasksErrorCode,
-    type WorkspaceTask
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type {
+    OrganizationSummary,
+    TasksError,
+    TasksErrorCode,
+    WorkspaceTask
 } from '@/contracts/organizations';
 import type { Timebox } from '@/contracts/timebox';
-import type { Outcome } from '@/main/types/global';
-import { HTTP_STATUS } from '@/main/constants/http-status';
-import { api, organizationPath, toOutcome } from './api';
 import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
+import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
+import { api, organizationPath, toOutcome } from './api';
 import { replaceTimeboxes } from './timebox/cache';
 
 const idSchema = z.number().int().positive();
@@ -96,11 +96,17 @@ function parseValidEntries<Schema extends z.ZodType>(
     value: unknown,
     schema: Schema
 ): z.output<Schema>[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value.reduce<z.output<Schema>[]>((entries, entry) => {
         const parsed = schema.safeParse(entry);
-        if (parsed.success) entries.push(parsed.data);
+
+        if (parsed.success) {
+            entries.push(parsed.data);
+        }
+
         return entries;
     }, []);
 }
@@ -116,10 +122,14 @@ export function forgetKnownOrganizations(): void {
 }
 
 export function httpErrorCode(status: number): TasksErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
+    if (status === HTTP_STATUS.UNAUTHORIZED) {
+        return TASKS_ERROR_CODE.SESSION_EXPIRED;
+    }
+
     if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
         return TASKS_ERROR_CODE.FORBIDDEN;
     }
+
     return TASKS_ERROR_CODE.UNKNOWN_ERROR;
 }
 
@@ -163,7 +173,9 @@ export async function listOrganizationTasks(
         httpError: httpErrorCode
     });
 
-    if (outcome.ok) replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+    if (outcome.ok) {
+        replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+    }
 
     return outcome;
 }

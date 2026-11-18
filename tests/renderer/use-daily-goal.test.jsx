@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useDailyGoal from '@/renderer/hooks/use-daily-goal';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 

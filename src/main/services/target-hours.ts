@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksError } from '@/contracts/organizations';
 import type { DailyGoal } from '@/contracts/target-hours';
 import type { Outcome } from '@/main/types/global';
 import { api, organizationPath } from './api';

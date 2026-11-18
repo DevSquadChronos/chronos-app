@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,8 +48,11 @@ const SESSION = {
 };
 
 function removeFiles() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
-    rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
+    rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { recursive: true, force: true });
 }
 
 describe('row integrity', () => {
@@ -516,5 +519,83 @@ describe('row integrity', () => {
                 })
             ).toBe(true);
         });
+    });
+});
+
+describe('integrity key store', () => {
+    const KEY_PATH = join(USER_DATA_DIR, 'integrity-key.dat');
+
+    async function loadKeyStore() {
+        vi.resetModules();
+
+        return import('@/main/services/integrity/key-store');
+    }
+
+    beforeEach(() => {
+        mkdirSync(USER_DATA_DIR, { recursive: true });
+        removeFiles();
+        safeStorage.isEncryptionAvailable.mockReturnValue(true);
+        safeStorage.getSelectedStorageBackend.mockReturnValue('unknown');
+        safeStorage.decryptString.mockImplementation((value: Buffer) => reverse(value.toString()));
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        removeFiles();
+    });
+
+    it('creates a 32-byte key and reads back the same key', async () => {
+        const keyStore = await loadKeyStore();
+
+        const created = keyStore.createIntegrityKey();
+
+        expect(created).toHaveLength(32);
+        expect(keyStore.readIntegrityKey()).toEqual(created);
+    });
+
+    it('returns null when the stored key cannot be decrypted', async () => {
+        const keyStore = await loadKeyStore();
+        keyStore.createIntegrityKey();
+        safeStorage.decryptString.mockImplementationOnce(() => {
+            throw new Error('decrypt failed');
+        });
+
+        expect(keyStore.readIntegrityKey()).toBeNull();
+    });
+
+    it('returns null when the stored key is not 32 bytes long', async () => {
+        const keyStore = await loadKeyStore();
+        writeFileSync(KEY_PATH, 'unused');
+        safeStorage.decryptString.mockReturnValueOnce(Buffer.alloc(16).toString('base64'));
+
+        expect(keyStore.readIntegrityKey()).toBeNull();
+    });
+
+    it('returns null when secure storage cannot be queried', async () => {
+        const keyStore = await loadKeyStore();
+        keyStore.createIntegrityKey();
+        safeStorage.isEncryptionAvailable.mockImplementation(() => {
+            throw new Error('keychain unavailable');
+        });
+
+        expect(keyStore.readIntegrityKey()).toBeNull();
+        expect(keyStore.createIntegrityKey()).toBeNull();
+        expect(existsSync(KEY_PATH)).toBe(true);
+    });
+
+    it('logs and returns null when the key file cannot be written', async () => {
+        const keyStore = await loadKeyStore();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mkdirSync(KEY_PATH);
+
+        expect(keyStore.createIntegrityKey()).toBeNull();
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error.mock.calls[0][0]).toContain('[integrity]');
+    });
+
+    it('returns null when no key file exists', async () => {
+        const keyStore = await loadKeyStore();
+
+        expect(keyStore.readIntegrityKey()).toBeNull();
     });
 });

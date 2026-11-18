@@ -16,7 +16,9 @@ export function timeboxUsedMs(
     timebox: Pick<Timebox, 'counts'>,
     { todayMs, trackedSecondsToday, trackedSecondsAllTime }: TimeboxTrackedTime
 ): number {
-    if (timebox.counts === 'today') return todayMs;
+    if (timebox.counts === 'today') {
+        return todayMs;
+    }
 
     return Math.max(0, trackedSecondsAllTime - trackedSecondsToday) * 1000 + todayMs;
 }
@@ -30,7 +32,9 @@ export function formatTimeboxMinutes(minutes: number): string {
     const hours = Math.floor(total / 60);
     const rest = total % 60;
 
-    if (!hours) return `${rest}m`;
+    if (!hours) {
+        return `${rest}m`;
+    }
 
     return rest ? `${hours}h ${String(rest).padStart(2, '0')}m` : `${hours}h`;
 }

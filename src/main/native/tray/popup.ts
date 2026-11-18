@@ -1,7 +1,7 @@
-import { app, BrowserWindow, powerMonitor, screen } from 'electron';
-import type { Rectangle, WebContents } from 'electron';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
+import { app, BrowserWindow, powerMonitor, screen } from 'electron';
+import type { Rectangle, WebContents } from 'electron';
 import type { TrayMenuState } from '@/contracts/tray';
 import { send } from '@/main/ipc/send';
 import { computePopupBounds } from './popup-position';
@@ -55,17 +55,22 @@ function restoreHandedBackWindows(): void {
     handedBackWindows = [];
 
     for (const { win, devToolsOpened } of windows) {
-        if (win.isDestroyed()) continue;
+        if (win.isDestroyed()) {
+            continue;
+        }
 
         win.show();
 
-        if (devToolsOpened) win.webContents.openDevTools({ mode: 'detach', activate: false });
+        if (devToolsOpened) {
+            win.webContents.openDevTools({ mode: 'detach', activate: false });
+        }
     }
 }
 
 function handleAppActivated(): void {
     if (isPopupVisible()) {
         activatedSinceShown = true;
+
         return;
     }
 
@@ -77,7 +82,9 @@ function dismissOnSystemEvent(): void {
 }
 
 export function createPopup(): void {
-    if (popup && !popup.isDestroyed()) return;
+    if (popup && !popup.isDestroyed()) {
+        return;
+    }
 
     const win = new BrowserWindow({
         width: POPUP_WIDTH,
@@ -111,10 +118,14 @@ export function createPopup(): void {
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event, url) => {
-        if (stripUrlSuffix(url) !== stripUrlSuffix(entry)) event.preventDefault();
+        if (stripUrlSuffix(url) !== stripUrlSuffix(entry)) {
+            event.preventDefault();
+        }
     });
     win.on('blur', () => {
-        if (!win.isVisible()) return;
+        if (!win.isVisible()) {
+            return;
+        }
 
         blurDismissedAt = Date.now();
         win.hide();
@@ -140,7 +151,9 @@ export function dismissedByBlurRecently(): boolean {
 }
 
 export function showPopup(trayBounds: Rectangle, state: TrayMenuState): void {
-    if (!popup || popup.isDestroyed()) return;
+    if (!popup || popup.isDestroyed()) {
+        return;
+    }
 
     const height = popup.getBounds().height;
 
@@ -149,7 +162,9 @@ export function showPopup(trayBounds: Rectangle, state: TrayMenuState): void {
     );
     activatedSinceShown = false;
 
-    if (app.isHidden()) app.show();
+    if (app.isHidden()) {
+        app.show();
+    }
 
     anchor = trayBounds;
     placeAt(popup, trayBounds, height);
@@ -159,16 +174,21 @@ export function showPopup(trayBounds: Rectangle, state: TrayMenuState): void {
 }
 
 export function pushPopupState(state: TrayMenuState): void {
-    if (!isPopupVisible()) return;
+    if (!isPopupVisible()) {
+        return;
+    }
 
     send(popup, 'tray:on-menu-state', state);
 }
 
 export function setPopupHeight(height: number): void {
-    if (!popup || popup.isDestroyed()) return;
+    if (!popup || popup.isDestroyed()) {
+        return;
+    }
 
     if (anchor) {
         placeAt(popup, anchor, height);
+
         return;
     }
 
@@ -176,7 +196,9 @@ export function setPopupHeight(height: number): void {
 }
 
 export function hidePopup(): void {
-    if (isPopupVisible()) popup?.hide();
+    if (isPopupVisible()) {
+        popup?.hide();
+    }
 }
 
 export function dismissPopup(): void {
@@ -186,7 +208,9 @@ export function dismissPopup(): void {
         const remembered = new Map(handedBackWindows.map((entry) => [entry.win, entry]));
 
         for (const win of BrowserWindow.getAllWindows()) {
-            if (win === popup || win.isDestroyed() || !win.isVisible()) continue;
+            if (win === popup || win.isDestroyed() || !win.isVisible()) {
+                continue;
+            }
 
             remembered.set(win, { win, devToolsOpened: win.webContents.isDevToolsOpened() });
         }
@@ -194,9 +218,13 @@ export function dismissPopup(): void {
         handedBackWindows = [...remembered.values()].filter((entry) => !entry.win.isDestroyed());
 
         for (const { win, devToolsOpened } of handedBackWindows) {
-            if (!win.isVisible()) continue;
+            if (!win.isVisible()) {
+                continue;
+            }
 
-            if (devToolsOpened) win.webContents.closeDevTools();
+            if (devToolsOpened) {
+                win.webContents.closeDevTools();
+            }
 
             win.hide();
         }
@@ -204,7 +232,9 @@ export function dismissPopup(): void {
 
     hidePopup();
 
-    if (handAppBack) app.hide();
+    if (handAppBack) {
+        app.hide();
+    }
 }
 
 export function destroyPopup(): void {
@@ -212,7 +242,9 @@ export function destroyPopup(): void {
     screen.removeListener('display-metrics-changed', dismissOnSystemEvent);
     powerMonitor.removeListener('lock-screen', dismissOnSystemEvent);
 
-    if (popup && !popup.isDestroyed()) popup.destroy();
+    if (popup && !popup.isDestroyed()) {
+        popup.destroy();
+    }
 
     popup = null;
     anchor = null;

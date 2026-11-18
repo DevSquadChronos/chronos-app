@@ -1,7 +1,7 @@
 import type { RecentDayTotal, TasksError } from '@/contracts/organizations';
-import type { Outcome } from '@/main/types/global';
 import { startOfDay } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
+import type { Outcome } from '@/main/types/global';
 import { listRecentTaskRecords } from './recent-tracked-tasks';
 import { readTimeEntries } from './time-entries';
 
@@ -22,7 +22,9 @@ export async function readRecentDayTotals(
         return day < today && day >= earliest;
     });
 
-    if (pastRecords.length === 0) return { ok: true, value: [] };
+    if (pastRecords.length === 0) {
+        return { ok: true, value: [] };
+    }
 
     const from = pastRecords.reduce((oldest, record) => {
         const day = startOfDay(new Date(record.lastTrackedAt));
@@ -35,7 +37,9 @@ export async function readRecentDayTotals(
         to: today.toISOString()
     });
 
-    if (!result.ok) return result;
+    if (!result.ok) {
+        return result;
+    }
 
     const totals = pastRecords.flatMap((record) => {
         const day = localDayKey(record.lastTrackedAt);
@@ -43,7 +47,9 @@ export async function readRecentDayTotals(
             (entry) => entry.task?.id === record.taskId && localDayKey(entry.startedAt) === day
         );
 
-        if (entries.length === 0) return [];
+        if (entries.length === 0) {
+            return [];
+        }
 
         return [
             {

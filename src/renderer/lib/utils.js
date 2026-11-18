@@ -14,14 +14,21 @@ export function cn(...inputs) {
 }
 
 export function formatDurationShort(ms) {
-    if (!Number.isFinite(ms) || ms <= 0) return '';
-    if (ms < 60_000) return '<1m';
+    if (!Number.isFinite(ms) || ms <= 0) {
+        return '';
+    }
+
+    if (ms < 60_000) {
+        return '<1m';
+    }
 
     const totalMinutes = Math.floor(ms / 60_000);
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
 
-    if (hours > 0) return `${hours}h ${minutes}m`;
+    if (hours > 0) {
+        return `${hours}h ${minutes}m`;
+    }
 
     return `${minutes}m`;
 }
@@ -32,8 +39,13 @@ export function formatLastTimed(iso, now = new Date()) {
     const date = new Date(iso);
     const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
 
-    if (days === 1) return 'Yesterday';
-    if (days > 1 && days < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
+    if (days === 1) {
+        return 'Yesterday';
+    }
+
+    if (days > 1 && days < 7) {
+        return date.toLocaleDateString('en-US', { weekday: 'short' });
+    }
 
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }

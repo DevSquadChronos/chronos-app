@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { LOAD_STATUS } from '@/renderer/lib/status';
-import { isGoalCurrent, msUntilGoalDayEnds } from '@/renderer/lib/daily-goal';
 import useDayKey from '@/renderer/hooks/use-day-key';
+import { isGoalCurrent, msUntilGoalDayEnds } from '@/renderer/lib/daily-goal';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 
 const FOCUS_REFETCH_GAP_MS = 5_000;
 const AFTER_MIDNIGHT_MS = 5_000;
@@ -15,14 +15,18 @@ export default function useDailyGoal(organizationSlug, reloadToken = 0) {
     const storedGoal = organizationSlug ? entries[organizationSlug] : undefined;
 
     useEffect(() => {
-        if (!organizationSlug) return undefined;
+        if (!organizationSlug) {
+            return undefined;
+        }
 
         let cancelled = false;
 
         requestRef.current = { startedAt: Date.now(), inFlight: true };
 
         Promise.resolve(window.api?.targetHours?.getDailyGoal(organizationSlug)).then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             requestRef.current.inFlight = false;
             setEntries((current) => ({
@@ -40,7 +44,9 @@ export default function useDailyGoal(organizationSlug, reloadToken = 0) {
         function refreshOnFocus() {
             const { startedAt, inFlight } = requestRef.current;
 
-            if (inFlight || Date.now() - startedAt < FOCUS_REFETCH_GAP_MS) return;
+            if (inFlight || Date.now() - startedAt < FOCUS_REFETCH_GAP_MS) {
+                return;
+            }
 
             setRefreshToken((token) => token + 1);
         }
@@ -51,7 +57,9 @@ export default function useDailyGoal(organizationSlug, reloadToken = 0) {
     }, []);
 
     useEffect(() => {
-        if (!storedGoal) return undefined;
+        if (!storedGoal) {
+            return undefined;
+        }
 
         const timer = setTimeout(
             () => setRefreshToken((token) => token + 1),
@@ -61,7 +69,9 @@ export default function useDailyGoal(organizationSlug, reloadToken = 0) {
         return () => clearTimeout(timer);
     }, [storedGoal, refreshToken]);
 
-    if (storedGoal === undefined) return { goal: null, status: LOAD_STATUS.LOADING };
+    if (storedGoal === undefined) {
+        return { goal: null, status: LOAD_STATUS.LOADING };
+    }
 
     const goal = storedGoal && isGoalCurrent(storedGoal) ? storedGoal : null;
 

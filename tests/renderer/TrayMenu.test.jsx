@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TrayMenu from '@/renderer/components/tray/TrayMenu';
 import {
     NOW,
@@ -214,6 +214,7 @@ describe('TrayMenu (DTT-181)', () => {
                 expect(item).toHaveTextContent(shortcut);
                 expect(item).toHaveAttribute('aria-keyshortcuts', shortcut.replace('⌘', 'Meta+'));
             }
+
             expect(screen.getByRole('menuitem', { name: 'Sign out' })).not.toHaveAttribute(
                 'aria-keyshortcuts'
             );
@@ -274,6 +275,7 @@ describe('TrayMenu (DTT-181)', () => {
             const visited = [];
 
             fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
+
             for (let step = 0; step < items.length; step += 1) {
                 visited.push(document.activeElement);
                 fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });

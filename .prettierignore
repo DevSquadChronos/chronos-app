@@ -1,3 +1,4 @@
 .ds/
+coverage/
 .claude/commands/
 pnpm-lock.yaml

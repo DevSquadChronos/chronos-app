@@ -1,6 +1,6 @@
-import { app, safeStorage } from 'electron';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app, safeStorage } from 'electron';
 import type { SigningKey } from '@/main/types/signing';
 
 const KEY_FILE_NAME = 'signing-key.dat';
@@ -11,8 +11,12 @@ function keyFilePath(): string {
 }
 
 function isSigningKey(value: unknown): value is SigningKey {
-    if (!value || typeof value !== 'object') return false;
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+
     const candidate = value as Partial<SigningKey>;
+
     return (
         typeof candidate.keyId === 'string' &&
         candidate.keyId.length > 0 &&
@@ -22,7 +26,9 @@ function isSigningKey(value: unknown): value is SigningKey {
 }
 
 export function isSigningKeyStorageAvailable(): boolean {
-    if (!safeStorage.isEncryptionAvailable()) return false;
+    if (!safeStorage.isEncryptionAvailable()) {
+        return false;
+    }
 
     return !(
         process.platform === 'linux' &&
@@ -33,10 +39,13 @@ export function isSigningKeyStorageAvailable(): boolean {
 export function readSigningKey(): SigningKey | null {
     const filePath = keyFilePath();
 
-    if (!existsSync(filePath) || !isSigningKeyStorageAvailable()) return null;
+    if (!existsSync(filePath) || !isSigningKeyStorageAvailable()) {
+        return null;
+    }
 
     try {
         const parsed: unknown = JSON.parse(safeStorage.decryptString(readFileSync(filePath)));
+
         return isSigningKey(parsed) ? parsed : null;
     } catch {
         return null;
@@ -44,16 +53,21 @@ export function readSigningKey(): SigningKey | null {
 }
 
 export function writeSigningKey(signingKey: SigningKey): boolean {
-    if (!isSigningKeyStorageAvailable()) return false;
+    if (!isSigningKeyStorageAvailable()) {
+        return false;
+    }
 
     writeFileSync(keyFilePath(), safeStorage.encryptString(JSON.stringify(signingKey)));
+
     return true;
 }
 
 export function deleteSigningKey(): void {
     const filePath = keyFilePath();
 
-    if (!existsSync(filePath)) return;
+    if (!existsSync(filePath)) {
+        return;
+    }
 
     try {
         unlinkSync(filePath);

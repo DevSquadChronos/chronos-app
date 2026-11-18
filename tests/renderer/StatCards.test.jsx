@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StatCards from '@/renderer/components/timer/StatCards';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
@@ -76,6 +76,7 @@ async function renderCards({
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
+
                 return () => {};
             })
         },

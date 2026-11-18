@@ -27,7 +27,9 @@ function toIdleReminderMinutes(raw: unknown): number {
 }
 
 function isMonitoringSettingsResponse(raw: unknown): raw is MonitoringSettingsResponse {
-    if (typeof raw !== 'object' || raw === null) return false;
+    if (typeof raw !== 'object' || raw === null) {
+        return false;
+    }
 
     const settings = raw as Record<string, unknown>;
 
@@ -61,6 +63,7 @@ export async function fetchMonitoringSettings(
 
     if (result.kind !== 'success') {
         console.error('[screenshot] monitoring-settings fetch failed', organizationSlug, result);
+
         return null;
     }
 
