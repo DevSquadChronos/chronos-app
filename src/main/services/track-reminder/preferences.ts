@@ -43,7 +43,10 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 function toBody(patch: Partial<TrackReminderSettings>) {
     const trackReminder: { enabled?: boolean; first_reminder_minutes?: number } = {};
 
-    if (patch.enabled !== undefined) trackReminder.enabled = patch.enabled;
+    if (patch.enabled !== undefined) {
+        trackReminder.enabled = patch.enabled;
+    }
+
     if (patch.firstReminderMinutes !== undefined) {
         trackReminder.first_reminder_minutes = patch.firstReminderMinutes;
     }
@@ -54,7 +57,9 @@ function toBody(patch: Partial<TrackReminderSettings>) {
 function toSettings(data: unknown): TrackReminderSettings | null {
     const parsed = responseSchema.safeParse(data);
 
-    if (!parsed.success) return null;
+    if (!parsed.success) {
+        return null;
+    }
 
     const { enabled, first_reminder_minutes } = parsed.data.track_reminder;
 
@@ -74,7 +79,9 @@ async function request(
         return { kind: 'rejected' };
     }
 
-    if (result.kind !== 'success') return { kind: 'unavailable' };
+    if (result.kind !== 'success') {
+        return { kind: 'unavailable' };
+    }
 
     const settings = toSettings(result.data);
 
@@ -104,9 +111,13 @@ export function saveTrackReminderPreference(
         const merged = { ...readPendingPreferences(), ...patch };
         const result = await request(session.token, merged);
 
-        if (!stillSignedIn(session.userId)) return 'queued';
+        if (!stillSignedIn(session.userId)) {
+            return 'queued';
+        }
 
-        if (result.kind === 'rejected') return 'rejected';
+        if (result.kind === 'rejected') {
+            return 'rejected';
+        }
 
         if (result.kind === 'settings') {
             writePendingPreferences({});
@@ -126,13 +137,17 @@ export function syncTrackReminderPreferences(): Promise<void> {
     return enqueue(async () => {
         const session = readSession();
 
-        if (!session) return;
+        if (!session) {
+            return;
+        }
 
         const pending = readPendingPreferences();
         const hasPending = Object.keys(pending).length > 0;
         const result = await request(session.token, hasPending ? pending : null);
 
-        if (!stillSignedIn(session.userId)) return;
+        if (!stillSignedIn(session.userId)) {
+            return;
+        }
 
         if (result.kind === 'settings') {
             writePendingPreferences({});

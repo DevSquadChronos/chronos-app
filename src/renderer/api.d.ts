@@ -5,6 +5,8 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
     ListOrganizationsResult,
     ListTasksResult,
@@ -16,17 +18,12 @@ import type {
     NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
-import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
-import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
-import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
-import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type { TrayMenuState } from '@/contracts/tray';
-import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type {
     RemoveTimeboxResult,
     SaveTimeboxResult,
@@ -37,7 +34,10 @@ import type {
     TrackReminderSettings,
     TrackReminderSettingsResult
 } from '@/contracts/track-reminder';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { TrayMenuState } from '@/contracts/tray';
 import type { AppInfo, UpdateStatus } from '@/contracts/update';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;

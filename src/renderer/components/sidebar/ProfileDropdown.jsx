@@ -1,9 +1,6 @@
 import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
-import UserAvatar from '@/renderer/components/ui/user-avatar';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
 import SettingsDialog from '@/renderer/components/settings/SettingsDialog';
-import { cn } from '@/renderer/lib/utils';
-import { useAuth } from '@/renderer/contexts/AuthProvider';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -12,6 +9,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger
 } from '@/renderer/components/ui/dropdown-menu';
+import UserAvatar from '@/renderer/components/ui/user-avatar';
+import { useAuth } from '@/renderer/contexts/AuthProvider';
+import { cn } from '@/renderer/lib/utils';
 
 export default function ProfileDropdown({ compact = false, onOpenChange, ref }) {
     const { name, email, avatar, signOut } = useAuth();

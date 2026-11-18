@@ -1,6 +1,6 @@
+import { localDayKey } from '@/helpers/relative-day';
 import { ACTIVITY_WINDOW_MS, STREAK_GAP_MS } from '@/main/constants/track-reminder';
 import type { ReminderStreak, TrackReminderState } from '@/main/types/track-reminder';
-import { localDayKey } from '@/helpers/relative-day';
 
 export function emptyStreak(): ReminderStreak {
     return { startedAt: null, lastActiveAt: null, lastPollAt: null };

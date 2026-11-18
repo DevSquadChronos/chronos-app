@@ -8,7 +8,9 @@ const MIN_MINUTES = 1;
 const MAX_MINUTES = 120;
 
 function parseMinutes(raw) {
-    if (!/^\d+$/.test(raw.trim())) return null;
+    if (!/^\d+$/.test(raw.trim())) {
+        return null;
+    }
 
     const value = Number(raw);
 
@@ -24,11 +26,15 @@ export default function RemindersCard() {
     const confirmedMinutes = settings?.firstReminderMinutes;
 
     useEffect(() => {
-        if (!editing && confirmedMinutes !== undefined) setDraft(String(confirmedMinutes));
+        if (!editing && confirmedMinutes !== undefined) {
+            setDraft(String(confirmedMinutes));
+        }
     }, [confirmedMinutes, editing]);
 
     async function commit(blurred) {
-        if (confirmedMinutes === undefined) return;
+        if (confirmedMinutes === undefined) {
+            return;
+        }
 
         const parsed = parseMinutes(draft);
 
@@ -53,7 +59,9 @@ export default function RemindersCard() {
 
         const settled = await setFirstReminderMinutes(parsed);
 
-        if (settled !== undefined) setDraft(String(settled));
+        if (settled !== undefined) {
+            setDraft(String(settled));
+        }
     }
 
     return (
@@ -103,7 +111,9 @@ export default function RemindersCard() {
                             setError(parseMinutes(event.target.value) === null);
                         }}
                         onKeyDown={(event) => {
-                            if (event.key !== 'Enter') return;
+                            if (event.key !== 'Enter') {
+                                return;
+                            }
 
                             event.preventDefault();
                             commit(false);

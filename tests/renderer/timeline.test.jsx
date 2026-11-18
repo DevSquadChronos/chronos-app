@@ -243,7 +243,10 @@ describe('projectColor (DTT-204)', () => {
     it('picks every color from the series palette', () => {
         const colors = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(projectColor));
 
-        for (const color of colors) expect(color).toMatch(/^var\(--series-[1-6]\)$/);
+        for (const color of colors) {
+            expect(color).toMatch(/^var\(--series-[1-6]\)$/);
+        }
+
         expect(colors.size).toBeGreaterThan(1);
     });
 });

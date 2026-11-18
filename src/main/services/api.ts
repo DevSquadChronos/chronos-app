@@ -9,6 +9,7 @@ export interface ApiRequestOptions {
     body?: unknown;
     token?: string;
     headers?: Record<string, string>;
+    timeoutMs?: number;
 }
 
 export function apiBaseUrl(): string {
@@ -60,6 +61,7 @@ async function request<T>(
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
             method,
+            ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
@@ -76,11 +78,13 @@ async function request<T>(
         });
     } catch (error) {
         console.error('[api]', method, path, 'network error', error);
+
         return { kind: 'network-error' };
     }
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
+
         return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
 
@@ -94,6 +98,7 @@ async function request<T>(
 
     try {
         const data = (await response.json()) as T;
+
         return { kind: 'success', data };
     } catch {
         if (response.status === 202) {

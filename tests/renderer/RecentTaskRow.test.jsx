@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import RecentTaskRow from '@/renderer/components/sidebar/RecentTaskRow';
 
 const TASK = { id: 501, title: 'Notion sync spike', project: { id: 7, name: 'Chronos' } };
@@ -150,6 +150,7 @@ describe('RecentTaskRow', () => {
             const event = createEvent.dragOver(element);
             Object.defineProperty(event, 'clientY', { value: clientY });
             fireEvent(element, event);
+
             return event;
         }
 

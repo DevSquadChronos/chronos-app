@@ -1,9 +1,10 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { isKnownOrganization } from '@/main/services/workspace';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { ListProjectsResult } from '@/contracts/organizations';
 import { listCreatableProjects } from '@/main/services/new-task';
+import { isKnownOrganization } from '@/main/services/workspace';
 import { withSession } from './with-session';
-import { TASKS_ERROR_CODE, type ListProjectsResult } from '@/contracts/organizations';
 
 const listProjectsPayloadSchema = z
     .object({
@@ -39,6 +40,7 @@ export function registerProjectHandlers(ipc: IpcMain, getWindow: () => BrowserWi
                 : { ok: false, error: result.error };
         } catch (error) {
             console.error('[projects:list]', 'failed', error);
+
             return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
         }
     });

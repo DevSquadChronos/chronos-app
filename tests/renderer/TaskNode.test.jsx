@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TaskNode from '@/renderer/components/sidebar/TaskNode';
 
 const TASK = { id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } };

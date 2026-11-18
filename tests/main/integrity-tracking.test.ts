@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-integrity-tracking';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -25,17 +25,22 @@ const START = {
 };
 
 function cleanup() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
     rmSync(join(DB_DIR, 'integrity-key.dat'), { force: true });
 }
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/tracking');
 }
 
 async function getDb() {
     const { getDb: open } = await import('@/main/services/db');
+
     return open();
 }
 

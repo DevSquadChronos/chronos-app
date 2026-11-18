@@ -1,4 +1,5 @@
-import { UPDATE_STATE, type UpdateState, type UpdateStatus } from '@/contracts/update';
+import { UPDATE_STATE } from '@/contracts/update';
+import type { UpdateState, UpdateStatus } from '@/contracts/update';
 
 type Listener = () => void;
 
@@ -20,7 +21,9 @@ export function getUpdateStatus(): UpdateStatus {
 export function setUpdateStatus(next: UpdateStatus): void {
     status = next;
 
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+        listener();
+    }
 }
 
 export function onUpdateStateChanged(listener: Listener): () => void {
@@ -32,7 +35,9 @@ export function onUpdateStateChanged(listener: Listener): () => void {
 }
 
 export function takeDownloadedNotification(version: string): boolean {
-    if (notifiedVersion === version) return false;
+    if (notifiedVersion === version) {
+        return false;
+    }
 
     notifiedVersion = version;
 
@@ -45,8 +50,13 @@ export function takeDownloadedNotification(version: string): boolean {
  * and Settings can still install it.
  */
 export function isUpdateReadyMoment(previous: UpdateState, next: UpdateStatus): boolean {
-    if (!next.version) return false;
-    if (next.state === UPDATE_STATE.DOWNLOADED) return true;
+    if (!next.version) {
+        return false;
+    }
+
+    if (next.state === UPDATE_STATE.DOWNLOADED) {
+        return true;
+    }
 
     return next.state === UPDATE_STATE.AVAILABLE && previous === UPDATE_STATE.DOWNLOADING;
 }

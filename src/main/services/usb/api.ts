@@ -1,7 +1,8 @@
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath } from '@/main/services/api';
 import type { BackendResult } from '@/main/types/global';
-import { USB_ACTION, type QueuedUsbEvent, type UsbFileEntry } from '@/main/types/usb';
+import { USB_ACTION } from '@/main/types/usb';
+import type { QueuedUsbEvent, UsbFileEntry } from '@/main/types/usb';
 
 export const USB_SEND_OUTCOME = {
     ACCEPTED: 'accepted',
@@ -22,8 +23,13 @@ const OUTCOME_BY_STATUS: Record<number, UsbSendOutcome> = {
 };
 
 function toOutcome(result: BackendResult<unknown>): UsbSendOutcome {
-    if (result.kind === 'success') return USB_SEND_OUTCOME.ACCEPTED;
-    if (result.kind === 'network-error') return USB_SEND_OUTCOME.RETRYABLE;
+    if (result.kind === 'success') {
+        return USB_SEND_OUTCOME.ACCEPTED;
+    }
+
+    if (result.kind === 'network-error') {
+        return USB_SEND_OUTCOME.RETRYABLE;
+    }
 
     return OUTCOME_BY_STATUS[result.status] ?? USB_SEND_OUTCOME.RETRYABLE;
 }

@@ -58,7 +58,9 @@ function parseValue(raw: string, line: number): string {
         if (char === '\\') {
             const escaped = ESCAPES[raw[index + 1] ?? ''];
 
-            if (escaped === undefined) throw new GitConfigParseError(line);
+            if (escaped === undefined) {
+                throw new GitConfigParseError(line);
+            }
 
             value += pendingSpace + escaped;
             pendingSpace = '';
@@ -71,10 +73,15 @@ function parseValue(raw: string, line: number): string {
             continue;
         }
 
-        if (!quoted && (char === ';' || char === '#')) break;
+        if (!quoted && (char === ';' || char === '#')) {
+            break;
+        }
 
         if (!quoted && (char === ' ' || char === '\t')) {
-            if (value) pendingSpace += char;
+            if (value) {
+                pendingSpace += char;
+            }
+
             continue;
         }
 
@@ -82,7 +89,9 @@ function parseValue(raw: string, line: number): string {
         pendingSpace = '';
     }
 
-    if (quoted) throw new GitConfigParseError(line);
+    if (quoted) {
+        throw new GitConfigParseError(line);
+    }
 
     return value;
 }
@@ -99,7 +108,9 @@ function parseHeader(match: RegExpExecArray): Section {
 
     const dot = rawName.indexOf('.');
 
-    if (dot === -1) return { name: rawName.toLowerCase(), subsection: null };
+    if (dot === -1) {
+        return { name: rawName.toLowerCase(), subsection: null };
+    }
 
     return {
         name: rawName.slice(0, dot).toLowerCase(),
@@ -113,12 +124,15 @@ export function parseGitConfig(text: string): ParsedGitConfig {
     let section: Section | null = null;
 
     const applyKey = (key: string, value: string | null): void => {
-        if (!section || value === null) return;
+        if (!section || value === null) {
+            return;
+        }
 
         if (section.name === 'remote' && section.subsection && key === 'url') {
             if (value && !remotes.has(section.subsection)) {
                 remotes.set(section.subsection, stripUrlCredentials(value));
             }
+
             return;
         }
 
@@ -130,7 +144,9 @@ export function parseGitConfig(text: string): ParsedGitConfig {
     const parseKeyLine = (content: string, line: number): void => {
         const match = KEY.exec(content);
 
-        if (!match) throw new GitConfigParseError(line);
+        if (!match) {
+            throw new GitConfigParseError(line);
+        }
 
         const [, key, rawValue] = match;
 
@@ -140,18 +156,25 @@ export function parseGitConfig(text: string): ParsedGitConfig {
     for (const { text: rawLine, line } of logicalLines(text)) {
         const content = rawLine.trim();
 
-        if (!content || content.startsWith('#') || content.startsWith(';')) continue;
+        if (!content || content.startsWith('#') || content.startsWith(';')) {
+            continue;
+        }
 
         if (content.startsWith('[')) {
             const header = HEADER.exec(content);
 
-            if (!header) throw new GitConfigParseError(line);
+            if (!header) {
+                throw new GitConfigParseError(line);
+            }
 
             section = parseHeader(header);
 
             const rest = header[3].trim();
 
-            if (rest && !rest.startsWith('#') && !rest.startsWith(';')) parseKeyLine(rest, line);
+            if (rest && !rest.startsWith('#') && !rest.startsWith(';')) {
+                parseKeyLine(rest, line);
+            }
+
             continue;
         }
 

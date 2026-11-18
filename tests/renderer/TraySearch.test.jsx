@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import TraySearch from '@/renderer/components/tray/TraySearch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TrayApp from '@/renderer/components/tray/TrayApp';
+import TraySearch from '@/renderer/components/tray/TraySearch';
 import { TASKS, mockTrayApi, runningState, stoppedState } from './test-utils/tray';
 
 function renderSearch() {

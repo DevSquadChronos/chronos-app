@@ -28,26 +28,27 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
+- `pnpm lint` — ESLint with `--fix` over the repo; `pnpm lint:check` — ESLint without fixing, fails on any error (what the hook runs)
 - `pnpm typecheck` — `tsc --noEmit` over `src/`
 
-No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm typecheck` +
+Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm lint:check` + `pnpm typecheck` +
 `pnpm build` + `pnpm test` (esbuild and Vite strip types without checking them, so only
 `pnpm typecheck` catches a type error).
 
 ## Testing
 
-Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
-`pnpm test:watch` for local development.
+`pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
 A test rendering a context provider directly reuses the `WithX` wrapper components in
 `tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 
 ## Git hooks
 
-Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs ESLint `--fix`, then Prettier, on staged files (a remaining lint error blocks the commit);
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then `pnpm test`,
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm lint:check`, then `pnpm typecheck`, then `pnpm test`,
 then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
@@ -59,6 +60,7 @@ reformatted) and `pnpm-lock.yaml`.
 | main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
 | preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
+| cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
@@ -87,7 +89,7 @@ reformatted) and `pnpm-lock.yaml`.
 Code used by more than one process lives flat under `src/`, not nested under a
 `shared/` folder:
 
-- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `src/contracts/` — types that cross a process boundary (main ↔ preload ↔ renderer, or main ↔ the `chronos` CLI process) only;
   never add a type there that nothing outside `main/` consumes
 - `src/helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
   importable from both `main/` and `renderer/`
@@ -126,7 +128,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
 `track-reminder:get-settings` / `track-reminder:set-enabled` / `track-reminder:set-first-reminder-minutes` / `track-reminder:on-settings-changed` → `window.api.trackReminder.getSettings()` / `setEnabled()` / `setFirstReminderMinutes()` / `onSettingsChanged()` (DTT-282: main window only; strict `{ enabled }` / `{ minutes }` (whole number 1–120) zod payloads; errors `forbidden` / `validation_failed` / `unknown_error`; drives the "Reminders" section of the Settings dialog next to the update check — the "Remind me to track time" switch and the "Remind me after" minutes input — both optimistic and rolled back to the last confirmed value);
-`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
 report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
@@ -174,6 +176,23 @@ a screenshot's window only from samples that reached it first: the capture flush
 (`reportBeforeCapture`, skipped when it covers less than one 10 s sample so it never sends a near-empty one),
 the heartbeat uploads activity before screenshots, and a queued screenshot waits while
 `hasPendingActivity` finds a sample of its session at or before its `captured_at`.
+
+Meeting minutes (DTT-267): each activity sample also carries `meeting_app` — `zoom`, `microsoft_teams`,
+`google_meet`, `slack_huddle`, `discord` or `other`, `null` when the minute was not in a call (never anything else: the
+server answers `422` to an unknown value and the REJECTED path would drop the whole sample). The sidecar's
+poll line gains `meetingApps`, from two signals merged in `src/meeting.rs`: an app capturing the microphone
+(`src/audio_input.rs`, CoreAudio per-process input by bundle id, macOS 14.4+, direct framework calls, no
+permission needed; ids are compared ignoring case because CoreAudio reports some helpers in lowercase, like Arc's
+`company.thebrowser.browser.helper`; Slack counts as `slack_huddle`, Discord (`com.hnc.Discord`) as `discord`, a browser as `other`) and a call window title
+(`CGWindowListCopyWindowInfo`: Zoom Meeting/Webinar, Teams `Meeting compact view`, a browser window on a
+Google Meet tab; titles need Screen Recording permission). Slack huddles cannot be told apart by window
+title, which is why the microphone signal exists. Titles never leave the sidecar: only identifiers are
+emitted. `services/meeting.ts` turns the polls of a minute into one value (call seen in at least half of the
+polls, the app seen most wins, ties by fixed priority). `isInMeeting()` keeps the idle prompt from raising
+during a call and measures idleness from the end of the call. `meeting_app` joins the `activities` seal only
+when non-null (`INTEGRITY_OPTIONAL_FIELDS`) so rows queued before the column existed stay intact;
+`addLaterColumns` adds the column to an existing table instead of dropping the queue. The server counts each
+sample as 60 s, so a partial sample flushed early (pause, screenshot) is overcounted like idle already is.
 
 Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
 `services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed
@@ -231,6 +250,35 @@ dropped and the backend values win); with nothing queued that sync pulls and rep
 which pushes `track-reminder:on-settings-changed`. Turning it off stops the engine and releases its
 sidecar owner.
 
+CLI (DTT-255, macOS only): `chronos` drives the running app; it is not a second tracker. Commands: `status`,
+`tasks`, `start`, `switch`, `pause`, `resume`, `stop`, `hours`, `entries`. There are no manual entry commands yet
+(the app has no time editing). `src/cli/` (bundled by `build.js` to `dist/cli.cjs`, shipped as
+`app.asar/dist/cli.cjs` with the `bin/chronos` shim in `extraResources`) runs through the app binary with
+`ELECTRON_RUN_AS_NODE=1`, so it depends on the RunAsNode fuse staying on (no fuses are configured today; turning it
+off breaks the CLI). It sends one JSON line to the Unix socket `<userData>/cli.sock` (`CHRONOS_CLI_SOCKET` overrides
+the path; the client tries each candidate, skips dead ones, waits up to 90 s and refuses answers that are not shaped
+like a `CliResponse`). `src/main/services/cli/server.ts` serves it: mode `0600`, 64 KB cap, 10 s idle and 15 s
+request-line limits, at most 8 connections, half-open connections dropped at once; it never takes over a socket
+another running Chronos answers on, removes only a socket it owns (same inode) on quit, and answers `quitting` once
+quit has started. Trust model: any process running as the same macOS user can use the socket and act as the
+signed-in member (start/stop timers, read own hours and entries), like the tray can; other users cannot. The token
+never leaves main. `src/main/services/cli/commands.ts` (wired in `main.ts` with the window-bound tracking functions
+as `CliDeps`, `src/main/types/cli.ts`) validates with zod and calls the same functions the window and tray use
+(`startTrackedTask` / `switchTrackedTask` / `stopTrackedSession` / `pauseTrackedSession` / `resumeTrackedSession`),
+so one timer runs at a time; asking for the paused task resumes it, asking for the running one changes nothing, and
+`start`/`switch` need Screen Recording permission like the window (offline they use the last task list seen for the
+same signed-in user). `stop`/`pause`/`resume` work with no organization loaded; everything else needs an
+organization from `isKnownOrganization()` (default: the active one) and a signed-in session. `status`/`hours` show
+the same numbers as the Timer page: periods in the Mac's timezone, today adds the running timer like `StatCards`,
+and `status` shows the running task's total for today like the Timer hero. `entries` lists the Mac's day like
+Today's timeline and merges unsynced local rows (`services/tracking/local-entries.ts`); it works offline for
+today. `chronos hours` asks `time-summary` for activity with `with_activity=1`; the app's own summary call never
+does. Every CLI server call passes `CLI_REQUEST_TIMEOUT_MS` (`src/main/constants/cli.ts`, with the other CLI
+limits). The CLI strips terminal control characters from everything the server sends. Packaged builds link
+`~/.local/bin/chronos` to the shim on start (`services/cli/install.ts`; never from a DMG or App Translocation,
+never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
+`src/contracts/cli.ts`.
+
 ## Renderer conventions
 
 - Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
@@ -283,3 +331,7 @@ sidecar owner.
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
 Main/preload: strict TypeScript (`tsconfig.json` `noEmit`). Renderer: `.jsx`/`.js`.
 No narration comments; JSDoc/docblocks for types only. Type `window.api` for consumers.
+ESLint (`eslint.config.js`, flat config, mirrors dtt-admin): braces on every control statement, blank
+lines around control statements, alphabetized imports, `import type` for types. One block per area;
+relaxed rules carry a reason in the config, not inline disables. typescript-eslint cannot load
+TypeScript 7, so `.pnpmfile.cjs` gives it `@typescript/typescript6` — drop both once it supports TS 7.

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-db';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
 
 async function loadDb() {
     vi.resetModules();
+
     return import('@/main/services/db');
 }
 
@@ -165,7 +166,9 @@ describe('db lifecycle', () => {
             const { getDb } = await loadDb();
             const db = getDb();
 
-            for (const table of TABLES) expect(columnsOf(db, table)).toContain('integrity');
+            for (const table of TABLES) {
+                expect(columnsOf(db, table)).toContain('integrity');
+            }
         });
 
         it('adds the column to a pre-existing queue table without dropping its rows', async () => {
@@ -315,6 +318,44 @@ describe('db lifecycle', () => {
             );
             expect(columns).not.toContain('activity_percent');
             expect(db.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(0);
+        });
+
+        it('adds the meeting app column to an activities table from before it existed and keeps its queued rows', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE activities');
+            oldDb.exec(`CREATE TABLE activities (
+                id TEXT PRIMARY KEY,
+                client_session_id TEXT NOT NULL,
+                organization_slug TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                mouse_activity_percent INTEGER NOT NULL,
+                keyboard_activity_percent INTEGER NOT NULL,
+                keystrokes INTEGER,
+                mouse_movements INTEGER,
+                upload_attempts INTEGER NOT NULL DEFAULT 0,
+                integrity TEXT
+            )`);
+            oldDb.exec(`INSERT INTO activities (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                mouse_activity_percent, keyboard_activity_percent, upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 25, 0)`);
+
+            asUnversioned(oldDb);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(activities)').all() as { name: string }[]
+            ).map((row) => row.name);
+
+            expect(columns).toContain('meeting_app');
+            expect(db.prepare('SELECT id, meeting_app FROM activities').all()).toEqual([
+                expect.objectContaining({ id: 'r1', meeting_app: null })
+            ]);
         });
 
         it('leaves an up-to-date queue table and its rows untouched', async () => {

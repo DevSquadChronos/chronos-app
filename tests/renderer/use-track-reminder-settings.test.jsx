@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import useTrackReminderSettings from '@/renderer/hooks/use-track-reminder-settings';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
+import useTrackReminderSettings from '@/renderer/hooks/use-track-reminder-settings';
 import { WithToasts } from './test-utils/providers';
 
 function deferred() {
@@ -9,6 +9,7 @@ function deferred() {
     const promise = new Promise((res) => {
         resolve = res;
     });
+
     return { promise, resolve };
 }
 
@@ -31,6 +32,7 @@ function setup({ initial = ok(true, 2), setEnabled, setFirstReminderMinutes } = 
                 setFirstReminderMinutes ?? vi.fn(async (value) => ok(true, value)),
             onSettingsChanged: vi.fn((cb) => {
                 pushed = cb;
+
                 return unsubscribe;
             })
         }

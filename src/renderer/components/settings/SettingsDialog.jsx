@@ -9,7 +9,9 @@ export default function SettingsDialog({ trigger }) {
 
     return (
         <>
-            <span onClick={() => setOpen(true)}>{trigger}</span>
+            <span role="presentation" onClick={() => setOpen(true)}>
+                {trigger}
+            </span>
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent

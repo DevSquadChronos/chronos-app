@@ -1,6 +1,6 @@
-import { app, shell } from 'electron';
 import { createHash, randomBytes } from 'node:crypto';
 import { resolve as resolvePath } from 'node:path';
+import { app, shell } from 'electron';
 import { apiBaseUrl } from './api';
 
 const CALLBACK_PROTOCOL = 'dtt-app';
@@ -36,6 +36,7 @@ export function challengeFor(codeVerifier: string): string {
 
 function settle(result: SignInCallbackResult): void {
     const attempt = pending;
+
     if (!attempt) {
         return;
     }
@@ -88,6 +89,7 @@ export function handleCallbackUrl(rawUrl: string): void {
     }
 
     const attempt = pending;
+
     if (!attempt || parsed.searchParams.get('state') !== attempt.state) {
         return;
     }
@@ -97,7 +99,10 @@ export function handleCallbackUrl(rawUrl: string): void {
 }
 
 export function registerCallbackProtocol(): void {
-    if (protocolRegistered) return;
+    if (protocolRegistered) {
+        return;
+    }
+
     protocolRegistered = true;
 
     if (!app.isDefaultProtocolClient(CALLBACK_PROTOCOL)) {
@@ -118,6 +123,7 @@ export function registerCallbackProtocol(): void {
 
 export function handleSecondInstanceArgv(argv: string[]): void {
     const url = argv.find((arg) => arg.startsWith(`${CALLBACK_PROTOCOL}://`));
+
     if (url) {
         handleCallbackUrl(url);
     }
@@ -137,6 +143,7 @@ export async function startSignIn(): Promise<SignInCallbackResult> {
 
     if (!url) {
         console.error('[auth] sign-in aborted: the Chronos URL is not a valid http(s) origin');
+
         return { kind: 'open-failed' };
     }
 
@@ -149,6 +156,7 @@ export async function startSignIn(): Promise<SignInCallbackResult> {
         await shell.openExternal(url);
     } catch {
         console.error('[auth] sign-in aborted: the browser could not be opened');
+
         if (pending?.state === state) {
             settle({ kind: 'open-failed' });
         }

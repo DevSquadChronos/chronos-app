@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 import { z } from 'zod';
 import type { TrackReminderState } from '@/main/types/track-reminder';
 import { freshState } from './policy';
@@ -19,7 +19,9 @@ function filePath(): string {
 export function readReminderState(now: number): TrackReminderState {
     const path = filePath();
 
-    if (!existsSync(path)) return freshState(now);
+    if (!existsSync(path)) {
+        return freshState(now);
+    }
 
     try {
         const parsed = stateSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
@@ -46,6 +48,8 @@ export function forgetReminderState(): void {
     try {
         const path = filePath();
 
-        if (existsSync(path)) unlinkSync(path);
+        if (existsSync(path)) {
+            unlinkSync(path);
+        }
     } catch {}
 }

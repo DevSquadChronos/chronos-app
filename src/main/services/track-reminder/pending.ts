@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 import { z } from 'zod';
 import type { TrackReminderSettings } from '@/contracts/track-reminder';
 import {
@@ -29,7 +29,9 @@ function filePath(): string {
 }
 
 export function readPendingPreferences(): Partial<TrackReminderSettings> {
-    if (cached !== null) return { ...cached };
+    if (cached !== null) {
+        return { ...cached };
+    }
 
     const path = filePath();
     let value: Partial<TrackReminderSettings> = {};
@@ -38,7 +40,9 @@ export function readPendingPreferences(): Partial<TrackReminderSettings> {
         try {
             const parsed = pendingSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
 
-            if (parsed.success) value = parsed.data;
+            if (parsed.success) {
+                value = parsed.data;
+            }
         } catch {}
     }
 
@@ -52,6 +56,7 @@ export function writePendingPreferences(value: Partial<TrackReminderSettings>): 
 
     if (Object.keys(value).length === 0) {
         forgetFile();
+
         return;
     }
 
@@ -70,7 +75,9 @@ function forgetFile(): void {
     try {
         const path = filePath();
 
-        if (existsSync(path)) unlinkSync(path);
+        if (existsSync(path)) {
+            unlinkSync(path);
+        }
     } catch {}
 }
 

@@ -1,9 +1,7 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import {
-    TRACK_REMINDER_ERROR_CODE,
-    type TrackReminderSettingsResult
-} from '@/contracts/track-reminder';
+import { TRACK_REMINDER_ERROR_CODE } from '@/contracts/track-reminder';
+import type { TrackReminderSettingsResult } from '@/contracts/track-reminder';
 import {
     MAX_FIRST_REMINDER_MINUTES,
     MIN_FIRST_REMINDER_MINUTES
@@ -33,6 +31,7 @@ function currentSettings(): TrackReminderSettingsResult {
         return { ok: true, settings: getTrackReminderSettings() };
     } catch (error) {
         console.error('[track-reminder]', 'read failed', error);
+
         return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };
     }
 }
@@ -79,6 +78,7 @@ export function registerTrackReminderHandlers(
                 }
             } catch (error) {
                 console.error('[track-reminder:set-enabled]', 'failed', error);
+
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };
             }
 
@@ -115,6 +115,7 @@ export function registerTrackReminderHandlers(
                 }
             } catch (error) {
                 console.error('[track-reminder:set-first-reminder-minutes]', 'failed', error);
+
                 return { ok: false, error: { code: TRACK_REMINDER_ERROR_CODE.UNKNOWN_ERROR } };
             }
 

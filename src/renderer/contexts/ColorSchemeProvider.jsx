@@ -18,21 +18,28 @@ export function useColorSchemeState() {
 
     useEffect(() => {
         let media;
+
         try {
             media = window.matchMedia?.('(prefers-color-scheme: dark)');
         } catch {
             media = null;
         }
-        if (!media) return;
+
+        if (!media) {
+            return;
+        }
 
         const handleChange = (event) => setSystemDark(event.matches);
 
         media.addEventListener('change', handleChange);
+
         return () => media.removeEventListener('change', handleChange);
     }, []);
 
     const setPreference = useCallback((value) => {
-        if (!THEME_PREFERENCES.includes(value)) return;
+        if (!THEME_PREFERENCES.includes(value)) {
+            return;
+        }
 
         writeThemePreference(value);
         setPreferenceState(value);

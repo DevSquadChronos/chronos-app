@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
 
 const fetchMock = vi.fn();
 const openExternal = vi.fn();
@@ -202,6 +202,14 @@ describe('time entries service', () => {
             ok: false,
             error: { code: TASKS_ERROR_CODE.NETWORK_ERROR }
         });
+    });
+
+    it('passes a timeout through when one is asked for', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [] }));
+
+        await readTimeEntries('token-123', 'atlas-labs', { from: 'a', to: 'b' }, 20_000);
+
+        expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     });
 });
 

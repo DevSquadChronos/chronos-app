@@ -7,7 +7,9 @@ export default function AboutCard() {
         let active = true;
 
         window.api?.getAppInfo().then((next) => {
-            if (active) setInfo(next);
+            if (active) {
+                setInfo(next);
+            }
         });
 
         return () => {

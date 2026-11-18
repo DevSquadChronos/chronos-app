@@ -13,7 +13,9 @@ export default function useTodayDrag({ enabled, isPinned, onMove, onPinAt }) {
 
     const start = useCallback(
         (taskId) => {
-            if (!enabled) return;
+            if (!enabled) {
+                return;
+            }
 
             update({ draggingTaskId: taskId, target: null });
         },
@@ -24,7 +26,10 @@ export default function useTodayDrag({ enabled, isPinned, onMove, onPinAt }) {
         (target) => {
             const current = stateRef.current;
 
-            if (current.draggingTaskId === null) return;
+            if (current.draggingTaskId === null) {
+                return;
+            }
+
             if (
                 current.target?.taskId === target.taskId &&
                 current.target?.position === target.position
@@ -44,10 +49,15 @@ export default function useTodayDrag({ enabled, isPinned, onMove, onPinAt }) {
 
         update(IDLE);
 
-        if (draggingTaskId === null || !target || target.taskId === draggingTaskId) return;
+        if (draggingTaskId === null || !target || target.taskId === draggingTaskId) {
+            return;
+        }
 
-        if (isPinned(draggingTaskId)) onMove(draggingTaskId, target);
-        else onPinAt(draggingTaskId, target);
+        if (isPinned(draggingTaskId)) {
+            onMove(draggingTaskId, target);
+        } else {
+            onPinAt(draggingTaskId, target);
+        }
     }, [isPinned, onMove, onPinAt, update]);
 
     return {

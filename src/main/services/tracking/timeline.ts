@@ -76,7 +76,9 @@ export function localTimelineEntries({
 
 function closeStaleOpenEntries(entries: TimelineEntry[]): TimelineEntry[] {
     return entries.map((entry, index) => {
-        if (entry.endedAt !== null || entry.clientSessionId !== null) return entry;
+        if (entry.endedAt !== null || entry.clientSessionId !== null) {
+            return entry;
+        }
 
         const startedAtMs = Date.parse(entry.startedAt);
         const next = entries[index + 1];
@@ -110,7 +112,9 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
 
         sessionIds.add(sessionId);
 
-        if (live || !match || match.endedAt === null) unrecordedSessionIds.add(sessionId);
+        if (live || !match || match.endedAt === null) {
+            unrecordedSessionIds.add(sessionId);
+        }
 
         if (!match) {
             merged.push(row);
@@ -128,7 +132,9 @@ export function mergeTimelineEntries({ server, local }: MergeTimelineInput): Mer
     }
 
     for (const entry of server) {
-        if (!matchedServerIds.has(entry.id)) merged.push(entry);
+        if (!matchedServerIds.has(entry.id)) {
+            merged.push(entry);
+        }
     }
 
     const ordered = merged.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DIR = '/tmp/dtt-app-test-track-reminder-preferences';
 
@@ -40,7 +40,11 @@ beforeEach(() => {
     rmSync(DIR, { recursive: true, force: true });
     mkdirSync(DIR, { recursive: true });
     vi.resetModules();
-    for (const mock of [get, patch, readSession]) mock.mockReset();
+
+    for (const mock of [get, patch, readSession]) {
+        mock.mockReset();
+    }
+
     readSession.mockReturnValue(SESSION);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 });

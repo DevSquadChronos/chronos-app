@@ -1,22 +1,24 @@
 import { app, ipcMain, Tray } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { getSnapshot, getTracking } from '@/main/services/tracking';
+import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import type { TrackingSnapshot } from '@/contracts/tracking';
+import { attemptSignOut } from '@/main/ipc/auth';
+import { emitSignedOut } from '@/main/ipc/auth-events';
 import {
     applyTrackingSwitch,
     pauseTrackedSession,
     resumeTrackedSession
 } from '@/main/ipc/tracking';
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
-import { attemptSignOut } from '@/main/ipc/auth';
-import { emitSignedOut } from '@/main/ipc/auth-events';
-import { readSession } from '@/main/services/storage';
+import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
-import { TRACKING_STATUS } from '@/contracts/tracking';
-import type { TrackingSnapshot } from '@/contracts/tracking';
-import type { WorkspaceTask } from '@/contracts/organizations';
-import { ICON_STATE, getIcons, getLogoIcon } from './icons';
-import type { IconState } from './icons';
+import { readSession } from '@/main/services/storage';
+import { onSyncStateChanged } from '@/main/services/sync/events';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { timeboxCountdown } from '@/main/services/timebox/countdown';
+import { getSnapshot, getTracking } from '@/main/services/tracking';
 import {
     hasDailyBase,
     noteSessionChange,
@@ -25,11 +27,9 @@ import {
     resetIfNewDay,
     seedDailyMs
 } from '@/main/services/tracking/daily-elapsed';
-import { isOnline } from '@/main/services/sync/heartbeat';
-import { onSyncStateChanged } from '@/main/services/sync/events';
-import { clearTaskCache, loadTasks } from './tasks';
-import { buildTitle, withLogoGap } from './title';
 import { alertOfflineSignOutBlocked, alertSignOutBlocked, confirmSignOut } from './confirm';
+import { ICON_STATE, getIcons, getLogoIcon } from './icons';
+import type { IconState } from './icons';
 import { buildTrayMenu } from './menu';
 import { buildTrayMenuState } from './menu-state';
 import {
@@ -44,7 +44,8 @@ import {
     setPopupHeight,
     showPopup
 } from './popup';
-import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
+import { clearTaskCache, loadTasks } from './tasks';
+import { buildTitle, withLogoGap } from './title';
 
 const TICK_MS = 1000;
 const DAY_CHECK_MS = 60_000;
@@ -65,14 +66,18 @@ function getWindow(): BrowserWindow | null {
 }
 
 function stopTicker(): void {
-    if (!ticker) return;
+    if (!ticker) {
+        return;
+    }
 
     clearTimeout(ticker);
     ticker = null;
 }
 
 function startTicker(runningSince: number): void {
-    if (ticker) return;
+    if (ticker) {
+        return;
+    }
 
     const delay = TICK_MS - ((Date.now() - runningSince) % TICK_MS);
     ticker = setTimeout(() => {
@@ -88,7 +93,9 @@ function forgetUserState(): void {
 }
 
 function rollOverDay(): void {
-    if (!resetIfNewDay()) return;
+    if (!resetIfNewDay()) {
+        return;
+    }
 
     seedAttempted = new Set();
     clearTaskCache();
@@ -96,7 +103,9 @@ function rollOverDay(): void {
 }
 
 function retrySeedingOnceOnline(): void {
-    if (!isOnline()) return;
+    if (!isOnline()) {
+        return;
+    }
 
     seedAttempted = new Set();
     refreshDisplay();
@@ -105,13 +114,16 @@ function retrySeedingOnceOnline(): void {
 function ensureDailyBase(snapshot: TrackingSnapshot): void {
     const taskId = snapshot.task.id;
 
-    if (seedRequest || hasDailyBase(taskId) || seedAttempted.has(taskId)) return;
+    if (seedRequest || hasDailyBase(taskId) || seedAttempted.has(taskId)) {
+        return;
+    }
 
     seedAttempted.add(taskId);
     seedRequest = loadTasks(getWindow, snapshot.organizationSlug)
         .then((result) => {
             if (!result.ok) {
                 console.error('[tray] daily totals failed', result.error.code);
+
                 return;
             }
 
@@ -126,13 +138,16 @@ function ensureDailyBase(snapshot: TrackingSnapshot): void {
 export function refreshDailyBaseline(organizationSlug: string | null): void {
     const slug = getSnapshot()?.organizationSlug ?? getActiveOrganizationSlug();
 
-    if (!slug || (organizationSlug !== null && slug !== organizationSlug)) return;
+    if (!slug || (organizationSlug !== null && slug !== organizationSlug)) {
+        return;
+    }
 
     clearTaskCache();
     loadTasks(getWindow, slug)
         .then((result) => {
             if (!result.ok) {
                 console.error('[tray] daily totals refresh failed', result.error.code);
+
                 return;
             }
 
@@ -148,7 +163,9 @@ export function refreshDailyBaseline(organizationSlug: string | null): void {
 }
 
 function refreshDisplay(): void {
-    if (!tray) return;
+    if (!tray) {
+        return;
+    }
 
     rollOverDay();
 
@@ -158,7 +175,7 @@ function refreshDisplay(): void {
     const state: IconState = snapshot ? snapshot.status : ICON_STATE.idle;
 
     tray.setImage(isMac ? getLogoIcon() : getIcons()[state]);
-    const title = buildTitle(snapshot);
+    const title = buildTitle(snapshot, timeboxCountdown(snapshot));
 
     tray.setTitle(isMac ? withLogoGap(title) : title);
 
@@ -170,10 +187,17 @@ function refreshDisplay(): void {
 
     if (snapshot) {
         ensureDailyBase(snapshot);
+
         return;
     }
 
-    if (readSession() === null) forgetUserState();
+    if (readSession() === null) {
+        forgetUserState();
+    }
+}
+
+export function refreshTrayTitle(): void {
+    refreshDisplay();
 }
 
 function handlePauseResume(snapshot: TrackingSnapshot): void {
@@ -190,7 +214,9 @@ function handlePauseResume(snapshot: TrackingSnapshot): void {
 function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void {
     const session = getTracking();
 
-    if (!session) return;
+    if (!session) {
+        return;
+    }
 
     const result = applyTrackingSwitch(
         {
@@ -211,25 +237,31 @@ function handleSwitchTask(task: WorkspaceTask, snapshot: TrackingSnapshot): void
 }
 
 async function handleSignOut(): Promise<void> {
-    if (confirmPending) return;
+    if (confirmPending) {
+        return;
+    }
 
     confirmPending = true;
 
     try {
         if (!isOnline()) {
             await alertOfflineSignOutBlocked();
+
             return;
         }
 
         const snapshot = getSnapshot();
 
-        if (!(await confirmSignOut(snapshot))) return;
+        if (!(await confirmSignOut(snapshot))) {
+            return;
+        }
 
         if (snapshot?.status === TRACKING_STATUS.RUNNING) {
             const result = pauseTrackedSession(getWindow);
 
             if (!result.ok) {
                 console.error('[tray] transition failed', result.error.code);
+
                 return;
             }
         }
@@ -242,6 +274,7 @@ async function handleSignOut(): Promise<void> {
             } else {
                 await alertSignOutBlocked(outcome.error.pendingCount);
             }
+
             return;
         }
 
@@ -253,7 +286,9 @@ async function handleSignOut(): Promise<void> {
 }
 
 async function showMenu(): Promise<void> {
-    if (!tray) return;
+    if (!tray) {
+        return;
+    }
 
     const menu = await buildTrayMenu(
         getSnapshot(),
@@ -278,25 +313,33 @@ async function currentMenuState() {
 }
 
 async function pushPopupIfVisible(): Promise<void> {
-    if (!isPopupVisible()) return;
+    if (!isPopupVisible()) {
+        return;
+    }
 
     pushPopupState(await currentMenuState());
 }
 
 async function togglePopup(): Promise<void> {
-    if (!tray) return;
+    if (!tray) {
+        return;
+    }
 
     if (isPopupVisible()) {
         dismissPopup();
+
         return;
     }
 
     if (readSession() === null) {
         boundOpenWindow?.();
+
         return;
     }
 
-    if (dismissedByBlurRecently()) return;
+    if (dismissedByBlurRecently()) {
+        return;
+    }
 
     showPopup(tray.getBounds(), await currentMenuState());
 }
@@ -338,7 +381,10 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
 export function destroyTray(): void {
     stopTicker();
 
-    if (dayCheck) clearInterval(dayCheck);
+    if (dayCheck) {
+        clearInterval(dayCheck);
+    }
+
     dayCheck = null;
 
     if (isMac) {

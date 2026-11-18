@@ -1,4 +1,7 @@
 import { powerMonitor } from 'electron';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { localDayKey } from '@/helpers/relative-day';
+import { ACTIVITY_WINDOW_MS, AWAY_MS, POLL_MS } from '@/main/constants/track-reminder';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import {
     consumeTrackReminderSignal,
@@ -7,22 +10,19 @@ import {
 } from '@/main/services/idle-sidecar';
 import { readSession } from '@/main/services/storage';
 import { getTracking } from '@/main/services/tracking';
-import { ACTIVITY_WINDOW_MS, AWAY_MS, POLL_MS } from '@/main/constants/track-reminder';
-import { TRACKING_STATUS } from '@/contracts/tracking';
-import { localDayKey } from '@/helpers/relative-day';
 import type {
     ReminderStreak,
     TrackReminderDeps,
     TrackReminderState
 } from '@/main/types/track-reminder';
-import { advanceStreak, canRemind, disarm, emptyStreak, rearm, streakComplete } from './policy';
 import { forgetPendingPreferences } from './pending';
-import { forgetReminderState, readReminderState, writeReminderState } from './state';
+import { advanceStreak, canRemind, disarm, emptyStreak, rearm, streakComplete } from './policy';
 import {
     getTrackReminderSettings,
     isTrackReminderEnabled,
     onTrackReminderSettingsChange
 } from './settings';
+import { forgetReminderState, readReminderState, writeReminderState } from './state';
 
 let deps: TrackReminderDeps | null = null;
 let wanted = false;
@@ -67,7 +67,9 @@ function suspendAndReset(): void {
 }
 
 function attachPowerListeners(): void {
-    if (powerListenersAttached) return;
+    if (powerListenersAttached) {
+        return;
+    }
 
     powerMonitor.on('lock-screen', lockAndReset);
     powerMonitor.on('suspend', suspendAndReset);
@@ -76,7 +78,9 @@ function attachPowerListeners(): void {
 }
 
 function detachPowerListeners(): void {
-    if (!powerListenersAttached) return;
+    if (!powerListenersAttached) {
+        return;
+    }
 
     powerMonitor.off('lock-screen', lockAndReset);
     powerMonitor.off('suspend', suspendAndReset);
@@ -97,8 +101,13 @@ function fire(): void {
 }
 
 function noteTracking(active: boolean): void {
-    if (trackingActive === true && !active && !currentState().armed) saveState(rearm(Date.now()));
-    if (active !== trackingActive) streak = emptyStreak();
+    if (trackingActive === true && !active && !currentState().armed) {
+        saveState(rearm(Date.now()));
+    }
+
+    if (active !== trackingActive) {
+        streak = emptyStreak();
+    }
 
     trackingActive = active;
 }
@@ -111,11 +120,15 @@ function poll(): void {
 
     noteTracking(running);
 
-    if (running) awayPending = false;
-    else if (idleMs >= AWAY_MS) awayPending = true;
+    if (running) {
+        awayPending = false;
+    } else if (idleMs >= AWAY_MS) {
+        awayPending = true;
+    }
 
     if (locked || running || getActiveOrganizationSlug() === null) {
         streak = emptyStreak();
+
         return;
     }
 
@@ -123,7 +136,9 @@ function poll(): void {
         awayPending = false;
         streak = emptyStreak();
 
-        if (!currentState().armed) saveState(rearm(now));
+        if (!currentState().armed) {
+            saveState(rearm(now));
+        }
     }
 
     const current = currentState();
@@ -137,11 +152,17 @@ function poll(): void {
 
     const thresholdMs = getTrackReminderSettings().firstReminderMinutes * 60_000;
 
-    if (!streakComplete(streak, now, thresholdMs)) return;
-    if (!canRemind(currentState(), now)) return;
+    if (!streakComplete(streak, now, thresholdMs)) {
+        return;
+    }
+
+    if (!canRemind(currentState(), now)) {
+        return;
+    }
 
     if (readSession() === null) {
         streak = emptyStreak();
+
         return;
     }
 
@@ -149,7 +170,9 @@ function poll(): void {
 }
 
 function run(): void {
-    if (pollTimer !== null) return;
+    if (pollTimer !== null) {
+        return;
+    }
 
     startIdleSidecar('track-reminder');
     consumeTrackReminderSignal();
@@ -162,7 +185,9 @@ function run(): void {
 }
 
 function halt(): void {
-    if (pollTimer === null) return;
+    if (pollTimer === null) {
+        return;
+    }
 
     clearInterval(pollTimer);
     pollTimer = null;

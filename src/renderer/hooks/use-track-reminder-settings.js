@@ -31,7 +31,9 @@ export default function useTrackReminderSettings() {
             .then((result) => {
                 const started = Object.values(requestsRef.current).some((count) => count > 0);
 
-                if (cancelled || started || !result?.ok) return;
+                if (cancelled || started || !result?.ok) {
+                    return;
+                }
 
                 confirm(result.settings);
             })
@@ -61,9 +63,13 @@ export default function useTrackReminderSettings() {
             result = null;
         }
 
-        if (result?.ok) confirmedRef.current = result.settings;
+        if (result?.ok) {
+            confirmedRef.current = result.settings;
+        }
 
-        if (id !== requestsRef.current[field]) return undefined;
+        if (id !== requestsRef.current[field]) {
+            return undefined;
+        }
 
         if (!result?.ok) {
             toastsRef.current?.push({
@@ -74,7 +80,9 @@ export default function useTrackReminderSettings() {
             });
         }
 
-        if (!mountedRef.current) return undefined;
+        if (!mountedRef.current) {
+            return undefined;
+        }
 
         const settled = result?.ok ? result.settings[field] : confirmedRef.current?.[field];
 

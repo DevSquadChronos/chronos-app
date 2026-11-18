@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { QueuedActivityReport } from '@/contracts/activity';
 import { uploadActivityReport } from '@/main/services/activity-report/api';
 import { digestJson, signRequest } from '@/main/services/signing/sign';
-import type { QueuedActivityReport } from '@/contracts/activity';
 
 vi.mock('@/main/services/signing/key', () => ({
     getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } })
@@ -39,6 +39,7 @@ function entry(overrides: Partial<QueuedActivityReport> = {}): QueuedActivityRep
         keyboardActivityPercent: 60,
         keystrokes: 57,
         mouseMovements: 210,
+        meetingApp: null,
         uploadAttempts: 0,
         ...overrides
     };
@@ -71,8 +72,26 @@ describe('activity report api', () => {
             mouse_activity_percent: 40,
             keyboard_activity_percent: 60,
             keystrokes: 57,
-            mouse_movements: 210
+            mouse_movements: 210,
+            meeting_app: null
         });
+    });
+
+    it.each([
+        'zoom',
+        'microsoft_teams',
+        'google_meet',
+        'slack_huddle',
+        'discord',
+        'other'
+    ] as const)('sends %s as the meeting app of the minute', async (meetingApp) => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await uploadActivityReport('token-123', entry({ meetingApp }));
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual(
+            expect.objectContaining({ meeting_app: meetingApp })
+        );
     });
 
     it('signs the body that carries the raw counts', async () => {
@@ -129,6 +148,42 @@ describe('activity report api', () => {
 
         expect(headers['X-Signature']).toMatch(/^v1=[0-9a-f]{64}$/);
         expect(headers['X-Signature-Key-Id']).toBe('key-1');
+    });
+
+    it('classifies a dropped connection as retryable', async () => {
+        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+
+    it('classifies a 5xx as retryable', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'retryable'
+        });
+    });
+
+    it('classifies a 403 as an account failure', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 403));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'account'
+        });
+    });
+
+    it('classifies a 404 as rejected', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 404));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'rejected'
+        });
     });
 
     it('classifies a 400 signature rejection as a signature failure, kept for retry', async () => {

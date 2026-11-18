@@ -19,7 +19,9 @@ let minutes = 2;
 const settingListeners = new Set<() => void>();
 
 function changeSettings(): void {
-    for (const listener of settingListeners) listener();
+    for (const listener of settingListeners) {
+        listener();
+    }
 }
 
 vi.mock('electron', () => ({
@@ -41,6 +43,7 @@ vi.mock('@/main/services/track-reminder/settings', () => ({
     getTrackReminderSettings: () => ({ enabled, firstReminderMinutes: minutes }),
     onTrackReminderSettingsChange: (listener: () => void) => {
         settingListeners.add(listener);
+
         return () => settingListeners.delete(listener);
     }
 }));

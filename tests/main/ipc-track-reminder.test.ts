@@ -46,6 +46,7 @@ const forbidden = { ok: false, error: { code: 'forbidden' } };
 describe('track reminder IPC', () => {
     beforeEach(() => {
         vi.resetModules();
+
         for (const mock of [
             getTrackReminderSettings,
             saveTrackReminderPreference,
@@ -54,6 +55,7 @@ describe('track reminder IPC', () => {
         ]) {
             mock.mockReset();
         }
+
         getTrackReminderSettings.mockReturnValue(SETTINGS);
         saveTrackReminderPreference.mockResolvedValue('saved');
         vi.spyOn(console, 'error').mockImplementation(() => {});

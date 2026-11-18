@@ -671,4 +671,145 @@ describe('preload', () => {
             handler
         );
     });
+    type Api = Record<string, Record<string, (...args: unknown[]) => unknown>>;
+
+    const api = (): Api => exposed.api as Api;
+
+    it.each<[string, (a: Api) => unknown, string, unknown[]]>([
+        ['auth.getSession', (a) => a.auth.getSession(), 'auth:get-session', []],
+        ['auth.signOut', (a) => a.auth.signOut(), 'auth:sign-out', [{}]],
+        [
+            'auth.signOut with force',
+            (a) => a.auth.signOut({ force: true }),
+            'auth:sign-out',
+            [{ force: true }]
+        ],
+        [
+            'projects.list',
+            (a) => a.projects.list('atlas-labs'),
+            'projects:list',
+            [{ organizationSlug: 'atlas-labs' }]
+        ],
+        [
+            'tasks.localOverlay',
+            (a) => a.tasks.localOverlay('atlas-labs'),
+            'tasks:local-overlay',
+            [{ organizationSlug: 'atlas-labs' }]
+        ],
+        [
+            'tasks.setPinned',
+            (a) => a.tasks.setPinned('atlas-labs', 502, true),
+            'tasks:set-pinned',
+            [{ organizationSlug: 'atlas-labs', taskId: 502, pinned: true }]
+        ],
+        [
+            'tasks.create',
+            (a) => a.tasks.create('atlas-labs', { title: 'Write docs', projectId: 7 }),
+            'tasks:create',
+            [{ organizationSlug: 'atlas-labs', title: 'Write docs', projectId: 7 }]
+        ],
+        [
+            'timebox.create',
+            (a) => a.timebox.create('atlas-labs', 502, { limitMinutes: 90 }),
+            'timebox:create',
+            [{ organizationSlug: 'atlas-labs', taskId: 502, limitMinutes: 90 }]
+        ],
+        [
+            'timebox.update',
+            (a) => a.timebox.update('atlas-labs', 502, { limitMinutes: 45 }),
+            'timebox:update',
+            [{ organizationSlug: 'atlas-labs', taskId: 502, limitMinutes: 45 }]
+        ],
+        [
+            'timebox.remove',
+            (a) => a.timebox.remove('atlas-labs', 502),
+            'timebox:remove',
+            [{ organizationSlug: 'atlas-labs', taskId: 502 }]
+        ],
+        [
+            'timeEntries.list',
+            (a) => a.timeEntries.list('atlas-labs'),
+            'time-entries:list',
+            [{ organizationSlug: 'atlas-labs' }]
+        ],
+        [
+            'timeEntries.openProject',
+            (a) => a.timeEntries.openProject('atlas-labs', 9),
+            'time-entries:open-project',
+            [{ organizationSlug: 'atlas-labs', projectId: 9 }]
+        ],
+        [
+            'permissions.getScreenRecordingStatus',
+            (a) => a.permissions.getScreenRecordingStatus(),
+            'permissions:get-screen-recording-status',
+            []
+        ],
+        [
+            'permissions.openScreenRecordingSettings',
+            (a) => a.permissions.openScreenRecordingSettings(),
+            'permissions:open-screen-recording-settings',
+            []
+        ],
+        ['sync.recheck', (a) => a.sync.recheck(), 'sync:recheck', []],
+        [
+            'webApp.openTimeEdit',
+            (a) => a.webApp.openTimeEdit({ organizationSlug: 'atlas-labs', taskId: 502 }),
+            'webApp:open-time-edit',
+            [{ organizationSlug: 'atlas-labs', taskId: 502 }]
+        ]
+    ])('wires window.api.%s to its channel and payload', async (_label, call, channel, payload) => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        await call(api());
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, ...payload);
+    });
+
+    it.each<[string, (a: Api, cb: (payload: unknown) => void) => unknown, string, unknown]>([
+        [
+            'auth.onSessionInvalidated',
+            (a, cb) => a.auth.onSessionInvalidated(cb),
+            'auth:on-session-invalidated',
+            { reason: 'expired' }
+        ],
+        ['auth.onSignedOut', (a, cb) => a.auth.onSignedOut(cb), 'auth:on-signed-out', null],
+        [
+            'auth.onSessionUpdated',
+            (a, cb) => a.auth.onSessionUpdated(cb),
+            'auth:on-session-updated',
+            { organizationSlug: 'atlas-labs' }
+        ],
+        ['timebox.onAlert', (a, cb) => a.timebox.onAlert(cb), 'timebox:on-alert', { taskId: 502 }],
+        [
+            'alerts.onOpenTask',
+            (a, cb) => a.alerts.onOpenTask(cb),
+            'alerts:open-task',
+            { organizationSlug: 'atlas-labs', taskId: 502 }
+        ]
+    ])(
+        'strips the IPC event from pushed %s and unsubscribes cleanly',
+        async (_label, subscribe, channel, payload) => {
+            const { ipcRenderer } = await import('electron');
+            await import('@/preload/preload.ts');
+
+            const received: unknown[] = [];
+            const unsubscribe = subscribe(api(), (value) => received.push(value)) as () => void;
+
+            const [registered, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+                string,
+                (event: unknown, value: unknown) => void
+            ];
+
+            expect(registered).toBe(channel);
+
+            handler({ sender: 'ipc-event' }, payload);
+
+            expect(received).toEqual([payload]);
+
+            unsubscribe();
+
+            expect(ipcRenderer.removeListener).toHaveBeenCalledWith(channel, handler);
+        }
+    );
 });

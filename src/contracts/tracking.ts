@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 
 export const TRACKING_STATUS = {
     RUNNING: 'running',
@@ -47,7 +48,7 @@ export const TRACKING_ERROR_CODE = {
 
 export type TrackingErrorCode = (typeof TRACKING_ERROR_CODE)[keyof typeof TRACKING_ERROR_CODE];
 
-export interface TrackingError extends BaseError<TrackingErrorCode> {}
+export type TrackingError = BaseError<TrackingErrorCode>;
 
 export type TrackingResult =
     { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: TrackingError };

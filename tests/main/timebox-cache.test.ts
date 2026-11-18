@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import type { Timebox } from '@/contracts/timebox';
 import {
     clearTimeboxCache,
     getCachedTimebox,
@@ -6,8 +8,6 @@ import {
     patchCachedTimebox,
     replaceTimeboxes
 } from '@/main/services/timebox/cache';
-import type { WorkspaceTask } from '@/contracts/organizations';
-import type { Timebox } from '@/contracts/timebox';
 
 function timebox(taskId: number, overrides: Partial<Timebox> = {}): Timebox {
     return {

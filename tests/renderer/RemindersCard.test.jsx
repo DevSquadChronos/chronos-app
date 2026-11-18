@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import RemindersCard from '@/renderer/components/settings/RemindersCard';
 import ProfileDropdown from '@/renderer/components/sidebar/ProfileDropdown';
 import ToastStack from '@/renderer/components/toast/ToastStack';
@@ -16,6 +16,7 @@ function deferred() {
     const promise = new Promise((res) => {
         resolve = res;
     });
+
     return { promise, resolve };
 }
 
@@ -47,6 +48,7 @@ function mockApi({ settings = Promise.resolve(ok(true, 2)), setEnabled, setMinut
             setFirstReminderMinutes: setMinutes ?? vi.fn(async (value) => ok(true, value)),
             onSettingsChanged: vi.fn((cb) => {
                 pushed = cb;
+
                 return () => {};
             })
         }

@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 import type { TrackReminderSettings } from '@/contracts/track-reminder';
 import {
     DEFAULT_FIRST_REMINDER_MINUTES,
@@ -27,12 +27,16 @@ function defaults(): TrackReminderSettings {
 function readFromDisk(): TrackReminderSettings {
     const path = filePath();
 
-    if (!existsSync(path)) return defaults();
+    if (!existsSync(path)) {
+        return defaults();
+    }
 
     try {
         const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
 
-        if (typeof raw !== 'object' || raw === null) return defaults();
+        if (typeof raw !== 'object' || raw === null) {
+            return defaults();
+        }
 
         const { enabled, firstReminderMinutes } = raw as Record<string, unknown>;
 
