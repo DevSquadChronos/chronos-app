@@ -6,6 +6,7 @@ import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useSidebarCollapse from '@/renderer/hooks/use-sidebar-collapse';
 import { dispatchMenuOpenKeydown } from '@/renderer/lib/synthetic-menu-open';
 import { cn } from '@/renderer/lib/utils';
+import CalendarSection from './CalendarSection';
 import NewTaskDialog from './NewTaskDialog';
 import OrganizationSwitcher from './OrganizationSwitcher';
 import RecentlyTimedSection from './RecentlyTimedSection';
@@ -154,6 +155,8 @@ export default function Sidebar({ ref }) {
                         <RecentlyTimedSection />
 
                         <SidebarTree />
+
+                        <CalendarSection />
                     </div>
                 </ScrollArea>
 

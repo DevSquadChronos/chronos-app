@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPeriodWindows } from '@/helpers/periods';
+import { buildCalendarWindow, buildPeriodWindows } from '@/helpers/periods';
 
 function localParts(iso: string) {
     const date = new Date(iso);
@@ -109,5 +109,40 @@ describe('buildPeriodWindows', () => {
             expect(window.from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
             expect(window.to).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
         }
+    });
+});
+
+describe('buildCalendarWindow', () => {
+    it('covers the local today and tomorrow', () => {
+        const { from, to } = buildCalendarWindow(new Date(2026, 10, 6, 14, 37));
+
+        expect(isLocalMidnight(from)).toBe(true);
+        expect(isLocalMidnight(to)).toBe(true);
+        expect(localParts(from).day).toBe(6);
+        expect(localParts(to).day).toBe(8);
+    });
+
+    it('rolls over a month boundary', () => {
+        const { to } = buildCalendarWindow(new Date(2026, 10, 30, 9, 0));
+
+        expect(localParts(to).month).toBe(11);
+        expect(localParts(to).day).toBe(2);
+    });
+
+    it('stays within the 50 hours the backend accepts across a daylight-saving change', () => {
+        for (const now of [new Date(2026, 2, 28, 12), new Date(2026, 9, 24, 12)]) {
+            const { from, to } = buildCalendarWindow(now);
+            const hours = (Date.parse(to) - Date.parse(from)) / 3_600_000;
+
+            expect(hours).toBeGreaterThanOrEqual(46);
+            expect(hours).toBeLessThanOrEqual(50);
+        }
+    });
+
+    it('emits instants the backend accepts', () => {
+        const { from, to } = buildCalendarWindow(new Date(2026, 10, 6));
+
+        expect(from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+        expect(to).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     });
 });

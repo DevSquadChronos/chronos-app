@@ -40,6 +40,19 @@ describe('tray groups', () => {
         expect(groups[1].tasks.map((item) => item.id)).toEqual([2]);
     });
 
+    it('leaves out tasks created from a calendar event (DTT-178)', async () => {
+        const { groupTasksByProject } = await import('@/main/native/tray/groups');
+
+        const groups = groupTasksByProject([
+            task(1, 10),
+            { ...task(2, 57, 'Google Calendar'), calendarEventId: '7kq0abc_20261106T123000Z' },
+            task(3, 10)
+        ]);
+
+        expect(groups.map((group) => group.id)).toEqual([10]);
+        expect(groups[0].tasks.map((item) => item.id)).toEqual([1, 3]);
+    });
+
     it('previews the first three tasks when the tracked task is among them', async () => {
         const { groupTasksByProject, previewTasks } = await import('@/main/native/tray/groups');
         const [group] = groupTasksByProject([1, 2, 3, 4, 5].map((id) => task(id, 10)));

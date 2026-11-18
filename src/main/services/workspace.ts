@@ -62,6 +62,7 @@ export const workspaceTaskSchema = z
             .nullable()
             .catch(null),
         pinned_today: z.boolean().catch(false),
+        calendar_event_id: z.string().min(1).nullable().catch(null),
         tracked_seconds_all_time: z.number().int().min(0).catch(0),
         timebox: timeboxSchema.nullable().catch(null)
     })
@@ -71,6 +72,7 @@ export const workspaceTaskSchema = z
             tracked_seconds_today: trackedSecondsToday,
             requested_by: requestedBy,
             pinned_today: pinnedToday,
+            calendar_event_id: calendarEventId,
             tracked_seconds_all_time: trackedSecondsAllTime,
             timebox,
             ...task
@@ -81,6 +83,7 @@ export const workspaceTaskSchema = z
             lastTrackedAt: null,
             requestedBy,
             pinnedToday,
+            calendarEventId,
             trackedSecondsAllTime,
             timebox
         })

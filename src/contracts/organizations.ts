@@ -53,6 +53,7 @@ export interface WorkspaceTask {
     lastTrackedAt: string | null;
     requestedBy: WorkspaceTaskRequester | null;
     pinnedToday: boolean;
+    calendarEventId: string | null;
     trackedSecondsAllTime: number;
     timebox: Timebox | null;
 }
@@ -111,10 +112,4 @@ export interface TaskLocalOverlayEntry {
     taskId: number;
     lastTrackedAt: string | null;
     unsyncedTodaySeconds: number;
-}
-
-export interface RecentDayTotal {
-    taskId: number;
-    day: string;
-    trackedSeconds: number;
 }
