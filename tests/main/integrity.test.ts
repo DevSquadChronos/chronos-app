@@ -431,6 +431,95 @@ describe('row integrity', () => {
             expect(error.mock.calls.flat().join(' ')).not.toContain('123456789');
         });
     });
+
+    describe('activity meeting app', () => {
+        const ACTIVITY = {
+            id: 'a1',
+            client_session_id: 's1',
+            organization_slug: 'atlas-labs',
+            task_id: 501,
+            user_id: 'member-1',
+            captured_at: '2026-09-04T13:00:00.000Z',
+            mouse_activity_percent: 0,
+            keyboard_activity_percent: 0,
+            keystrokes: 0,
+            mouse_movements: 0
+        };
+
+        it('reads a row sealed before the meeting app existed as intact once the column is null', async () => {
+            const { integrity, db } = await load();
+            const legacyMac = integrity.sealRow('activities', ACTIVITY);
+
+            db.prepare(
+                `INSERT INTO activities (
+                    id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                    mouse_activity_percent, keyboard_activity_percent, keystrokes, mouse_movements,
+                    upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+            ).run(
+                ACTIVITY.id,
+                ACTIVITY.client_session_id,
+                ACTIVITY.organization_slug,
+                ACTIVITY.task_id,
+                ACTIVITY.user_id,
+                ACTIVITY.captured_at,
+                ACTIVITY.mouse_activity_percent,
+                ACTIVITY.keyboard_activity_percent,
+                ACTIVITY.keystrokes,
+                ACTIVITY.mouse_movements,
+                legacyMac
+            );
+
+            const stored = db.prepare('SELECT * FROM activities').all();
+
+            expect(stored).toHaveLength(1);
+            expect(integrity.isRowIntact('activities', stored[0])).toBe(true);
+            expect(integrity.sealRow('activities', { ...ACTIVITY, meeting_app: null })).toBe(
+                legacyMac
+            );
+        });
+
+        it('rejects a sealed row whose meeting app was added after sealing', async () => {
+            const { integrity } = await load();
+            const mac = integrity.sealRow('activities', { ...ACTIVITY, meeting_app: null });
+
+            expect(
+                integrity.isRowIntact('activities', {
+                    ...ACTIVITY,
+                    meeting_app: 'zoom',
+                    integrity: mac
+                })
+            ).toBe(false);
+        });
+
+        it.each([
+            ['removed', null],
+            ['changed', 'microsoft_teams']
+        ])('rejects a sealed row whose meeting app was %s', async (_edit, value) => {
+            const { integrity } = await load();
+            const mac = integrity.sealRow('activities', { ...ACTIVITY, meeting_app: 'zoom' });
+
+            expect(
+                integrity.isRowIntact('activities', {
+                    ...ACTIVITY,
+                    meeting_app: value,
+                    integrity: mac
+                })
+            ).toBe(false);
+        });
+
+        it('accepts a sealed row with a meeting app that was not touched', async () => {
+            const { integrity } = await load();
+            const row = { ...ACTIVITY, meeting_app: 'zoom' };
+
+            expect(
+                integrity.isRowIntact('activities', {
+                    ...row,
+                    integrity: integrity.sealRow('activities', row)
+                })
+            ).toBe(true);
+        });
+    });
 });
 
 describe('integrity key store', () => {

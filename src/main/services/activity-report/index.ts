@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { QueuedActivityReport } from '@/contracts/activity';
+import type { MeetingApp, QueuedActivityReport } from '@/contracts/activity';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import {
@@ -34,6 +34,7 @@ interface PendingActivityRow {
     keyboard_activity_percent: number;
     keystrokes: number | null;
     mouse_movements: number | null;
+    meeting_app: MeetingApp | null;
     upload_attempts: number;
     integrity: string | null;
 }
@@ -50,6 +51,7 @@ function rowToEntry(row: PendingActivityRow): QueuedActivityReport {
         keyboardActivityPercent: row.keyboard_activity_percent,
         keystrokes: row.keystrokes,
         mouseMovements: row.mouse_movements,
+        meetingApp: row.meeting_app,
         uploadAttempts: row.upload_attempts
     };
 }
@@ -100,6 +102,7 @@ function persistReport(
         | 'keyboardActivityPercent'
         | 'keystrokes'
         | 'mouseMovements'
+        | 'meetingApp'
     >
 ): void {
     try {
@@ -114,7 +117,8 @@ function persistReport(
             mouse_activity_percent: meta.mouseActivityPercent,
             keyboard_activity_percent: meta.keyboardActivityPercent,
             keystrokes: meta.keystrokes,
-            mouse_movements: meta.mouseMovements
+            mouse_movements: meta.mouseMovements,
+            meeting_app: meta.meetingApp
         });
 
         getDb()
@@ -122,8 +126,8 @@ function persistReport(
                 `INSERT INTO activities (
                     id, client_session_id, organization_slug, task_id, user_id,
                     captured_at, mouse_activity_percent, keyboard_activity_percent,
-                    keystrokes, mouse_movements, upload_attempts, integrity
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+                    keystrokes, mouse_movements, meeting_app, upload_attempts, integrity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
             )
             .run(
                 id,
@@ -136,6 +140,7 @@ function persistReport(
                 meta.keyboardActivityPercent,
                 meta.keystrokes,
                 meta.mouseMovements,
+                meta.meetingApp,
                 integrity
             );
     } catch (error) {
@@ -212,7 +217,8 @@ function flushInterval(session: TrackingSession | null): void {
         mouseActivityPercent: interval.mousePercent,
         keyboardActivityPercent: interval.keyboardPercent,
         keystrokes: interval.keystrokes,
-        mouseMovements: interval.mouseMovements
+        mouseMovements: interval.mouseMovements,
+        meetingApp: interval.meetingApp
     });
 }
 

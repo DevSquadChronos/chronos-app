@@ -39,6 +39,7 @@ function entry(overrides: Partial<QueuedActivityReport> = {}): QueuedActivityRep
         keyboardActivityPercent: 60,
         keystrokes: 57,
         mouseMovements: 210,
+        meetingApp: null,
         uploadAttempts: 0,
         ...overrides
     };
@@ -71,8 +72,26 @@ describe('activity report api', () => {
             mouse_activity_percent: 40,
             keyboard_activity_percent: 60,
             keystrokes: 57,
-            mouse_movements: 210
+            mouse_movements: 210,
+            meeting_app: null
         });
+    });
+
+    it.each([
+        'zoom',
+        'microsoft_teams',
+        'google_meet',
+        'slack_huddle',
+        'discord',
+        'other'
+    ] as const)('sends %s as the meeting app of the minute', async (meetingApp) => {
+        fetchMock.mockResolvedValue(acceptedResponse());
+
+        await uploadActivityReport('token-123', entry({ meetingApp }));
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual(
+            expect.objectContaining({ meeting_app: meetingApp })
+        );
     });
 
     it('signs the body that carries the raw counts', async () => {

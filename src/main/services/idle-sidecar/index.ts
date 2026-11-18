@@ -4,6 +4,14 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { app, powerMonitor } from 'electron';
+import type { MeetingApp } from '@/contracts/activity';
+import {
+    classifyMeetingMinute,
+    createMeetingTally,
+    parseMeetingApps,
+    recordMeetingPoll
+} from '@/main/services/meeting';
+import type { MeetingTally } from '@/main/services/meeting';
 
 export interface IdleSignal {
     mouseIdleMs: number;
@@ -30,6 +38,8 @@ let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
 let lastCounters: EventCounts | null = null;
+let meetingTally: MeetingTally = createMeetingTally();
+let currentMeetingApps: MeetingApp[] = [];
 let pendingCounts: EventCounts | null = null;
 let sidecarFailed = false;
 let failureReported = false;
@@ -72,6 +82,8 @@ function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
     lastCounters = null;
+    meetingTally = createMeetingTally();
+    currentMeetingApps = [];
 }
 
 function trackMin(
@@ -115,6 +127,7 @@ function handleLine(line: string): void {
             keyboardIdleMs?: unknown;
             keystrokes?: unknown;
             mouseMovements?: unknown;
+            meetingApps?: unknown;
         };
 
         if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number') {
@@ -128,6 +141,8 @@ function handleLine(line: string): void {
             parsed.keyboardIdleMs
         );
         trackCounts(parsed.keystrokes, parsed.mouseMovements);
+        currentMeetingApps = parseMeetingApps(parsed.meetingApps);
+        recordMeetingPoll(meetingTally, currentMeetingApps);
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
@@ -278,4 +293,16 @@ export function consumeEventCounts(): EventCounts | null {
     pendingCounts = null;
 
     return counts;
+}
+
+export function consumeMeetingApp(): MeetingApp | null {
+    const tally = meetingTally;
+
+    meetingTally = createMeetingTally();
+
+    return sidecarFailed ? null : classifyMeetingMinute(tally);
+}
+
+export function isInMeeting(): boolean {
+    return !sidecarFailed && currentMeetingApps.length > 0;
 }
