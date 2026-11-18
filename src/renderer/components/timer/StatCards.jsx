@@ -2,14 +2,16 @@ import { CalendarDays, Clock, RotateCw, TrendingUp } from 'lucide-react';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
+import { formatTimeboxMinutes } from '@/helpers/timebox';
 import { formatDurationShort } from '@/renderer/lib/utils';
+import { dailyGoalPercent, isWeekendGoal } from '@/renderer/lib/daily-goal';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDailyGoal from '@/renderer/hooks/use-daily-goal';
 import useTimeSummary from '@/renderer/hooks/use-time-summary';
 
 const GRID_CLASSES = 'grid gap-4 md:grid-cols-3';
-const DAILY_GOAL_MS = 8 * 60 * 60 * 1000;
 
 function comparisonTrend(currentSeconds, previousSeconds) {
     if (previousSeconds === 0 || currentSeconds === previousSeconds) return null;
@@ -36,6 +38,10 @@ export default function StatCards() {
         stale,
         retry: onRetry
     } = useTimeSummary(activeOrganizationSlug, summaryToken);
+    const { goal: dailyGoal, status: goalStatus } = useDailyGoal(
+        activeOrganizationSlug,
+        summaryToken
+    );
 
     const tracksActiveOrganization =
         tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
@@ -46,7 +52,8 @@ export default function StatCards() {
                 (tracksActiveOrganization ? tracking.durationMs : 0)
         ) + (tracksActiveOrganization ? elapsedMs : 0);
 
-    const goalPercent = Math.round((todayMs / DAILY_GOAL_MS) * 100);
+    const goalPercent = dailyGoal ? dailyGoalPercent(todayMs, dailyGoal) : null;
+    const weekend = dailyGoal ? isWeekendGoal(dailyGoal) : false;
 
     if (status === LOAD_STATUS.ERROR || (!summary && status !== LOAD_STATUS.LOADING)) {
         return (
@@ -80,8 +87,14 @@ export default function StatCards() {
                     icon={Clock}
                     tone="brand"
                     valueMs={todayMs}
-                    note={`${goalPercent}% of 8h daily goal`}
-                    goal={{ value: Math.min(100, goalPercent) }}
+                    note={
+                        dailyGoal
+                            ? `${goalPercent}% of ${formatTimeboxMinutes(dailyGoal.displayMinutes)} daily goal${weekend ? '*' : ''}`
+                            : null
+                    }
+                    footnote={weekend ? '*expected for weekdays' : null}
+                    noteLoading={goalStatus === LOAD_STATUS.LOADING}
+                    goal={dailyGoal ? { value: Math.min(100, goalPercent) } : null}
                 />
                 <StatCard
                     label="Tracked this week"

@@ -25,6 +25,7 @@ import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import type { GetDailyGoalResult } from '@/contracts/target-hours';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 import type {
@@ -82,6 +83,10 @@ export interface ProjectsApi {
 
 export interface TimeSummaryApi {
     get: (organizationSlug: string) => Promise<GetTimeSummaryResult>;
+}
+
+export interface TargetHoursApi {
+    getDailyGoal: (organizationSlug: string) => Promise<GetDailyGoalResult>;
 }
 
 export interface TimeEntriesApi {
@@ -155,6 +160,7 @@ export interface WindowApi {
     tasks: TasksApi;
     timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
+    targetHours: TargetHoursApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;

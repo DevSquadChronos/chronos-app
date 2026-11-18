@@ -11,6 +11,7 @@ import { emitTimeboxAlert } from './ipc/timebox-events';
 import { addTrackingStateListener } from './ipc/tracking-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
+import { registerTargetHoursHandlers } from './ipc/target-hours';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerSyncHandlers } from './ipc/sync';
 import { registerWebAppHandlers } from './ipc/webapp';
@@ -208,6 +209,7 @@ app.whenReady().then(() => {
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
+    registerTargetHoursHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
