@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
     INTEGRITY_FIELDS,
     INTEGRITY_ID_COLUMN,
+    INTEGRITY_OPTIONAL_FIELDS,
     INTEGRITY_TABLES,
     type IntegrityTable
 } from '@/main/constants/integrity';
@@ -14,9 +15,12 @@ let cachedKey: Buffer | null = null;
 
 function macOf(key: Buffer, table: IntegrityTable, row: RowValues): string {
     const values = INTEGRITY_FIELDS[table].map((column) => row[column]);
+    const optional = (INTEGRITY_OPTIONAL_FIELDS[table] ?? [])
+        .filter((column) => row[column] != null)
+        .map((column) => [column, row[column]]);
 
     return createHmac('sha256', key)
-        .update(JSON.stringify([table, ...values]))
+        .update(JSON.stringify([table, ...values, ...optional]))
         .digest('hex');
 }
 

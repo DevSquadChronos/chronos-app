@@ -138,7 +138,7 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
-`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
+`tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
 report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
@@ -186,6 +186,23 @@ a screenshot's window only from samples that reached it first: the capture flush
 (`reportBeforeCapture`, skipped when it covers less than one 10 s sample so it never sends a near-empty one),
 the heartbeat uploads activity before screenshots, and a queued screenshot waits while
 `hasPendingActivity` finds a sample of its session at or before its `captured_at`.
+
+Meeting minutes (DTT-267): each activity sample also carries `meeting_app` — `zoom`, `microsoft_teams`,
+`google_meet`, `slack_huddle`, `discord` or `other`, `null` when the minute was not in a call (never anything else: the
+server answers `422` to an unknown value and the REJECTED path would drop the whole sample). The sidecar's
+poll line gains `meetingApps`, from two signals merged in `src/meeting.rs`: an app capturing the microphone
+(`src/audio_input.rs`, CoreAudio per-process input by bundle id, macOS 14.4+, direct framework calls, no
+permission needed; ids are compared ignoring case because CoreAudio reports some helpers in lowercase, like Arc's
+`company.thebrowser.browser.helper`; Slack counts as `slack_huddle`, Discord (`com.hnc.Discord`) as `discord`, a browser as `other`) and a call window title
+(`CGWindowListCopyWindowInfo`: Zoom Meeting/Webinar, Teams `Meeting compact view`, a browser window on a
+Google Meet tab; titles need Screen Recording permission). Slack huddles cannot be told apart by window
+title, which is why the microphone signal exists. Titles never leave the sidecar: only identifiers are
+emitted. `services/meeting.ts` turns the polls of a minute into one value (call seen in at least half of the
+polls, the app seen most wins, ties by fixed priority). `isInMeeting()` keeps the idle prompt from raising
+during a call and measures idleness from the end of the call. `meeting_app` joins the `activities` seal only
+when non-null (`INTEGRITY_OPTIONAL_FIELDS`) so rows queued before the column existed stay intact;
+`addLaterColumns` adds the column to an existing table instead of dropping the queue. The server counts each
+sample as 60 s, so a partial sample flushed early (pause, screenshot) is overcounted like idle already is.
 
 Today's timeline (DTT-211): `time-entries:list` merges server entries with local periods in
 `services/tracking/timeline.ts` (match key `task.id` + start instant): pending/failed closed

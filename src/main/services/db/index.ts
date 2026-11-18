@@ -33,6 +33,7 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'keyboard_activity_percent',
         'keystrokes',
         'mouse_movements',
+        'meeting_app',
         'upload_attempts',
         'integrity'
     ],
@@ -82,6 +83,8 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
     ]
 };
 
+const LATER_COLUMNS = [{ table: 'activities', column: 'meeting_app', definition: 'TEXT' }] as const;
+
 let db: DatabaseSync | null = null;
 
 function dbPath(): string {
@@ -130,6 +133,16 @@ function addIntegrityColumns(instance: DatabaseSync): void {
     }
 }
 
+function addLaterColumns(instance: DatabaseSync): void {
+    for (const { table, column, definition } of LATER_COLUMNS) {
+        const columns = tableColumns(instance, table);
+
+        if (columns.length === 0 || columns.includes(column)) continue;
+
+        instance.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+}
+
 function repairDriftedQueueTables(instance: DatabaseSync): void {
     for (const [table, expectedColumns] of Object.entries(REPAIRABLE_QUEUE_TABLES)) {
         const actualColumns = tableColumns(instance, table);
@@ -175,6 +188,7 @@ function stampVersion(instance: DatabaseSync, version: number, apply: () => void
 function applyBaseline(instance: DatabaseSync): void {
     stampVersion(instance, BASELINE_VERSION, () => {
         addIntegrityColumns(instance);
+        addLaterColumns(instance);
         repairDriftedQueueTables(instance);
 
         for (const statement of BASELINE_SCHEMA) instance.exec(statement);

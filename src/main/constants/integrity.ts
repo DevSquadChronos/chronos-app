@@ -42,6 +42,10 @@ export const INTEGRITY_FIELDS = {
     ]
 } as const;
 
+export const INTEGRITY_OPTIONAL_FIELDS: Partial<
+    Record<keyof typeof INTEGRITY_FIELDS, readonly string[]>
+> = { activities: ['meeting_app'] };
+
 export type IntegrityTable = keyof typeof INTEGRITY_FIELDS;
 
 export const INTEGRITY_ID_COLUMN: Record<IntegrityTable, string> = {
