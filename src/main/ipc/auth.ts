@@ -14,6 +14,7 @@ import {
     toSessionSummary,
     validateSession
 } from '@/main/services/auth';
+import { forgetKnownCalendarEvents } from '@/main/services/calendar-events';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import {
     countPendingEvents as countPendingGitRemoteEvents,
@@ -159,6 +160,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
+    forgetKnownCalendarEvents();
     forgetTimeboxState();
     clearMonitoringSettings();
     clearSession();

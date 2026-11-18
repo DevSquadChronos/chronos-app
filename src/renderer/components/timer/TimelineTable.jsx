@@ -1,6 +1,7 @@
 import { Clock, Pencil, RotateCw } from 'lucide-react';
 import { useCallback } from 'react';
 import { startOfDay } from '@/helpers/periods';
+import { formatClock } from '@/helpers/relative-day';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -30,12 +31,6 @@ const COLUMNS = [
     { label: 'Total', numeric: true },
     { label: 'Action', hidden: true }
 ];
-
-function clockTime(iso) {
-    const date = new Date(iso);
-
-    return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
 
 function entriesLabel(count) {
     if (count === 0) {
@@ -207,10 +202,10 @@ export default function TimelineTable() {
                                     {row.taskTitle ?? '—'}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {clockTime(row.startedAt)}
+                                    {formatClock(row.startedAt)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {row.endedAt === null ? '—' : clockTime(row.endedAt)}
+                                    {row.endedAt === null ? '—' : formatClock(row.endedAt)}
                                 </TableCell>
                                 <TableCell
                                     className={cn(

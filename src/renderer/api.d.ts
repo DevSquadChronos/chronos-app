@@ -5,6 +5,7 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
@@ -57,6 +58,11 @@ export interface TasksApi {
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
     create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface CalendarApi {
+    listEvents: () => Promise<ListCalendarEventsResult>;
+    createEventTask: (organizationSlug: string, eventId: string) => Promise<CreateEventTaskResult>;
 }
 
 export interface TimeboxApi {
@@ -143,6 +149,7 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
+    openIntegrations: (organizationSlug: string) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {
@@ -151,6 +158,7 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
+    calendar: CalendarApi;
     timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;

@@ -6,6 +6,7 @@ import { TRACKING_STATUS } from '@/contracts/tracking';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
+import { registerCalendarHandlers } from './ipc/calendar';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerOrganizationHandlers } from './ipc/organizations';
@@ -226,6 +227,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerCalendarHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
