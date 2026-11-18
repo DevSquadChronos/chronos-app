@@ -10,11 +10,14 @@ export function useOrganizationsState() {
         let cancelled = false;
 
         window.api?.organizations.list().then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (!result?.ok) {
                 setOrganizations([]);
                 setStatus(LOAD_STATUS.ERROR);
+
                 return;
             }
 
@@ -36,7 +39,9 @@ export function useOrganizationsState() {
     const activeOrganizationSlug = activeOrganization?.slug ?? null;
 
     useEffect(() => {
-        if (status !== LOAD_STATUS.READY) return;
+        if (status !== LOAD_STATUS.READY) {
+            return;
+        }
 
         void window.api?.organizations?.setActive?.(activeOrganizationSlug);
     }, [status, activeOrganizationSlug]);

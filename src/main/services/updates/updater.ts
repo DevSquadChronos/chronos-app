@@ -1,23 +1,23 @@
-import { app, net, shell } from 'electron';
-import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, chmod, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { access, chmod, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { UPDATE_STATE, type UpdateStatus } from '@/contracts/update';
+import { app, net, shell } from 'electron';
+import { autoUpdater } from 'electron-updater';
+import type { ProgressInfo, UpdateInfo } from 'electron-updater';
+import { UPDATE_STATE } from '@/contracts/update';
+import type { UpdateStatus } from '@/contracts/update';
 import { releaseAssetUrl, releasePageUrl } from '@/main/constants/updates';
 import {
     applyMacUpdate,
     clearStagedUpdates,
     downloadMacUpdate,
-    installMacUpdate,
-    type MacRelease,
-    type StagedUpdate,
-    type Tools
+    installMacUpdate
 } from './mac-install';
+import type { MacRelease, StagedUpdate, Tools } from './mac-install';
 import { getUpdateStatus, setUpdateStatus } from './store';
 
 const INITIAL_CHECK_DELAY_MS = 10_000;
@@ -126,7 +126,9 @@ function macTools(): Tools {
 export function initUpdater({
     macSelfInstall: selfInstall
 }: { macSelfInstall?: boolean } = {}): void {
-    if (bound) return;
+    if (bound) {
+        return;
+    }
 
     bound = true;
     macSelfInstall = selfInstall ?? process.platform === 'darwin';
@@ -176,7 +178,9 @@ export function initUpdater({
             message: null
         });
 
-        if (macSelfInstall) void downloadInBackground(info.version);
+        if (macSelfInstall) {
+            void downloadInBackground(info.version);
+        }
     });
 
     autoUpdater.on('update-not-available', () => {
@@ -220,7 +224,9 @@ export function initUpdater({
 }
 
 export async function checkForUpdates(): Promise<UpdateStatus> {
-    if (isBusy()) return getUpdateStatus();
+    if (isBusy()) {
+        return getUpdateStatus();
+    }
 
     // electron-updater skips the check outside a packaged app without emitting
     // anything, which would leave the Settings button looking dead.
@@ -250,7 +256,9 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
 }
 
 function releaseFor(version: string): MacRelease | null {
-    if (!pendingAsset) return null;
+    if (!pendingAsset) {
+        return null;
+    }
 
     return {
         downloadUrl: releaseAssetUrl(version, pendingAsset.url),
@@ -280,7 +288,9 @@ function reportProgress(version: string): (percent: number) => void {
 async function downloadInBackground(version: string): Promise<void> {
     const release = releaseFor(version);
 
-    if (!release) return;
+    if (!release) {
+        return;
+    }
 
     setUpdateStatus({ state: UPDATE_STATE.DOWNLOADING, version, percent: 0, message: null });
 
@@ -312,7 +322,9 @@ async function runMacInstall(version: string): Promise<void> {
         } else {
             const release = releaseFor(version);
 
-            if (!release) throw new Error('No verifiable asset for this release.');
+            if (!release) {
+                throw new Error('No verifiable asset for this release.');
+            }
 
             await installMacUpdate(release, macTools(), reportProgress(version));
         }
@@ -335,15 +347,22 @@ export function quitAndInstall(): void {
     if (macSelfInstall) {
         // Downloaded: swap the staged zip. Available: the background download
         // failed or never ran, so download and swap in one go.
-        if (state !== UPDATE_STATE.AVAILABLE && state !== UPDATE_STATE.DOWNLOADED) return;
-        if (!version) return;
+        if (state !== UPDATE_STATE.AVAILABLE && state !== UPDATE_STATE.DOWNLOADED) {
+            return;
+        }
+
+        if (!version) {
+            return;
+        }
 
         void runMacInstall(version);
 
         return;
     }
 
-    if (state !== UPDATE_STATE.DOWNLOADED) return;
+    if (state !== UPDATE_STATE.DOWNLOADED) {
+        return;
+    }
 
     autoUpdater.quitAndInstall();
 }

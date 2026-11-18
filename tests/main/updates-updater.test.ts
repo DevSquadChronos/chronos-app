@@ -50,7 +50,11 @@ async function load(options?: { macSelfInstall?: boolean }) {
 
 beforeEach(() => {
     vi.resetModules();
-    for (const key of Object.keys(handlers)) delete handlers[key];
+
+    for (const key of Object.keys(handlers)) {
+        delete handlers[key];
+    }
+
     autoUpdater.checkForUpdates.mockClear().mockResolvedValue(undefined);
     autoUpdater.quitAndInstall.mockClear();
     autoUpdater.autoDownload = false;

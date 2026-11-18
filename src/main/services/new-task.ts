@@ -1,16 +1,15 @@
 import { z } from 'zod';
-import {
-    TASK_CREATE_ERROR_CODE,
-    TASKS_ERROR_CODE,
-    type NewTaskDraft,
-    type ProjectSummary,
-    type TaskCreateError,
-    type TaskCreateFieldErrors,
-    type TasksError,
-    type WorkspaceTask
+import { TASK_CREATE_ERROR_CODE, TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type {
+    NewTaskDraft,
+    ProjectSummary,
+    TaskCreateError,
+    TaskCreateFieldErrors,
+    TasksError,
+    WorkspaceTask
 } from '@/contracts/organizations';
-import type { Outcome } from '@/main/types/global';
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 import { httpErrorCode, workspaceTaskSchema } from './workspace';
 
@@ -35,10 +34,13 @@ const FIELD_KEYS: Record<string, keyof TaskCreateFieldErrors> = {
 function toProjects(data: unknown): ProjectSummary[] {
     const { projects } = projectsEnvelopeSchema.parse(data);
 
-    if (!Array.isArray(projects)) return [];
+    if (!Array.isArray(projects)) {
+        return [];
+    }
 
     return projects.flatMap((entry) => {
         const parsed = projectSchema.safeParse(entry);
+
         return parsed.success ? [parsed.data] : [];
     });
 }
@@ -50,7 +52,9 @@ function toFieldErrors(data: unknown): TaskCreateFieldErrors {
     for (const [key, field] of Object.entries(FIELD_KEYS)) {
         const message = errors[key]?.[0];
 
-        if (typeof message === 'string') fields[field] = message.slice(0, MAX_FIELD_MESSAGE_LENGTH);
+        if (typeof message === 'string') {
+            fields[field] = message.slice(0, MAX_FIELD_MESSAGE_LENGTH);
+        }
     }
 
     return fields;

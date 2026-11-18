@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
@@ -55,6 +55,7 @@ function mockApi({ tracking = null } = {}) {
         alerts: {
             onOpenTask: vi.fn((callback) => {
                 openTaskCallback = callback;
+
                 return () => {};
             })
         },

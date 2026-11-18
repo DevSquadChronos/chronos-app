@@ -1,5 +1,6 @@
 import { shell } from 'electron';
-import { WEBAPP_ERROR_CODE, type WebAppError } from '@/contracts/webapp';
+import { WEBAPP_ERROR_CODE } from '@/contracts/webapp';
+import type { WebAppError } from '@/contracts/webapp';
 import type { Outcome } from '@/main/types/global';
 import { apiBaseUrl } from './api';
 import { readTimeEntries } from './time-entries';
@@ -19,6 +20,7 @@ async function openUrl(url: string): Promise<Outcome<true, WebAppError>> {
     }
 
     await shell.openExternal(url);
+
     return { ok: true, value: true };
 }
 
@@ -29,7 +31,9 @@ async function latestEntryIdToday(
 ): Promise<number | null> {
     const entriesResult = await readTimeEntries(token, organizationSlug);
 
-    if (!entriesResult.ok) return null;
+    if (!entriesResult.ok) {
+        return null;
+    }
 
     const latest = entriesResult.value
         .filter((entry) => entry.task?.id === taskId)
@@ -49,7 +53,9 @@ export async function openTimeEditPage(
 ): Promise<Outcome<true, WebAppError>> {
     const tasksResult = await listOrganizationTasks(token, organizationSlug);
 
-    if (!tasksResult.ok) return tasksResult;
+    if (!tasksResult.ok) {
+        return tasksResult;
+    }
 
     const belongsToOrganization = tasksResult.value.some((task) => task.id === taskId);
 
@@ -60,7 +66,9 @@ export async function openTimeEditPage(
     const url = new URL(`${organizationUrl(organizationSlug)}/time/edit`);
     const entryId = await latestEntryIdToday(token, organizationSlug, taskId);
 
-    if (entryId !== null) url.searchParams.set('entry', String(entryId));
+    if (entryId !== null) {
+        url.searchParams.set('entry', String(entryId));
+    }
 
     return openUrl(url.toString());
 }

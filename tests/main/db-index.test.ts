@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-db';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
 
 async function loadDb() {
     vi.resetModules();
+
     return import('@/main/services/db');
 }
 
@@ -165,7 +166,9 @@ describe('db lifecycle', () => {
             const { getDb } = await loadDb();
             const db = getDb();
 
-            for (const table of TABLES) expect(columnsOf(db, table)).toContain('integrity');
+            for (const table of TABLES) {
+                expect(columnsOf(db, table)).toContain('integrity');
+            }
         });
 
         it('adds the column to a pre-existing queue table without dropping its rows', async () => {

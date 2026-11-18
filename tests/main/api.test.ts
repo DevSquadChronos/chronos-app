@@ -180,3 +180,35 @@ describe('toBackendTimestamp', () => {
         expect(toBackendTimestamp('2026-10-05T17:03:12Z')).toBe('2026-10-05T17:03:12+00:00');
     });
 });
+
+describe('api request timeouts', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('gives up on a request that never answers when a timeout is asked for', async () => {
+        fetchMock.mockImplementation(
+            (_url: string, init: RequestInit) =>
+                new Promise((_resolve, reject) => {
+                    init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+                })
+        );
+
+        await expect(api.get('/slow', { timeoutMs: 20 })).resolves.toEqual({
+            kind: 'network-error'
+        });
+    });
+
+    it('sends no signal when no timeout is asked for', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.get('/fast');
+
+        expect(fetchMock.mock.calls[0][1].signal).toBeUndefined();
+    });
+});

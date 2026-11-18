@@ -1,15 +1,15 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
-import { readSession } from '@/main/services/storage';
-import { refreshAndReconcileMonitoring } from '@/main/services/monitoring';
-import { setActiveOrganizationSlug } from '@/main/services/active-organization';
-import { withSession } from './with-session';
-import {
-    SET_ACTIVE_ORGANIZATION_ERROR_CODE,
-    type ListOrganizationsResult,
-    type SetActiveOrganizationResult
+import { SET_ACTIVE_ORGANIZATION_ERROR_CODE } from '@/contracts/organizations';
+import type {
+    ListOrganizationsResult,
+    SetActiveOrganizationResult
 } from '@/contracts/organizations';
+import { setActiveOrganizationSlug } from '@/main/services/active-organization';
+import { refreshAndReconcileMonitoring } from '@/main/services/monitoring';
+import { readSession } from '@/main/services/storage';
+import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
+import { withSession } from './with-session';
 
 const setActiveOrganizationSchema = z.object({
     organizationSlug: z.string().min(1).max(255).nullable()

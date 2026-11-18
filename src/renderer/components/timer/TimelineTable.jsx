@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
 import { Clock, Pencil, RotateCw } from 'lucide-react';
+import { useCallback } from 'react';
+import { startOfDay } from '@/helpers/periods';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -12,13 +13,12 @@ import {
     TableHeader,
     TableRow
 } from '@/renderer/components/ui/table';
-import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
-import { cn, formatDurationShort } from '@/renderer/lib/utils';
-import { LOAD_STATUS } from '@/renderer/lib/status';
-import { startOfDay } from '@/helpers/periods';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
+import { cn, formatDurationShort } from '@/renderer/lib/utils';
 
 const HEADING_ID = 'todays-timeline-heading';
 
@@ -38,7 +38,9 @@ function clockTime(iso) {
 }
 
 function entriesLabel(count) {
-    if (count === 0) return 'No entries yet';
+    if (count === 0) {
+        return 'No entries yet';
+    }
 
     const day = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
@@ -108,7 +110,9 @@ export default function TimelineTable() {
 
     const onEdit = useCallback(
         (row) => {
-            if (!activeOrganizationSlug) return;
+            if (!activeOrganizationSlug) {
+                return;
+            }
 
             void window.api?.timeEntries?.openProject(activeOrganizationSlug, row.projectId);
         },

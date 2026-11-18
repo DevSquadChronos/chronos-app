@@ -25,7 +25,9 @@ export function appBundlePath(execPath: string): string | null {
     const marker = '/Contents/MacOS/';
     const at = execPath.indexOf(marker);
 
-    if (at < 0) return null;
+    if (at < 0) {
+        return null;
+    }
 
     const bundle = execPath.slice(0, at);
 
@@ -130,13 +132,17 @@ export interface StagedUpdate {
 async function installTarget(tools: Tools): Promise<string> {
     const bundle = appBundlePath(tools.execPath);
 
-    if (!bundle) throw new Error('Chronos is not running from an .app bundle.');
+    if (!bundle) {
+        throw new Error('Chronos is not running from an .app bundle.');
+    }
 
     // The parent, not the bundle: the swap renames inside /Applications, which is
     // the permission that actually decides whether this can work.
     const parent = bundle.slice(0, bundle.lastIndexOf('/')) || '/';
 
-    if (!(await tools.writable(parent))) throw new Error(`${parent} is not writable.`);
+    if (!(await tools.writable(parent))) {
+        throw new Error(`${parent} is not writable.`);
+    }
 
     return bundle;
 }
@@ -188,7 +194,9 @@ export async function applyMacUpdate(staged: StagedUpdate, tools: Tools): Promis
 
     const name = bundleInside(await tools.readDir(unpacked));
 
-    if (!name) throw new Error('The downloaded archive holds no .app bundle.');
+    if (!name) {
+        throw new Error('The downloaded archive holds no .app bundle.');
+    }
 
     const script = `${tools.stageDir}/chronos-swap-${staged.version}.sh`;
 

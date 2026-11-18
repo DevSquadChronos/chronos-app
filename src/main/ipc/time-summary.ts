@@ -1,9 +1,9 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { readTimeSummary } from '@/main/services/time-summary';
-import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
+import { readTimeSummary } from '@/main/services/time-summary';
+import { withSession } from './with-session';
 
 const getTimeSummaryPayloadSchema = z.object({
     organizationSlug: z

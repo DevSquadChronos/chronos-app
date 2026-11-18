@@ -44,24 +44,40 @@ export default function useTrayMenu() {
 
     const actions = {
         pick: (task) => {
-            if (task.id === session?.taskId)
+            if (task.id === session?.taskId) {
                 return status === TRAY_STATUS.RUNNING ? pause() : resume();
-            if (!session) return start(task);
+            }
+
+            if (!session) {
+                return start(task);
+            }
 
             return run(() => window.api.tracking.switchTask(toInput(task)));
         },
         primary: () => {
-            if (status === TRAY_STATUS.RUNNING) return pause();
-            if (status === TRAY_STATUS.PAUSED) return resume();
-            if (state?.lastTask) return start(state.lastTask);
+            if (status === TRAY_STATUS.RUNNING) {
+                return pause();
+            }
+
+            if (status === TRAY_STATUS.PAUSED) {
+                return resume();
+            }
+
+            if (state?.lastTask) {
+                return start(state.lastTask);
+            }
         },
         stop: () => {
-            if (status === TRAY_STATUS.RUNNING) return run(() => window.api.tracking.stop());
+            if (status === TRAY_STATUS.RUNNING) {
+                return run(() => window.api.tracking.stop());
+            }
         },
         editTime: async () => {
             const taskId = session?.taskId ?? state?.lastTask?.id;
 
-            if (taskId === undefined) return;
+            if (taskId === undefined) {
+                return;
+            }
 
             await run(() =>
                 window.api.webApp.openTimeEdit({ organizationSlug: state.organizationSlug, taskId })

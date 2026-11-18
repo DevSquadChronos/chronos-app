@@ -1,9 +1,9 @@
 import * as activityQueue from './activity-queue';
 import * as controlQueue from './control-queue';
-import * as mediaQueue from './media-queue';
-import * as usbQueue from './usb-queue';
 import * as gitRemoteQueue from './git-remote-queue';
+import * as mediaQueue from './media-queue';
 import * as timeReportQueue from './time-report-queue';
+import * as usbQueue from './usb-queue';
 
 export function pauseAllSync(): void {
     controlQueue.pauseAccountSync();

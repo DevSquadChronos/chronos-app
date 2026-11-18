@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TrayApp from '@/renderer/components/tray/TrayApp';
 import { makeRow, makeState, mockTrayApi, runningState, stoppedState } from './test-utils/tray';
 
@@ -247,6 +247,7 @@ describe('TrayApp actions (DTT-181)', () => {
                 .spyOn(window, 'requestAnimationFrame')
                 .mockImplementation((callback) => {
                     callback(0);
+
                     return 1;
                 });
             vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(240.4);

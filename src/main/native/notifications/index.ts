@@ -14,7 +14,9 @@ export function configureAlertNotifications(next: AlertNotificationHandlers): vo
 }
 
 function routeAction(payload: AlertNotificationPayload): void {
-    if (!handlers) return;
+    if (!handlers) {
+        return;
+    }
 
     if (payload.kind === 'idle_time') {
         handlers.onOpenChronos(payload.organizationSlug);
@@ -37,7 +39,9 @@ export function showAlertNotification(payload: AlertNotificationPayload): void {
         return;
     }
 
-    if (hasSeenNotification(payload.id)) return;
+    if (hasSeenNotification(payload.id)) {
+        return;
+    }
 
     recordNotificationShown(payload.id);
 

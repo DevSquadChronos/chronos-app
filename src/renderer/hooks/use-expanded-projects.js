@@ -26,7 +26,9 @@ export default function useExpandedProjects() {
 
     const expand = useCallback((projectId) => {
         setExpandedIds((current) => {
-            if (current.has(projectId)) return current;
+            if (current.has(projectId)) {
+                return current;
+            }
 
             return new Set(current).add(projectId);
         });

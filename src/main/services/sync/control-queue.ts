@@ -1,6 +1,7 @@
-import { SYNC_QUEUE_STATE, type SyncQueueState } from '@/contracts/sync';
-import type { TrackingSession } from '@/main/types/models';
+import { SYNC_QUEUE_STATE } from '@/contracts/sync';
+import type { SyncQueueState } from '@/contracts/sync';
 import { discardCurrentSession, listPendingSessions } from '@/main/services/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { isBackedOff } from './backoff';
 import { notifySyncStateChanged } from './events';
 
@@ -14,7 +15,9 @@ export function setRetryHandler(handler: RetryHandler): void {
 }
 
 export function getControlQueueState(): SyncQueueState {
-    if (paused) return SYNC_QUEUE_STATE.PAUSED;
+    if (paused) {
+        return SYNC_QUEUE_STATE.PAUSED;
+    }
 
     return listPendingSessions().length === 0 ? SYNC_QUEUE_STATE.IDLE : SYNC_QUEUE_STATE.PENDING;
 }
@@ -30,13 +33,17 @@ export function resumeAccountSync(): void {
 }
 
 export async function retryPending(): Promise<void> {
-    if (paused || !retryHandler) return;
+    if (paused || !retryHandler) {
+        return;
+    }
 
     const pending = listPendingSessions().filter(
         (session) => !isBackedOff(session.clientSessionId)
     );
 
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+        return;
+    }
 
     await Promise.all(pending.map((session) => retryHandler!(session)));
 }

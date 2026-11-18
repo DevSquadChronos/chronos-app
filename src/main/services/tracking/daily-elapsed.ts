@@ -1,5 +1,5 @@
-import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
@@ -56,7 +56,9 @@ function baselineMs(task: WorkspaceTask, snapshot: TrackingSnapshot | null): num
 
 export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
-        if (dailyMs.has(task.id)) continue;
+        if (dailyMs.has(task.id)) {
+            continue;
+        }
 
         dailyMs.set(task.id, baselineMs(task, snapshot));
     }
@@ -77,11 +79,15 @@ export function resetDailyElapsed(): void {
 export function resetIfNewDay(): boolean {
     const today = localDay();
 
-    if (day === today) return false;
+    if (day === today) {
+        return false;
+    }
 
     const rolledOver = day !== null;
 
-    if (rolledOver) resetDailyElapsed();
+    if (rolledOver) {
+        resetDailyElapsed();
+    }
 
     day = today;
 

@@ -28,26 +28,27 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
 - `pnpm format` — Prettier over the repo
+- `pnpm lint` — ESLint with `--fix` over the repo; `pnpm lint:check` — ESLint without fixing, fails on any error (what the hook runs)
 - `pnpm typecheck` — `tsc --noEmit` over `src/`
 
-No lint script. Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm typecheck` +
+Use **pnpm** only (workspace + `allowBuilds`). Verification gate: `pnpm lint:check` + `pnpm typecheck` +
 `pnpm build` + `pnpm test` (esbuild and Vite strip types without checking them, so only
 `pnpm typecheck` catches a type error).
 
 ## Testing
 
-Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/` (mocks the
+Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
 `electron` module per test), `renderer` for `src/renderer/` (jsdom, mocks `window.api`).
 Tests live in `tests/`, mirroring `src/`. `pnpm test` runs once (used in `pre-push`),
-`pnpm test:watch` for local development.
+`pnpm test:watch` for local development, `pnpm test:coverage` for the coverage report (`coverage/`, git-ignored).
 A test rendering a context provider directly reuses the `WithX` wrapper components in
 `tests/renderer/test-utils/providers.jsx` (a bare test body can't call `useXState()` itself).
 
 ## Git hooks
 
-Husky (`.husky/`, installed via `prepare`): `pre-commit` runs Prettier on staged files;
+Husky (`.husky/`, installed via `prepare`): `pre-commit` runs ESLint `--fix`, then Prettier, on staged files (a remaining lint error blocks the commit);
 `commit-msg` prefixes the message with the Jira code found in the branch name (no-op if
-the branch has none); `pre-push` runs `prettier --check`, then `pnpm typecheck`, then `pnpm test`,
+the branch has none); `pre-push` runs `prettier --check`, then `pnpm lint:check`, then `pnpm typecheck`, then `pnpm test`,
 then `pnpm build`.
 `.prettierignore` excludes `.ds/` and `.claude/commands/` (SDD toolkit mirrors — never
 reformatted) and `pnpm-lock.yaml`.
@@ -59,6 +60,7 @@ reformatted) and `pnpm-lock.yaml`.
 | main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
 | preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
 | renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
+| cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
@@ -87,7 +89,7 @@ reformatted) and `pnpm-lock.yaml`.
 Code used by more than one process lives flat under `src/`, not nested under a
 `shared/` folder:
 
-- `src/contracts/` — types that cross the IPC boundary (main ↔ preload ↔ renderer) only;
+- `src/contracts/` — types that cross a process boundary (main ↔ preload ↔ renderer, or main ↔ the `chronos` CLI process) only;
   never add a type there that nothing outside `main/` consumes
 - `src/helpers/` — pure utilities with **zero** Electron, Node, or React dependency,
   importable from both `main/` and `renderer/`
@@ -226,6 +228,35 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 `toggle-group`), the Today plan row ("1h 46m / 3h") and the in-house toast stack (`ToastProvider`,
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
 
+CLI (DTT-255, macOS only): `chronos` drives the running app; it is not a second tracker. Commands: `status`,
+`tasks`, `start`, `switch`, `pause`, `resume`, `stop`, `hours`, `entries`. There are no manual entry commands yet
+(the app has no time editing). `src/cli/` (bundled by `build.js` to `dist/cli.cjs`, shipped as
+`app.asar/dist/cli.cjs` with the `bin/chronos` shim in `extraResources`) runs through the app binary with
+`ELECTRON_RUN_AS_NODE=1`, so it depends on the RunAsNode fuse staying on (no fuses are configured today; turning it
+off breaks the CLI). It sends one JSON line to the Unix socket `<userData>/cli.sock` (`CHRONOS_CLI_SOCKET` overrides
+the path; the client tries each candidate, skips dead ones, waits up to 90 s and refuses answers that are not shaped
+like a `CliResponse`). `src/main/services/cli/server.ts` serves it: mode `0600`, 64 KB cap, 10 s idle and 15 s
+request-line limits, at most 8 connections, half-open connections dropped at once; it never takes over a socket
+another running Chronos answers on, removes only a socket it owns (same inode) on quit, and answers `quitting` once
+quit has started. Trust model: any process running as the same macOS user can use the socket and act as the
+signed-in member (start/stop timers, read own hours and entries), like the tray can; other users cannot. The token
+never leaves main. `src/main/services/cli/commands.ts` (wired in `main.ts` with the window-bound tracking functions
+as `CliDeps`, `src/main/types/cli.ts`) validates with zod and calls the same functions the window and tray use
+(`startTrackedTask` / `switchTrackedTask` / `stopTrackedSession` / `pauseTrackedSession` / `resumeTrackedSession`),
+so one timer runs at a time; asking for the paused task resumes it, asking for the running one changes nothing, and
+`start`/`switch` need Screen Recording permission like the window (offline they use the last task list seen for the
+same signed-in user). `stop`/`pause`/`resume` work with no organization loaded; everything else needs an
+organization from `isKnownOrganization()` (default: the active one) and a signed-in session. `status`/`hours` show
+the same numbers as the Timer page: periods in the Mac's timezone, today adds the running timer like `StatCards`,
+and `status` shows the running task's total for today like the Timer hero. `entries` lists the Mac's day like
+Today's timeline and merges unsynced local rows (`services/tracking/local-entries.ts`); it works offline for
+today. `chronos hours` asks `time-summary` for activity with `with_activity=1`; the app's own summary call never
+does. Every CLI server call passes `CLI_REQUEST_TIMEOUT_MS` (`src/main/constants/cli.ts`, with the other CLI
+limits). The CLI strips terminal control characters from everything the server sends. Packaged builds link
+`~/.local/bin/chronos` to the shim on start (`services/cli/install.ts`; never from a DMG or App Translocation,
+never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
+`src/contracts/cli.ts`.
+
 ## Renderer conventions
 
 - Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
@@ -278,3 +309,7 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.
 Main/preload: strict TypeScript (`tsconfig.json` `noEmit`). Renderer: `.jsx`/`.js`.
 No narration comments; JSDoc/docblocks for types only. Type `window.api` for consumers.
+ESLint (`eslint.config.js`, flat config, mirrors dtt-admin): braces on every control statement, blank
+lines around control statements, alphabetized imports, `import type` for types. One block per area;
+relaxed rules carry a reason in the config, not inline disables. typescript-eslint cannot load
+TypeScript 7, so `.pnpmfile.cjs` gives it `@typescript/typescript6` — drop both once it supports TS 7.

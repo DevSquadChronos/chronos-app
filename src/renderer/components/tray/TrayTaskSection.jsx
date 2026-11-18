@@ -4,9 +4,17 @@ import TraySeparator from './TraySeparator';
 import TrayTaskRow from './TrayTaskRow';
 
 function trailingValue(row, activeElapsedMs) {
-    if (row.active) return formatElapsedCompact(activeElapsedMs);
-    if (row.todayMs > 0) return formatDurationShort(row.todayMs) || '0m';
-    if (row.lastTrackedAt) return formatLastTimed(row.lastTrackedAt);
+    if (row.active) {
+        return formatElapsedCompact(activeElapsedMs);
+    }
+
+    if (row.todayMs > 0) {
+        return formatDurationShort(row.todayMs) || '0m';
+    }
+
+    if (row.lastTrackedAt) {
+        return formatLastTimed(row.lastTrackedAt);
+    }
 
     return '';
 }
@@ -14,7 +22,9 @@ function trailingValue(row, activeElapsedMs) {
 export default function TrayTaskSection({ label, rows, activeElapsedMs, onPick }) {
     const headingId = useId();
 
-    if (rows.length === 0) return null;
+    if (rows.length === 0) {
+        return null;
+    }
 
     return (
         <>

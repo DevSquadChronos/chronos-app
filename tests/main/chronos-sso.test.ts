@@ -38,7 +38,11 @@ describe('chronos-sso (DTT-201)', () => {
     beforeEach(() => {
         vi.resetModules();
         vi.useFakeTimers();
-        for (const key of Object.keys(appEvents)) delete appEvents[key];
+
+        for (const key of Object.keys(appEvents)) {
+            delete appEvents[key];
+        }
+
         openExternal.mockReset().mockResolvedValue(undefined);
         process.env.DTT_ADMIN_API_URL = 'https://chronos.example.com';
     });
@@ -274,9 +278,11 @@ describe('chronos-sso (DTT-201)', () => {
 
         it('never logs the state, the code, the verifier or the callback url', async () => {
             const logged: unknown[] = [];
+
             for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
                 vi.spyOn(console, method).mockImplementation((...args) => logged.push(...args));
             }
+
             const { startSignIn, handleCallbackUrl } = await load();
 
             const result = startSignIn();

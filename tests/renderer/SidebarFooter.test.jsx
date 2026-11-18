@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
 import { WithAuth, WithColorScheme } from './test-utils/providers';
@@ -46,6 +46,7 @@ async function openMenu() {
     fireEvent.keyDown(screen.getByRole('button', { name: /jane.doe@example.com/i }), {
         key: 'ArrowDown'
     });
+
     return screen.findByRole('menu');
 }
 

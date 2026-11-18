@@ -47,7 +47,9 @@ export function patchCachedTimebox(
 ): void {
     const entry = cache.get(organizationSlug)?.get(taskId);
 
-    if (entry) entry.timebox = timebox;
+    if (entry) {
+        entry.timebox = timebox;
+    }
 }
 
 export function clearTimeboxCache(): void {

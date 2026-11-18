@@ -20,8 +20,13 @@ export function useKeyboardShortcutsState() {
     const selectedTaskId = selectedItem?.taskId ?? null;
 
     const handleStartOrSwitchFocusedTask = useCallback(async () => {
-        if (!selectedTask || !activeOrganizationSlug) return;
-        if (tracking?.task.id === selectedTask.id) return;
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
+
+        if (tracking?.task.id === selectedTask.id) {
+            return;
+        }
 
         const input = {
             organizationSlug: activeOrganizationSlug,
@@ -34,7 +39,9 @@ export function useKeyboardShortcutsState() {
     }, [selectedTask, activeOrganizationSlug, tracking, switchTask, start]);
 
     const handleOpenTimeEdit = useCallback(() => {
-        if (!selectedTask || !activeOrganizationSlug) return;
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
 
         void window.api?.webApp?.openTimeEdit({
             organizationSlug: activeOrganizationSlug,
@@ -43,7 +50,9 @@ export function useKeyboardShortcutsState() {
     }, [selectedTask, activeOrganizationSlug]);
 
     const handleOpenTaskCreate = useCallback(() => {
-        if (!selectedTask || !activeOrganizationSlug) return;
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
 
         void window.api?.timeEntries?.openProject(activeOrganizationSlug, selectedTask.project.id);
     }, [selectedTask, activeOrganizationSlug]);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LOAD_STATUS } from '@/renderer/lib/status';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 
 export default function useTasks(organizationSlug, organizationsStatus, reloadToken = 0) {
     const [tasks, setTasks] = useState([]);
@@ -13,7 +13,9 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
     const tasksRef = useRef([]);
 
     useEffect(() => {
-        if (organizationsStatus === LOAD_STATUS.LOADING) return undefined;
+        if (organizationsStatus === LOAD_STATUS.LOADING) {
+            return undefined;
+        }
 
         if (!organizationSlug) {
             loadedOrganizationSlugRef.current = null;
@@ -23,13 +25,16 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
             setStatus(
                 organizationsStatus === LOAD_STATUS.ERROR ? LOAD_STATUS.ERROR : LOAD_STATUS.EMPTY
             );
+
             return undefined;
         }
 
         const isOrganizationChange = loadedOrganizationSlugRef.current !== organizationSlug;
         loadedOrganizationSlugRef.current = organizationSlug;
 
-        if (isOrganizationChange) tasksRef.current = [];
+        if (isOrganizationChange) {
+            tasksRef.current = [];
+        }
 
         let cancelled = false;
 
@@ -38,17 +43,21 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
         );
 
         window.api?.tasks.list(organizationSlug).then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (!result?.ok) {
                 if (tasksRef.current.length > 0) {
                     setStale(true);
+
                     return;
                 }
 
                 setTasks([]);
                 setError(result?.error?.code ?? TASKS_ERROR_CODE.UNKNOWN_ERROR);
                 setStatus(LOAD_STATUS.ERROR);
+
                 return;
             }
 
@@ -66,7 +75,9 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
     const retry = useCallback(() => setRetryToken((token) => token + 1), []);
 
     const patchTask = useCallback((taskId, patch) => {
-        if (!tasksRef.current.some((task) => task.id === taskId)) return;
+        if (!tasksRef.current.some((task) => task.id === taskId)) {
+            return;
+        }
 
         tasksRef.current = tasksRef.current.map((task) =>
             task.id === taskId ? { ...task, ...patch } : task

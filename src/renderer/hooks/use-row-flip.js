@@ -21,6 +21,7 @@ function animateRow(element, from, top, isMoved) {
             ],
             { duration: 900, easing: EASE }
         );
+
         return;
     }
 
@@ -33,6 +34,7 @@ function animateRow(element, from, top, isMoved) {
             ],
             { duration: 620, easing: EASE }
         );
+
         return;
     }
 
@@ -41,6 +43,7 @@ function animateRow(element, from, top, isMoved) {
             duration: 240,
             easing: 'cubic-bezier(0, 0, 0.2, 1)'
         });
+
         return;
     }
 
@@ -59,7 +62,9 @@ export default function useRowFlip() {
     const snapshot = useCallback((movedRowId) => {
         const container = ref.current;
 
-        if (!container) return;
+        if (!container) {
+            return;
+        }
 
         const tops = new Map(
             rowsOf(container).map((element) => [
@@ -75,12 +80,19 @@ export default function useRowFlip() {
         const pending = pendingRef.current;
         const container = ref.current;
 
-        if (!pending) return;
+        if (!pending) {
+            return;
+        }
 
         pendingRef.current = null;
 
-        if (!container || typeof Element.prototype.animate !== 'function') return;
-        if (prefersReducedMotion()) return;
+        if (!container || typeof Element.prototype.animate !== 'function') {
+            return;
+        }
+
+        if (prefersReducedMotion()) {
+            return;
+        }
 
         for (const element of rowsOf(container)) {
             const id = element.getAttribute('data-row-id');

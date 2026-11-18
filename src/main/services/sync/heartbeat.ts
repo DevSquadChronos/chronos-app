@@ -13,7 +13,9 @@ export function isOnline(): boolean {
 }
 
 function setOnline(reachable: boolean): void {
-    if (reachable === online) return;
+    if (reachable === online) {
+        return;
+    }
 
     online = reachable;
     notifySyncStateChanged();
@@ -48,6 +50,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 export async function checkConnectivity(): Promise<void> {
     if (!hasActiveNetworkInterface()) {
         setOnline(false);
+
         return;
     }
 
@@ -65,7 +68,9 @@ export function startHeartbeat(onTick: () => Promise<void>, intervalMs: number):
 }
 
 export function stopHeartbeat(): void {
-    if (timer === null) return;
+    if (timer === null) {
+        return;
+    }
 
     clearInterval(timer);
     timer = null;

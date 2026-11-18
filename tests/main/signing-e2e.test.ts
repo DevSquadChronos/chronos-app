@@ -1,8 +1,9 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-signing-e2e';
@@ -62,7 +63,9 @@ function sha256(data: string | Uint8Array): string {
 async function readBody(req: IncomingMessage): Promise<Buffer> {
     const chunks: Buffer[] = [];
 
-    for await (const chunk of req) chunks.push(chunk as Buffer);
+    for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+    }
 
     return Buffer.concat(chunks);
 }
@@ -92,7 +95,9 @@ async function bodyDigest(req: IncomingMessage, raw: Buffer): Promise<string> {
 
         const bytes = new Uint8Array(await value.arrayBuffer());
 
-        if (backend.tamperInTransit) bytes[0] ^= 1;
+        if (backend.tamperInTransit) {
+            bytes[0] ^= 1;
+        }
 
         files.push(`${name}_sha256=${sha256(bytes)}`);
     }
@@ -118,13 +123,16 @@ async function handle(req: IncomingMessage, res: import('node:http').ServerRespo
         backend.keyFetches += 1;
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ key_id: backend.key.keyId, key: backend.key.key }));
+
         return;
     }
 
     const raw = await readBody(req);
     const signature = req.headers['x-signature'];
 
-    if (typeof signature !== 'string') return reject(res, 400, 'signature_missing', path);
+    if (typeof signature !== 'string') {
+        return reject(res, 400, 'signature_missing', path);
+    }
 
     if (backend.alwaysKeyOutdated || req.headers['x-signature-key-id'] !== backend.key.keyId) {
         return reject(res, 409, 'signature_key_outdated', path);
@@ -135,18 +143,22 @@ async function handle(req: IncomingMessage, res: import('node:http').ServerRespo
         .update(`v1\n${req.method}\n${path}\n${digest}`)
         .digest('hex')}`;
 
-    if (signature !== expected) return reject(res, 400, 'signature_invalid', path);
+    if (signature !== expected) {
+        return reject(res, 400, 'signature_invalid', path);
+    }
 
     backend.accepted.push(`${req.method} ${path}`);
 
     if (path.endsWith('/screenshots')) {
         res.writeHead(202, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ client_id: 'queue-entry', monitoringSettings: {} }));
+
         return;
     }
 
     if (path.endsWith('/activity') || path.endsWith('/time')) {
         res.writeHead(202).end();
+
         return;
     }
 
@@ -168,7 +180,10 @@ afterAll(async () => {
 });
 
 function cleanup() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
     rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { force: true });
     rmSync(join(USER_DATA_DIR, 'signing-key.dat'), { force: true });
     rmSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true, force: true });

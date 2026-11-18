@@ -16,6 +16,7 @@ let clock = 0;
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/activity');
 }
 
@@ -56,7 +57,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tick(5);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
@@ -72,7 +75,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tick(600);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,
@@ -88,8 +93,13 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 4; sample += 1) tick(5);
-        for (let sample = 0; sample < 6; sample += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(5);
+        }
+
+        for (let sample = 0; sample < 6; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 40,
@@ -105,8 +115,13 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 37; sample += 1) tick(5);
-        for (let sample = 0; sample < 23; sample += 1) tick(600);
+        for (let sample = 0; sample < 37; sample += 1) {
+            tick(5);
+        }
+
+        for (let sample = 0; sample < 23; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 62,
@@ -139,8 +154,13 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tickSignal(5, 600);
-        for (let sample = 0; sample < 5; sample += 1) tickSignal(600, 5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tickSignal(5, 600);
+        }
+
+        for (let sample = 0; sample < 5; sample += 1) {
+            tickSignal(600, 5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 50,
@@ -156,7 +176,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tickSignal(5, 600);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tickSignal(5, 600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
@@ -180,7 +202,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
@@ -197,7 +221,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 4; sample += 1) tick(5);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
@@ -207,7 +233,9 @@ describe('activity service', () => {
             meetingApp: null
         });
 
-        for (let sample = 0; sample < 4; sample += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,
@@ -223,7 +251,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         service.stopActivitySampling();
 
@@ -235,12 +265,16 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         service.stopActivitySampling();
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(600);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,

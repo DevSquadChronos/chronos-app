@@ -1,9 +1,9 @@
-import { app } from 'electron';
-import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASELINE_SCHEMA, BASELINE_VERSION, MIGRATIONS } from '@/main/database/migrations';
+import { DatabaseSync } from 'node:sqlite';
+import { app } from 'electron';
 import { INTEGRITY_TABLES } from '@/main/constants/integrity';
+import { BASELINE_SCHEMA, BASELINE_VERSION, MIGRATIONS } from '@/main/database/migrations';
 
 const DB_FILE_NAME = 'chronos.sqlite3';
 const SIDECAR_SUFFIXES = ['-wal', '-shm'];
@@ -97,7 +97,9 @@ function sidecarPaths(path: string): string[] {
 
 function restrictPermissions(path: string): void {
     for (const candidate of [path, ...sidecarPaths(path)]) {
-        if (!existsSync(candidate)) continue;
+        if (!existsSync(candidate)) {
+            continue;
+        }
 
         try {
             chmodSync(candidate, FILE_MODE);
@@ -127,7 +129,9 @@ function addIntegrityColumns(instance: DatabaseSync): void {
     for (const table of INTEGRITY_TABLES) {
         const columns = tableColumns(instance, table);
 
-        if (columns.length === 0 || columns.includes('integrity')) continue;
+        if (columns.length === 0 || columns.includes('integrity')) {
+            continue;
+        }
 
         instance.exec(`ALTER TABLE ${table} ADD COLUMN integrity TEXT`);
     }
@@ -137,7 +141,9 @@ function addLaterColumns(instance: DatabaseSync): void {
     for (const { table, column, definition } of LATER_COLUMNS) {
         const columns = tableColumns(instance, table);
 
-        if (columns.length === 0 || columns.includes(column)) continue;
+        if (columns.length === 0 || columns.includes(column)) {
+            continue;
+        }
 
         instance.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     }
@@ -147,13 +153,17 @@ function repairDriftedQueueTables(instance: DatabaseSync): void {
     for (const [table, expectedColumns] of Object.entries(REPAIRABLE_QUEUE_TABLES)) {
         const actualColumns = tableColumns(instance, table);
 
-        if (actualColumns.length === 0) continue;
+        if (actualColumns.length === 0) {
+            continue;
+        }
 
         const matches =
             actualColumns.length === expectedColumns.length &&
             expectedColumns.every((column) => actualColumns.includes(column));
 
-        if (matches) continue;
+        if (matches) {
+            continue;
+        }
 
         console.warn(
             '[db] dropping',
@@ -178,6 +188,7 @@ function stampVersion(instance: DatabaseSync, version: number, apply: () => void
         instance.exec('COMMIT');
     } catch (error) {
         instance.exec('ROLLBACK');
+
         throw error;
     }
 }
@@ -191,7 +202,9 @@ function applyBaseline(instance: DatabaseSync): void {
         addLaterColumns(instance);
         repairDriftedQueueTables(instance);
 
-        for (const statement of BASELINE_SCHEMA) instance.exec(statement);
+        for (const statement of BASELINE_SCHEMA) {
+            instance.exec(statement);
+        }
     });
 }
 
@@ -202,11 +215,15 @@ function applyMigrations(instance: DatabaseSync): void {
     let version = userVersion(instance);
 
     for (const step of MIGRATIONS) {
-        if (step.version <= version) continue;
+        if (step.version <= version) {
+            continue;
+        }
 
         try {
             stampVersion(instance, step.version, () => {
-                for (const statement of step.statements) instance.exec(statement);
+                for (const statement of step.statements) {
+                    instance.exec(statement);
+                }
             });
             version = step.version;
         } catch (error) {
@@ -223,7 +240,9 @@ function open(path: string): DatabaseSync {
     instance.exec('PRAGMA journal_mode = WAL');
     instance.exec('PRAGMA synchronous = FULL');
 
-    if (userVersion(instance) < BASELINE_VERSION) applyBaseline(instance);
+    if (userVersion(instance) < BASELINE_VERSION) {
+        applyBaseline(instance);
+    }
 
     applyMigrations(instance);
 
@@ -231,7 +250,9 @@ function open(path: string): DatabaseSync {
 }
 
 export function getDb(): DatabaseSync {
-    if (db) return db;
+    if (db) {
+        return db;
+    }
 
     const path = dbPath();
 

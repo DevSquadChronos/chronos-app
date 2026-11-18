@@ -1,8 +1,8 @@
 import { FolderLock } from 'lucide-react';
+import { PROTECTED_FOLDER } from '@/contracts/git-remotes';
 import { Alert, AlertDescription, AlertTitle } from '@/renderer/components/ui/alert';
 import { Button } from '@/renderer/components/ui/button';
 import useGitRemotesStatus from '@/renderer/hooks/use-git-remotes-status';
-import { PROTECTED_FOLDER } from '@/contracts/git-remotes';
 
 const FOLDER_LABEL = {
     [PROTECTED_FOLDER.DOCUMENTS]: 'Documents',
@@ -11,7 +11,9 @@ const FOLDER_LABEL = {
 };
 
 function joinLabels(labels) {
-    if (labels.length <= 1) return labels.join('');
+    if (labels.length <= 1) {
+        return labels.join('');
+    }
 
     return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
@@ -20,7 +22,9 @@ export default function UnmonitoredFoldersNotice() {
     const { unmonitoredFolders } = useGitRemotesStatus();
     const labels = unmonitoredFolders.map((folder) => FOLDER_LABEL[folder]).filter(Boolean);
 
-    if (labels.length === 0) return null;
+    if (labels.length === 0) {
+        return null;
+    }
 
     const openSettings = () => {
         window.api?.gitRemotes?.openPrivacySettings().catch((error) => {

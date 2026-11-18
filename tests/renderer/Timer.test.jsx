@@ -1,13 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Timer from '@/renderer/components/timer/Timer';
+import { formatDurationShort } from '@/renderer/lib/utils';
 import {
     WithAuth,
     WithColorScheme,
     WithTimerWorkspace,
     WithKeyboardShortcuts
 } from './test-utils/providers';
-import { formatDurationShort } from '@/renderer/lib/utils';
 
 vi.mock('@/renderer/lib/utils', async (importOriginal) => {
     const actual = await importOriginal();
@@ -1496,6 +1496,7 @@ describe('Timer summary freshness', () => {
 
         window.api.tracking.onStateChanged = vi.fn((callback) => {
             onStateChanged = callback;
+
             return () => {};
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
@@ -1531,6 +1532,7 @@ describe('Timer summary freshness', () => {
 
         window.api.tracking.onStateChanged = vi.fn((callback) => {
             onStateChanged = callback;
+
             return () => {};
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({
@@ -1562,6 +1564,7 @@ describe('Timer summary freshness', () => {
 
         window.api.tracking.onStateChanged = vi.fn((callback) => {
             onStateChanged = callback;
+
             return () => {};
         });
         window.api.tracking.getState = vi.fn().mockResolvedValue({

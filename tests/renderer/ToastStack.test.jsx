@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hourglass } from 'lucide-react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToastStack from '@/renderer/components/toast/ToastStack';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
 import { WithToasts } from './test-utils/providers';
@@ -67,7 +67,9 @@ describe('ToastStack', () => {
     it('shows at most three toasts, newest first', () => {
         renderStack();
 
-        for (const title of ['one', 'two', 'three', 'four']) push({ title, duration: 0 });
+        for (const title of ['one', 'two', 'three', 'four']) {
+            push({ title, duration: 0 });
+        }
 
         const titles = screen.getAllByRole('status').map((toast) => toast.textContent);
         expect(titles).toHaveLength(3);

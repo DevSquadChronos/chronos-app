@@ -7,9 +7,9 @@ import {
     clearStagedUpdates,
     downloadMacUpdate,
     installMacUpdate,
-    swapScript,
-    type Tools
+    swapScript
 } from '@/main/services/updates/mac-install';
+import type { Tools } from '@/main/services/updates/mac-install';
 
 const BUNDLE = '/Applications/Chronos.app';
 const EXEC = `${BUNDLE}/Contents/MacOS/Chronos`;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MEETING_APP, type MeetingApp } from '@/contracts/activity';
+import { MEETING_APP } from '@/contracts/activity';
+import type { MeetingApp } from '@/contracts/activity';
 import {
     classifyMeetingMinute,
     createMeetingTally,
@@ -10,7 +11,9 @@ import {
 function tallyOf(polls: readonly (readonly MeetingApp[])[]) {
     const tally = createMeetingTally();
 
-    for (const apps of polls) recordMeetingPoll(tally, apps);
+    for (const apps of polls) {
+        recordMeetingPoll(tally, apps);
+    }
 
     return tally;
 }

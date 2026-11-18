@@ -1,10 +1,11 @@
 import type { BrowserWindow } from 'electron';
-import { clearSession, readSession } from '@/main/services/storage';
-import { stopLiveConnection } from '@/main/services/live-updates';
-import { emitSessionInvalidated } from './auth-events';
-import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
 import type { BaseError } from '@/contracts/errors';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksError } from '@/contracts/organizations';
+import { stopLiveConnection } from '@/main/services/live-updates';
+import { clearSession, readSession } from '@/main/services/storage';
 import type { Outcome } from '@/main/types/global';
+import { emitSessionInvalidated } from './auth-events';
 
 export async function withSession<T, E extends BaseError<string> = TasksError>(
     getWindow: () => BrowserWindow | null,

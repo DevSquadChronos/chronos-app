@@ -2,11 +2,11 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { z } from 'zod';
+import { HTTP_STATUS } from '@/main/constants/http-status';
+import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/live-updates';
 import { api } from '@/main/services/api';
 import { clearSession, readSession } from '@/main/services/storage';
 import { isOnline } from '@/main/services/sync/heartbeat';
-import { HTTP_STATUS } from '@/main/constants/http-status';
-import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/live-updates';
 import type { LiveUpdatesHandlers } from '@/main/types/live-updates';
 import { parseAlertNotification } from './alert-notification';
 
@@ -53,7 +53,9 @@ function readConfig(): BroadcastConfig | null {
     const key = process.env.REVERB_APP_KEY;
     const host = process.env.REVERB_HOST;
 
-    if (!key || !host) return null;
+    if (!key || !host) {
+        return null;
+    }
 
     const forceTLS = process.env.REVERB_SCHEME !== 'http';
 
@@ -84,7 +86,9 @@ type AuthOutcome = { auth: string } | { failure: AuthFailure };
 async function requestAuth(params: AuthParams): Promise<AuthOutcome> {
     const session = readSession();
 
-    if (!session) return { failure: 'session' };
+    if (!session) {
+        return { failure: 'session' };
+    }
 
     const result = await api.post<{ auth: string }>(BROADCAST_AUTH_PATH, {
         token: session.token,
@@ -133,15 +137,27 @@ async function authorizeChannel(
             : callback(new Error('channel authorization failed'), null)
     );
 
-    if ('auth' in outcome) return;
+    if ('auth' in outcome) {
+        return;
+    }
 
-    if (outcome.failure === 'session') guard('close', stopLiveConnection);
-    if (outcome.failure === 'unauthorized') invalidateSession();
-    if (outcome.failure === 'failed') guard('schedule reconnect', retryLater);
+    if (outcome.failure === 'session') {
+        guard('close', stopLiveConnection);
+    }
+
+    if (outcome.failure === 'unauthorized') {
+        invalidateSession();
+    }
+
+    if (outcome.failure === 'failed') {
+        guard('schedule reconnect', retryLater);
+    }
 }
 
 function scheduleReconnect(active: Connection): void {
-    if (active.retryTimer !== null) return;
+    if (active.retryTimer !== null) {
+        return;
+    }
 
     guard('close', () => active.pusher.disconnect());
 
@@ -151,7 +167,9 @@ function scheduleReconnect(active: Connection): void {
     active.retryTimer = setTimeout(() => {
         active.retryTimer = null;
 
-        if (connection === active) guard('reconnect', () => active.pusher.connect());
+        if (connection === active) {
+            guard('reconnect', () => active.pusher.connect());
+        }
     }, delay);
 }
 
@@ -162,15 +180,21 @@ function onStateChange(pusher: Pusher, state: string): void {
         return;
     }
 
-    if (active.hasSubscribed) active.needsCatchUp = true;
+    if (active.hasSubscribed) {
+        active.needsCatchUp = true;
+    }
 
-    if (state === 'unavailable' || state === 'failed') scheduleReconnect(active);
+    if (state === 'unavailable' || state === 'failed') {
+        scheduleReconnect(active);
+    }
 }
 
 function onSubscribed(echo: Echo<'reverb'>): void {
     const active = connection;
 
-    if (!active || active.echo !== echo) return;
+    if (!active || active.echo !== echo) {
+        return;
+    }
 
     active.backoffStep = 0;
     active.hasSubscribed = true;
@@ -182,7 +206,9 @@ function onSubscribed(echo: Echo<'reverb'>): void {
 }
 
 function trustSystemCertificates(): void {
-    if (trustedSystemCertificates) return;
+    if (trustedSystemCertificates) {
+        return;
+    }
 
     trustedSystemCertificates = true;
 
@@ -192,7 +218,9 @@ function trustSystemCertificates(): void {
 }
 
 function open(config: BroadcastConfig, userId: string, deferred: boolean): void {
-    if (config.forceTLS) trustSystemCertificates();
+    if (config.forceTLS) {
+        trustSystemCertificates();
+    }
 
     const pusher = new Pusher(config.key, {
         cluster: '',
@@ -207,7 +235,9 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
             endpoint: BROADCAST_AUTH_PATH,
             customHandler: (params, callback) =>
                 void authorizeChannel(params, callback, () => {
-                    if (connection?.pusher === pusher) scheduleReconnect(connection);
+                    if (connection?.pusher === pusher) {
+                        scheduleReconnect(connection);
+                    }
                 })
         }
     });
@@ -222,12 +252,16 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
         echo.private(`users.${userId}`)
             .listen(TIME_ENTRY_CHANGED_EVENT, (payload: unknown) =>
                 guard('handle message', () => {
-                    if (connection?.echo === echo) handleMessage(payload);
+                    if (connection?.echo === echo) {
+                        handleMessage(payload);
+                    }
                 })
             )
             .listen(ALERT_NOTIFICATION_EVENT, (payload: unknown) =>
                 guard('handle alert', () => {
-                    if (connection?.echo === echo) handleAlertNotification(payload);
+                    if (connection?.echo === echo) {
+                        handleAlertNotification(payload);
+                    }
                 })
             )
             .subscribed(() => guard('subscribed', () => onSubscribed(echo)));
@@ -243,6 +277,7 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
         };
     } catch (error) {
         guard('close', () => pusher.disconnect());
+
         throw error;
     }
 }
@@ -252,6 +287,7 @@ function handleMessage(payload: unknown): void {
 
     if (!message.success) {
         console.warn('[live-updates] ignored malformed message');
+
         return;
     }
 
@@ -265,6 +301,7 @@ function handleAlertNotification(payload: unknown): void {
 
     if (!parsed) {
         console.warn('[alerts] ignored malformed notification');
+
         return;
     }
 
@@ -280,9 +317,13 @@ export function stopLiveConnection(): void {
 
     connection = null;
 
-    if (!closing) return;
+    if (!closing) {
+        return;
+    }
 
-    if (closing.retryTimer !== null) clearTimeout(closing.retryTimer);
+    if (closing.retryTimer !== null) {
+        clearTimeout(closing.retryTimer);
+    }
 
     guard('close', () => closing.echo.disconnect());
 }
@@ -295,15 +336,19 @@ export function reconcileLiveConnection(): void {
         if (!config || !session) {
             stopLiveConnection();
             deferredStart = false;
+
             return;
         }
 
-        if (connection?.userId === session.userId) return;
+        if (connection?.userId === session.userId) {
+            return;
+        }
 
         stopLiveConnection();
 
         if (!isOnline()) {
             deferredStart = true;
+
             return;
         }
 

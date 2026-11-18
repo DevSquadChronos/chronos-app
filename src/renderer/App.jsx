@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react';
 import SignIn from '@/renderer/components/auth/SignIn';
+import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 import AppShell from '@/renderer/components/layout/AppShell';
 import ScreenRecordingPermissionGate from '@/renderer/components/permissions/ScreenRecordingPermissionGate';
-import IdlePromptDialog from '@/renderer/components/idle/IdlePromptDialog';
 import Timer from '@/renderer/components/timer/Timer';
 import ToastStack from '@/renderer/components/toast/ToastStack';
 import { AuthProvider, useAuthState, useAuth } from '@/renderer/contexts/AuthProvider';
 import { ColorSchemeProvider, useColorSchemeState } from '@/renderer/contexts/ColorSchemeProvider';
 import {
+    KeyboardShortcutsProvider,
+    useKeyboardShortcutsState
+} from '@/renderer/contexts/KeyboardShortcutsProvider';
+import {
     OrganizationsProvider,
     useOrganizationsState
 } from '@/renderer/contexts/OrganizationsProvider';
-import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 import {
     TimerWorkspaceProvider,
     useTimerWorkspaceState
 } from '@/renderer/contexts/TimerWorkspaceProvider';
-import {
-    KeyboardShortcutsProvider,
-    useKeyboardShortcutsState
-} from '@/renderer/contexts/KeyboardShortcutsProvider';
+import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 import { AUTH_STATUS } from '@/renderer/lib/status';
 
 export default function App() {

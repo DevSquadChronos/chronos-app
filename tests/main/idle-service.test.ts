@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-idle';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -93,7 +93,10 @@ function signalFor(mouseSeconds: number, keyboardSeconds: number, ticks = 1) {
         keyboardIdleMs: keyboardSeconds * 1000,
         source: 'sidecar'
     });
-    for (let tick = 0; tick < ticks; tick += 1) vi.advanceTimersByTime(POLL_MS);
+
+    for (let tick = 0; tick < ticks; tick += 1) {
+        vi.advanceTimersByTime(POLL_MS);
+    }
 }
 
 describe('idle service', () => {
@@ -413,7 +416,9 @@ describe('idle service', () => {
 
             const prompt = service.getPendingPrompt();
 
-            if (!prompt) throw new Error('expected a pending prompt');
+            if (!prompt) {
+                throw new Error('expected a pending prompt');
+            }
 
             return { service, prompt };
         }

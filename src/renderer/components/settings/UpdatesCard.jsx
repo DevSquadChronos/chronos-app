@@ -54,7 +54,9 @@ export default function UpdatesCard() {
         let active = true;
 
         window.api?.updates.getStatus().then((next) => {
-            if (active && next) setStatus(next);
+            if (active && next) {
+                setStatus(next);
+            }
         });
 
         const unsubscribe = window.api?.updates.onStatusChanged((next) => setStatus(next));
@@ -78,7 +80,10 @@ export default function UpdatesCard() {
     }
 
     async function pauseAndInstall() {
-        if (pausing) return;
+        if (pausing) {
+            return;
+        }
+
         setPausing(true);
 
         try {
