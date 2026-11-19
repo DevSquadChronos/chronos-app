@@ -36,5 +36,9 @@ export const pt: Record<string, string> = {
     'timebox.paused': 'Timer pausado',
     'timebox.running': 'Timer ainda em execução',
     'timebox.left': '{{duration}} restante',
-    'timebox.over': '{{duration}} além'
+    'timebox.over': '{{duration}} além',
+
+    'update.ready.title': 'Atualização disponível',
+    'update.ready.body':
+        'O Chronos {{version}} está disponível. Instale em Configurações → Atualizações.'
 };
