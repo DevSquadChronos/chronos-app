@@ -19,12 +19,19 @@ const excludeIdleSpan = vi.fn();
 const getSnapshot = vi.fn();
 const trimRestoredSession = vi.fn();
 const requestAttention = vi.fn();
+const startSuspiciousActivityWatch = vi.fn();
+const stopSuspiciousActivityWatch = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
     consumeIdleWatchSignal: () => consumeIdleWatchSignal(),
     isInMeeting: () => isInMeeting(),
     startIdleSidecar: () => startIdleSidecar(),
     stopIdleSidecar: () => stopIdleSidecar()
+}));
+
+vi.mock('@/main/services/suspicious-activity', () => ({
+    startSuspiciousActivityWatch: () => startSuspiciousActivityWatch(),
+    stopSuspiciousActivityWatch: () => stopSuspiciousActivityWatch()
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -215,6 +222,22 @@ describe('idle service', () => {
         idleFor(600);
 
         expect(service.getPendingPrompt()).toBeNull();
+    });
+
+    it('runs the suspicious activity watch exactly while the idle watch runs', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+        startSuspiciousActivityWatch.mockClear();
+        stopSuspiciousActivityWatch.mockClear();
+
+        service.startIdleWatch();
+
+        expect(startSuspiciousActivityWatch).toHaveBeenCalledOnce();
+        expect(stopSuspiciousActivityWatch).toHaveBeenCalledOnce();
+
+        service.stopIdleWatch();
+
+        expect(stopSuspiciousActivityWatch).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the prompt open however long nobody answers', async () => {

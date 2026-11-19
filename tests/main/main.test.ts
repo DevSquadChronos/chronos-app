@@ -17,6 +17,7 @@ const flushUsbQueue = vi.fn();
 const stopMonitoring = vi.fn();
 const refreshAndReconcileMonitoring = vi.fn();
 const flushGitRemoteQueue = vi.fn();
+const flushSuspiciousActivityQueue = vi.fn();
 const refreshDailyBaseline = vi.fn();
 const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
@@ -363,6 +364,17 @@ vi.mock('@/main/services/usb/queue', async () => {
     return { ...actual, flushUsbQueue: (...args: unknown[]) => flushUsbQueue(...args) };
 });
 
+vi.mock('@/main/services/suspicious-activity/queue', async () => {
+    const actual = await vi.importActual<
+        typeof import('@/main/services/suspicious-activity/queue')
+    >('../../src/main/services/suspicious-activity/queue');
+
+    return {
+        ...actual,
+        flushSuspiciousActivityQueue: (...args: unknown[]) => flushSuspiciousActivityQueue(...args)
+    };
+});
+
 vi.mock('@/main/services/git-remotes/queue', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/git-remotes/queue')>(
         '../../src/main/services/git-remotes/queue'
@@ -540,6 +552,7 @@ describe('main', () => {
         stopMonitoring.mockReset();
         refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
         flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
+        flushSuspiciousActivityQueue.mockReset().mockResolvedValue(undefined);
         refreshDailyBaseline.mockReset();
         reconcileTrackedPeriods.mockReset();
         reconcileTrackedPeriods.mockResolvedValue(undefined);
@@ -1204,6 +1217,17 @@ describe('main', () => {
         await onTick();
 
         expect(flushGitRemoteQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('flushes the suspicious activity queue on every heartbeat tick', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
+        await onTick();
+
+        expect(flushSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
     });
 
     it('refreshes the monitoring settings before flushing on each tick', async () => {

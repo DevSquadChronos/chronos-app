@@ -210,6 +210,34 @@ silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git re
 share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
 `src/main/services/monitoring.ts`.
 
+Suspicious activity (DTT-268) lives in `src/main/services/suspicious-activity/`. It reports the two patterns
+the app detects itself to `POST …/suspicious-activity-events`, through plain `api` (the route is not
+signed). The other two patterns, external device and git remote, are derived by the server from the USB and
+git remote reports.
+
+- **When it runs**: only while the idle watch runs. `startIdleWatch` and `stopIdleWatch` start and stop it,
+  so it follows "tracking is running".
+- **`suspicious_command`**: polls `stat()` on `~/.zsh_history` and `~/.bash_history` every 5 s.
+    - It diffs each read as a multiset of logical lines (SHA-256 of the line, in memory only), so zsh
+      copy-rename rewrites and `SAVEHIST` trims do not re-report anything. Lines present when the watch
+      starts are never reported.
+    - Each new command is matched against `SUSPICIOUS_COMMAND_RULES` (`constants/suspicious-commands.ts`):
+      bounded, linear regexes, with lines over 16 KiB skipped.
+    - Secrets are masked to a fixed `***` (`mask.ts`) before the command is persisted.
+- **`artificial_activity`**: the default sidecar line also carries cumulative `clicks` and
+  `pointerX`/`pointerY` (`CGEvent::location`, no TCC permission).
+    - `onActivitySample` turns them into per-second deltas, which feed `artificial.ts`.
+    - `artificial.ts` keeps a 1-minute window with no keystrokes and flags pointer movement on a timer
+      (tiny box or a few repeated steps), or clicks on a timer in the same spot, at most once per window.
+    - A gap of more than 5 s or a `lock-screen` clears the window.
+- **Queue**: rows go to `suspicious_activity_events`, which is in `INTEGRITY_FIELDS`. It is flushed after
+  each insert, on the heartbeat and before sign-out.
+    - `202` deletes the row; `401` calls `pauseAllSync`.
+    - `403`/`404`/`422` drop the row.
+    - Network errors, `429` and `5xx` keep the row for a retry.
+- **Privacy**: command text never reaches logs (only the occurrence id plus the rule or outcome) and
+  never crosses IPC.
+
 Timebox (DTT-220) lives in `src/main/services/timebox/`: `listOrganizationTasks` fills an in-memory
 cache, and `monitor.ts` arms one timeout to the running task's next moment (10 minutes left, then the
 limit), re-evaluated on tracking changes, list refreshes, saves, `powerMonitor` resume and the local day

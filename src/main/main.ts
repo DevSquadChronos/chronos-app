@@ -61,6 +61,7 @@ import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monito
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { readSession } from './services/storage';
+import { flushSuspiciousActivityQueue } from './services/suspicious-activity/queue';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { onSyncStateChanged } from './services/sync/events';
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
@@ -270,6 +271,7 @@ app.whenReady().then(() => {
             retryQueuedUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue(),
             retryQueuedTimeReportUploads(),
             retryTimeboxReports()
         ]);
