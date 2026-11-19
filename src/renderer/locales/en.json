@@ -9,7 +9,8 @@
         "language": {
             "title": "Language",
             "english": "English",
-            "portuguese": "Português"
+            "portuguese": "Português",
+            "spanish": "Español"
         },
         "about": {
             "title": "About",

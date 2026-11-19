@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 
-export const SUPPORTED_LANGUAGES = ['en', 'pt'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'pt', 'es'] as const;
 
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 

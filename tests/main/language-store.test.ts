@@ -24,17 +24,20 @@ describe('language store', () => {
         expect((await loadStore()).getLanguage()).toBe('en');
     });
 
-    it('persists a supported language and reads it back across reloads', async () => {
-        const store = await loadStore();
+    it.each(['pt', 'es'] as const)(
+        'persists %s and reads it back across reloads',
+        async (language) => {
+            const store = await loadStore();
 
-        expect(store.setLanguage('pt')).toBe(true);
-        expect(store.getLanguage()).toBe('pt');
-        expect(JSON.parse(readFileSync(FILE, 'utf8'))).toEqual({ language: 'pt' });
+            expect(store.setLanguage(language)).toBe(true);
+            expect(store.getLanguage()).toBe(language);
+            expect(JSON.parse(readFileSync(FILE, 'utf8'))).toEqual({ language });
 
-        vi.resetModules();
+            vi.resetModules();
 
-        expect((await loadStore()).getLanguage()).toBe('pt');
-    });
+            expect((await loadStore()).getLanguage()).toBe(language);
+        }
+    );
 
     it('rejects an unsupported language and writes nothing', async () => {
         const store = await loadStore();
@@ -73,7 +76,8 @@ describe('language store', () => {
 
         expect(store.isSupportedLanguage('en')).toBe(true);
         expect(store.isSupportedLanguage('pt')).toBe(true);
-        expect(store.isSupportedLanguage('es')).toBe(false);
+        expect(store.isSupportedLanguage('es')).toBe(true);
+        expect(store.isSupportedLanguage('fr')).toBe(false);
         expect(store.isSupportedLanguage(null)).toBe(false);
     });
 });

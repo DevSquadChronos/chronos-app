@@ -1,12 +1,13 @@
 export const LANGUAGE_STORAGE_KEY = 'chronos-language';
 
-export const SUPPORTED_LANGUAGES = ['en', 'pt'];
+export const SUPPORTED_LANGUAGES = ['en', 'pt', 'es'];
 
 export const DEFAULT_LANGUAGE = 'en';
 
 const LOCALE_TAGS = {
     en: 'en-US',
-    pt: 'pt-BR'
+    pt: 'pt-BR',
+    es: 'es-ES'
 };
 
 export function readLanguagePreference() {

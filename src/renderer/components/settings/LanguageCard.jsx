@@ -5,7 +5,8 @@ import { SUPPORTED_LANGUAGES } from '@/renderer/lib/locale';
 
 const OPTION_LABEL_KEYS = {
     en: 'settings.language.english',
-    pt: 'settings.language.portuguese'
+    pt: 'settings.language.portuguese',
+    es: 'settings.language.spanish'
 };
 
 export default function LanguageCard() {

@@ -1,13 +1,14 @@
 import { DEFAULT_LANGUAGE, getLanguage } from '@/main/services/language';
 import type { Language } from '@/main/services/language';
 import { en } from './en';
+import { es } from './es';
 import { pt } from './pt';
 
 export type TranslateParams = Record<string, string | number>;
 
 export type Translate = (key: string, params?: TranslateParams) => string;
 
-const TABLES: Record<Language, Record<string, string>> = { en, pt };
+const TABLES: Record<Language, Record<string, string>> = { en, pt, es };
 
 function pluralKey(key: string, params?: TranslateParams): string {
     if (params && typeof params.count === 'number') {
