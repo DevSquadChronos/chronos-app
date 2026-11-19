@@ -43,6 +43,11 @@ Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `p
 `pnpm test` are the verification gates — esbuild and Vite strip types without checking
 them, so only `pnpm typecheck` catches a type error. Format with Prettier before handoff.
 
+`pnpm build:mac` ad-hoc signs the app (`mac.identity: "-"`, `hardenedRuntime: false`): Electron 42
+sends notifications through `UNUserNotificationCenter`, which ignores a bundle with no signature,
+and electron-builder skips signing when no certificate is found. Replace both with the Developer ID
+once there is one.
+
 ## Testing
 
 Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
