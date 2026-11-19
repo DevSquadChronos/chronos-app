@@ -61,7 +61,3 @@ export function recordTaskTracked(taskId: number): void {
 export function getLastTrackedAtByTaskId(): Map<number, string> {
     return new Map(readRecentTasks().map((record) => [record.taskId, record.lastTrackedAt]));
 }
-
-export function listRecentTaskRecords(): RecentTrackedTaskRecord[] {
-    return readRecentTasks();
-}

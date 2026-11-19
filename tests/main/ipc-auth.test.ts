@@ -46,8 +46,13 @@ const countPendingGitRemoteEvents = vi.fn();
 const flushGitRemoteQueue = vi.fn();
 const discardGitRemoteQueue = vi.fn();
 const isGitRemoteQueuePaused = vi.fn();
+const countPendingSuspiciousOccurrences = vi.fn();
+const flushSuspiciousActivityQueue = vi.fn();
+const discardSuspiciousActivityQueue = vi.fn();
+const isSuspiciousActivityQueuePaused = vi.fn();
 const setActiveOrganization = vi.fn();
 const forgetKnownOrganizations = vi.fn();
+const forgetKnownCalendarEvents = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
@@ -143,6 +148,18 @@ vi.mock('@/main/services/git-remotes/queue', () => ({
     discardAll: (...args: unknown[]) => discardGitRemoteQueue(...args)
 }));
 
+vi.mock('@/main/services/suspicious-activity/queue', () => ({
+    countPendingOccurrences: (...args: unknown[]) => countPendingSuspiciousOccurrences(...args),
+    flushSuspiciousActivityQueue: (...args: unknown[]) => flushSuspiciousActivityQueue(...args),
+    discardAll: (...args: unknown[]) => discardSuspiciousActivityQueue(...args)
+}));
+
+vi.mock('@/main/services/sync/suspicious-activity-queue', () => ({
+    resumeAccountSync: vi.fn(),
+    isSuspiciousActivityQueuePaused: (...args: unknown[]) =>
+        isSuspiciousActivityQueuePaused(...args)
+}));
+
 vi.mock('@/main/services/sync/git-remote-queue', () => ({
     resumeAccountSync: vi.fn(),
     isGitRemoteQueuePaused: (...args: unknown[]) => isGitRemoteQueuePaused(...args)
@@ -163,6 +180,10 @@ vi.mock('@/main/services/monitoring-settings', () => ({
 
 vi.mock('@/main/services/workspace', () => ({
     forgetKnownOrganizations: (...args: unknown[]) => forgetKnownOrganizations(...args)
+}));
+
+vi.mock('@/main/services/calendar-events', () => ({
+    forgetKnownCalendarEvents: (...args: unknown[]) => forgetKnownCalendarEvents(...args)
 }));
 
 vi.mock('@/main/services/sync/heartbeat', () => ({
@@ -270,8 +291,13 @@ describe('auth IPC (DTT-103)', () => {
         flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
         discardGitRemoteQueue.mockReset();
         isGitRemoteQueuePaused.mockReset().mockReturnValue(false);
+        countPendingSuspiciousOccurrences.mockReset().mockReturnValue(0);
+        flushSuspiciousActivityQueue.mockReset().mockResolvedValue(undefined);
+        discardSuspiciousActivityQueue.mockReset();
+        isSuspiciousActivityQueuePaused.mockReset().mockReturnValue(false);
         setActiveOrganization.mockReset();
         forgetKnownOrganizations.mockReset();
+        forgetKnownCalendarEvents.mockReset();
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
@@ -771,6 +797,7 @@ describe('auth IPC (DTT-103)', () => {
             expect(stopMonitoring).toHaveBeenCalledTimes(1);
             expect(setActiveOrganization).toHaveBeenCalledWith(null);
             expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
+            expect(forgetKnownCalendarEvents).toHaveBeenCalledTimes(1);
             expect(clearMonitoringSettings).toHaveBeenCalledTimes(1);
         });
 
@@ -838,6 +865,40 @@ describe('auth IPC (DTT-103)', () => {
 
             await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
             expect(discardGitRemoteQueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('counts pending suspicious activity occurrences toward the block', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(2);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 2 }
+            });
+        });
+
+        it('drains the suspicious activity queue before deciding', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(1);
+            flushSuspiciousActivityQueue.mockImplementation(async () => {
+                countPendingSuspiciousOccurrences.mockReturnValue(0);
+            });
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(flushSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
+            expect(discardSuspiciousActivityQueue).not.toHaveBeenCalled();
+        });
+
+        it('discards the suspicious activity queue when sync is paused for an account-level reason', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(1);
+            isSuspiciousActivityQueuePaused.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(discardSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
         });
     });
 });

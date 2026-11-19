@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AlarmClock, Hourglass } from 'lucide-react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,11 @@ import {
 } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { ToastProvider, useToasts } from '@/renderer/contexts/ToastProvider';
 import { LOAD_STATUS } from '@/renderer/lib/status';
-import { WithOrganizations, WithTimerWorkspace } from './test-utils/providers';
+import {
+    WithKeyboardShortcuts,
+    WithOrganizations,
+    WithTimerWorkspace
+} from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
@@ -42,12 +46,20 @@ function mockApi({
     setPinned,
     createTask,
     start,
+    listEvents,
+    createEventTask,
     organizations = ORGANIZATIONS,
     timeboxApi = {}
 } = {}) {
     const pending = () => new Promise(() => {});
 
     window.api = {
+        calendar: {
+            listEvents:
+                listEvents ?? vi.fn().mockResolvedValue({ ok: true, connected: true, events: [] }),
+            createEventTask: createEventTask ?? vi.fn().mockReturnValue(new Promise(() => {}))
+        },
+        webApp: { openIntegrations: vi.fn().mockResolvedValue({ ok: true }) },
         organizations: {
             list: vi.fn().mockResolvedValue({ ok: true, organizations }),
             setActive: vi.fn()
@@ -167,10 +179,11 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         expect(tokenAfterResume).toBeGreaterThan(tokenAfterPause);
     });
 
-    it('refetches the task list when tracking switches to a different task, offline included, so the sidebar reorders (DTT-179)', async () => {
+    it('reloads the local overlay, not the task list, when tracking switches to a different task so the sidebar reorders offline (DTT-179)', async () => {
         await renderProbe({ tracking: null });
 
-        const callsAfterMount = window.api.tasks.list.mock.calls.length;
+        const listCallsAfterMount = window.api.tasks.list.mock.calls.length;
+        const overlayCallsAfterMount = window.api.tasks.localOverlay.mock.calls.length;
 
         await act(async () => {
             trackingStateCallback(
@@ -181,7 +194,10 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
             );
         });
 
-        expect(window.api.tasks.list.mock.calls.length).toBeGreaterThan(callsAfterMount);
+        expect(window.api.tasks.list.mock.calls.length).toBe(listCallsAfterMount);
+        expect(window.api.tasks.localOverlay.mock.calls.length).toBeGreaterThan(
+            overlayCallsAfterMount
+        );
     });
 
     it('does not refetch the task list on a pause/resume of the same session', async () => {
@@ -198,6 +214,43 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
         });
 
         expect(window.api.tasks.list.mock.calls.length).toBe(callsAfterMount);
+    });
+
+    it('does not call the tasks endpoint on tracking changes, only the local overlay, and refetches when time data changes', async () => {
+        const task = {
+            id: 501,
+            title: 'Offline sync',
+            project: { id: 7, name: 'Mobile App' },
+            trackedSecondsToday: 0,
+            lastTrackedAt: null,
+            requestedBy: null
+        };
+        const tasksList = vi.fn().mockResolvedValue({ ok: true, tasks: [task] });
+        const localOverlay = vi.fn().mockResolvedValue([]);
+
+        await renderProbe({ tracking: null, tasksList, localOverlay });
+
+        expect(tasksList).toHaveBeenCalledTimes(1);
+        const overlayCalls = localOverlay.mock.calls.length;
+
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ syncState: 'pending' }));
+        });
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ status: 'paused', runningSince: null }));
+        });
+        await act(async () => {
+            trackingStateCallback(trackingSnapshot({ status: 'paused', syncState: 'synced' }));
+        });
+
+        expect(tasksList).toHaveBeenCalledTimes(1);
+        expect(localOverlay.mock.calls.length).toBeGreaterThan(overlayCalls);
+
+        await act(async () => {
+            timeDataCallback({ organizationSlug: 'acme' });
+        });
+
+        expect(tasksList).toHaveBeenCalledTimes(2);
     });
 
     it('moves a task into recently-tracked from the local overlay even when the list refetch fails offline (DTT-179)', async () => {
@@ -1096,6 +1149,272 @@ describe('TimerWorkspaceProvider sidebar resume (DTT-187)', () => {
             projectName: 'Mobile App'
         });
         expect(window.api.tracking.resume).not.toHaveBeenCalled();
+    });
+});
+
+const CALENDAR_EVENTS = [
+    {
+        id: 'a1',
+        name: 'Sprint planning',
+        startsAt: '2026-11-06T15:30:00.000Z',
+        endsAt: '2026-11-06T16:30:00.000Z'
+    },
+    {
+        id: 'b2',
+        name: 'Client check-in',
+        startsAt: '2026-11-07T09:00:00.000Z',
+        endsAt: '2026-11-07T09:30:00.000Z'
+    }
+];
+
+function CalendarProbe() {
+    const { calendar, taskSelection } = useTimerWorkspace();
+    const { selectedItem } = taskSelection;
+
+    return (
+        <>
+            <span data-testid="calendar-status">{calendar.status}</span>
+            <span data-testid="calendar-rows">
+                {calendar.rows.map((row) => row.rowId).join(',')}
+            </span>
+            <button type="button" onClick={() => calendar.openIntegrations()}>
+                connect
+            </button>
+            <span data-testid="selected">
+                {selectedItem ? `${selectedItem.section}:${selectedItem.taskId}` : ''}
+            </span>
+            <button type="button" onClick={() => taskSelection.navigateTask('down')}>
+                next
+            </button>
+        </>
+    );
+}
+
+async function renderCalendar(props = {}) {
+    mockApi({
+        listEvents: vi
+            .fn()
+            .mockResolvedValue({ ok: true, connected: true, events: CALENDAR_EVENTS }),
+        ...props
+    });
+
+    render(
+        <WithTimerWorkspace>
+            <CalendarProbe />
+        </WithTimerWorkspace>
+    );
+
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider calendar (DTT-178)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('exposes the calendar events as rows', async () => {
+        await renderCalendar();
+
+        expect(screen.getByTestId('calendar-status').textContent).toBe('ready');
+        expect(screen.getByTestId('calendar-rows').textContent).toBe('calendar:a1,calendar:b2');
+    });
+
+    it('opens the Integrations page of the active organization', async () => {
+        await renderCalendar();
+
+        act(() => screen.getByRole('button', { name: 'connect' }).click());
+
+        expect(window.api.webApp.openIntegrations).toHaveBeenCalledWith('acme');
+    });
+
+    it('starts a selected calendar row with Enter', async () => {
+        mockApi({
+            listEvents: vi
+                .fn()
+                .mockResolvedValue({ ok: true, connected: true, events: CALENDAR_EVENTS })
+        });
+
+        render(
+            <WithTimerWorkspace>
+                <WithKeyboardShortcuts>
+                    <CalendarProbe />
+                </WithKeyboardShortcuts>
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        expect(screen.getByTestId('selected').textContent).toBe('calendar:calendar:a1');
+
+        await act(async () => fireEvent.keyDown(window, { key: 'Enter' }));
+
+        expect(window.api.calendar.createEventTask).toHaveBeenCalledWith('acme', 'a1');
+    });
+
+    it('walks the calendar rows after Projects', async () => {
+        await renderCalendar({
+            tasksList: vi.fn().mockResolvedValue({ ok: true, tasks: [planTask(1)] })
+        });
+
+        const visited = [];
+
+        for (let step = 0; step < 4; step += 1) {
+            act(() => screen.getByRole('button', { name: 'next' }).click());
+            visited.push(screen.getByTestId('selected').textContent);
+        }
+
+        expect(visited).toEqual([
+            'projects:1',
+            'calendar:calendar:a1',
+            'calendar:calendar:b2',
+            'projects:1'
+        ]);
+    });
+});
+
+function eventTask(id, eventId) {
+    return planTask(id, {
+        title: 'Sprint planning',
+        project: { id: 57, name: 'Google Calendar' },
+        calendarEventId: eventId
+    });
+}
+
+function CalendarDragProbe() {
+    const { calendar, todayPlan, taskList } = useTimerWorkspace();
+    const find = (id) => taskList.tasks.find((task) => task.id === id);
+
+    return (
+        <>
+            <span data-testid="today">{todayPlan.tasks.map((task) => task.id).join(',')}</span>
+            <button type="button" onClick={() => todayPlan.drag.startTask(calendar.rows[0].task)}>
+                drag event
+            </button>
+            <button type="button" onClick={() => todayPlan.drag.hoverTask(find(2), 'before')}>
+                hover 2
+            </button>
+            <button type="button" onClick={() => todayPlan.drag.drop()}>
+                drop
+            </button>
+        </>
+    );
+}
+
+describe('TimerWorkspaceProvider calendar drag (DTT-178)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('pins an event dropped on Today at the drop position', async () => {
+        const setPinned = vi.fn().mockReturnValue(new Promise(() => {}));
+        mockApi({
+            tasksList: vi.fn().mockResolvedValue({
+                ok: true,
+                tasks: [planTask(1, { pinnedToday: true }), planTask(2, { pinnedToday: true })]
+            }),
+            listEvents: vi
+                .fn()
+                .mockResolvedValue({ ok: true, connected: true, events: CALENDAR_EVENTS }),
+            createEventTask: vi.fn().mockResolvedValue({ ok: true, task: eventTask(812, 'a1') }),
+            setPinned
+        });
+
+        render(
+            <WithTimerWorkspace>
+                <CalendarDragProbe />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+
+        act(() => screen.getByRole('button', { name: 'drag event' }).click());
+        act(() => screen.getByRole('button', { name: 'hover 2' }).click());
+        await act(async () => screen.getByRole('button', { name: 'drop' }).click());
+
+        expect(window.api.calendar.createEventTask).toHaveBeenCalledWith('acme', 'a1');
+        expect(setPinned).toHaveBeenCalledWith('acme', 812, true);
+        expect(screen.getByTestId('today').textContent).toBe('1,812,2');
+        expect(JSON.parse(localStorage.getItem('chronos-today-order:acme')).taskIds).toEqual([
+            1, 812, 2
+        ]);
+    });
+});
+
+function SearchProbe() {
+    const { taskList } = useTimerWorkspace();
+
+    return (
+        <>
+            <span data-testid="no-matches">{String(taskList.noMatches)}</span>
+            {['zzz', 'sprint', 'offline'].map((term) => (
+                <button key={term} type="button" onClick={() => taskList.onSearchChange(term)}>
+                    search {term}
+                </button>
+            ))}
+        </>
+    );
+}
+
+async function renderSearch(props) {
+    mockApi(props);
+
+    render(
+        <WithTimerWorkspace>
+            <SearchProbe />
+        </WithTimerWorkspace>
+    );
+    await act(async () => {});
+    await act(async () => {});
+}
+
+describe('TimerWorkspaceProvider calendar search (DTT-178)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('counts a matching calendar event as a result', async () => {
+        await renderSearch({
+            tasksList: vi.fn().mockResolvedValue({ ok: true, tasks: [planTask(1)] }),
+            listEvents: vi
+                .fn()
+                .mockResolvedValue({ ok: true, connected: true, events: CALENDAR_EVENTS })
+        });
+
+        act(() => screen.getByRole('button', { name: 'search sprint' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
+
+        act(() => screen.getByRole('button', { name: 'search zzz' }).click());
+        expect(screen.getByTestId('no-matches').textContent).toBe('true');
+    });
+
+    it('counts a pinned event task in Today as a result', async () => {
+        await renderSearch({
+            tasksList: vi.fn().mockResolvedValue({
+                ok: true,
+                tasks: [planTask(1), { ...eventTask(812, 'a1'), pinnedToday: true }]
+            }),
+            listEvents: vi
+                .fn()
+                .mockResolvedValue({ ok: true, connected: true, events: CALENDAR_EVENTS })
+        });
+
+        act(() => screen.getByRole('button', { name: 'search sprint' }).click());
+
+        expect(screen.getByTestId('no-matches').textContent).toBe('false');
     });
 });
 

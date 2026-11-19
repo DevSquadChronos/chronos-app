@@ -7,6 +7,7 @@ import { APP_COPYRIGHT } from './constants/app';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
+import { registerCalendarHandlers } from './ipc/calendar';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerOrganizationHandlers } from './ipc/organizations';
@@ -65,6 +66,7 @@ import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monito
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
 import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
 import { readSession } from './services/storage';
+import { flushSuspiciousActivityQueue } from './services/suspicious-activity/queue';
 import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
 import { onSyncStateChanged } from './services/sync/events';
 import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
@@ -247,6 +249,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerCalendarHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTrackReminderHandlers(ipcMain, () => mainWindow);
@@ -298,6 +301,7 @@ app.whenReady().then(() => {
             retryQueuedUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue(),
             retryQueuedTimeReportUploads(),
             retryTimeboxReports()
         ]);

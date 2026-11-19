@@ -14,6 +14,7 @@ import {
     toSessionSummary,
     validateSession
 } from '@/main/services/auth';
+import { forgetKnownCalendarEvents } from '@/main/services/calendar-events';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
 import {
     countPendingEvents as countPendingGitRemoteEvents,
@@ -35,6 +36,11 @@ import {
     stopCaptureTimer
 } from '@/main/services/screenshot';
 import { clearSession, readSession, writeSession } from '@/main/services/storage';
+import {
+    countPendingOccurrences as countPendingSuspiciousOccurrences,
+    discardAll as discardSuspiciousActivityQueue,
+    flushSuspiciousActivityQueue
+} from '@/main/services/suspicious-activity/queue';
 import { resumeAllSync } from '@/main/services/sync/account';
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import {
@@ -45,6 +51,7 @@ import {
 import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
 import { isOnline } from '@/main/services/sync/heartbeat';
 import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
+import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious-activity-queue';
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
 import { forgetTimeboxState } from '@/main/services/timebox';
 import {
@@ -75,7 +82,8 @@ function pendingSyncCount(): number {
         getScreenshotQueue().length +
         getActivityQueue().length +
         countPendingUsbEvents() +
-        countPendingGitRemoteEvents()
+        countPendingGitRemoteEvents() +
+        countPendingSuspiciousOccurrences()
     );
 }
 
@@ -85,7 +93,8 @@ function isSyncPausedForAccount(): boolean {
         isMediaQueuePaused() ||
         isActivityQueuePaused() ||
         isUsbQueuePaused() ||
-        isGitRemoteQueuePaused()
+        isGitRemoteQueuePaused() ||
+        isSuspiciousActivityQueuePaused()
     );
 }
 
@@ -95,6 +104,7 @@ function discardAllPendingSync(): void {
     discardActivityQueue();
     discardUsbQueue();
     discardGitRemoteQueue();
+    discardSuspiciousActivityQueue();
 }
 
 function unknownError(): AuthError {
@@ -169,6 +179,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
+    forgetKnownCalendarEvents();
     forgetTimeboxState();
     clearMonitoringSettings();
     clearSession();
@@ -193,7 +204,12 @@ export async function attemptSignOut(
     if (pendingSyncCount() > 0) {
         await retryControlQueuePending();
         await retryQueuedActivityUploads();
-        await Promise.all([retryQueuedUploads(), flushUsbQueue(), flushGitRemoteQueue()]);
+        await Promise.all([
+            retryQueuedUploads(),
+            flushUsbQueue(),
+            flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue()
+        ]);
     }
 
     const remaining = pendingSyncCount();

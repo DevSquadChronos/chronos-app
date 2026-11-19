@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
+import {
+    formatClock,
+    formatEventDay,
+    formatRelativeDay,
+    localDayKey
+} from '@/helpers/relative-day';
 
 describe('localDayKey', () => {
     it('formats the local calendar day of a Date', () => {
@@ -43,5 +48,29 @@ describe('formatRelativeDay', () => {
 
     it('clamps an instant in the future to Today', () => {
         expect(formatRelativeDay(new Date(2026, 9, 10, 9, 0).toISOString(), now)).toBe('Today');
+    });
+});
+
+describe('formatClock', () => {
+    it('formats local 24-hour time without a leading zero on the hour', () => {
+        expect(formatClock(new Date(2026, 10, 6, 9, 5).toISOString())).toBe('9:05');
+        expect(formatClock(new Date(2026, 10, 6, 15, 30).toISOString())).toBe('15:30');
+        expect(formatClock(new Date(2026, 10, 6, 0, 0).toISOString())).toBe('0:00');
+    });
+});
+
+describe('formatEventDay', () => {
+    const now = new Date(2026, 10, 6, 14, 0);
+
+    it('says Today for an event starting later today', () => {
+        expect(formatEventDay(new Date(2026, 10, 6, 15, 30).toISOString(), now)).toBe('Today');
+    });
+
+    it('says Tomorrow for an event starting tomorrow', () => {
+        expect(formatEventDay(new Date(2026, 10, 7, 0, 30).toISOString(), now)).toBe('Tomorrow');
+    });
+
+    it('says Today for an event that started before today and is still running', () => {
+        expect(formatEventDay(new Date(2026, 10, 5, 23, 0).toISOString(), now)).toBe('Today');
     });
 });

@@ -14,8 +14,10 @@ import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import { formatTimeboxMinutes, timeboxAlertText, timeboxUsedMs } from '@/helpers/timebox';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useToasts } from '@/renderer/contexts/ToastProvider';
+import useCalendarPlan, { CALENDAR_ROW_PREFIX } from '@/renderer/hooks/use-calendar-plan';
 import useDayKey from '@/renderer/hooks/use-day-key';
 import useRowFlip from '@/renderer/hooks/use-row-flip';
+import useSettledDaily, { MIN_SETTLED_MS } from '@/renderer/hooks/use-settled-daily';
 import useTaskLocalOverlay from '@/renderer/hooks/use-task-local-overlay';
 import useTaskPins from '@/renderer/hooks/use-task-pins';
 import useTasks from '@/renderer/hooks/use-tasks';
@@ -39,6 +41,7 @@ export function useTimerWorkspaceState() {
     const toasts = useToasts();
 
     const [summaryToken, setSummaryToken] = useState(0);
+    const [timeDataToken, setTimeDataToken] = useState(0);
     const syncedCheckpointRef = useRef(null);
 
     useEffect(() => {
@@ -62,6 +65,7 @@ export function useTimerWorkspaceState() {
             window.api?.timeData?.onChanged(({ organizationSlug }) => {
                 if (organizationSlug === null || organizationSlug === activeOrganizationSlug) {
                     setSummaryToken((token) => token + 1);
+                    setTimeDataToken((token) => token + 1);
                 }
             }),
         [activeOrganizationSlug]
@@ -70,6 +74,7 @@ export function useTimerWorkspaceState() {
     const trackingWithSummaryToken = { ...tracking, summaryToken };
     const dayKey = useDayKey();
     const reloadToken = `${summaryToken}:${dayKey}`;
+    const tasksReloadToken = `${timeDataToken}:${dayKey}`;
 
     const [search, setSearch] = useState('');
     const {
@@ -80,7 +85,7 @@ export function useTimerWorkspaceState() {
         retry: retryTasks,
         patchTask,
         addTask
-    } = useTasks(activeOrganizationSlug, organizationsStatus, reloadToken);
+    } = useTasks(activeOrganizationSlug, organizationsStatus, tasksReloadToken);
 
     const localOverlayByTaskId = useTaskLocalOverlay(activeOrganizationSlug, reloadToken);
     const tasks = useMemo(() => {
@@ -137,16 +142,88 @@ export function useTimerWorkspaceState() {
     const projects = groupTasksByProject(
         searchTerm ? filterTasksForTree(tasks, searchTerm) : tasks
     );
+    const trackedTaskId = trackingState?.task.id ?? null;
+    const liveDailyMs = trackingState ? trackingState.dailyBaselineMs + elapsedMs : 0;
+    const settledDailyMs = useSettledDaily(
+        activeOrganizationSlug,
+        dayKey,
+        trackedTaskId,
+        liveDailyMs,
+        tasks
+    );
+
     const dailyMs = Object.fromEntries(
         tasks.map((task) => {
             const baseMs = task.trackedSecondsToday * 1000;
 
-            if (trackingState?.task.id !== task.id) {
-                return [task.id, baseMs];
+            if (trackedTaskId !== task.id) {
+                return [task.id, Math.max(baseMs, settledDailyMs(task.id))];
             }
 
-            return [task.id, trackingState.dailyBaselineMs + elapsedMs];
+            return [
+                task.id,
+                trackingState.status === TRACKING_STATUS.PAUSED
+                    ? Math.max(liveDailyMs, MIN_SETTLED_MS)
+                    : liveDailyMs
+            ];
         })
+    );
+
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [selectedTask, setSelectedTask] = useState(null);
+    const lastIndexRef = useRef(-1);
+
+    useEffect(() => {
+        setSelectedItem(null);
+        setSelectedTask(null);
+    }, [activeOrganizationSlug]);
+
+    const runningTaskId =
+        trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
+    const autoExpandProjectId = selectedTask?.project.id ?? null;
+
+    const startingRef = useRef(false);
+
+    const selectTask = useCallback(
+        (section, task) => {
+            setSelectedItem({ section, taskId: task.id });
+            setSelectedTask(task);
+
+            if (!activeOrganizationSlug) {
+                return;
+            }
+
+            if (trackingState?.task.id === task.id) {
+                if (trackingState.status === TRACKING_STATUS.PAUSED) {
+                    void resume();
+                }
+
+                return;
+            }
+
+            const input = {
+                organizationSlug: activeOrganizationSlug,
+                taskId: task.id,
+                taskTitle: task.title,
+                projectName: task.project.name
+            };
+
+            if (trackingState) {
+                void switchTask(input);
+
+                return;
+            }
+
+            if (startingRef.current) {
+                return;
+            }
+
+            startingRef.current = true;
+            void start(input).finally(() => {
+                startingRef.current = false;
+            });
+        },
+        [trackingState, activeOrganizationSlug, start, switchTask, resume]
     );
 
     const confirmPin = useCallback(
@@ -203,6 +280,30 @@ export function useTimerWorkspaceState() {
         [placeInToday, setPinned]
     );
 
+    const calendar = useCalendarPlan({
+        organizationSlug: activeOrganizationSlug,
+        dayKey,
+        tasks,
+        isPinned,
+        dailyMs,
+        trackedTaskId,
+        searchTerm,
+        addTask,
+        selectTask,
+        togglePin,
+        pinInToday,
+        notify
+    });
+
+    const { pinAt: pinCalendarAt } = calendar;
+    const pinDroppedAt = useCallback(
+        (dragId, target) =>
+            String(dragId).startsWith(CALENDAR_ROW_PREFIX)
+                ? pinCalendarAt(dragId, target)
+                : pinInToday(dragId, target),
+        [pinCalendarAt, pinInToday]
+    );
+
     const {
         enabled: dragEnabled,
         draggingTaskId,
@@ -215,7 +316,7 @@ export function useTimerWorkspaceState() {
         enabled: !searchTerm,
         isPinned,
         onMove: placeInToday,
-        onPinAt: pinInToday
+        onPinAt: pinDroppedAt
     });
 
     const startTaskDrag = useCallback((task) => startDrag(task.id), [startDrag]);
@@ -317,68 +418,14 @@ export function useTimerWorkspaceState() {
         searchTerm,
         onSearchChange: setSearch,
         retry: retryTasks,
-        noMatches: Boolean(searchTerm) && projects.length === 0,
+        noMatches:
+            Boolean(searchTerm) &&
+            projects.length === 0 &&
+            todayTasks.length === 0 &&
+            calendar.rows.length === 0,
         dailyMs,
         recentlyTimed: recentlyTimedTasks
     };
-
-    const [selectedItem, setSelectedItem] = useState(null);
-    const [selectedTask, setSelectedTask] = useState(null);
-    const lastIndexRef = useRef(-1);
-
-    useEffect(() => {
-        setSelectedItem(null);
-        setSelectedTask(null);
-    }, [activeOrganizationSlug]);
-
-    const trackedTaskId = trackingState?.task.id ?? null;
-    const runningTaskId =
-        trackingState?.status === TRACKING_STATUS.RUNNING ? trackingState.task.id : null;
-    const autoExpandProjectId = selectedTask?.project.id ?? null;
-
-    const startingRef = useRef(false);
-
-    const selectTask = useCallback(
-        (section, task) => {
-            setSelectedItem({ section, taskId: task.id });
-            setSelectedTask(task);
-
-            if (!activeOrganizationSlug) {
-                return;
-            }
-
-            if (trackingState?.task.id === task.id) {
-                if (trackingState.status === TRACKING_STATUS.PAUSED) {
-                    void resume();
-                }
-
-                return;
-            }
-
-            const input = {
-                organizationSlug: activeOrganizationSlug,
-                taskId: task.id,
-                taskTitle: task.title,
-                projectName: task.project.name
-            };
-
-            if (trackingState) {
-                void switchTask(input);
-
-                return;
-            }
-
-            if (startingRef.current) {
-                return;
-            }
-
-            startingRef.current = true;
-            void start(input).finally(() => {
-                startingRef.current = false;
-            });
-        },
-        [trackingState, activeOrganizationSlug, start, switchTask, resume]
-    );
 
     const selectTaskFromProjects = useCallback(
         (task) => selectTask('projects', task),
@@ -452,13 +499,17 @@ export function useTimerWorkspaceState() {
 
     const todayIds = todayTasks.map((task) => task.id);
     const todayIdsKey = todayIds.join(',');
+    const projectIds = projects.flatMap((project) => project.tasks.map((task) => task.id));
+    const projectIdsKey = projectIds.join(',');
+    const calendarRowIdsKey = calendar.rows.map((row) => row.rowId).join(',');
 
     const visibleTaskIds = useMemo(() => {
-        const projectIds = projects.flatMap((project) => project.tasks.map((task) => task.id));
         const pinnedIds = todayIdsKey ? todayIdsKey.split(',').map(Number) : [];
+        const treeIds = projectIdsKey ? projectIdsKey.split(',').map(Number) : [];
+        const calendarIds = calendarRowIdsKey ? calendarRowIdsKey.split(',') : [];
 
-        return [...pinnedIds, ...recentlyTimedIds, ...projectIds];
-    }, [todayIdsKey, recentlyTimedIds, projects]);
+        return [...pinnedIds, ...recentlyTimedIds, ...treeIds, ...calendarIds];
+    }, [todayIdsKey, recentlyTimedIds, projectIdsKey, calendarRowIdsKey]);
 
     const navigateTask = useCallback(
         (direction) => {
@@ -489,10 +540,19 @@ export function useTimerWorkspaceState() {
             lastIndexRef.current = nextIndex;
 
             const taskId = visibleTaskIds[nextIndex];
+            const listedCount = todayIds.length + recentlyTimedIds.length;
+
+            if (nextIndex >= listedCount + projectIds.length) {
+                setSelectedItem({ section: 'calendar', taskId });
+                setSelectedTask(null);
+
+                return true;
+            }
+
             const section =
                 nextIndex < todayIds.length
                     ? 'today'
-                    : nextIndex < todayIds.length + recentlyTimedIds.length
+                    : nextIndex < listedCount
                       ? 'recently-timed'
                       : 'projects';
             const task = tasks.find((candidate) => candidate.id === taskId);
@@ -506,7 +566,7 @@ export function useTimerWorkspaceState() {
 
             return true;
         },
-        [visibleTaskIds, todayIds.length, recentlyTimedIds, tasks, selectedItem]
+        [visibleTaskIds, todayIds.length, recentlyTimedIds, projectIds.length, tasks, selectedItem]
     );
 
     const taskSelection = {
@@ -677,6 +737,7 @@ export function useTimerWorkspaceState() {
         taskList,
         taskSelection,
         todayPlan,
+        calendar,
         newTask,
         timebox,
         toasts: { items: toastItems, dismiss: dismissToast }

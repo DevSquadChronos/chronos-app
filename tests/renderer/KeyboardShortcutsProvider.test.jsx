@@ -27,6 +27,7 @@ function buildValues({ slug = 'orbit-works', selectedTask = TASK, tracking = nul
                 start: vi.fn().mockResolvedValue(undefined),
                 switchTask: vi.fn().mockResolvedValue(undefined)
             },
+            calendar: { select: vi.fn() },
             taskSelection: {
                 selectedItem: selectedTask ? { taskId: selectedTask.id } : null,
                 selectedTask,

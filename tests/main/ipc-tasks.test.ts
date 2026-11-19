@@ -5,10 +5,13 @@ const clearSession = vi.fn();
 const listOrganizationTasks = vi.fn();
 const getLastTrackedAtByTaskId = vi.fn();
 const listClosedUnsyncedToday = vi.fn();
-const readRecentDayTotals = vi.fn();
 const isKnownOrganization = vi.fn();
 const setTaskPinned = vi.fn();
 const createPinnedTask = vi.fn();
+const getSnapshot = vi.fn();
+const seedDailyMs = vi.fn();
+const hasDailyBase = vi.fn();
+const emitTrackingStateChanged = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -35,12 +38,18 @@ vi.mock('@/main/services/recent-tracked-tasks', () => ({
     getLastTrackedAtByTaskId: (...args: unknown[]) => getLastTrackedAtByTaskId(...args)
 }));
 
-vi.mock('@/main/services/recent-day-totals', () => ({
-    readRecentDayTotals: (...args: unknown[]) => readRecentDayTotals(...args)
+vi.mock('@/main/services/tracking', () => ({
+    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args),
+    getSnapshot: (...args: unknown[]) => getSnapshot(...args)
 }));
 
-vi.mock('@/main/services/tracking', () => ({
-    listClosedUnsyncedToday: (...args: unknown[]) => listClosedUnsyncedToday(...args)
+vi.mock('@/main/services/tracking/daily-elapsed', () => ({
+    seedDailyMs: (...args: unknown[]) => seedDailyMs(...args),
+    hasDailyBase: (...args: unknown[]) => hasDailyBase(...args)
+}));
+
+vi.mock('@/main/ipc/tracking-events', () => ({
+    emitTrackingStateChanged: (...args: unknown[]) => emitTrackingStateChanged(...args)
 }));
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
@@ -72,9 +81,14 @@ describe('tasks IPC', () => {
         listOrganizationTasks.mockReset();
         getLastTrackedAtByTaskId.mockReset();
         listClosedUnsyncedToday.mockReset();
-        readRecentDayTotals.mockReset();
         isKnownOrganization.mockReset();
         setTaskPinned.mockReset();
+        getSnapshot.mockReset();
+        seedDailyMs.mockReset();
+        hasDailyBase.mockReset();
+        emitTrackingStateChanged.mockReset();
+        getSnapshot.mockReturnValue(null);
+        hasDailyBase.mockReturnValue(true);
         isKnownOrganization.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         getLastTrackedAtByTaskId.mockReturnValue(new Map());
@@ -138,6 +152,47 @@ describe('tasks IPC', () => {
                 }
             ]
         });
+    });
+
+    it('seeds the main process daily totals from the list it just fetched, so a task switch resumes its logged time without another request', async () => {
+        const tasks = [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }];
+
+        listOrganizationTasks.mockResolvedValue({ ok: true, value: tasks });
+
+        const handlers = await register(createWindow());
+
+        await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
+
+        expect(seedDailyMs).toHaveBeenCalledWith(tasks, null);
+        expect(emitTrackingStateChanged).not.toHaveBeenCalled();
+    });
+
+    it('pushes the tracking state again when the seed gives the running task its daily total', async () => {
+        const snapshot = { task: { id: 501 } };
+        const win = createWindow();
+
+        getSnapshot.mockReturnValue(snapshot);
+        hasDailyBase.mockReturnValue(false);
+        listOrganizationTasks.mockResolvedValue({
+            ok: true,
+            value: [{ id: 501, title: 'Offline sync', project: { id: 7, name: 'Mobile App' } }]
+        });
+
+        const handlers = await register(win);
+
+        await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
+
+        expect(emitTrackingStateChanged).toHaveBeenCalledWith(win, snapshot);
+    });
+
+    it('does not seed anything when the list fails', async () => {
+        listOrganizationTasks.mockResolvedValue({ ok: false, error: { code: 'rate_limited' } });
+
+        const handlers = await register(createWindow());
+
+        await handlers['tasks:list']({}, { organizationSlug: 'atlas-labs' });
+
+        expect(seedDailyMs).not.toHaveBeenCalled();
     });
 
     it('treats an empty task list as success', async () => {
@@ -286,6 +341,18 @@ describe('tasks local overlay IPC (DTT-179)', () => {
         expect(result).toEqual([{ taskId: 501, lastTrackedAt: null, unsyncedTodaySeconds: 155 }]);
     });
 
+    it('counts a period under half a second as one second', async () => {
+        listClosedUnsyncedToday.mockReturnValue([{ taskId: 501, durationMs: 300 }]);
+
+        const handlers = await register(createWindow());
+        const result = await handlers['tasks:local-overlay'](
+            {},
+            { organizationSlug: 'atlas-labs' }
+        );
+
+        expect(result).toEqual([{ taskId: 501, lastTrackedAt: null, unsyncedTodaySeconds: 1 }]);
+    });
+
     it('merges both sources for the same task', async () => {
         getLastTrackedAtByTaskId.mockReturnValue(new Map([[501, '2026-09-28T09:00:00.000Z']]));
         listClosedUnsyncedToday.mockReturnValue([{ taskId: 501, durationMs: 125_000 }]);
@@ -330,72 +397,6 @@ describe('tasks local overlay IPC (DTT-179)', () => {
         expect(result).toEqual([
             { taskId: 501, lastTrackedAt: '2026-09-28T09:00:00.000Z', unsyncedTodaySeconds: 0 }
         ]);
-    });
-});
-
-describe('tasks recent day totals IPC (DTT-160)', () => {
-    beforeEach(() => {
-        vi.resetModules();
-        readSession.mockReset();
-        clearSession.mockReset();
-        readRecentDayTotals.mockReset();
-        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
-    });
-
-    it('registers the tasks:recent-day-totals channel', async () => {
-        const handlers = await register(createWindow());
-
-        expect(handlers['tasks:recent-day-totals']).toBeTypeOf('function');
-    });
-
-    it.each([
-        ['a missing payload', undefined],
-        ['a slug with a path traversal segment', { organizationSlug: '../../etc' }],
-        ['a slug with uppercase characters', { organizationSlug: 'Atlas-Labs' }]
-    ])('answers %s with no totals and no backend call', async (_label, payload) => {
-        const handlers = await register(createWindow());
-
-        expect(await handlers['tasks:recent-day-totals']({}, payload)).toEqual([]);
-        expect(readRecentDayTotals).not.toHaveBeenCalled();
-    });
-
-    it('returns the past-day totals read with the stored session token', async () => {
-        const totals = [{ taskId: 501, day: '2026-10-08', trackedSeconds: 6360 }];
-        readRecentDayTotals.mockResolvedValue({ ok: true, value: totals });
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual(totals);
-        expect(readRecentDayTotals).toHaveBeenCalledWith('token-123', 'atlas-labs');
-    });
-
-    it('answers with no totals when no session is stored', async () => {
-        readSession.mockReturnValue(null);
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual([]);
-        expect(readRecentDayTotals).not.toHaveBeenCalled();
-    });
-
-    it('answers with no totals when the backend read fails', async () => {
-        readRecentDayTotals.mockResolvedValue({ ok: false, error: { code: 'network_error' } });
-
-        const handlers = await register(createWindow());
-        const result = await handlers['tasks:recent-day-totals'](
-            {},
-            { organizationSlug: 'atlas-labs' }
-        );
-
-        expect(result).toEqual([]);
     });
 });
 

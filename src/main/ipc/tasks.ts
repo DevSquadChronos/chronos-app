@@ -8,18 +8,18 @@ import {
 import type {
     CreateTaskResult,
     ListTasksResult,
-    RecentDayTotal,
     SetTaskPinnedResult,
     TaskLocalOverlayEntry,
     WorkspaceTask
 } from '@/contracts/organizations';
 import { createPinnedTask } from '@/main/services/new-task';
-import { readRecentDayTotals } from '@/main/services/recent-day-totals';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { readSession } from '@/main/services/storage';
 import { setTaskPinned } from '@/main/services/task-pins';
-import { listClosedUnsyncedToday } from '@/main/services/tracking';
+import { getSnapshot, listClosedUnsyncedToday } from '@/main/services/tracking';
+import { hasDailyBase, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
+import { emitTrackingStateChanged } from './tracking-events';
 import { withSession } from './with-session';
 
 function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
@@ -57,7 +57,7 @@ function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
                     unsyncedTodaySeconds: 0
                 };
 
-                entry.unsyncedTodaySeconds += Math.round(session.durationMs / 1000);
+                entry.unsyncedTodaySeconds += Math.max(1, Math.round(session.durationMs / 1000));
                 entries.set(session.taskId, entry);
             }
         } catch {}
@@ -71,6 +71,17 @@ const organizationSlugSchema = z
     .min(1)
     .max(64)
     .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+function seedDailiesFrom(tasks: WorkspaceTask[], getWindow: () => BrowserWindow | null): void {
+    const snapshot = getSnapshot();
+    const runningTaskWasUnseeded = snapshot !== null && !hasDailyBase(snapshot.task.id);
+
+    seedDailyMs(tasks, snapshot);
+
+    if (runningTaskWasUnseeded) {
+        emitTrackingStateChanged(getWindow(), getSnapshot());
+    }
+}
 
 const listTasksPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema
@@ -106,9 +117,13 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
             listOrganizationTasks(token, organizationSlug)
         );
 
-        return result.ok
-            ? { ok: true, tasks: withRecency(result.value) }
-            : { ok: false, error: result.error };
+        if (!result.ok) {
+            return { ok: false, error: result.error };
+        }
+
+        seedDailiesFrom(result.value, getWindow);
+
+        return { ok: true, tasks: withRecency(result.value) };
     });
 
     ipc.handle(
@@ -120,23 +135,6 @@ export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         }
     );
 
-    ipc.handle(
-        'tasks:recent-day-totals',
-        async (_event, payload: unknown): Promise<RecentDayTotal[]> => {
-            const parsed = listTasksPayloadSchema.safeParse(payload);
-
-            if (!parsed.success) {
-                return [];
-            }
-
-            const { organizationSlug } = parsed.data;
-            const result = await withSession(getWindow, (token) =>
-                readRecentDayTotals(token, organizationSlug)
-            );
-
-            return result.ok ? result.value : [];
-        }
-    );
     ipc.handle(
         'tasks:set-pinned',
         async (_event, payload: unknown): Promise<SetTaskPinnedResult> => {

@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { formatRunningShort } from '@/helpers/duration';
 import { startOfDay } from '@/helpers/periods';
 
 export {
@@ -31,6 +32,10 @@ export function formatDurationShort(ms) {
     }
 
     return `${minutes}m`;
+}
+
+export function formatTaskTime(ms, running = false) {
+    return running ? formatRunningShort(ms) : formatDurationShort(ms);
 }
 
 const DAY_MS = 86_400_000;

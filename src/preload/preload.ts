@@ -8,13 +8,13 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
-    RecentDayTotal,
     SetTaskPinnedResult,
     CreateTaskResult,
     ListProjectsResult,
@@ -104,9 +104,6 @@ contextBridge.exposeInMainWorld('api', {
         localOverlay: (organizationSlug: string): Promise<TaskLocalOverlayEntry[]> =>
             ipcRenderer.invoke('tasks:local-overlay', { organizationSlug }),
 
-        recentDayTotals: (organizationSlug: string): Promise<RecentDayTotal[]> =>
-            ipcRenderer.invoke('tasks:recent-day-totals', { organizationSlug }),
-
         setPinned: (
             organizationSlug: string,
             taskId: number,
@@ -116,6 +113,17 @@ contextBridge.exposeInMainWorld('api', {
 
         create: (organizationSlug: string, draft: NewTaskDraft): Promise<CreateTaskResult> =>
             ipcRenderer.invoke('tasks:create', { organizationSlug, ...draft })
+    },
+
+    calendar: {
+        listEvents: (): Promise<ListCalendarEventsResult> =>
+            ipcRenderer.invoke('calendar:list-events'),
+
+        createEventTask: (
+            organizationSlug: string,
+            eventId: string
+        ): Promise<CreateEventTaskResult> =>
+            ipcRenderer.invoke('calendar:create-event-task', { organizationSlug, eventId })
     },
 
     timebox: {
@@ -267,6 +275,9 @@ contextBridge.exposeInMainWorld('api', {
 
     webApp: {
         openTimeEdit: (input: WebAppOpenTimeEditInput): Promise<WebAppOpenResult> =>
-            ipcRenderer.invoke('webApp:open-time-edit', input)
+            ipcRenderer.invoke('webApp:open-time-edit', input),
+
+        openIntegrations: (organizationSlug: string): Promise<WebAppOpenResult> =>
+            ipcRenderer.invoke('webApp:open-integrations', { organizationSlug })
     }
 });
