@@ -9,6 +9,8 @@ export interface AlertNotificationHandlers {
 
 let handlers: AlertNotificationHandlers | null = null;
 
+const visible = new Set<Notification>();
+
 export function configureAlertNotifications(next: AlertNotificationHandlers): void {
     handlers = next;
 }
@@ -46,6 +48,12 @@ export function showAlertNotification(payload: AlertNotificationPayload): void {
     const notification = new Notification({ title: payload.title, body: payload.body });
 
     notification.on('click', () => routeAction(payload));
+    notification.on('close', () => visible.delete(notification));
+    notification.on('failed', (_event, error) => {
+        visible.delete(notification);
+        console.warn('[alerts] OS notification failed', payload.kind, error);
+    });
+    visible.add(notification);
     notification.show();
 }
 export { showTimeboxNotification, type TimeboxNotificationHandlers } from './timebox';

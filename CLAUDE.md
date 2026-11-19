@@ -27,6 +27,9 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm dev` — Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .`
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
+  (ad-hoc signed: `mac.identity: "-"`, `hardenedRuntime: false`. Electron 42 sends notifications through
+  `UNUserNotificationCenter`, which ignores a bundle with no signature, and electron-builder skips signing
+  when no certificate is found. Replace both with the Developer ID once there is one)
 - `pnpm format` — Prettier over the repo
 - `pnpm lint` — ESLint with `--fix` over the repo; `pnpm lint:check` — ESLint without fixing, fails on any error (what the hook runs)
 - `pnpm typecheck` — `tsc --noEmit` over `src/`

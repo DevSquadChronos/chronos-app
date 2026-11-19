@@ -4,7 +4,7 @@ import type { AlertNotificationPayload } from '@/contracts/alerts';
 
 interface FakeInstance {
     opts: { title: string; body: string };
-    listeners: Record<string, () => void>;
+    listeners: Record<string, (...args: unknown[]) => void>;
 }
 
 const { notifications, FakeNotification, DIR } = vi.hoisted(() => {
@@ -12,14 +12,14 @@ const { notifications, FakeNotification, DIR } = vi.hoisted(() => {
 
     class FakeNotification {
         opts: { title: string; body: string };
-        listeners: Record<string, () => void> = {};
+        listeners: Record<string, (...args: unknown[]) => void> = {};
 
         constructor(opts: { title: string; body: string }) {
             this.opts = opts;
             notifications.push(this);
         }
 
-        on(event: string, cb: () => void) {
+        on(event: string, cb: (...args: unknown[]) => void) {
             this.listeners[event] = cb;
 
             return this;
@@ -147,7 +147,7 @@ describe('showAlertNotification', () => {
         expect(() => notifications[0].listeners.click()).not.toThrow();
     });
 
-    it('does not open a task when the payload has no task id', async () => {
+    it('opens Chronos instead of a task when the payload has no task id', async () => {
         const { configureAlertNotifications, showAlertNotification } = await loadModule();
         const onOpenTask = vi.fn();
         const onOpenChronos = vi.fn();
@@ -157,7 +157,33 @@ describe('showAlertNotification', () => {
         notifications[0].listeners.click();
 
         expect(onOpenTask).not.toHaveBeenCalled();
-        expect(onOpenChronos).not.toHaveBeenCalled();
+        expect(onOpenChronos).toHaveBeenCalledWith('devsquad-rmfl');
+    });
+
+    it('keeps the notification until it closes so it is not garbage collected', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+
+        configureAlertNotifications({ onOpenTask: vi.fn(), onOpenChronos: vi.fn() });
+        showAlertNotification(taskPayload);
+
+        expect(notifications[0].listeners.close).toBeTypeOf('function');
+        expect(() => notifications[0].listeners.close()).not.toThrow();
+    });
+
+    it('logs the kind when the OS notification fails', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+
+        configureAlertNotifications({ onOpenTask: vi.fn(), onOpenChronos: vi.fn() });
+        showAlertNotification(taskPayload);
+        notifications[0].listeners.failed({}, 'not authorized');
+
+        expect(warn).toHaveBeenCalledWith(
+            '[alerts] OS notification failed',
+            'hours_on_task',
+            'not authorized'
+        );
+        warn.mockRestore();
     });
 
     it('skips when OS notifications are unsupported', async () => {
