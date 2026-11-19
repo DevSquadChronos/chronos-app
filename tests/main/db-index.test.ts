@@ -477,6 +477,7 @@ describe('db lifecycle', () => {
             oldDb.exec(
                 `INSERT INTO suspicious_activity_events (id, pattern) VALUES ('e1', 'suspicious_command')`
             );
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
