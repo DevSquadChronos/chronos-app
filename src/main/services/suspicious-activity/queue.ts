@@ -8,14 +8,13 @@ import { intactRows, sealRow } from '@/main/services/integrity';
 import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious-activity-queue';
-import {
-    SUSPICIOUS_PATTERN,
-    SUSPICIOUS_SEND_OUTCOME,
-    type NewSuspiciousOccurrence,
-    type QueuedSuspiciousOccurrence,
-    type SuspiciousCaptureContext,
-    type SuspiciousPattern,
-    type SuspiciousSendOutcome
+import { SUSPICIOUS_PATTERN, SUSPICIOUS_SEND_OUTCOME } from '@/main/types/suspicious-activity';
+import type {
+    NewSuspiciousOccurrence,
+    QueuedSuspiciousOccurrence,
+    SuspiciousCaptureContext,
+    SuspiciousPattern,
+    SuspiciousSendOutcome
 } from '@/main/types/suspicious-activity';
 import { postSuspiciousActivityEvent } from './api';
 
@@ -65,6 +64,7 @@ export function persistOccurrence(
 ): string | null {
     if (!isWithinServerLimits(occurrence)) {
         console.error('[suspicious-activity] skipping occurrence outside server limits');
+
         return null;
     }
 
@@ -124,22 +124,26 @@ function settle(occurrence: QueuedSuspiciousOccurrence, outcome: SuspiciousSendO
     switch (outcome) {
         case SUSPICIOUS_SEND_OUTCOME.ACCEPTED:
             deleteOccurrence(occurrence.id);
+
             return true;
         case SUSPICIOUS_SEND_OUTCOME.UNAUTHORIZED:
             console.error('[suspicious-activity] account-level error, pausing sync', occurrence.id);
             pauseAllSync();
+
             return false;
         case SUSPICIOUS_SEND_OUTCOME.FORBIDDEN:
         case SUSPICIOUS_SEND_OUTCOME.NOT_FOUND:
         case SUSPICIOUS_SEND_OUTCOME.INVALID:
             console.error('[suspicious-activity] dropping rejected event', occurrence.id, outcome);
             deleteOccurrence(occurrence.id);
+
             return true;
         case SUSPICIOUS_SEND_OUTCOME.RETRYABLE:
             console.error('[suspicious-activity] event upload failed, will retry', occurrence.id);
             getDb()
                 .prepare(`UPDATE ${TABLE} SET upload_attempts = ? WHERE id = ?`)
                 .run(occurrence.uploadAttempts + 1, occurrence.id);
+
             return false;
     }
 }
@@ -147,14 +151,20 @@ function settle(occurrence: QueuedSuspiciousOccurrence, outcome: SuspiciousSendO
 async function runPass(): Promise<void> {
     const session = readSession();
 
-    if (isSuspiciousActivityQueuePaused() || !session) return;
+    if (isSuspiciousActivityQueuePaused() || !session) {
+        return;
+    }
 
     for (const occurrence of listPendingOccurrences()) {
-        if (occurrence.userId !== session.userId) continue;
+        if (occurrence.userId !== session.userId) {
+            continue;
+        }
 
         const outcome = await postSuspiciousActivityEvent(session.token, occurrence);
 
-        if (!settle(occurrence, outcome)) return;
+        if (!settle(occurrence, outcome)) {
+            return;
+        }
     }
 }
 

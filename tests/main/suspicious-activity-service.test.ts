@@ -55,6 +55,7 @@ vi.mock('@/main/services/suspicious-activity/history', () => ({
         };
 
         watcherInstances.push(instance);
+
         return instance;
     }
 }));

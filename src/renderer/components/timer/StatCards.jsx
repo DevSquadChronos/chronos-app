@@ -1,24 +1,28 @@
 import { CalendarDays, Clock, RotateCw, TrendingUp } from 'lucide-react';
+import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
-import StatCard, { StatCardSkeleton } from '@/renderer/components/timer/StatCard';
-import { formatDurationShort } from '@/renderer/lib/utils';
-import { LOAD_STATUS } from '@/renderer/lib/status';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeSummary from '@/renderer/hooks/use-time-summary';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { formatDurationShort } from '@/renderer/lib/utils';
 
 const GRID_CLASSES = 'grid gap-4 md:grid-cols-3';
 const DAILY_GOAL_MS = 8 * 60 * 60 * 1000;
 
 function comparisonTrend(currentSeconds, previousSeconds) {
-    if (previousSeconds === 0 || currentSeconds === previousSeconds) return null;
+    if (previousSeconds === 0 || currentSeconds === previousSeconds) {
+        return null;
+    }
 
     return currentSeconds > previousSeconds ? 'up' : 'down';
 }
 
 function comparisonNote(currentSeconds, previousSeconds, periodLabel) {
-    if (previousSeconds === 0) return `No time tracked last ${periodLabel}`;
+    if (previousSeconds === 0) {
+        return `No time tracked last ${periodLabel}`;
+    }
 
     const differenceMs = (currentSeconds - previousSeconds) * 1000;
     const sign = differenceMs < 0 ? '−' : '+';

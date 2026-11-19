@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewTaskDialog from '@/renderer/components/sidebar/NewTaskDialog';
 import SidebarSearch from '@/renderer/components/sidebar/SidebarSearch';
+import SidebarTree from '@/renderer/components/sidebar/SidebarTree';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 

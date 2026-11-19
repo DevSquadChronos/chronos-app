@@ -1,17 +1,15 @@
-import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { TRACKING_STATUS, type TrackingResult } from '@/contracts/tracking';
-import {
-    IDLE_ERROR_CODE,
-    type IdleError,
-    type IdlePrompt,
-    type IdleResult
-} from '@/contracts/idle';
+import type { BrowserWindow } from 'electron';
+import { IDLE_ERROR_CODE } from '@/contracts/idle';
+import type { IdleError, IdlePrompt, IdleResult } from '@/contracts/idle';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import type { TrackingResult } from '@/contracts/tracking';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { emitIdlePrompt } from '@/main/ipc/idle-events';
 import { getDb } from '@/main/services/db';
 import {
     consumeIdleWatchSignal,
+    isInMeeting,
     startIdleSidecar,
     stopIdleSidecar
 } from '@/main/services/idle-sidecar';
@@ -47,6 +45,7 @@ let requestAttention: (() => void) | null = null;
 let thresholdMs = DEFAULT_IDLE_REMINDER_MINUTES * 60_000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let episode: IdleEpisode | null = null;
+let lastMeetingMono: number | null = null;
 
 export function setIdleTransitions(value: IdleTransitions): void {
     transitions = value;
@@ -61,7 +60,9 @@ export function setIdleAttentionHandler(handler: () => void): void {
 }
 
 export function setIdleThresholdMinutes(minutes: number): void {
-    if (!Number.isFinite(minutes) || minutes <= 0) return;
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+        return;
+    }
 
     thresholdMs = minutes * 60_000;
 }
@@ -98,7 +99,9 @@ function idleInstant(value: IdleEpisode): Instant {
 }
 
 export function clearIdleEpisode(): void {
-    if (!episode) return;
+    if (!episode) {
+        return;
+    }
 
     episode = null;
     forgetEpisodes();
@@ -106,7 +109,9 @@ export function clearIdleEpisode(): void {
 }
 
 export function takePendingIdleInstant(): Instant | null {
-    if (!episode) return null;
+    if (!episode) {
+        return null;
+    }
 
     const at = idleInstant(episode);
 
@@ -121,7 +126,9 @@ export function applyPersistedIdleEpisode(): void {
         .prepare('SELECT * FROM idle_episodes')
         .all() as unknown as IdleEpisodeRow[];
 
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+        return;
+    }
 
     const current = getTracking();
     const row = rows.find((candidate) => candidate.client_session_id === current?.clientSessionId);
@@ -137,7 +144,9 @@ export function applyPersistedIdleEpisode(): void {
 function raiseEpisode(idleMs: number): void {
     const session = getTracking();
 
-    if (!session) return;
+    if (!session) {
+        return;
+    }
 
     episode = {
         clientSessionId: session.clientSessionId,
@@ -160,22 +169,43 @@ function raiseEpisode(idleMs: number): void {
 }
 
 function poll(): void {
-    if (episode) return;
+    if (episode) {
+        return;
+    }
 
     const session = getTracking();
 
-    if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
+    if (!session || session.status !== TRACKING_STATUS.RUNNING) {
+        return;
+    }
 
     const { mouseIdleMs, keyboardIdleMs } = consumeIdleWatchSignal();
 
-    if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) return;
+    if (isInMeeting()) {
+        lastMeetingMono = performance.now();
 
-    raiseEpisode(Math.min(mouseIdleMs, keyboardIdleMs));
+        return;
+    }
+
+    if (mouseIdleMs < thresholdMs || keyboardIdleMs < thresholdMs) {
+        return;
+    }
+
+    const sinceMeetingMs =
+        lastMeetingMono === null ? Infinity : performance.now() - lastMeetingMono;
+    const idleMs = Math.min(mouseIdleMs, keyboardIdleMs, sinceMeetingMs);
+
+    if (idleMs < thresholdMs) {
+        return;
+    }
+
+    raiseEpisode(idleMs);
 }
 
 export function startIdleWatch(): void {
     stopIdleWatch();
 
+    lastMeetingMono = null;
     startIdleSidecar();
     startSuspiciousActivityWatch();
     pollTimer = setInterval(poll, IDLE_POLL_MS);
@@ -201,9 +231,17 @@ function answer(
     outcome: string,
     resolve: (apply: IdleTransitions, at: Instant) => TrackingResult
 ): IdleResult {
-    if (!episode) return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
-    if (episode.prompt.episodeId !== episodeId) return failure(IDLE_ERROR_CODE.STALE_EPISODE);
-    if (!transitions) return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
+    if (!episode) {
+        return failure(IDLE_ERROR_CODE.NO_PENDING_PROMPT);
+    }
+
+    if (episode.prompt.episodeId !== episodeId) {
+        return failure(IDLE_ERROR_CODE.STALE_EPISODE);
+    }
+
+    if (!transitions) {
+        return failure(IDLE_ERROR_CODE.UNKNOWN_ERROR);
+    }
 
     const apply = transitions;
     const at = idleInstant(episode);

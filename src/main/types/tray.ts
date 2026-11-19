@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron';
+import type { WorkspaceTask } from '@/contracts/organizations';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
-import type { WorkspaceTask } from '@/contracts/organizations';
 
 export type SwitchTaskHandler = (task: WorkspaceTask, snapshot: TrackingSnapshot) => void;
 

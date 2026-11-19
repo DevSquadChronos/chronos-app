@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedTimeReport } from '@/contracts/time-report';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-time-report';
@@ -48,11 +48,13 @@ vi.mock('@/main/services/time-report/api', () => ({
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/time-report');
 }
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -134,12 +136,18 @@ describe('time report service', () => {
         elapsedOfOpenPeriodMs.mockReturnValue(0);
 
         mkdirSync(USER_DATA_DIR, { recursive: true });
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+
+        for (const suffix of ['', '-wal', '-shm']) {
+            rmSync(`${DB_PATH}${suffix}`, { force: true });
+        }
     });
 
     describe('report timer', () => {
@@ -397,7 +405,9 @@ describe('time report service', () => {
             insertPendingReport(await getDb(), queuedEntry({ uploadAttempts: 9 }));
             uploadTimeReport.mockResolvedValue({ ok: false, errorKind: 'throttled' });
 
-            for (let cycle = 0; cycle < 12; cycle += 1) await timeReport.retryQueuedUploads();
+            for (let cycle = 0; cycle < 12; cycle += 1) {
+                await timeReport.retryQueuedUploads();
+            }
 
             expect(timeReport.getQueue()).toEqual([
                 expect.objectContaining({ id: 'report-1', uploadAttempts: 9 })
@@ -498,7 +508,7 @@ describe('time report service', () => {
         });
 
         it('does not flag the sync indicator for a freshly queued item awaiting the next heartbeat', async () => {
-            const timeReport = await loadService();
+            await loadService();
             insertPendingReport(await getDb(), queuedEntry());
 
             expect((await loadTimeReportQueue()).getTimeReportQueueState()).toBe('idle');

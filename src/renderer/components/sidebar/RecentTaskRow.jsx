@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { taskLabel } from '@/helpers/task-label';
-import { cn } from '@/renderer/lib/utils';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
+import { cn } from '@/renderer/lib/utils';
 import PinButton from './PinButton';
 import RowDragDecor from './RowDragDecor';
 
@@ -113,7 +113,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
                     </span>
                 ) : (
                     <span className="flex shrink-0 flex-col items-end">
-                        <span className="font-mono text-xs font-medium text-sidenav-text-muted tabular-nums">
+                        <span className="min-h-4 font-mono text-xs font-medium text-sidenav-text-muted tabular-nums">
                             {timeLabel}
                         </span>
                         {relativeDay && (

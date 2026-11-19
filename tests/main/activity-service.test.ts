@@ -4,16 +4,19 @@ const SAMPLE_INTERVAL_MS = 10_000;
 
 const consumeActivitySampleSignal = vi.fn();
 const consumeEventCounts = vi.fn();
+const consumeMeetingApp = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
     consumeActivitySampleSignal: () => consumeActivitySampleSignal(),
-    consumeEventCounts: () => consumeEventCounts()
+    consumeEventCounts: () => consumeEventCounts(),
+    consumeMeetingApp: () => consumeMeetingApp()
 }));
 
 let clock = 0;
 
 async function loadService() {
     vi.resetModules();
+
     return import('@/main/services/activity');
 }
 
@@ -36,6 +39,8 @@ beforeEach(() => {
     consumeActivitySampleSignal.mockReset();
     consumeEventCounts.mockReset();
     consumeEventCounts.mockReturnValue(null);
+    consumeMeetingApp.mockReset();
+    consumeMeetingApp.mockReturnValue(null);
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -52,13 +57,16 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tick(5);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
             keyboardPercent: 100,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -67,13 +75,16 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tick(600);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,
             keyboardPercent: 0,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -82,14 +93,20 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 4; sample += 1) tick(5);
-        for (let sample = 0; sample < 6; sample += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(5);
+        }
+
+        for (let sample = 0; sample < 6; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 40,
             keyboardPercent: 40,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -98,14 +115,20 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 37; sample += 1) tick(5);
-        for (let sample = 0; sample < 23; sample += 1) tick(600);
+        for (let sample = 0; sample < 37; sample += 1) {
+            tick(5);
+        }
+
+        for (let sample = 0; sample < 23; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 62,
             keyboardPercent: 62,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -121,7 +144,8 @@ describe('activity service', () => {
             mousePercent: 50,
             keyboardPercent: 50,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -130,14 +154,20 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tickSignal(5, 600);
-        for (let sample = 0; sample < 5; sample += 1) tickSignal(600, 5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tickSignal(5, 600);
+        }
+
+        for (let sample = 0; sample < 5; sample += 1) {
+            tickSignal(600, 5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 50,
             keyboardPercent: 50,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -146,13 +176,16 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 10; sample += 1) tickSignal(5, 600);
+        for (let sample = 0; sample < 10; sample += 1) {
+            tickSignal(5, 600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
             keyboardPercent: 0,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -169,13 +202,16 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
             keyboardPercent: 100,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
         expect(service.takeIntervalActivity()).toBeNull();
     });
@@ -185,22 +221,28 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 4; sample += 1) tick(5);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(5);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 100,
             keyboardPercent: 100,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
 
-        for (let sample = 0; sample < 4; sample += 1) tick(600);
+        for (let sample = 0; sample < 4; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,
             keyboardPercent: 0,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -209,7 +251,9 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         service.stopActivitySampling();
 
@@ -221,18 +265,23 @@ describe('activity service', () => {
 
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(5);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(5);
+        }
 
         service.stopActivitySampling();
         service.startActivitySampling();
 
-        for (let sample = 0; sample < 5; sample += 1) tick(600);
+        for (let sample = 0; sample < 5; sample += 1) {
+            tick(600);
+        }
 
         expect(service.takeIntervalActivity()).toEqual({
             mousePercent: 0,
             keyboardPercent: 0,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -259,7 +308,8 @@ describe('activity service', () => {
             mousePercent: 33,
             keyboardPercent: 33,
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -272,7 +322,8 @@ describe('activity service', () => {
 
         expect(service.takeIntervalActivity()).toMatchObject({
             keystrokes: 57,
-            mouseMovements: 210
+            mouseMovements: 210,
+            meetingApp: null
         });
     });
 
@@ -296,7 +347,8 @@ describe('activity service', () => {
 
         expect(service.takeIntervalActivity()).toMatchObject({
             keystrokes: 1_000_000,
-            mouseMovements: 1_000_000
+            mouseMovements: 1_000_000,
+            meetingApp: null
         });
     });
 
@@ -309,7 +361,8 @@ describe('activity service', () => {
 
         expect(service.takeIntervalActivity()).toMatchObject({
             keystrokes: null,
-            mouseMovements: null
+            mouseMovements: null,
+            meetingApp: null
         });
     });
 
@@ -331,5 +384,39 @@ describe('activity service', () => {
         service.stopActivitySampling();
         clock += SAMPLE_INTERVAL_MS;
         expect(service.hasFullSample()).toBe(false);
+    });
+});
+
+describe('activity service meeting minute', () => {
+    it('carries the meeting app of the minute with the interval activity', async () => {
+        consumeMeetingApp.mockReturnValue('zoom');
+
+        const service = await loadService();
+
+        service.startActivitySampling();
+        tick(5);
+
+        expect(service.takeIntervalActivity()).toEqual(
+            expect.objectContaining({ meetingApp: 'zoom' })
+        );
+    });
+
+    it('drains the meeting tally even when no sample was taken', async () => {
+        const service = await loadService();
+
+        service.startActivitySampling();
+        consumeMeetingApp.mockClear();
+
+        expect(service.takeIntervalActivity()).toBeNull();
+        expect(consumeMeetingApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts a new window from nothing when sampling starts', async () => {
+        const service = await loadService();
+
+        consumeMeetingApp.mockClear();
+        service.startActivitySampling();
+
+        expect(consumeMeetingApp).toHaveBeenCalledTimes(1);
     });
 });

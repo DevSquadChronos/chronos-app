@@ -1,10 +1,10 @@
 import { HTTP_STATUS } from '@/main/constants/http-status';
 import { api, organizationPath } from '@/main/services/api';
 import type { BackendResult } from '@/main/types/global';
-import {
-    SUSPICIOUS_SEND_OUTCOME,
-    type QueuedSuspiciousOccurrence,
-    type SuspiciousSendOutcome
+import { SUSPICIOUS_SEND_OUTCOME } from '@/main/types/suspicious-activity';
+import type {
+    QueuedSuspiciousOccurrence,
+    SuspiciousSendOutcome
 } from '@/main/types/suspicious-activity';
 
 const OUTCOME_BY_STATUS: Record<number, SuspiciousSendOutcome> = {
@@ -15,8 +15,13 @@ const OUTCOME_BY_STATUS: Record<number, SuspiciousSendOutcome> = {
 };
 
 function toOutcome(result: BackendResult<unknown>): SuspiciousSendOutcome {
-    if (result.kind === 'success') return SUSPICIOUS_SEND_OUTCOME.ACCEPTED;
-    if (result.kind === 'network-error') return SUSPICIOUS_SEND_OUTCOME.RETRYABLE;
+    if (result.kind === 'success') {
+        return SUSPICIOUS_SEND_OUTCOME.ACCEPTED;
+    }
+
+    if (result.kind === 'network-error') {
+        return SUSPICIOUS_SEND_OUTCOME.RETRYABLE;
+    }
 
     return OUTCOME_BY_STATUS[result.status] ?? SUSPICIOUS_SEND_OUTCOME.RETRYABLE;
 }

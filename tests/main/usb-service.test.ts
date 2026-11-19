@@ -341,6 +341,107 @@ describe('usb service', () => {
         });
     });
 
+    describe('missing context and failures', () => {
+        let errorSpy: ReturnType<typeof vi.spyOn>;
+
+        beforeEach(() => {
+            errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        });
+
+        afterEach(() => {
+            errorSpy.mockRestore();
+        });
+
+        it('does not report a live mount without a session', async () => {
+            const { listener } = await startedService();
+
+            readSession.mockReturnValue(null);
+            listener({ kind: 'mounted', initial: false, volume: volume() });
+            await flush();
+
+            expect(persistConnected).not.toHaveBeenCalled();
+            expect(scanVolume).not.toHaveBeenCalled();
+        });
+
+        it('does not report a live mount without an active organization', async () => {
+            const { service, listener } = await startedService();
+
+            service.setActiveOrganization(null);
+            listener({ kind: 'mounted', initial: false, volume: volume() });
+            await flush();
+
+            expect(persistConnected).not.toHaveBeenCalled();
+            expect(scanVolume).not.toHaveBeenCalled();
+        });
+
+        it('does not report a removal without an active organization', async () => {
+            const { service, listener } = await startedService();
+
+            listener({ kind: 'mounted', initial: true, volume: volume() });
+            service.setActiveOrganization(null);
+            listener({ kind: 'unmounted', deviceIdentifier: 'disk4s1' });
+            await flush();
+
+            expect(persistRemoved).not.toHaveBeenCalled();
+        });
+
+        it('ignores the sidecar ready signal', async () => {
+            const { listener } = await startedService();
+
+            listener({ kind: 'ready' });
+            await flush();
+
+            expect(persistConnected).not.toHaveBeenCalled();
+            expect(persistRemoved).not.toHaveBeenCalled();
+            expect(scanVolume).not.toHaveBeenCalled();
+        });
+
+        it('logs a failed flush without losing the queued connected event', async () => {
+            flushUsbQueue.mockRejectedValueOnce(new Error('network down'));
+            const { listener } = await startedService();
+
+            listener({ kind: 'mounted', initial: false, volume: volume() });
+            await flush();
+            await flush();
+
+            expect(persistConnected).toHaveBeenCalledTimes(1);
+            expect(errorSpy).toHaveBeenCalledWith('[usb] flush failed', expect.any(Error));
+        });
+
+        it('logs a failed connected write and does not flush', async () => {
+            persistConnected.mockImplementationOnce(() => {
+                throw new Error('SQLITE_FULL');
+            });
+            const { listener } = await startedService();
+
+            listener({ kind: 'mounted', initial: false, volume: volume() });
+            await flush();
+
+            expect(errorSpy).toHaveBeenCalledWith(
+                '[usb] failed to persist connected event',
+                expect.any(Error)
+            );
+            expect(flushUsbQueue).not.toHaveBeenCalled();
+        });
+
+        it('logs a failed removed write and does not flush', async () => {
+            persistRemoved.mockImplementationOnce(() => {
+                throw new Error('SQLITE_FULL');
+            });
+            const { listener } = await startedService();
+
+            listener({ kind: 'mounted', initial: true, volume: volume() });
+            listener({ kind: 'unmounted', deviceIdentifier: 'disk4s1' });
+            await flush();
+
+            expect(errorSpy).toHaveBeenCalledWith(
+                '[usb] failed to persist removed event',
+                expect.any(Error)
+            );
+            expect(flushUsbQueue).not.toHaveBeenCalled();
+        });
+    });
+
     describe('setting', () => {
         it('does not start when the setting is off', async () => {
             isUsbMonitoringEnabled.mockReturnValue(false);

@@ -14,7 +14,9 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
         (organization) => organization.id === activeOrganizationId
     );
 
-    if (!activeOrganization) return null;
+    if (!activeOrganization) {
+        return null;
+    }
 
     return (
         <DropdownMenu>
@@ -53,8 +55,10 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                             onSelect={(event) => {
                                 if (isActive) {
                                     event.preventDefault();
+
                                     return;
                                 }
+
                                 onSelect?.(organization.id);
                             }}
                         >

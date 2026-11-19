@@ -1,5 +1,5 @@
-import type { QueuedTimeReport, UploadTimeReportResult } from '@/contracts/time-report';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import type { QueuedTimeReport, UploadTimeReportResult } from '@/contracts/time-report';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { organizationPath } from '@/main/services/api';
 import { signedApi } from '@/main/services/signing/signed-api';

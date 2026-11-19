@@ -38,11 +38,14 @@ vi.mock('@/main/services/integrity', () => {
         sealRow: (_table: string, row: Record<string, unknown>) => seal(row),
         intactRows: (_table: string, rows: Record<string, unknown>[]) =>
             rows.filter((row) => {
-                if (row.integrity === seal(row)) return true;
+                if (row.integrity === seal(row)) {
+                    return true;
+                }
 
                 db.prepare('DELETE FROM suspicious_activity_events WHERE id = ?').run(
                     row.id as string
                 );
+
                 return false;
             })
     };
@@ -79,7 +82,11 @@ describe('suspicious activity queue', () => {
 
     beforeEach(() => {
         db = new DatabaseSync(':memory:');
-        for (const statement of SUSPICIOUS_ACTIVITY_MIGRATION) db.exec(statement);
+
+        for (const statement of SUSPICIOUS_ACTIVITY_MIGRATION) {
+            db.exec(statement);
+        }
+
         vi.clearAllMocks();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         postSuspiciousActivityEvent.mockResolvedValue('accepted');

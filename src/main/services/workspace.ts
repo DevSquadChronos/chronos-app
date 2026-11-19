@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import {
-    TASKS_ERROR_CODE,
-    type OrganizationSummary,
-    type TasksError,
-    type TasksErrorCode,
-    type WorkspaceTask
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type {
+    OrganizationSummary,
+    TasksError,
+    TasksErrorCode,
+    WorkspaceTask
 } from '@/contracts/organizations';
 import type { Timebox } from '@/contracts/timebox';
-import type { Outcome } from '@/main/types/global';
-import { HTTP_STATUS } from '@/main/constants/http-status';
-import { api, organizationPath, toOutcome } from './api';
 import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
+import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
+import { api, organizationPath, toOutcome } from './api';
 import { replaceTimeboxes } from './timebox/cache';
 
 const idSchema = z.number().int().positive();
@@ -62,6 +62,7 @@ export const workspaceTaskSchema = z
             .nullable()
             .catch(null),
         pinned_today: z.boolean().catch(false),
+        calendar_event_id: z.string().min(1).nullable().catch(null),
         tracked_seconds_all_time: z.number().int().min(0).catch(0),
         timebox: timeboxSchema.nullable().catch(null)
     })
@@ -71,6 +72,7 @@ export const workspaceTaskSchema = z
             tracked_seconds_today: trackedSecondsToday,
             requested_by: requestedBy,
             pinned_today: pinnedToday,
+            calendar_event_id: calendarEventId,
             tracked_seconds_all_time: trackedSecondsAllTime,
             timebox,
             ...task
@@ -81,6 +83,7 @@ export const workspaceTaskSchema = z
             lastTrackedAt: null,
             requestedBy,
             pinnedToday,
+            calendarEventId,
             trackedSecondsAllTime,
             timebox
         })
@@ -96,11 +99,17 @@ function parseValidEntries<Schema extends z.ZodType>(
     value: unknown,
     schema: Schema
 ): z.output<Schema>[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value.reduce<z.output<Schema>[]>((entries, entry) => {
         const parsed = schema.safeParse(entry);
-        if (parsed.success) entries.push(parsed.data);
+
+        if (parsed.success) {
+            entries.push(parsed.data);
+        }
+
         return entries;
     }, []);
 }
@@ -116,10 +125,14 @@ export function forgetKnownOrganizations(): void {
 }
 
 export function httpErrorCode(status: number): TasksErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return TASKS_ERROR_CODE.SESSION_EXPIRED;
+    if (status === HTTP_STATUS.UNAUTHORIZED) {
+        return TASKS_ERROR_CODE.SESSION_EXPIRED;
+    }
+
     if (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.NOT_FOUND) {
         return TASKS_ERROR_CODE.FORBIDDEN;
     }
+
     return TASKS_ERROR_CODE.UNKNOWN_ERROR;
 }
 
@@ -147,13 +160,14 @@ export async function listOrganizations(
 
 export async function listOrganizationTasks(
     token: string,
-    organizationSlug: string
+    organizationSlug: string,
+    timeoutMs?: number
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
     const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
     const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
-        { token }
+        { token, ...(timeoutMs ? { timeoutMs } : {}) }
     );
 
     const outcome = toOutcome(result, {
@@ -163,7 +177,9 @@ export async function listOrganizationTasks(
         httpError: httpErrorCode
     });
 
-    if (outcome.ok) replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+    if (outcome.ok) {
+        replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+    }
 
     return outcome;
 }

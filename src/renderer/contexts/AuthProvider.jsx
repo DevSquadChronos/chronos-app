@@ -24,7 +24,9 @@ export function useAuthState() {
         let cancelled = false;
 
         window.api?.auth.getSession().then((result) => {
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
             if (result?.signedIn) {
                 setSession(result);

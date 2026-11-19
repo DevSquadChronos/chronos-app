@@ -1,16 +1,13 @@
-import type { Outcome } from '@/main/types/global';
-import type { TrackingSession } from '@/main/types/models';
-import {
-    TRACKING_ERROR_CODE,
-    type TrackingError,
-    type TrackingErrorCode,
-    type TrackingStatus
-} from '@/contracts/tracking';
-import { SYNC_FAILURE_KIND, type SyncFailureKind } from '@/contracts/sync';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import type { SyncFailureKind } from '@/contracts/sync';
+import { TRACKING_ERROR_CODE } from '@/contracts/tracking';
+import type { TrackingError, TrackingErrorCode, TrackingStatus } from '@/contracts/tracking';
 import { classifyHttpFailure } from '@/main/constants/http-status';
 import { organizationPath, toOutcome } from '@/main/services/api';
 import { signedApi } from '@/main/services/signing/signed-api';
 import { noteThrottled } from '@/main/services/sync/backoff';
+import type { Outcome } from '@/main/types/global';
+import type { TrackingSession } from '@/main/types/models';
 
 const ERROR_CODE_BY_FAILURE: Record<SyncFailureKind, TrackingErrorCode> = {
     [SYNC_FAILURE_KIND.ACCOUNT]: TRACKING_ERROR_CODE.SESSION_EXPIRED,

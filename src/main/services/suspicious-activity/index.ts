@@ -1,21 +1,23 @@
-import { powerMonitor } from 'electron';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { powerMonitor } from 'electron';
 import { ARTIFICIAL_WINDOW_MS, HISTORY_POLL_MS } from '@/main/constants/suspicious-activity';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { toBackendTimestamp } from '@/main/services/api';
 import { onActivitySample } from '@/main/services/idle-sidecar';
 import { readSession } from '@/main/services/storage';
-import {
-    SUSPICIOUS_PATTERN,
-    type ActivitySample,
-    type HistoryCommand,
-    type HistoryShell,
-    type NewSuspiciousOccurrence,
-    type SuspiciousCaptureContext
+import { SUSPICIOUS_PATTERN } from '@/main/types/suspicious-activity';
+import type {
+    ActivitySample,
+    HistoryCommand,
+    HistoryShell,
+    NewSuspiciousOccurrence,
+    SuspiciousCaptureContext
 } from '@/main/types/suspicious-activity';
-import { createArtificialDetector, type ArtificialDetector } from './artificial';
-import { createHistoryWatcher, type HistoryWatcher } from './history';
+import { createArtificialDetector } from './artificial';
+import type { ArtificialDetector } from './artificial';
+import { createHistoryWatcher } from './history';
+import type { HistoryWatcher } from './history';
 import { maskSecrets, truncateDetail } from './mask';
 import { flushSuspiciousActivityQueue, persistOccurrence } from './queue';
 import { matchSuspiciousCommand } from './rules';
@@ -34,7 +36,9 @@ function captureContext(): SuspiciousCaptureContext | null {
     const session = readSession();
     const organizationSlug = getActiveOrganizationSlug();
 
-    if (!session || !organizationSlug) return null;
+    if (!session || !organizationSlug) {
+        return null;
+    }
 
     return { userId: session.userId, organizationSlug };
 }
@@ -42,16 +46,21 @@ function captureContext(): SuspiciousCaptureContext | null {
 function recordOccurrence(occurrence: NewSuspiciousOccurrence, label: string): void {
     const context = captureContext();
 
-    if (!context) return;
+    if (!context) {
+        return;
+    }
 
     try {
         const id = persistOccurrence(context, occurrence);
 
-        if (!id) return;
+        if (!id) {
+            return;
+        }
 
         console.info('[suspicious-activity] queued', id, label);
     } catch (error) {
         console.error('[suspicious-activity] failed to persist occurrence', label, error);
+
         return;
     }
 
@@ -63,7 +72,9 @@ function recordOccurrence(occurrence: NewSuspiciousOccurrence, label: string): v
 function handleCommand({ shell, command, occurredAt }: HistoryCommand): void {
     const rule = matchSuspiciousCommand(command);
 
-    if (!rule) return;
+    if (!rule) {
+        return;
+    }
 
     recordOccurrence(
         {
@@ -78,7 +89,9 @@ function handleCommand({ shell, command, occurredAt }: HistoryCommand): void {
 function handleSample(sample: ActivitySample): void {
     const detection = detector?.addSample(sample);
 
-    if (!detection) return;
+    if (!detection) {
+        return;
+    }
 
     recordOccurrence(
         {
@@ -98,7 +111,9 @@ function resetDetector(): void {
 }
 
 function pollHistory(): void {
-    for (const watcher of watchers) void watcher.poll();
+    for (const watcher of watchers) {
+        void watcher.poll();
+    }
 }
 
 export function startSuspiciousActivityWatch(): void {
@@ -107,7 +122,11 @@ export function startSuspiciousActivityWatch(): void {
     watchers = HISTORY_FILES.map(({ name, shell }) =>
         createHistoryWatcher(join(homedir(), name), shell, handleCommand)
     );
-    for (const watcher of watchers) void watcher.start();
+
+    for (const watcher of watchers) {
+        void watcher.start();
+    }
+
     pollTimer = setInterval(pollHistory, HISTORY_POLL_MS);
 
     detector = createArtificialDetector();
@@ -121,7 +140,10 @@ export function stopSuspiciousActivityWatch(): void {
         pollTimer = null;
     }
 
-    for (const watcher of watchers) watcher.stop();
+    for (const watcher of watchers) {
+        watcher.stop();
+    }
+
     watchers = [];
 
     unsubscribeSamples?.();

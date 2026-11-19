@@ -37,7 +37,9 @@ export function maskSecrets(command: string): string {
             SECRET_ENV_NAME.test(name) ? `${name}=${MASK}` : match
         );
 
-    for (const shape of TOKEN_SHAPES) masked = masked.replace(shape, MASK);
+    for (const shape of TOKEN_SHAPES) {
+        masked = masked.replace(shape, MASK);
+    }
 
     return masked;
 }

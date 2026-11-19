@@ -1,4 +1,4 @@
-import type { Timebox, TimeboxAlertKind } from '@/contracts/timebox';
+import type { Timebox, TimeboxAlertKind, TimeboxOnLimit } from '@/contracts/timebox';
 
 export interface CachedTimebox {
     organizationSlug: string;
@@ -21,3 +21,8 @@ export interface ShownTimeboxEntry {
 }
 
 export type TimeboxReportOutcome = 'reported' | 'gone' | 'retry' | 'session_expired';
+
+export interface TimeboxCountdown {
+    remainingSeconds: number;
+    onLimit: TimeboxOnLimit;
+}

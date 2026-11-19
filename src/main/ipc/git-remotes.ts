@@ -1,4 +1,5 @@
-import { shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron';
+import { shell } from 'electron';
+import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import {
     getUnmonitoredFolders,
@@ -24,13 +25,19 @@ export function registerGitRemotesHandlers(
     }));
 
     ipc.handle('git-remotes:open-privacy-settings', async (event): Promise<void> => {
-        if (!isMainWindow(event, getWindow)) throw new Error('Not allowed');
-        if (process.platform !== 'darwin') return;
+        if (!isMainWindow(event, getWindow)) {
+            throw new Error('Not allowed');
+        }
+
+        if (process.platform !== 'darwin') {
+            return;
+        }
 
         try {
             await shell.openExternal(PRIVACY_FILES_AND_FOLDERS_URL);
         } catch (error) {
             console.error('[git-remotes] could not open System Settings', error);
+
             throw new Error('Could not open System Settings');
         }
     });

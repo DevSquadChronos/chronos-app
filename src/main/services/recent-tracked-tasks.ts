@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 
 const RECENT_TASKS_FILE_NAME = 'recent-tasks.json';
 const MAX_RECORDS = 20;
@@ -15,7 +15,10 @@ function recentTasksFilePath(): string {
 }
 
 function isValidRecord(value: unknown): value is RecentTrackedTaskRecord {
-    if (!value || typeof value !== 'object') return false;
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+
     const candidate = value as Partial<RecentTrackedTaskRecord>;
 
     return (
@@ -29,10 +32,13 @@ function isValidRecord(value: unknown): value is RecentTrackedTaskRecord {
 function readRecentTasks(): RecentTrackedTaskRecord[] {
     const filePath = recentTasksFilePath();
 
-    if (!existsSync(filePath)) return [];
+    if (!existsSync(filePath)) {
+        return [];
+    }
 
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+
         return Array.isArray(parsed) ? parsed.filter(isValidRecord) : [];
     } catch {
         return [];
@@ -54,8 +60,4 @@ export function recordTaskTracked(taskId: number): void {
 
 export function getLastTrackedAtByTaskId(): Map<number, string> {
     return new Map(readRecentTasks().map((record) => [record.taskId, record.lastTrackedAt]));
-}
-
-export function listRecentTaskRecords(): RecentTrackedTaskRecord[] {
-    return readRecentTasks();
 }

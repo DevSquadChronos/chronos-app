@@ -79,7 +79,9 @@ function parseBash(lines: string[]): HistoryEntry[] {
 function parseHistory(content: string, shell: HistoryShell): HistoryEntry[] {
     const lines = content.split('\n');
 
-    if (lines.at(-1) === '') lines.pop();
+    if (lines.at(-1) === '') {
+        lines.pop();
+    }
 
     const entries = shell === 'zsh' ? parseZsh(lines) : parseBash(lines);
 
@@ -128,17 +130,26 @@ export function createHistoryWatcher(
         try {
             info = await stat(path);
         } catch (error) {
-            if (errorCode(error) === 'ENOENT') return { kind: 'missing', signature: 'missing' };
+            if (errorCode(error) === 'ENOENT') {
+                return { kind: 'missing', signature: 'missing' };
+            }
+
             throw error;
         }
 
         const current = `${info.ino}:${info.size}:${info.mtimeMs}`;
 
-        if (current === knownSignature) return null;
-        if (!info.isFile()) return { kind: 'skipped', signature: current };
+        if (current === knownSignature) {
+            return null;
+        }
+
+        if (!info.isFile()) {
+            return { kind: 'skipped', signature: current };
+        }
 
         if (info.size > HISTORY_MAX_BYTES) {
             console.warn('[suspicious-activity] history file too large, skipping', shell);
+
             return { kind: 'skipped', signature: current };
         }
 
@@ -156,8 +167,13 @@ export function createHistoryWatcher(
 
             seen.set(hash, occurrence);
 
-            if (occurrence <= (previous.get(hash) ?? 0)) continue;
-            if (entry.command.length > HISTORY_MAX_LINE_LENGTH) continue;
+            if (occurrence <= (previous.get(hash) ?? 0)) {
+                continue;
+            }
+
+            if (entry.command.length > HISTORY_MAX_LINE_LENGTH) {
+                continue;
+            }
 
             onCommand({ shell, command: entry.command, occurredAt: timestampOf(entry) });
         }
@@ -168,18 +184,25 @@ export function createHistoryWatcher(
 
         if (result.kind === 'missing') {
             counts = new Map();
+
             return;
         }
 
-        if (result.kind === 'skipped') return;
+        if (result.kind === 'skipped') {
+            return;
+        }
 
-        if (counts) report(result.entries, counts);
+        if (counts) {
+            report(result.entries, counts);
+        }
 
         counts = countEntries(result.entries);
     }
 
     async function run(task: () => Promise<void>): Promise<void> {
-        if (busy) return;
+        if (busy) {
+            return;
+        }
 
         busy = true;
 
@@ -204,23 +227,31 @@ export function createHistoryWatcher(
             return run(async () => {
                 const result = await snapshot(null);
 
-                if (scheduledIn !== generation || !result) return;
+                if (scheduledIn !== generation || !result) {
+                    return;
+                }
 
                 signature = result.signature;
                 counts = result.kind === 'read' ? countEntries(result.entries) : null;
 
-                if (result.kind === 'missing') counts = new Map();
+                if (result.kind === 'missing') {
+                    counts = new Map();
+                }
             });
         },
         poll() {
-            if (!running) return Promise.resolve();
+            if (!running) {
+                return Promise.resolve();
+            }
 
             const scheduledIn = generation;
 
             return run(async () => {
                 const result = await snapshot(signature);
 
-                if (scheduledIn !== generation || !result) return;
+                if (scheduledIn !== generation || !result) {
+                    return;
+                }
 
                 apply(result);
             });

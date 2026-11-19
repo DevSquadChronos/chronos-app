@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';

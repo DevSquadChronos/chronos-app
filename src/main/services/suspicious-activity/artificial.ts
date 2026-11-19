@@ -9,11 +9,11 @@ import {
     ARTIFICIAL_MIN_EVENT_SAMPLES,
     ARTIFICIAL_WINDOW_MS
 } from '@/main/constants/suspicious-activity';
-import {
-    ARTIFICIAL_SIGNAL,
-    type ActivitySample,
-    type ArtificialDetection,
-    type ArtificialSignal
+import { ARTIFICIAL_SIGNAL } from '@/main/types/suspicious-activity';
+import type {
+    ActivitySample,
+    ArtificialDetection,
+    ArtificialSignal
 } from '@/main/types/suspicious-activity';
 
 export interface ArtificialDetector {
@@ -34,7 +34,9 @@ function fitsInSmallBox(samples: ActivitySample[]): boolean {
 function isRegular(times: number[]): boolean {
     const intervals = times.slice(1).map((time, index) => time - times[index]);
 
-    if (intervals.length < 2) return false;
+    if (intervals.length < 2) {
+        return false;
+    }
 
     const mean = intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length;
     const variance =
@@ -47,12 +49,16 @@ function distinctSteps(samples: ActivitySample[]): number {
     const steps = new Set<string>();
 
     samples.forEach((sample, index) => {
-        if (index === 0) return;
+        if (index === 0) {
+            return;
+        }
 
         const dx = Math.round(sample.pointerX - samples[index - 1].pointerX);
         const dy = Math.round(sample.pointerY - samples[index - 1].pointerY);
 
-        if (dx !== 0 || dy !== 0) steps.add(`${dx}:${dy}`);
+        if (dx !== 0 || dy !== 0) {
+            steps.add(`${dx}:${dy}`);
+        }
     });
 
     return steps.size;
@@ -114,16 +120,21 @@ export function createArtificialDetector(): ArtificialDetector {
         addSample(sample) {
             const last = samples.at(-1);
 
-            if (last && sample.at - last.at > ARTIFICIAL_MAX_GAP_MS) samples = [];
+            if (last && sample.at - last.at > ARTIFICIAL_MAX_GAP_MS) {
+                samples = [];
+            }
 
             if (sample.keystrokes > 0) {
                 samples = [];
+
                 return null;
             }
 
             samples.push(sample);
 
-            if (sample.at - samples[0].at < ARTIFICIAL_WINDOW_MS) return null;
+            if (sample.at - samples[0].at < ARTIFICIAL_WINDOW_MS) {
+                return null;
+            }
 
             const signal = evaluate(samples);
 
@@ -131,10 +142,13 @@ export function createArtificialDetector(): ArtificialDetector {
                 const startedAt = samples[0].at;
 
                 samples = [];
+
                 return { signal, startedAt };
             }
 
-            while (sample.at - samples[0].at >= ARTIFICIAL_WINDOW_MS) samples.shift();
+            while (sample.at - samples[0].at >= ARTIFICIAL_WINDOW_MS) {
+                samples.shift();
+            }
 
             return null;
         },

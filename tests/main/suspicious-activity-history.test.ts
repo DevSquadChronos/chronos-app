@@ -45,7 +45,9 @@ describe('history watcher', () => {
         vi.setSystemTime(new Date('2026-11-12T17:00:00Z'));
         file = null;
         stat.mockImplementation(async () => {
-            if (!file) throw enoent();
+            if (!file) {
+                throw enoent();
+            }
 
             return {
                 ino: file.ino,
@@ -55,7 +57,9 @@ describe('history watcher', () => {
             };
         });
         readFile.mockImplementation(async () => {
-            if (!file) throw enoent();
+            if (!file) {
+                throw enoent();
+            }
 
             return file.content;
         });

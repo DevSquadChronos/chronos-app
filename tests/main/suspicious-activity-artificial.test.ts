@@ -40,6 +40,7 @@ function seeded(seed: number): () => number {
 
     return () => {
         state = (state * 1103515245 + 12345) % 2147483648;
+
         return state / 2147483648;
     };
 }
@@ -48,7 +49,9 @@ const ONE_PIXEL_JIGGLE: Step = (second) =>
     second % 5 === 0 ? { pointerX: (second / 5) % 2 === 0 ? 501 : 500, mouseMovements: 1 } : {};
 
 const SQUARE_PATTERN: Step = (second) => {
-    if (second % 5 !== 0) return {};
+    if (second % 5 !== 0) {
+        return {};
+    }
 
     const corners = [
         [100, 100],
@@ -207,7 +210,10 @@ describe('artificial activity detector', () => {
         const detector = createArtificialDetector();
         const samples = seconds(WINDOW_SECONDS + 1, ONE_PIXEL_JIGGLE);
 
-        for (const sample of samples.slice(0, 55)) detector.addSample(sample);
+        for (const sample of samples.slice(0, 55)) {
+            detector.addSample(sample);
+        }
+
         detector.reset();
 
         expect(samples.slice(55).map((sample) => detector.addSample(sample))).toEqual(

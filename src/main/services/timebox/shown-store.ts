@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 import { z } from 'zod';
 import type { ShownTimeboxEntry } from '@/main/types/timebox';
 
@@ -26,15 +26,20 @@ function storePath(): string {
 function readEntries(): ShownTimeboxEntry[] {
     const filePath = storePath();
 
-    if (!existsSync(filePath)) return [];
+    if (!existsSync(filePath)) {
+        return [];
+    }
 
     try {
         const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
 
-        if (!Array.isArray(parsed)) return [];
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
 
         return parsed.flatMap((entry) => {
             const result = entrySchema.safeParse(entry);
+
             return result.success ? [result.data] : [];
         });
     } catch {
@@ -70,7 +75,9 @@ export function hasShown(key: ShownTimeboxKey): boolean {
 export function recordShown(key: ShownTimeboxKey, now: number = Date.now()): void {
     const entries = readEntries();
 
-    if (entries.some((entry) => matches(entry, key))) return;
+    if (entries.some((entry) => matches(entry, key))) {
+        return;
+    }
 
     const kept = entries.filter(
         (entry) => !entry.reported || now - entry.shownAt <= KEEP_REPORTED_MS
@@ -95,13 +102,17 @@ export function clearForTask(organizationSlug: string, taskId: number): void {
         (entry) => entry.organizationSlug !== organizationSlug || entry.taskId !== taskId
     );
 
-    if (kept.length !== entries.length) writeEntries(kept);
+    if (kept.length !== entries.length) {
+        writeEntries(kept);
+    }
 }
 
 export function deleteStore(): void {
     const filePath = storePath();
 
-    if (!existsSync(filePath)) return;
+    if (!existsSync(filePath)) {
+        return;
+    }
 
     try {
         unlinkSync(filePath);

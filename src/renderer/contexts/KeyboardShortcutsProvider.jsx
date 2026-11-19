@@ -5,8 +5,9 @@ import useKeyboardShortcuts from '@/renderer/hooks/use-keyboard-shortcuts';
 
 export function useKeyboardShortcutsState() {
     const { activeOrganizationSlug } = useOrganizations();
-    const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
+    const { tracking: trackingSlice, taskSelection, calendar } = useTimerWorkspace();
     const { tracking, pause, resume, start, switchTask } = trackingSlice;
+    const { select: selectCalendarRow } = calendar;
     const { selectedItem, selectedTask, navigateTask } = taskSelection;
 
     const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -20,8 +21,19 @@ export function useKeyboardShortcutsState() {
     const selectedTaskId = selectedItem?.taskId ?? null;
 
     const handleStartOrSwitchFocusedTask = useCallback(async () => {
-        if (!selectedTask || !activeOrganizationSlug) return;
-        if (tracking?.task.id === selectedTask.id) return;
+        if (selectedItem?.section === 'calendar') {
+            await selectCalendarRow({ id: selectedItem.taskId });
+
+            return;
+        }
+
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
+
+        if (tracking?.task.id === selectedTask.id) {
+            return;
+        }
 
         const input = {
             organizationSlug: activeOrganizationSlug,
@@ -31,10 +43,20 @@ export function useKeyboardShortcutsState() {
         };
 
         await (tracking ? switchTask(input) : start(input));
-    }, [selectedTask, activeOrganizationSlug, tracking, switchTask, start]);
+    }, [
+        selectedItem,
+        selectCalendarRow,
+        selectedTask,
+        activeOrganizationSlug,
+        tracking,
+        switchTask,
+        start
+    ]);
 
     const handleOpenTimeEdit = useCallback(() => {
-        if (!selectedTask || !activeOrganizationSlug) return;
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
 
         void window.api?.webApp?.openTimeEdit({
             organizationSlug: activeOrganizationSlug,
@@ -43,7 +65,9 @@ export function useKeyboardShortcutsState() {
     }, [selectedTask, activeOrganizationSlug]);
 
     const handleOpenTaskCreate = useCallback(() => {
-        if (!selectedTask || !activeOrganizationSlug) return;
+        if (!selectedTask || !activeOrganizationSlug) {
+            return;
+        }
 
         void window.api?.timeEntries?.openProject(activeOrganizationSlug, selectedTask.project.id);
     }, [selectedTask, activeOrganizationSlug]);

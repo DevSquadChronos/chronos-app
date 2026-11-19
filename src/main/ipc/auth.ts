@@ -1,23 +1,7 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
-import {
-    exchangeAuthorizationCode,
-    revokeSession,
-    toSessionSummary,
-    validateSession
-} from '@/main/services/auth';
-import { clearSession, readSession, writeSession } from '@/main/services/storage';
-import {
-    abandonTracking,
-    listPendingSessions,
-    pauseTracking,
-    restoreTracking
-} from '@/main/services/tracking';
-import {
-    discardQueue as discardScreenshotQueue,
-    getQueue as getScreenshotQueue,
-    retryQueuedUploads,
-    stopCaptureTimer
-} from '@/main/services/screenshot';
+import { AUTH_ERROR_CODE, SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
+import type { AuthError, GetSessionResult, SignInResult, SignOutResult } from '@/contracts/auth';
+import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import {
     discardQueue as discardActivityQueue,
     getQueue as getActivityQueue,
@@ -25,55 +9,66 @@ import {
     stopActivityReportTimer
 } from '@/main/services/activity-report';
 import {
-    discardPending as discardControlQueuePending,
-    isControlQueuePaused,
-    retryPending as retryControlQueuePending
-} from '@/main/services/sync/control-queue';
-import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
-import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
-import { isOnline } from '@/main/services/sync/heartbeat';
-import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
-import {
-    applyPersistedIdleEpisode,
-    stopIdleWatch,
-    takePendingIdleInstant
-} from '@/main/services/idle';
+    exchangeAuthorizationCode,
+    revokeSession,
+    toSessionSummary,
+    validateSession
+} from '@/main/services/auth';
+import { forgetKnownCalendarEvents } from '@/main/services/calendar-events';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
-import { resumeAllSync } from '@/main/services/sync/account';
-import { setActiveOrganizationSlug } from '@/main/services/active-organization';
-import { forgetKnownOrganizations } from '@/main/services/workspace';
-import { forgetTimeboxState } from '@/main/services/timebox';
-import {
-    countPendingEvents as countPendingUsbEvents,
-    discardAll as discardUsbQueue,
-    flushUsbQueue
-} from '@/main/services/usb/queue';
-import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
 import {
     countPendingEvents as countPendingGitRemoteEvents,
     discardAll as discardGitRemoteQueue,
     flushGitRemoteQueue
 } from '@/main/services/git-remotes/queue';
-import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
+import {
+    applyPersistedIdleEpisode,
+    stopIdleWatch,
+    takePendingIdleInstant
+} from '@/main/services/idle';
+import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
+import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
+import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
+import {
+    discardQueue as discardScreenshotQueue,
+    getQueue as getScreenshotQueue,
+    retryQueuedUploads,
+    stopCaptureTimer
+} from '@/main/services/screenshot';
+import { clearSession, readSession, writeSession } from '@/main/services/storage';
 import {
     countPendingOccurrences as countPendingSuspiciousOccurrences,
     discardAll as discardSuspiciousActivityQueue,
     flushSuspiciousActivityQueue
 } from '@/main/services/suspicious-activity/queue';
-import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious-activity-queue';
-import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
-import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
-import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
-import { emitTrackingStateChanged } from './tracking-events';
-import { syncRestoredTracking } from './tracking';
+import { resumeAllSync } from '@/main/services/sync/account';
+import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import {
-    AUTH_ERROR_CODE,
-    SIGN_OUT_ERROR_CODE,
-    type AuthError,
-    type GetSessionResult,
-    type SignInResult,
-    type SignOutResult
-} from '@/contracts/auth';
+    discardPending as discardControlQueuePending,
+    isControlQueuePaused,
+    retryPending as retryControlQueuePending
+} from '@/main/services/sync/control-queue';
+import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
+import { isOnline } from '@/main/services/sync/heartbeat';
+import { isMediaQueuePaused } from '@/main/services/sync/media-queue';
+import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious-activity-queue';
+import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
+import { forgetTimeboxState } from '@/main/services/timebox';
+import {
+    abandonTracking,
+    listPendingSessions,
+    pauseTracking,
+    restoreTracking
+} from '@/main/services/tracking';
+import {
+    countPendingEvents as countPendingUsbEvents,
+    discardAll as discardUsbQueue,
+    flushUsbQueue
+} from '@/main/services/usb/queue';
+import { forgetKnownOrganizations } from '@/main/services/workspace';
+import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
+import { syncRestoredTracking } from './tracking';
+import { emitTrackingStateChanged } from './tracking-events';
 
 function pendingSyncCount(): number {
     return (
@@ -115,6 +110,7 @@ function isMainWindowSender(
     getWindow: () => BrowserWindow | null
 ): boolean {
     const win = getWindow();
+
     return win !== null && !win.isDestroyed() && event.sender === win.webContents;
 }
 
@@ -131,8 +127,10 @@ async function signInWithChronos(getWindow: () => BrowserWindow | null): Promise
     }
 
     const result = await exchangeAuthorizationCode(callback.code, callback.codeVerifier);
+
     if (!result.ok) {
         console.error('[auth] sign-in code redemption failed', result.error.code);
+
         return { ok: false, error: result.error };
     }
 
@@ -162,13 +160,16 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     const idleStart = takePendingIdleInstant();
 
-    if (idleStart) pauseTracking(idleStart);
+    if (idleStart) {
+        pauseTracking(idleStart);
+    }
 
     abandonTracking();
     stopIdleWatch();
     stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
+    forgetKnownCalendarEvents();
     forgetTimeboxState();
     clearMonitoringSettings();
     clearSession();
@@ -242,14 +243,17 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
 
     ipc.handle('auth:get-session', async (): Promise<GetSessionResult> => {
         const stored = readSession();
+
         if (!stored) {
             return { signedIn: false, reason: null };
         }
 
         const validation = await validateSession(stored.token);
+
         if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
             clearSession();
             stopLiveConnection();
+
             return { signedIn: false, reason: AUTH_ERROR_CODE.SESSION_EXPIRED };
         }
 
@@ -268,20 +272,29 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
 
 export async function revalidateSessionOnResume(win: BrowserWindow | null): Promise<void> {
     const stored = readSession();
-    if (!stored) return;
+
+    if (!stored) {
+        return;
+    }
 
     const validation = await validateSession(stored.token);
     const current = readSession();
-    if (!current || current.token !== stored.token) return;
+
+    if (!current || current.token !== stored.token) {
+        return;
+    }
 
     if (!validation.ok && validation.error.code === AUTH_ERROR_CODE.SESSION_EXPIRED) {
         clearSession();
         emitSessionInvalidated(win);
         stopLiveConnection();
+
         return;
     }
 
-    if (!validation.ok) return;
+    if (!validation.ok) {
+        return;
+    }
 
     const refreshed = {
         ...stored,

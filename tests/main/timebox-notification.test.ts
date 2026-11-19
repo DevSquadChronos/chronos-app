@@ -68,7 +68,11 @@ describe('timebox notification', () => {
     beforeEach(() => {
         notifications.length = 0;
         support.value = true;
-        for (const handler of Object.values(handlers)) handler.mockReset();
+
+        for (const handler of Object.values(handlers)) {
+            handler.mockReset();
+        }
+
         vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
 
@@ -114,6 +118,16 @@ describe('timebox notification', () => {
         (await show(alert))?.listeners.click();
 
         expect(handlers.onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases the notification once it closes and still shows new ones', async () => {
+        const closed = await show(alert);
+
+        closed?.listeners.close();
+        const next = await show({ ...alert, kind: 'limit' });
+
+        expect(() => next?.listeners.close()).not.toThrow();
+        expect(next?.shown).toBe(true);
     });
 
     it('logs and shows nothing when notifications are unsupported', async () => {

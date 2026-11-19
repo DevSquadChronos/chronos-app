@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOGO_GAP } from '@/main/native/tray/title';
+import { ANSI_RESET, COUNTDOWN_COLOR, LOGO_GAP } from '@/main/native/tray/title';
 
 const originalPlatform = process.platform;
 
@@ -24,6 +24,7 @@ const popUpContextMenu = vi.fn();
 const quit = vi.fn();
 const listOrganizationTasks = vi.fn();
 const noteSessionChange = vi.fn();
+const timeboxCountdown = vi.fn();
 const trayImages: Array<{ path: string; template: boolean }> = [];
 const trayTitles: string[] = [];
 
@@ -103,12 +104,17 @@ vi.mock('@/main/services/tracking/daily-elapsed', async (importOriginal) => {
         ...actual,
         noteSessionChange: (...args: unknown[]) => {
             noteSessionChange(...args);
+
             return actual.noteSessionChange(
                 ...(args as Parameters<typeof actual.noteSessionChange>)
             );
         }
     };
 });
+
+vi.mock('@/main/services/timebox/countdown', () => ({
+    timeboxCountdown: (...args: unknown[]) => timeboxCountdown(...args)
+}));
 
 vi.mock('@/main/services/active-organization', () => ({
     getActiveOrganizationSlug: () => getActiveOrganizationSlug()
@@ -175,6 +181,7 @@ describe('tray index on macOS (DTT-191)', () => {
         vi.resetModules();
         vi.useRealTimers();
         FakeTray.instances = [];
+
         for (const fn of [
             getSnapshot,
             getTracking,
@@ -196,10 +203,12 @@ describe('tray index on macOS (DTT-191)', () => {
             popUpContextMenu,
             quit,
             listOrganizationTasks,
-            noteSessionChange
+            noteSessionChange,
+            timeboxCountdown
         ]) {
             fn.mockReset();
         }
+
         trayImages.length = 0;
         trayTitles.length = 0;
         getSnapshot.mockReturnValue(snapshot());
@@ -209,6 +218,7 @@ describe('tray index on macOS (DTT-191)', () => {
         dismissedByBlurRecently.mockReturnValue(false);
         listOrganizationTasks.mockResolvedValue({ ok: true, value: [] });
         getActiveOrganizationSlug.mockReturnValue(null);
+        timeboxCountdown.mockReturnValue(null);
     });
 
     afterEach(() => {
@@ -359,7 +369,11 @@ describe('tray index on macOS (DTT-191)', () => {
             await setup('darwin');
 
             expect(trayImages.length).toBeGreaterThan(0);
-            for (const image of trayImages) expect(image.path).toMatch(/logo\.png$/);
+
+            for (const image of trayImages) {
+                expect(image.path).toMatch(/logo\.png$/);
+            }
+
             expect(trayImages.every((image) => image.template)).toBe(true);
             expect(trayTitles.at(-1)).toMatch(title);
         }
@@ -378,6 +392,59 @@ describe('tray index on macOS (DTT-191)', () => {
         expect(noteSessionChange.mock.calls.length).toBeGreaterThanOrEqual(3);
         expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:03`);
         expect(new Set(trayTitles).size).toBeGreaterThanOrEqual(3);
+    });
+
+    it('appends the timebox countdown of the current session after the timer (DTT-260)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-05T10:00:00.000Z'));
+        const current = snapshot({ runningSince: Date.now() });
+        getSnapshot.mockReturnValue(current);
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 2_700, onLimit: 'notify' });
+
+        await setup('darwin');
+
+        expect(timeboxCountdown).toHaveBeenCalledWith(current);
+        expect(trayTitles.at(-1)).toBe(
+            `${LOGO_GAP}Offline sync · 00:00 ${COUNTDOWN_COLOR}45:00${ANSI_RESET}`
+        );
+    });
+
+    it('keeps the title without a countdown when the task has no timebox (DTT-260)', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-05T10:00:00.000Z'));
+        getSnapshot.mockReturnValue(snapshot({ runningSince: Date.now() }));
+
+        await setup('darwin');
+
+        expect(trayTitles.at(-1)).toBe(`${LOGO_GAP}Offline sync · 00:00`);
+    });
+
+    it('re-renders the countdown on demand while paused (DTT-260)', async () => {
+        getSnapshot.mockReturnValue(snapshot({ status: 'paused', runningSince: null }));
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 2_700, onLimit: 'notify' });
+        const { refreshTrayTitle } = await setup('darwin');
+
+        expect(trayTitles.at(-1)).toContain(`${COUNTDOWN_COLOR}45:00${ANSI_RESET}`);
+
+        timeboxCountdown.mockReturnValue({ remainingSeconds: 6_300, onLimit: 'notify' });
+        refreshTrayTitle();
+
+        expect(trayTitles.at(-1)).toContain(`${COUNTDOWN_COLOR}1:45:00${ANSI_RESET}`);
+
+        timeboxCountdown.mockReturnValue(null);
+        refreshTrayTitle();
+
+        expect(trayTitles.at(-1)).not.toContain(COUNTDOWN_COLOR);
+    });
+
+    it('ignores a title refresh once the tray is destroyed (DTT-260)', async () => {
+        const { refreshTrayTitle, destroyTray } = await setup('darwin');
+        destroyTray();
+        const count = trayTitles.length;
+
+        refreshTrayTitle();
+
+        expect(trayTitles.length).toBe(count);
     });
 
     it('keeps the daily totals when tracking stops while signed in', async () => {
@@ -508,6 +575,7 @@ describe('tray index on other platforms (DTT-191)', () => {
     beforeEach(() => {
         vi.resetModules();
         FakeTray.instances = [];
+
         for (const fn of [
             createPopup,
             registerTrayHandlers,
@@ -518,8 +586,11 @@ describe('tray index on other platforms (DTT-191)', () => {
         ]) {
             fn.mockReset();
         }
+
         getSnapshot.mockReset();
         getSnapshot.mockReturnValue(null);
+        timeboxCountdown.mockReset();
+        timeboxCountdown.mockReturnValue(null);
         readSession.mockReset();
         readSession.mockReturnValue(null);
         trayImages.length = 0;

@@ -5,7 +5,9 @@ export function orderTodayTasks(pinnedTasks, order) {
     for (const taskId of order) {
         const task = byId.get(taskId);
 
-        if (!task) continue;
+        if (!task) {
+            continue;
+        }
 
         ordered.push(task);
         byId.delete(taskId);
@@ -22,7 +24,9 @@ export function insertInOrder(order, taskId, targetId, position) {
     const next = removeFromOrder(order, taskId);
     const targetIndex = next.indexOf(targetId);
 
-    if (targetIndex === -1) return [...next, taskId];
+    if (targetIndex === -1) {
+        return [...next, taskId];
+    }
 
     next.splice(position === 'after' ? targetIndex + 1 : targetIndex, 0, taskId);
 

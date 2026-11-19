@@ -19,6 +19,20 @@ describe('groupTasksByProject', () => {
     it('returns no group for no task', () => {
         expect(groupTasksByProject([])).toEqual([]);
     });
+
+    it('leaves out tasks created from a calendar event (DTT-178)', () => {
+        const projects = groupTasksByProject([
+            ...TASKS,
+            {
+                id: 812,
+                title: 'Daily standup',
+                project: { id: 57, name: 'Google Calendar' },
+                calendarEventId: '7kq0abc_20261106T123000Z'
+            }
+        ]);
+
+        expect(projects.map((project) => project.name)).toEqual(['Mobile App', 'Atlas Redesign']);
+    });
 });
 
 describe('filterTasksForTree', () => {
