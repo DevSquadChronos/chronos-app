@@ -1,43 +1,26 @@
+import { join, resolve } from 'path';
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
-import { resolve } from 'path';
-import { getDb } from './services/db';
+import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
+import { emitSessionInvalidated } from './ipc/auth-events';
+import { registerCalendarHandlers } from './ipc/calendar';
+import { registerClockHandlers } from './ipc/clock';
+import { registerGitRemotesHandlers } from './ipc/git-remotes';
+import { registerIdleHandlers } from './ipc/idle';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
-import { registerTaskHandlers } from './ipc/tasks';
 import { registerProjectHandlers } from './ipc/projects';
-import { registerTimeboxHandlers } from './ipc/timebox';
-import { emitTimeboxAlert } from './ipc/timebox-events';
-import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerSyncHandlers } from './ipc/sync';
+import { emitSyncStatusChanged } from './ipc/sync-events';
+import { registerTaskHandlers } from './ipc/tasks';
+import { emitTimeDataChanged } from './ipc/time-data-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
-import { registerIdleHandlers } from './ipc/idle';
-import { registerSyncHandlers } from './ipc/sync';
-import { registerWebAppHandlers } from './ipc/webapp';
-import { emitSyncStatusChanged } from './ipc/sync-events';
-import { emitTimeDataChanged } from './ipc/time-data-events';
-import { emitSessionInvalidated } from './ipc/auth-events';
-import { emitOpenTask } from './ipc/alerts-events';
-import {
-    configureAlertNotifications,
-    showAlertNotification,
-    showTimeboxNotification
-} from './native/notifications';
-import {
-    configureTimeboxMonitor,
-    reevaluate as reevaluateTimeboxes,
-    retryReports as retryTimeboxReports
-} from './services/timebox/monitor';
-import { setTimeboxesReplacedListener } from './services/timebox/cache';
-import { setTimeboxChangedListener } from './services/timebox';
-import { recordTimeboxShown } from './services/timebox/api';
-import { openDashboard } from './services/webapp';
-import { onSyncStateChanged } from './services/sync/events';
-import { getSyncStatus } from './services/sync/status';
-import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
-import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
-import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
-import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
+import { registerTimeboxHandlers } from './ipc/timebox';
+import { emitTimeboxAlert } from './ipc/timebox-events';
 import {
     excludeIdleSpanFrom,
     pauseTrackedSession,
@@ -45,23 +28,20 @@ import {
     reconcileTrackedPeriods,
     registerTrackingHandlers,
     resumeTrackedSession,
+    startTrackedTask,
+    stopTrackedSession,
+    switchTrackedTask,
     syncOnQuit,
     syncRestoredTracking
 } from './ipc/tracking';
-import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
-import { TRACKING_STATUS } from '@/contracts/tracking';
-import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
-import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
-import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
+import { addTrackingStateListener } from './ipc/tracking-events';
+import { registerWebAppHandlers } from './ipc/webapp';
+import { withSession } from './ipc/with-session';
 import {
-    applyPersistedIdleEpisode,
-    setIdleAttentionHandler,
-    setIdleTransitions,
-    setIdleWindowProvider,
-    takePendingIdleInstant
-} from './services/idle';
-import { readSession } from './services/storage';
-import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
+    configureAlertNotifications,
+    showAlertNotification,
+    showTimeboxNotification
+} from './native/notifications';
 import {
     destroyTray,
     getPopupWebContents,
@@ -69,11 +49,44 @@ import {
     refreshDailyBaseline,
     refreshTrayTitle
 } from './native/tray';
-import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
-import { flushUsbQueue } from './services/usb/queue';
+import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
+import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
+import { createCliCommandHandler } from './services/cli/commands';
+import { installCliLink } from './services/cli/install';
+import { startCliServer, stopCliServer } from './services/cli/server';
+import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
+import { getDb } from './services/db';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
-import { registerGitRemotesHandlers } from './ipc/git-remotes';
-import { registerClockHandlers } from './ipc/clock';
+import {
+    applyPersistedIdleEpisode,
+    setIdleAttentionHandler,
+    setIdleTransitions,
+    setIdleWindowProvider,
+    takePendingIdleInstant
+} from './services/idle';
+import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
+import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
+import { getScreenRecordingStatus } from './services/permissions/screen-recording';
+import { retryQueuedUploads, setMainWindowProvider } from './services/screenshot';
+import { readSession } from './services/storage';
+import { flushSuspiciousActivityQueue } from './services/suspicious-activity/queue';
+import { retryPending as retryControlQueuePending } from './services/sync/control-queue';
+import { onSyncStateChanged } from './services/sync/events';
+import { checkConnectivity, startHeartbeat } from './services/sync/heartbeat';
+import { getSyncStatus } from './services/sync/status';
+import { retryQueuedUploads as retryQueuedTimeReportUploads } from './services/time-report';
+import { setTimeboxChangedListener } from './services/timebox';
+import { recordTimeboxShown } from './services/timebox/api';
+import { setTimeboxesReplacedListener } from './services/timebox/cache';
+import {
+    configureTimeboxMonitor,
+    reevaluate as reevaluateTimeboxes,
+    retryReports as retryTimeboxReports
+} from './services/timebox/monitor';
+import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
+import { localEntriesToday } from './services/tracking/local-entries';
+import { flushUsbQueue } from './services/usb/queue';
+import { openDashboard } from './services/webapp';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -91,7 +104,10 @@ if (!gotSingleInstanceLock) {
         handleSecondInstanceArgv(argv);
 
         if (mainWindow) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
+            if (mainWindow.isMinimized()) {
+                mainWindow.restore();
+            }
+
             mainWindow.focus();
         }
     });
@@ -142,10 +158,13 @@ function createWindow(): BrowserWindow {
 function showMainWindow(): void {
     if (!mainWindow || mainWindow.isDestroyed()) {
         mainWindow = createWindow();
+
         return;
     }
 
-    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+    }
 
     mainWindow.show();
     mainWindow.focus();
@@ -154,7 +173,9 @@ function showMainWindow(): void {
 function pullAppToFront(): void {
     showMainWindow();
 
-    if (isMac) app.focus({ steal: true });
+    if (isMac) {
+        app.focus({ steal: true });
+    }
 }
 
 function isTrackedTask(taskId: number, status: string): boolean {
@@ -186,7 +207,9 @@ function configureTimeboxes(): void {
         report: async (organizationSlug, taskId, kind) => {
             const session = readSession();
 
-            if (!session) return 'session_expired';
+            if (!session) {
+                return 'session_expired';
+            }
 
             return recordTimeboxShown(session.token, organizationSlug, taskId, kind);
         }
@@ -213,6 +236,7 @@ app.whenReady().then(() => {
     registerOrganizationHandlers(ipcMain, () => mainWindow);
     registerPermissionHandlers(ipcMain);
     registerTaskHandlers(ipcMain, () => mainWindow);
+    registerCalendarHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
@@ -257,6 +281,7 @@ app.whenReady().then(() => {
             retryQueuedUploads(),
             flushUsbQueue(),
             flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue(),
             retryQueuedTimeReportUploads(),
             retryTimeboxReports()
         ]);
@@ -280,12 +305,37 @@ app.whenReady().then(() => {
     mainWindow = createWindow();
     initTray(() => mainWindow, pullAppToFront);
 
+    if (isMac) {
+        startCliServer(
+            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
+            createCliCommandHandler({
+                withSession: (read) => withSession(() => mainWindow, read),
+                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+                localEntriesToday,
+                isSignedIn: () => readSession() !== null,
+                sessionUserId: () => readSession()?.userId ?? null,
+                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+            })
+        );
+
+        if (app.isPackaged) {
+            installCliLink(process.resourcesPath);
+        }
+    }
+
     app.on('activate', (_event, hasVisibleWindows) => {
-        if (!hasVisibleWindows) showMainWindow();
+        if (!hasVisibleWindows) {
+            showMainWindow();
+        }
     });
 });
 
 app.on('before-quit', () => {
+    stopCliServer();
     destroyTray();
     stopMonitoring();
     stopClockMonitor();

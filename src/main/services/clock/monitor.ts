@@ -1,8 +1,8 @@
 import { powerMonitor } from 'electron';
-import { getClockOffsetMs, getLastServerSampleMono, TrustedDate } from './index';
 import { notifyClockChanged } from './events';
 import { logClockChange } from './log';
 import { resyncClock } from './resync';
+import { getClockOffsetMs, getLastServerSampleMono, TrustedDate } from './index';
 
 const RESUME_RESYNC_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 
@@ -26,7 +26,9 @@ function sample(): Sample {
 }
 
 function unref(timer: ReturnType<typeof setTimeout>): void {
-    if (typeof timer === 'object' && timer !== null && 'unref' in timer) timer.unref();
+    if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+        timer.unref();
+    }
 }
 
 function rebaseline(): void {
@@ -34,13 +36,21 @@ function rebaseline(): void {
 }
 
 function inspect(now: Sample): void {
-    if (baseline === null) return;
+    if (baseline === null) {
+        return;
+    }
 
     const monoDelta = now.mono - baseline.mono;
-    if (monoDelta < 0 || monoDelta > 6_000) return;
+
+    if (monoDelta < 0 || monoDelta > 6_000) {
+        return;
+    }
 
     const driftMs = now.wall - baseline.wall - monoDelta;
-    if (Math.abs(driftMs) < 30_000) return;
+
+    if (Math.abs(driftMs) < 30_000) {
+        return;
+    }
 
     logClockChange({
         detectedAt: new TrustedDate().toISOString(),
@@ -52,7 +62,9 @@ function inspect(now: Sample): void {
 }
 
 function runResync(): Promise<boolean> {
-    if (resyncing) return Promise.resolve(false);
+    if (resyncing) {
+        return Promise.resolve(false);
+    }
 
     resyncing = true;
     lastResyncAttemptMono = performance.now();
@@ -66,7 +78,10 @@ function runResync(): Promise<boolean> {
 
 function resyncIfQuiet(mono: number): void {
     const lastSample = getLastServerSampleMono() ?? -Infinity;
-    if (mono - Math.max(lastSample, lastResyncAttemptMono) < 5 * 60_000) return;
+
+    if (mono - Math.max(lastSample, lastResyncAttemptMono) < 5 * 60_000) {
+        return;
+    }
 
     void runResync();
 }
@@ -93,14 +108,18 @@ function tick(): void {
 }
 
 function scheduleTick(): void {
-    if (!running || tickTimer !== null) return;
+    if (!running || tickTimer !== null) {
+        return;
+    }
 
     tickTimer = setTimeout(tick, 2_000);
     unref(tickTimer);
 }
 
 function cancelResumeResync(): void {
-    if (resumeTimer === null) return;
+    if (resumeTimer === null) {
+        return;
+    }
 
     clearTimeout(resumeTimer);
     resumeTimer = null;
@@ -108,7 +127,10 @@ function cancelResumeResync(): void {
 
 function scheduleResumeResync(attempt: number): void {
     const delay = RESUME_RESYNC_DELAYS_MS[attempt];
-    if (delay === undefined) return;
+
+    if (delay === undefined) {
+        return;
+    }
 
     const owner = generation;
     resumeTimer = setTimeout(() => {
@@ -137,11 +159,15 @@ function onResume(): void {
 }
 
 function onLockChange(): void {
-    if (!suspended) rebaseline();
+    if (!suspended) {
+        rebaseline();
+    }
 }
 
 export function startClockMonitor(): void {
-    if (running) return;
+    if (running) {
+        return;
+    }
 
     running = true;
     suspended = false;
@@ -158,7 +184,9 @@ export function startClockMonitor(): void {
 }
 
 export function stopClockMonitor(): void {
-    if (!running) return;
+    if (!running) {
+        return;
+    }
 
     running = false;
     generation += 1;
@@ -168,6 +196,7 @@ export function stopClockMonitor(): void {
         clearTimeout(tickTimer);
         tickTimer = null;
     }
+
     cancelResumeResync();
 
     powerMonitor.removeListener('suspend', onSuspend);

@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Trash2, X } from 'lucide-react';
+import { useState } from 'react';
 import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
 import { TIMEBOX_LIMIT_OPTIONS_MIN, formatTimeboxMinutes } from '@/helpers/timebox';
 import { Button } from '@/renderer/components/ui/button';
@@ -136,6 +136,7 @@ function TimeboxForm({ initialTaskId }) {
 
         if (result.error?.code === TIMEBOX_ERROR_CODE.NOT_FOUND) {
             setRemovedNotice(true);
+
             return;
         }
 
@@ -144,6 +145,7 @@ function TimeboxForm({ initialTaskId }) {
             Object.keys(fields).length > 0
         ) {
             setServerErrors(fields);
+
             return;
         }
 
@@ -153,7 +155,9 @@ function TimeboxForm({ initialTaskId }) {
     async function handleSubmit(event) {
         event.preventDefault();
 
-        if (saving || !task) return;
+        if (saving || !task) {
+            return;
+        }
 
         setSaving(true);
         setFailed(false);
@@ -168,11 +172,15 @@ function TimeboxForm({ initialTaskId }) {
 
         setSaving(false);
 
-        if (!result.ok) applyFailure(result);
+        if (!result.ok) {
+            applyFailure(result);
+        }
     }
 
     async function handleRemove() {
-        if (saving || !task) return;
+        if (saving || !task) {
+            return;
+        }
 
         setSaving(true);
         setFailed(false);
@@ -181,11 +189,15 @@ function TimeboxForm({ initialTaskId }) {
 
         setSaving(false);
 
-        if (!result.ok) setFailed(true);
+        if (!result.ok) {
+            setFailed(true);
+        }
     }
 
     function preventCloseWhileSaving(event) {
-        if (saving) event.preventDefault();
+        if (saving) {
+            event.preventDefault();
+        }
     }
 
     return (

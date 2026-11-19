@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron';
-import { AUTH_ERROR_CODE, type SessionSummary } from '@/contracts/auth';
+import { AUTH_ERROR_CODE } from '@/contracts/auth';
+import type { SessionSummary } from '@/contracts/auth';
 import { send } from './send';
 
 export function emitSignedOut(win: BrowserWindow | null): void {

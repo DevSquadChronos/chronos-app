@@ -14,20 +14,20 @@ export function configureAlertNotifications(next: AlertNotificationHandlers): vo
 }
 
 function routeAction(payload: AlertNotificationPayload): void {
-    if (!handlers) return;
+    if (!handlers) {
+        return;
+    }
 
-    if (payload.kind === 'idle_time') {
+    if (payload.taskId === undefined) {
         handlers.onOpenChronos(payload.organizationSlug);
 
         return;
     }
 
-    if (payload.taskId !== undefined) {
-        handlers.onOpenTask({
-            organizationSlug: payload.organizationSlug,
-            taskId: payload.taskId
-        });
-    }
+    handlers.onOpenTask({
+        organizationSlug: payload.organizationSlug,
+        taskId: payload.taskId
+    });
 }
 
 export function showAlertNotification(payload: AlertNotificationPayload): void {
@@ -37,7 +37,9 @@ export function showAlertNotification(payload: AlertNotificationPayload): void {
         return;
     }
 
-    if (hasSeenNotification(payload.id)) return;
+    if (hasSeenNotification(payload.id)) {
+        return;
+    }
 
     recordNotificationShown(payload.id);
 

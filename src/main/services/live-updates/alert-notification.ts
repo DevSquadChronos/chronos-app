@@ -10,7 +10,7 @@ const organizationSlugSchema = z
 const alertNotificationSchema = z
     .object({
         id: z.string().min(1).max(128),
-        kind: z.enum(['hours_on_task', 'task_estimate', 'idle_time']),
+        kind: z.enum(['hours_on_task', 'task_estimate', 'idle_time', 'suspicious_command']),
         title: z.string().min(1).max(256),
         body: z.string().min(1).max(1024),
         organizationSlug: organizationSlugSchema,
@@ -18,7 +18,7 @@ const alertNotificationSchema = z
     })
     .strict()
     .superRefine((value, ctx) => {
-        const needsTask = value.kind !== 'idle_time';
+        const needsTask = value.kind === 'hours_on_task' || value.kind === 'task_estimate';
 
         if (needsTask && value.taskId === undefined) {
             ctx.addIssue({
@@ -30,7 +30,7 @@ const alertNotificationSchema = z
         if (!needsTask && value.taskId !== undefined) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'taskId not allowed for idle alerts'
+                message: 'taskId not allowed for non-task alerts'
             });
         }
     });

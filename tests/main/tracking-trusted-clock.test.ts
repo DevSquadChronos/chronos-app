@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-tracking-trusted-clock';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -49,6 +49,7 @@ function anchorServerTime(clock: typeof import('@/main/services/clock')) {
 
 function expectOk<T>(result: { ok: boolean } & Record<string, unknown>): T {
     expect(result.ok).toBe(true);
+
     return (result as unknown as { value: T }).value;
 }
 

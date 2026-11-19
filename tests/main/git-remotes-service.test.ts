@@ -126,7 +126,10 @@ describe('git remotes service', () => {
         reprobeDenied.mockResolvedValue([]);
         deniedFolderPaths.mockReturnValue([]);
         lstat.mockImplementation(async (path: string) => {
-            if (!files.has(path)) throw errno('ENOENT');
+            if (!files.has(path)) {
+                throw errno('ENOENT');
+            }
+
             return { isFile: () => true, size: files.get(path)!.length };
         });
         readFile.mockImplementation(async (path: string) => files.get(path));

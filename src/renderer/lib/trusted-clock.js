@@ -5,7 +5,9 @@ let syncGeneration = 0;
 const listeners = new Set();
 
 function trustedAt() {
-    if (anchor === null) return Date.now();
+    if (anchor === null) {
+        return Date.now();
+    }
 
     return anchor.trustedAtSync + (performance.now() - anchor.perfAtSync);
 }
@@ -32,7 +34,10 @@ export function onTrustedClockSynced(listener) {
 
 export async function syncTrustedClock() {
     const getNow = window.api?.clock?.getNow;
-    if (typeof getNow !== 'function') return false;
+
+    if (typeof getNow !== 'function') {
+        return false;
+    }
 
     const generation = ++syncGeneration;
     const sentAt = performance.now();
@@ -41,7 +46,9 @@ export async function syncTrustedClock() {
         const result = await getNow();
         const receivedAt = performance.now();
 
-        if (generation !== syncGeneration || !Number.isFinite(result?.nowMs)) return false;
+        if (generation !== syncGeneration || !Number.isFinite(result?.nowMs)) {
+            return false;
+        }
 
         const perfAtSync = sentAt + (receivedAt - sentAt) / 2;
         anchor = { trustedAtSync: result.nowMs, perfAtSync };
@@ -49,7 +56,9 @@ export async function syncTrustedClock() {
         return false;
     }
 
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+        listener();
+    }
 
     return true;
 }
@@ -66,7 +75,9 @@ export function startTrustedClock() {
     }
 
     function resync() {
-        if (stopped) return;
+        if (stopped) {
+            return;
+        }
 
         void syncTrustedClock();
         clearTimeout(timer);
@@ -74,7 +85,9 @@ export function startTrustedClock() {
     }
 
     function onVisibilityChange() {
-        if (document.visibilityState === 'visible') resync();
+        if (document.visibilityState === 'visible') {
+            resync();
+        }
     }
 
     const unsubscribe = window.api?.clock?.onChanged?.(resync);

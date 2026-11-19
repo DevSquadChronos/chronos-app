@@ -23,7 +23,9 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
     }, [organizationSlug, rerender]);
 
     useEffect(() => {
-        if (!notice) return undefined;
+        if (!notice) {
+            return undefined;
+        }
 
         const timer = setTimeout(() => setNotice(null), NOTICE_MS);
 
@@ -42,7 +44,9 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
             Promise.resolve(window.api?.tasks?.setPinned?.(slugRef.current, taskId, pinned))
                 .catch(() => null)
                 .then((result) => {
-                    if (entriesRef.current !== entries) return;
+                    if (entriesRef.current !== entries) {
+                        return;
+                    }
 
                     const entry = entries.get(taskId);
 
@@ -52,6 +56,7 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
 
                         if (entry && entry.desired !== result.pinnedToday) {
                             send(taskId, entry.desired);
+
                             return;
                         }
 
@@ -78,6 +83,7 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
             if (entry) {
                 entry.desired = pinned;
                 rerender();
+
                 return;
             }
 
@@ -97,6 +103,7 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
 
             return entry ? entry.desired : (pinnedByTaskId.get(taskId) ?? false);
         },
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- version re-keys isPinned, which reads a mutable ref
         [pinnedByTaskId, version]
     );
 

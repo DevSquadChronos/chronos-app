@@ -1,12 +1,14 @@
-import { z } from 'zod';
-import { TASKS_ERROR_CODE, type TasksError } from '@/contracts/organizations';
-import type { TimelineEntry } from '@/contracts/time-entries';
-import type { Outcome } from '@/main/types/global';
-import { TIME_SUMMARY_PERIOD, buildPeriodWindows, type PeriodWindow } from '@/helpers/periods';
 import { shell } from 'electron';
+import { z } from 'zod';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksError } from '@/contracts/organizations';
+import type { TimelineEntry } from '@/contracts/time-entries';
+import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
+import type { PeriodWindow } from '@/helpers/periods';
+import { TrustedDate } from '@/main/services/clock';
+import type { Outcome } from '@/main/types/global';
 import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
-import { TrustedDate } from '@/main/services/clock';
 
 const instantSchema = z.string().refine((value) => !Number.isNaN(Date.parse(value)));
 
@@ -29,7 +31,9 @@ function toEntries(data: unknown): TimelineEntry[] {
     return entries.flatMap((entry) => {
         const parsed = entrySchema.safeParse(entry);
 
-        if (!parsed.success) return [];
+        if (!parsed.success) {
+            return [];
+        }
 
         return [
             {
@@ -48,14 +52,15 @@ function toEntries(data: unknown): TimelineEntry[] {
 export async function readTimeEntries(
     token: string,
     organizationSlug: string,
-    window: PeriodWindow = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY]
+    window: PeriodWindow = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY],
+    timeoutMs?: number
 ): Promise<Outcome<TimelineEntry[], TasksError>> {
     const { from, to } = window;
     const query = new URLSearchParams({ from, to });
 
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/time-entries')}?${query.toString()}`,
-        { token }
+        { token, ...(timeoutMs ? { timeoutMs } : {}) }
     );
 
     return toOutcome(result, {

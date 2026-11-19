@@ -1,4 +1,5 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import type { ChildProcessByStdio } from 'node:child_process';
 import { homedir } from 'node:os';
 import { posix } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -48,8 +49,13 @@ function toLine(raw: string): GitSidecarLine | null {
 
     const parsed = sidecarGitLineSchema.safeParse(json);
 
-    if (!parsed.success) return null;
-    if (parsed.data.type === 'config' && !isAllowedConfigPath(parsed.data.path)) return null;
+    if (!parsed.success) {
+        return null;
+    }
+
+    if (parsed.data.type === 'config' && !isAllowedConfigPath(parsed.data.path)) {
+        return null;
+    }
 
     return parsed.data;
 }
@@ -59,6 +65,7 @@ function handleLine(raw: string): void {
 
     if (!line) {
         console.error('[git-remotes-monitor] invalid line from sidecar, dropped');
+
         return;
     }
 
@@ -67,20 +74,25 @@ function handleLine(raw: string): void {
 }
 
 function clearRespawnTimer(): void {
-    if (respawnTimer === null) return;
+    if (respawnTimer === null) {
+        return;
+    }
 
     clearTimeout(respawnTimer);
     respawnTimer = null;
 }
 
 function scheduleRespawn(): void {
-    if (stopped) return;
+    if (stopped) {
+        return;
+    }
 
     if (respawnAttempts >= MAX_RESPAWN_ATTEMPTS) {
         stopped = true;
         console.error(
             `[git-remotes-monitor] gave up respawning after ${MAX_RESPAWN_ATTEMPTS} attempts — next heartbeat reconcile retries`
         );
+
         return;
     }
 
@@ -94,7 +106,9 @@ function scheduleRespawn(): void {
 }
 
 function handleUnexpectedEnd(spawned: GitSidecar, reason: unknown): void {
-    if (child !== spawned) return;
+    if (child !== spawned) {
+        return;
+    }
 
     child = null;
     console.error('[git-remotes-monitor] sidecar stopped unexpectedly', reason);
@@ -102,7 +116,9 @@ function handleUnexpectedEnd(spawned: GitSidecar, reason: unknown): void {
 }
 
 function spawnSidecar(): void {
-    if (!handlers) return;
+    if (!handlers) {
+        return;
+    }
 
     let spawned: GitSidecar;
 
@@ -113,6 +129,7 @@ function spawnSidecar(): void {
     } catch (error) {
         console.error('[git-remotes-monitor] failed to spawn sidecar', error);
         scheduleRespawn();
+
         return;
     }
 
@@ -131,7 +148,9 @@ export function isGitRemoteMonitorRunning(): boolean {
 export function startGitRemoteMonitor(next: GitRemoteMonitorHandlers): void {
     handlers = next;
 
-    if (!stopped) return;
+    if (!stopped) {
+        return;
+    }
 
     stopped = false;
     respawnAttempts = 0;
@@ -143,7 +162,9 @@ export function stopGitRemoteMonitor(): void {
     handlers = null;
     clearRespawnTimer();
 
-    if (!child) return;
+    if (!child) {
+        return;
+    }
 
     const current = child;
 

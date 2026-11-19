@@ -43,8 +43,13 @@ const countPendingGitRemoteEvents = vi.fn();
 const flushGitRemoteQueue = vi.fn();
 const discardGitRemoteQueue = vi.fn();
 const isGitRemoteQueuePaused = vi.fn();
+const countPendingSuspiciousOccurrences = vi.fn();
+const flushSuspiciousActivityQueue = vi.fn();
+const discardSuspiciousActivityQueue = vi.fn();
+const isSuspiciousActivityQueuePaused = vi.fn();
 const setActiveOrganization = vi.fn();
 const forgetKnownOrganizations = vi.fn();
+const forgetKnownCalendarEvents = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
@@ -134,6 +139,18 @@ vi.mock('@/main/services/git-remotes/queue', () => ({
     discardAll: (...args: unknown[]) => discardGitRemoteQueue(...args)
 }));
 
+vi.mock('@/main/services/suspicious-activity/queue', () => ({
+    countPendingOccurrences: (...args: unknown[]) => countPendingSuspiciousOccurrences(...args),
+    flushSuspiciousActivityQueue: (...args: unknown[]) => flushSuspiciousActivityQueue(...args),
+    discardAll: (...args: unknown[]) => discardSuspiciousActivityQueue(...args)
+}));
+
+vi.mock('@/main/services/sync/suspicious-activity-queue', () => ({
+    resumeAccountSync: vi.fn(),
+    isSuspiciousActivityQueuePaused: (...args: unknown[]) =>
+        isSuspiciousActivityQueuePaused(...args)
+}));
+
 vi.mock('@/main/services/sync/git-remote-queue', () => ({
     resumeAccountSync: vi.fn(),
     isGitRemoteQueuePaused: (...args: unknown[]) => isGitRemoteQueuePaused(...args)
@@ -154,6 +171,10 @@ vi.mock('@/main/services/monitoring-settings', () => ({
 
 vi.mock('@/main/services/workspace', () => ({
     forgetKnownOrganizations: (...args: unknown[]) => forgetKnownOrganizations(...args)
+}));
+
+vi.mock('@/main/services/calendar-events', () => ({
+    forgetKnownCalendarEvents: (...args: unknown[]) => forgetKnownCalendarEvents(...args)
 }));
 
 vi.mock('@/main/services/sync/heartbeat', () => ({
@@ -258,8 +279,13 @@ describe('auth IPC (DTT-103)', () => {
         flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
         discardGitRemoteQueue.mockReset();
         isGitRemoteQueuePaused.mockReset().mockReturnValue(false);
+        countPendingSuspiciousOccurrences.mockReset().mockReturnValue(0);
+        flushSuspiciousActivityQueue.mockReset().mockResolvedValue(undefined);
+        discardSuspiciousActivityQueue.mockReset();
+        isSuspiciousActivityQueuePaused.mockReset().mockReturnValue(false);
         setActiveOrganization.mockReset();
         forgetKnownOrganizations.mockReset();
+        forgetKnownCalendarEvents.mockReset();
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
@@ -289,6 +315,7 @@ describe('auth IPC (DTT-103)', () => {
         async function signIn() {
             const win = createWindow();
             const handlers = await register(win);
+
             return handlers['auth:sign-in']({ sender: win.webContents });
         }
 
@@ -737,6 +764,7 @@ describe('auth IPC (DTT-103)', () => {
             expect(stopMonitoring).toHaveBeenCalledTimes(1);
             expect(setActiveOrganization).toHaveBeenCalledWith(null);
             expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
+            expect(forgetKnownCalendarEvents).toHaveBeenCalledTimes(1);
             expect(clearMonitoringSettings).toHaveBeenCalledTimes(1);
         });
 
@@ -805,5 +833,107 @@ describe('auth IPC (DTT-103)', () => {
             await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
             expect(discardGitRemoteQueue).toHaveBeenCalledTimes(1);
         });
+
+        it('counts pending suspicious activity occurrences toward the block', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(2);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({
+                ok: false,
+                error: { code: 'sync_pending', pendingCount: 2 }
+            });
+        });
+
+        it('drains the suspicious activity queue before deciding', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(1);
+            flushSuspiciousActivityQueue.mockImplementation(async () => {
+                countPendingSuspiciousOccurrences.mockReturnValue(0);
+            });
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(flushSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
+            expect(discardSuspiciousActivityQueue).not.toHaveBeenCalled();
+        });
+
+        it('discards the suspicious activity queue when sync is paused for an account-level reason', async () => {
+            countPendingSuspiciousOccurrences.mockReturnValue(1);
+            isSuspiciousActivityQueuePaused.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+            expect(discardSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
+        });
+    });
+});
+
+describe('auth events (real emitters)', () => {
+    async function loadEvents() {
+        return vi.importActual<typeof import('@/main/ipc/auth-events')>('@/main/ipc/auth-events');
+    }
+
+    function windowWith(destroyed = false) {
+        return {
+            isDestroyed: () => destroyed,
+            webContents: { send: vi.fn() }
+        };
+    }
+
+    it('pushes the signed-out event with a null payload', async () => {
+        const { emitSignedOut } = await loadEvents();
+        const win = windowWith();
+
+        emitSignedOut(win as never);
+
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-signed-out', null);
+    });
+
+    it('pushes the updated session summary', async () => {
+        const { emitSessionUpdated } = await loadEvents();
+        const win = windowWith();
+        const summary = {
+            signedIn: true,
+            email: 'member@example.com',
+            name: 'Member',
+            avatar: null,
+            signInMethod: 'chronos' as const
+        };
+
+        emitSessionUpdated(win as never, summary);
+
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-updated', summary);
+    });
+
+    it('pushes the session-invalidated event with the expired reason', async () => {
+        const { emitSessionInvalidated } = await loadEvents();
+        const win = windowWith();
+
+        emitSessionInvalidated(win as never);
+
+        expect(win.webContents.send).toHaveBeenCalledWith('auth:on-session-invalidated', {
+            reason: 'session_expired'
+        });
+    });
+
+    it('does nothing when there is no window to push to', async () => {
+        const { emitSignedOut, emitSessionInvalidated } = await loadEvents();
+
+        expect(() => {
+            emitSignedOut(null);
+            emitSessionInvalidated(null);
+        }).not.toThrow();
+    });
+
+    it('does not send to a destroyed window', async () => {
+        const { emitSignedOut, emitSessionInvalidated } = await loadEvents();
+        const win = windowWith(true);
+
+        emitSignedOut(win as never);
+        emitSessionInvalidated(win as never);
+
+        expect(win.webContents.send).not.toHaveBeenCalled();
     });
 });

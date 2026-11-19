@@ -79,7 +79,11 @@ describe('git remote queue', () => {
 
     beforeEach(() => {
         db = new DatabaseSync(':memory:');
-        for (const statement of GIT_REMOTES_MIGRATION) db.exec(statement);
+
+        for (const statement of GIT_REMOTES_MIGRATION) {
+            db.exec(statement);
+        }
+
         vi.clearAllMocks();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         postGitRemoteEvent.mockResolvedValue('accepted');

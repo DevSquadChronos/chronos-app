@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
-import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import { send } from './send';
 
 type TrackingStateListener = (snapshot: TrackingSnapshot | null) => void;
@@ -25,7 +25,9 @@ export function emitTrackingStateChanged(
     send(win, 'tracking:on-state-changed', snapshot);
     trayListener?.(snapshot);
 
-    for (const listener of listeners) listener(snapshot);
+    for (const listener of listeners) {
+        listener(snapshot);
+    }
 }
 
 export function emitScreenshotCaptureWarning(

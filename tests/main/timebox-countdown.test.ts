@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TrackingSnapshot } from '@/contracts/tracking';
-import type { Timebox } from '@/contracts/timebox';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { Timebox } from '@/contracts/timebox';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 
 const MINUTE = 60_000;
 const START = new Date(2026, 10, 10, 10, 0, 0).getTime();

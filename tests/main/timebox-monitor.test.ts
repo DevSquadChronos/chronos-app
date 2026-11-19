@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
-import type { TrackingSnapshot } from '@/contracts/tracking';
-import type { Timebox } from '@/contracts/timebox';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { Timebox } from '@/contracts/timebox';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 
 const DIR = '/tmp/dtt-app-test-timebox-monitor';
 const MINUTE = 60_000;
@@ -89,7 +89,11 @@ describe('timebox monitor', () => {
         vi.setSystemTime(START);
         snapshot = null;
         seeded = true;
-        for (const mock of [notify, emitAlert, pause, report]) mock.mockReset();
+
+        for (const mock of [notify, emitAlert, pause, report]) {
+            mock.mockReset();
+        }
+
         report.mockResolvedValue('reported');
         pause.mockReturnValue(true);
         vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -151,6 +155,7 @@ describe('timebox monitor', () => {
         snapshot = running(90 * MINUTE);
         pause.mockImplementation(() => {
             expect(notify).not.toHaveBeenCalled();
+
             return true;
         });
 

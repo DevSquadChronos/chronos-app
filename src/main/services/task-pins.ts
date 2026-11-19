@@ -1,11 +1,8 @@
 import { z } from 'zod';
-import {
-    TASK_PIN_ERROR_CODE,
-    type TaskPinError,
-    type TaskPinErrorCode
-} from '@/contracts/organizations';
-import type { Outcome } from '@/main/types/global';
+import { TASK_PIN_ERROR_CODE } from '@/contracts/organizations';
+import type { TaskPinError, TaskPinErrorCode } from '@/contracts/organizations';
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 
 export interface TaskPinState {
@@ -18,9 +15,18 @@ const taskPinSchema = z
     .transform(({ task_id: taskId, pinned_today: pinnedToday }) => ({ taskId, pinnedToday }));
 
 function pinErrorCode(status: number): TaskPinErrorCode {
-    if (status === HTTP_STATUS.UNAUTHORIZED) return TASK_PIN_ERROR_CODE.SESSION_EXPIRED;
-    if (status === HTTP_STATUS.FORBIDDEN) return TASK_PIN_ERROR_CODE.FORBIDDEN;
-    if (status === HTTP_STATUS.NOT_FOUND) return TASK_PIN_ERROR_CODE.NOT_FOUND;
+    if (status === HTTP_STATUS.UNAUTHORIZED) {
+        return TASK_PIN_ERROR_CODE.SESSION_EXPIRED;
+    }
+
+    if (status === HTTP_STATUS.FORBIDDEN) {
+        return TASK_PIN_ERROR_CODE.FORBIDDEN;
+    }
+
+    if (status === HTTP_STATUS.NOT_FOUND) {
+        return TASK_PIN_ERROR_CODE.NOT_FOUND;
+    }
+
     return TASK_PIN_ERROR_CODE.UNKNOWN_ERROR;
 }
 
@@ -41,7 +47,10 @@ export async function setTaskPinned(
         httpError: pinErrorCode
     });
 
-    if (!outcome.ok) return outcome;
+    if (!outcome.ok) {
+        return outcome;
+    }
+
     if (!outcome.value.success) {
         return { ok: false, error: { code: TASK_PIN_ERROR_CODE.UNKNOWN_ERROR } };
     }

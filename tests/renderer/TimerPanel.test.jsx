@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TimerPanel from '@/renderer/components/timer/TimerPanel';
 import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
@@ -40,12 +40,14 @@ function mockApi({ tracking = null, syncStatus = DEFAULT_SYNC_STATUS, tasks = []
             getState: vi.fn().mockResolvedValue({ ok: true, tracking }),
             onStateChanged: vi.fn((callback) => {
                 trackingStateCallback = callback;
+
                 return () => {};
             })
         },
         screenshot: {
             onCaptureWarning: vi.fn((callback) => {
                 screenshotWarningCallback = callback;
+
                 return () => {};
             })
         },

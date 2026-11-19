@@ -26,6 +26,7 @@ const NO_INTERFACES_UP = {
 
 async function loadHeartbeat() {
     vi.resetModules();
+
     return import('@/main/services/sync/heartbeat');
 }
 
@@ -167,6 +168,7 @@ describe('sync heartbeat', () => {
             const order: string[] = [];
             lookup.mockImplementation(async () => {
                 order.push('lookup');
+
                 return { address: '8.8.8.8', family: 4 };
             });
 

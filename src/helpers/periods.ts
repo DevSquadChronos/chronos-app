@@ -66,3 +66,9 @@ export function buildPeriodWindows(now: Date = new Date()): PeriodWindows {
         [TIME_SUMMARY_PERIOD.PREVIOUS_MONTH]: window(addMonths(month, -1), month)
     };
 }
+
+export function buildCalendarWindow(now: Date = new Date()): PeriodWindow {
+    const day = startOfDay(now);
+
+    return window(day, addDays(day, 2));
+}

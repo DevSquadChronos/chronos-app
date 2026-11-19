@@ -42,6 +42,8 @@ describe('monitoring', () => {
         refreshMonitoringSettings.mockResolvedValue(undefined);
         usb.applyUsbMonitoringSetting.mockResolvedValue(undefined);
         gitRemotes.applyGitRemoteMonitoringSetting.mockResolvedValue(undefined);
+        usb.reconcileUsbMonitoring.mockResolvedValue(undefined);
+        gitRemotes.reconcileGitRemoteMonitoring.mockResolvedValue(undefined);
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
@@ -73,6 +75,20 @@ describe('monitoring', () => {
         expect(gitRemotes.applyGitRemoteMonitoringSetting).toHaveBeenCalled();
     });
 
+    it('still applies the usb setting when the git remote setting fails', async () => {
+        gitRemotes.applyGitRemoteMonitoringSetting.mockRejectedValue(new Error('git broke'));
+        const monitoring = await load();
+
+        monitoring.setActiveOrganization('atlas-labs');
+        await expect(monitoring.refreshAndReconcileMonitoring()).resolves.toBeUndefined();
+
+        expect(usb.applyUsbMonitoringSetting).toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalledWith(
+            '[git-remotes] setting refresh failed',
+            expect.any(Error)
+        );
+    });
+
     it('only reconciles without a session or organization', async () => {
         const monitoring = await load();
 
@@ -80,6 +96,15 @@ describe('monitoring', () => {
 
         expect(refreshMonitoringSettings).not.toHaveBeenCalled();
         expect(gitRemotes.applyGitRemoteMonitoringSetting).toHaveBeenCalled();
+    });
+
+    it('reconciles both monitors from their current settings', async () => {
+        const monitoring = await load();
+
+        await monitoring.reconcileMonitoring();
+
+        expect(usb.reconcileUsbMonitoring).toHaveBeenCalledTimes(1);
+        expect(gitRemotes.reconcileGitRemoteMonitoring).toHaveBeenCalledTimes(1);
     });
 
     it('stops both monitors', async () => {

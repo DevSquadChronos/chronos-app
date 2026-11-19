@@ -1,3 +1,4 @@
+import { TRACKING_STATUS } from '@/contracts/tracking';
 import {
     CommandDialog,
     CommandEmpty,
@@ -8,9 +9,8 @@ import {
     CommandShortcut
 } from '@/renderer/components/ui/command';
 import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
-import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcutsProvider';
-import { TRACKING_STATUS } from '@/contracts/tracking';
+import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 export default function CommandPalette() {
     const { preference, systemDark, setPreference } = useColorScheme();
@@ -114,7 +114,9 @@ export default function CommandPalette() {
                             value={action.id}
                             disabled={action.disabled}
                             onSelect={() => {
-                                if (action.disabled) return;
+                                if (action.disabled) {
+                                    return;
+                                }
 
                                 setIsCommandPaletteOpen(false);
                                 action.onRun();

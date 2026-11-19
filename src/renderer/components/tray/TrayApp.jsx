@@ -30,16 +30,21 @@ export default function TrayApp() {
             q: () => actionsRef.current.quit()
         };
         const handleKeyDown = (event) => {
-            if (event.defaultPrevented) return;
+            if (event.defaultPrevented) {
+                return;
+            }
 
             if (event.key === 'Escape') {
                 actionsRef.current.dismiss();
+
                 return;
             }
 
             const shortcut = event.metaKey && shortcuts[event.key.toLowerCase()];
 
-            if (!shortcut) return;
+            if (!shortcut) {
+                return;
+            }
 
             event.preventDefault();
             shortcut();
@@ -57,7 +62,10 @@ export default function TrayApp() {
 
     useEffect(() => {
         const content = contentRef.current;
-        if (!content) return undefined;
+
+        if (!content) {
+            return undefined;
+        }
 
         let lastHeight = 0;
         let frame = 0;
@@ -66,7 +74,9 @@ export default function TrayApp() {
             frame = requestAnimationFrame(() => {
                 const height = Math.ceil(content.offsetHeight);
 
-                if (height === 0 || height === lastHeight) return;
+                if (height === 0 || height === lastHeight) {
+                    return;
+                }
 
                 lastHeight = height;
                 window.api?.tray.setHeight(height);

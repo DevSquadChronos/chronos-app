@@ -9,8 +9,10 @@ path = "src/main.rs"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "CGEvent",
     "CGEventSource",
     "CGEventTypes",
+    "CGWindow",
 ] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = [
     "std",

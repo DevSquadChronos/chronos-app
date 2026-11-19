@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const USER_DATA_DIR = '/tmp/dtt-app-test-integrity-queues';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
@@ -93,6 +93,7 @@ function trackingSession() {
 
 async function getDb(): Promise<DatabaseSync> {
     const db = await import('@/main/services/db');
+
     return db.getDb();
 }
 
@@ -101,7 +102,10 @@ function rowOf(db: DatabaseSync, table: string): Record<string, unknown> {
 }
 
 function cleanup() {
-    for (const suffix of ['', '-wal', '-shm']) rmSync(`${DB_PATH}${suffix}`, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${DB_PATH}${suffix}`, { force: true });
+    }
+
     rmSync(join(USER_DATA_DIR, 'integrity-key.dat'), { force: true });
     rmSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true, force: true });
 }
@@ -136,7 +140,8 @@ describe('queue integrity', () => {
             mousePercent: 35,
             keyboardPercent: 20,
             keystrokes: 57,
-            mouseMovements: 210
+            mouseMovements: 210,
+            meetingApp: null
         });
 
         mkdirSync(join(USER_DATA_DIR, 'screenshots'), { recursive: true });

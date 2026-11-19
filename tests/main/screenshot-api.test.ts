@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import { fetchMonitoringSettings, uploadQueuedScreenshot } from '@/main/services/screenshot/api';
 import type { QueuedScreenshot } from '@/contracts/screenshots';
+import { fetchMonitoringSettings, uploadQueuedScreenshot } from '@/main/services/screenshot/api';
 
 vi.mock('@/main/services/signing/key', () => ({
     getSigningKey: async () => ({ kind: 'success', data: { keyId: 'key-1', key: 'c2VjcmV0' } })

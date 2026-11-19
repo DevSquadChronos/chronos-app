@@ -1,10 +1,13 @@
-import type { TrackingSnapshot } from '@/contracts/tracking';
 import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import { TrustedDate } from '@/main/services/clock';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
 let day: string | null = null;
+let localGainAt = new Map<number, number>();
+
+const BACKEND_LAG_GRACE_MS = 120_000;
 
 function localDay(): string {
     return new TrustedDate().toDateString();
@@ -26,6 +29,7 @@ export function noteSessionChange(snapshot: TrackingSnapshot | null): void {
             lastSession.taskId,
             (dailyMs.get(lastSession.taskId) ?? 0) + lastSession.elapsedMs
         );
+        localGainAt.set(lastSession.taskId, Date.now());
     }
 
     lastSession = snapshot
@@ -57,7 +61,9 @@ function baselineMs(task: WorkspaceTask, snapshot: TrackingSnapshot | null): num
 
 export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
-        if (dailyMs.has(task.id)) continue;
+        if (dailyMs.has(task.id)) {
+            continue;
+        }
 
         dailyMs.set(task.id, baselineMs(task, snapshot));
     }
@@ -65,12 +71,21 @@ export function seedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot |
 
 export function reseedDailyMs(tasks: WorkspaceTask[], snapshot: TrackingSnapshot | null): void {
     for (const task of tasks) {
-        dailyMs.set(task.id, baselineMs(task, snapshot));
+        const backendMs = baselineMs(task, snapshot);
+        const localMs = dailyMs.get(task.id);
+        const gainedAt = localGainAt.get(task.id);
+        const backendMayLag =
+            localMs !== undefined &&
+            gainedAt !== undefined &&
+            Date.now() - gainedAt < BACKEND_LAG_GRACE_MS;
+
+        dailyMs.set(task.id, backendMayLag ? Math.max(localMs, backendMs) : backendMs);
     }
 }
 
 export function resetDailyElapsed(): void {
     dailyMs = new Map();
+    localGainAt = new Map();
     lastSession = null;
     day = null;
 }
@@ -78,11 +93,15 @@ export function resetDailyElapsed(): void {
 export function resetIfNewDay(): boolean {
     const today = localDay();
 
-    if (day === today) return false;
+    if (day === today) {
+        return false;
+    }
 
     const rolledOver = day !== null;
 
-    if (rolledOver) resetDailyElapsed();
+    if (rolledOver) {
+        resetDailyElapsed();
+    }
 
     day = today;
 

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AlertNotificationPayload } from '@/contracts/alerts';
 
 interface FakeInstance {
@@ -110,6 +110,25 @@ describe('showAlertNotification', () => {
         expect(onOpenTask).not.toHaveBeenCalled();
     });
 
+    it('routes suspicious_command to onOpenChronos', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+        const onOpenChronos = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos });
+        showAlertNotification({
+            id: 'suspicious-activity-event:42',
+            kind: 'suspicious_command',
+            title: 'Suspicious command detected',
+            body: 'Ana Souza ran a suspicious command: Administrator privileges gained.',
+            organizationSlug: 'devsquad-rmfl'
+        });
+        notifications[0].listeners.click();
+
+        expect(onOpenChronos).toHaveBeenCalledWith('devsquad-rmfl');
+        expect(onOpenTask).not.toHaveBeenCalled();
+    });
+
     it('does not fire a second notification for a duplicate id', async () => {
         const { configureAlertNotifications, showAlertNotification } = await loadModule();
 
@@ -118,6 +137,27 @@ describe('showAlertNotification', () => {
         showAlertNotification(taskPayload);
 
         expect(notifications).toHaveLength(1);
+    });
+
+    it('ignores a click before the handlers are configured', async () => {
+        const { showAlertNotification } = await loadModule();
+
+        showAlertNotification(taskPayload);
+
+        expect(() => notifications[0].listeners.click()).not.toThrow();
+    });
+
+    it('does not open a task when the payload has no task id', async () => {
+        const { configureAlertNotifications, showAlertNotification } = await loadModule();
+        const onOpenTask = vi.fn();
+        const onOpenChronos = vi.fn();
+
+        configureAlertNotifications({ onOpenTask, onOpenChronos });
+        showAlertNotification({ ...taskPayload, id: 'no-task', taskId: undefined });
+        notifications[0].listeners.click();
+
+        expect(onOpenTask).not.toHaveBeenCalled();
+        expect(onOpenChronos).not.toHaveBeenCalled();
     });
 
     it('skips when OS notifications are unsupported', async () => {

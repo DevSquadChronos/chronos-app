@@ -1,5 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import useDayKey from '@/renderer/hooks/use-day-key';
+import useTracking from '@/renderer/hooks/use-tracking';
+import useTrayElapsed from '@/renderer/hooks/use-tray-elapsed';
 import {
     isTrustedClockSynced,
     onTrustedClockSynced,
@@ -8,9 +11,6 @@ import {
     syncTrustedClock,
     TrustedDate
 } from '@/renderer/lib/trusted-clock';
-import useDayKey from '@/renderer/hooks/use-day-key';
-import useTracking from '@/renderer/hooks/use-tracking';
-import useTrayElapsed from '@/renderer/hooks/use-tray-elapsed';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -33,6 +33,7 @@ function installApi(extra = {}) {
             getNow: (...args) => getNow(...args),
             onChanged: vi.fn((callback) => {
                 pushed = callback;
+
                 return () => {
                     pushed = null;
                 };
@@ -204,6 +205,7 @@ describe('elapsed time from trusted time', () => {
 
         function Probe() {
             latest = useTrayElapsed(session, 'running');
+
             return null;
         }
 

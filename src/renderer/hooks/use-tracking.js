@@ -5,7 +5,9 @@ import { TrustedDate } from '@/renderer/lib/trusted-clock';
 const TICK_MS = 1000;
 
 function elapsedFrom(snapshot) {
-    if (!snapshot) return 0;
+    if (!snapshot) {
+        return 0;
+    }
 
     const open = snapshot.runningSince ? new TrustedDate().now() - snapshot.runningSince : 0;
 
@@ -25,7 +27,10 @@ export default function useTracking() {
         let cancelled = false;
 
         window.api?.tracking.getState().then((result) => {
-            if (cancelled || !result?.ok) return;
+            if (cancelled || !result?.ok) {
+                return;
+            }
+
             apply(result.tracking);
         });
 
@@ -68,6 +73,7 @@ export default function useTracking() {
 
             if (!result?.ok) {
                 setError(result?.error?.code ?? TRACKING_ERROR_CODE.UNKNOWN_ERROR);
+
                 return result;
             }
 

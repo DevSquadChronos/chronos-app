@@ -1,47 +1,30 @@
-import { formatDurationShort } from '@/renderer/lib/utils';
-import { formatRunningShort } from '@/helpers/duration';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
-import { TrustedDate } from '@/renderer/lib/trusted-clock';
-import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
-import useRecentDayTotals from '@/renderer/hooks/use-recent-day-totals';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
+import { formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
 
-const MIN_SHOWN_MS = 60_000;
-
-function shortOrDash(ms) {
-    return ms >= MIN_SHOWN_MS ? formatDurationShort(ms) : '—';
-}
-
 export default function RecentlyTimedSection() {
-    const { activeOrganizationSlug } = useOrganizations();
-    const { tracking, taskList, taskSelection, todayPlan } = useTimerWorkspace();
-    const { selectedItem, trackedTaskId, selectRecentlyTimedTask } = taskSelection;
+    const { taskList, taskSelection, todayPlan } = useTimerWorkspace();
+    const { selectedItem, trackedTaskId, runningTaskId, selectRecentlyTimedTask } = taskSelection;
     const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
     const today = localDayKey(new TrustedDate());
-    const pastKeys = recent
-        .map((task) => `${task.id}@${localDayKey(task.lastTrackedAt)}`)
-        .filter((key) => !key.endsWith(`@${today}`))
-        .sort()
-        .join(',');
 
-    const totals = useRecentDayTotals(activeOrganizationSlug, pastKeys, tracking.summaryToken);
-
-    if (searchTerm || recent.length === 0) return null;
+    if (searchTerm || recent.length === 0) {
+        return null;
+    }
 
     function timeLabelFor(task) {
-        const daily = dailyMs[task.id] ?? 0;
+        const running = task.id === runningTaskId;
 
-        if (task.id === trackedTaskId) return formatRunningShort(daily);
+        if (!running && localDayKey(task.lastTrackedAt) !== today) {
+            return '';
+        }
 
-        const day = localDayKey(task.lastTrackedAt);
-
-        if (day === today) return shortOrDash(daily);
-
-        return shortOrDash((totals.get(`${task.id}@${day}`) ?? 0) * 1000);
+        return formatTaskTime(dailyMs[task.id] ?? 0, running);
     }
 
     return (

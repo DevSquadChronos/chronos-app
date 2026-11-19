@@ -1,5 +1,7 @@
-import { useCallback } from 'react';
 import { Clock, Pencil, RotateCw } from 'lucide-react';
+import { useCallback } from 'react';
+import { startOfDay } from '@/helpers/periods';
+import { formatClock } from '@/helpers/relative-day';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -12,14 +14,13 @@ import {
     TableHeader,
     TableRow
 } from '@/renderer/components/ui/table';
-import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
-import { cn, formatDurationShort } from '@/renderer/lib/utils';
-import { LOAD_STATUS } from '@/renderer/lib/status';
-import { startOfDay } from '@/helpers/periods';
-import { TrustedDate } from '@/renderer/lib/trusted-clock';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
+import { LOAD_STATUS } from '@/renderer/lib/status';
+import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
+import { cn, formatDurationShort } from '@/renderer/lib/utils';
 
 const HEADING_ID = 'todays-timeline-heading';
 
@@ -32,14 +33,10 @@ const COLUMNS = [
     { label: 'Action', hidden: true }
 ];
 
-function clockTime(iso) {
-    const date = new Date(iso);
-
-    return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
 function entriesLabel(count) {
-    if (count === 0) return 'No entries yet';
+    if (count === 0) {
+        return 'No entries yet';
+    }
 
     const day = new TrustedDate().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
@@ -109,7 +106,9 @@ export default function TimelineTable() {
 
     const onEdit = useCallback(
         (row) => {
-            if (!activeOrganizationSlug) return;
+            if (!activeOrganizationSlug) {
+                return;
+            }
 
             void window.api?.timeEntries?.openProject(activeOrganizationSlug, row.projectId);
         },
@@ -204,10 +203,10 @@ export default function TimelineTable() {
                                     {row.taskTitle ?? '—'}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {clockTime(row.startedAt)}
+                                    {formatClock(row.startedAt)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums text-ink-body">
-                                    {row.endedAt === null ? '—' : clockTime(row.endedAt)}
+                                    {row.endedAt === null ? '—' : formatClock(row.endedAt)}
                                 </TableCell>
                                 <TableCell
                                     className={cn(

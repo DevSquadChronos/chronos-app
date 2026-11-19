@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listOrganizationTasks, listOrganizations } from '@/main/services/workspace';
 import { clearTimeboxCache, getCachedTimebox } from '@/main/services/timebox/cache';
+import {
+    forgetKnownOrganizations,
+    isKnownOrganization,
+    listOrganizationTasks,
+    listOrganizations
+} from '@/main/services/workspace';
 
 const fetchMock = vi.fn();
 
@@ -117,6 +122,66 @@ describe('workspace service', () => {
                 error: { code: 'network_error' }
             });
         });
+
+        it('returns unknown_error for a status outside the mapped ones', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 500));
+
+            await expect(listOrganizations('token-123')).resolves.toEqual({
+                ok: false,
+                error: { code: 'unknown_error' }
+            });
+        });
+    });
+
+    describe('known organizations', () => {
+        beforeEach(() => forgetKnownOrganizations());
+
+        it('knows only the organizations of the last successful listing', async () => {
+            expect(isKnownOrganization('atlas-labs')).toBe(false);
+
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            expect(isKnownOrganization('atlas-labs')).toBe(true);
+            expect(isKnownOrganization('orbit-works')).toBe(false);
+        });
+
+        it('keeps the previous list when a later listing fails', async () => {
+            fetchMock.mockResolvedValueOnce(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            fetchMock.mockResolvedValueOnce(jsonResponse({}, 500));
+            await listOrganizations('token-123');
+
+            expect(isKnownOrganization('atlas-labs')).toBe(true);
+        });
+
+        it('forgets every organization once forgotten', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    organizations: [
+                        { id: 12, slug: 'atlas-labs', name: 'Atlas Labs', role: 'member' }
+                    ]
+                })
+            );
+            await listOrganizations('token-123');
+
+            forgetKnownOrganizations();
+
+            expect(isKnownOrganization('atlas-labs')).toBe(false);
+        });
     });
 
     describe('listOrganizationTasks', () => {
@@ -182,6 +247,7 @@ describe('workspace service', () => {
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
+                        calendarEventId: null,
                         trackedSecondsAllTime: 0,
                         timebox: null
                     }
@@ -289,11 +355,49 @@ describe('workspace service', () => {
                         lastTrackedAt: null,
                         requestedBy: null,
                         pinnedToday: false,
+                        calendarEventId: null,
                         trackedSecondsAllTime: 0,
                         timebox: null
                     }
                 ]
             });
+        });
+
+        it('maps the calendar event a task was created from', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    tasks: [
+                        {
+                            id: 812,
+                            title: 'Daily standup',
+                            project: { id: 57, name: 'Google Calendar' },
+                            calendar_event_id: '7kq0abc_20261106T123000Z'
+                        },
+                        {
+                            id: 813,
+                            title: 'Bad id',
+                            project: { id: 57, name: 'Google Calendar' },
+                            calendar_event_id: 42
+                        },
+                        {
+                            id: 814,
+                            title: 'Empty id',
+                            project: { id: 7, name: 'Mobile App' },
+                            calendar_event_id: ''
+                        },
+                        { id: 815, title: 'Normal task', project: { id: 7, name: 'Mobile App' } }
+                    ]
+                })
+            );
+
+            const result = await listOrganizationTasks('token-123', 'atlas-labs');
+
+            expect(result.ok && result.value.map((task) => task.calendarEventId)).toEqual([
+                '7kq0abc_20261106T123000Z',
+                null,
+                null,
+                null
+            ]);
         });
 
         it('maps the jira key of a task that came from jira', async () => {

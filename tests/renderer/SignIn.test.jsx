@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import SignIn from '@/renderer/components/auth/SignIn';
 import { WithColorScheme } from './test-utils/providers';
 
@@ -8,18 +8,25 @@ function deferred() {
     const promise = new Promise((r) => {
         resolve = r;
     });
+
     return { promise, resolve };
 }
 
 function mockApi(...attempts) {
     const signIn = vi.fn();
+
     for (const attempt of attempts) {
         signIn.mockImplementationOnce(() => {
-            if (attempt.reject) return Promise.reject(attempt.reject);
+            if (attempt.reject) {
+                return Promise.reject(attempt.reject);
+            }
+
             return attempt.promise ?? Promise.resolve(attempt);
         });
     }
+
     window.api = { auth: { signIn, cancelSignIn: vi.fn().mockResolvedValue(undefined) } };
+
     return window.api.auth;
 }
 

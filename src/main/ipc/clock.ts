@@ -6,7 +6,10 @@ import { emitClockChanged } from './clock-events';
 
 function isAllowedSender(deps: ClockIpcDeps, event: IpcMainInvokeEvent): boolean {
     const win = deps.getMainWindow();
-    if (win && !win.isDestroyed() && event.sender === win.webContents) return true;
+
+    if (win && !win.isDestroyed() && event.sender === win.webContents) {
+        return true;
+    }
 
     const popup = deps.getPopupWebContents();
 
@@ -22,6 +25,7 @@ export function registerClockHandlers(ipc: IpcMain, deps: ClockIpcDeps): () => v
     ipc.handle('clock:get-now', (event): ClockNow => {
         if (!isAllowedSender(deps, event)) {
             console.error('[clock] rejected sender for clock:get-now');
+
             throw new Error('clock: unauthorized sender');
         }
 

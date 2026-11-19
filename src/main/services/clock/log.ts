@@ -1,6 +1,6 @@
-import { app } from 'electron';
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { app } from 'electron';
 import type { ClockChange } from '@/main/types/clock';
 
 export function clockLogPath(): string {

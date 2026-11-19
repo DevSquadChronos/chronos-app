@@ -1,4 +1,4 @@
-import { EventEmitter } from 'node:events';
+import type { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,12 +12,13 @@ const { power } = vi.hoisted(() => ({ power: { emitter: null as EventEmitter | n
 vi.mock('electron', async () => {
     const { EventEmitter: Emitter } = await import('node:events');
     power.emitter = new Emitter();
+
     return { app: { getPath: () => DIR }, powerMonitor: power.emitter };
 });
 
 import { isClockVerified, onClockChanged, resetClock, TrustedDate } from '@/main/services/clock';
-import { startClockMonitor, stopClockMonitor } from '@/main/services/clock/monitor';
 import { logClockChange } from '@/main/services/clock/log';
+import { startClockMonitor, stopClockMonitor } from '@/main/services/clock/monitor';
 
 const OS_MS = Date.UTC(2026, 10, 13, 12, 0, 0);
 const HOUR = 3_600_000;
@@ -28,7 +29,10 @@ let mono = 0;
 const fetchMock = vi.fn();
 
 function emitter(): EventEmitter {
-    if (power.emitter === null) throw new Error('powerMonitor mock missing');
+    if (power.emitter === null) {
+        throw new Error('powerMonitor mock missing');
+    }
+
     return power.emitter;
 }
 
@@ -46,7 +50,10 @@ function jumpOsClock(ms: number): void {
 }
 
 function loggedChanges(): Array<Record<string, unknown>> {
-    if (!existsSync(LOG)) return [];
+    if (!existsSync(LOG)) {
+        return [];
+    }
+
     return readFileSync(LOG, 'utf8')
         .trim()
         .split('\n')
@@ -84,7 +91,10 @@ afterEach(() => {
 describe('clock monitor detection', () => {
     it('logs nothing while the OS clock runs normally', () => {
         startClockMonitor();
-        for (let i = 0; i < 30; i += 1) advance(2_000);
+
+        for (let i = 0; i < 30; i += 1) {
+            advance(2_000);
+        }
 
         expect(loggedChanges()).toEqual([]);
         expect(console.warn).not.toHaveBeenCalled();
@@ -119,7 +129,10 @@ describe('clock monitor detection', () => {
         const listener = vi.fn();
         const unsubscribe = onClockChanged(listener);
         startClockMonitor();
-        for (let i = 0; i < 5; i += 1) advance(2_000);
+
+        for (let i = 0; i < 5; i += 1) {
+            advance(2_000);
+        }
 
         expect(listener).not.toHaveBeenCalled();
 
@@ -134,7 +147,10 @@ describe('clock monitor detection', () => {
     it('rebaselines after a detection so a jump is logged once', () => {
         startClockMonitor();
         jumpOsClock(HOUR);
-        for (let i = 0; i < 10; i += 1) advance(2_000);
+
+        for (let i = 0; i < 10; i += 1) {
+            advance(2_000);
+        }
 
         expect(loggedChanges()).toHaveLength(1);
     });
@@ -167,6 +183,7 @@ describe('clock monitor detection', () => {
 
     it('does not trigger on a time zone change', () => {
         const previous = process.env.TZ;
+
         try {
             startClockMonitor();
             process.env.TZ = 'America/New_York';
@@ -176,8 +193,11 @@ describe('clock monitor detection', () => {
             process.env.TZ = 'Pacific/Chatham';
             advance(2_000);
         } finally {
-            if (previous === undefined) delete process.env.TZ;
-            else process.env.TZ = previous;
+            if (previous === undefined) {
+                delete process.env.TZ;
+            } else {
+                process.env.TZ = previous;
+            }
         }
 
         expect(loggedChanges()).toEqual([]);
@@ -212,7 +232,10 @@ describe('clock monitor detection', () => {
     it('resumes detection on its own if the resume event never comes', () => {
         startClockMonitor();
         emitter().emit('suspend');
-        for (let i = 0; i < 6; i += 1) advance(2_000);
+
+        for (let i = 0; i < 6; i += 1) {
+            advance(2_000);
+        }
 
         jumpOsClock(HOUR);
         advance(2_000);
@@ -323,6 +346,7 @@ describe('clock resync', () => {
             await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBe(calls + 1));
             await settle();
         }
+
         advance(60_000);
         await Promise.resolve();
 
@@ -332,13 +356,19 @@ describe('clock resync', () => {
     it('resyncs every five minutes without traffic', async () => {
         startClockMonitor();
 
-        for (let i = 0; i < 149; i += 1) advance(2_000);
+        for (let i = 0; i < 149; i += 1) {
+            advance(2_000);
+        }
+
         expect(fetchMock).not.toHaveBeenCalled();
 
         advance(2_000);
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-        for (let i = 0; i < 149; i += 1) advance(2_000);
+        for (let i = 0; i < 149; i += 1) {
+            advance(2_000);
+        }
+
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });
@@ -357,6 +387,7 @@ describe('clock monitor lifecycle', () => {
         stopClockMonitor();
 
         expect(vi.getTimerCount()).toBe(0);
+
         for (const event of ['suspend', 'resume', 'lock-screen', 'unlock-screen']) {
             expect(emitter().listenerCount(event)).toBe(0);
         }

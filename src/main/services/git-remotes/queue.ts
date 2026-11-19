@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/main/services/db';
+import { isGitRemoteMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { isGitRemoteQueuePaused } from '@/main/services/sync/git-remote-queue';
-import { isGitRemoteMonitoringEnabled } from '@/main/services/monitoring-settings';
-import {
-    GIT_REMOTE_ACTION,
-    type GitCaptureContext,
-    type GitRemoteAction,
-    type NewGitRemoteEvent,
-    type QueuedGitRemoteEvent
+import { GIT_REMOTE_ACTION } from '@/main/types/git-remotes';
+import type {
+    GitCaptureContext,
+    GitRemoteAction,
+    NewGitRemoteEvent,
+    QueuedGitRemoteEvent
 } from '@/main/types/git-remotes';
-import { GIT_REMOTE_SEND_OUTCOME, postGitRemoteEvent, type GitRemoteSendOutcome } from './api';
+import { GIT_REMOTE_SEND_OUTCOME, postGitRemoteEvent } from './api';
+import type { GitRemoteSendOutcome } from './api';
 
 const MAX_PATH_LENGTH = 4096;
 const MAX_REMOTE_NAME_LENGTH = 255;
@@ -68,17 +69,22 @@ export function persistEvents(
     events: readonly NewGitRemoteEvent[]
 ): number {
     const valid = events.filter((event) => {
-        if (isWithinServerLimits(event)) return true;
+        if (isWithinServerLimits(event)) {
+            return true;
+        }
 
         console.error(
             '[git-remotes] skipping event outside server limits',
             event.repositoryPath,
             event.remoteName
         );
+
         return false;
     });
 
-    if (valid.length === 0) return 0;
+    if (valid.length === 0) {
+        return 0;
+    }
 
     const db = getDb();
     const statement = db.prepare(
@@ -108,6 +114,7 @@ export function persistEvents(
         db.exec('COMMIT');
     } catch (error) {
         db.exec('ROLLBACK');
+
         throw error;
     }
 
@@ -154,20 +161,24 @@ function settleEvent(event: QueuedGitRemoteEvent, outcome: GitRemoteSendOutcome)
     switch (outcome) {
         case GIT_REMOTE_SEND_OUTCOME.ACCEPTED:
             deleteEvent(event.id);
+
             return true;
         case GIT_REMOTE_SEND_OUTCOME.UNAUTHORIZED:
             console.error('[git-remotes] account-level error, pausing sync', event.id);
             pauseAllSync();
+
             return false;
         case GIT_REMOTE_SEND_OUTCOME.FORBIDDEN:
         case GIT_REMOTE_SEND_OUTCOME.NOT_FOUND:
         case GIT_REMOTE_SEND_OUTCOME.INVALID:
             console.error('[git-remotes] dropping rejected event', event.id, outcome);
             deleteEvent(event.id);
+
             return true;
         case GIT_REMOTE_SEND_OUTCOME.RETRYABLE:
             console.error('[git-remotes] event upload failed, will retry', event.id);
             incrementUploadAttempts(event);
+
             return false;
     }
 }
@@ -175,15 +186,24 @@ function settleEvent(event: QueuedGitRemoteEvent, outcome: GitRemoteSendOutcome)
 async function runPass(): Promise<void> {
     const session = readSession();
 
-    if (isGitRemoteQueuePaused() || !session) return;
+    if (isGitRemoteQueuePaused() || !session) {
+        return;
+    }
 
     for (const event of listPendingEvents()) {
-        if (event.userId !== session.userId) continue;
-        if (!isGitRemoteMonitoringEnabled(event.userId, event.organizationSlug)) continue;
+        if (event.userId !== session.userId) {
+            continue;
+        }
+
+        if (!isGitRemoteMonitoringEnabled(event.userId, event.organizationSlug)) {
+            continue;
+        }
 
         const outcome = await postGitRemoteEvent(session.token, event);
 
-        if (!settleEvent(event, outcome)) return;
+        if (!settleEvent(event, outcome)) {
+            return;
+        }
     }
 }
 

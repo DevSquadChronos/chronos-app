@@ -1,8 +1,18 @@
-import { app, powerMonitor } from 'electron';
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { createInterface } from 'node:readline';
+import { spawn } from 'node:child_process';
+import type { ChildProcessByStdio } from 'node:child_process';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
+import { app, powerMonitor } from 'electron';
+import type { MeetingApp } from '@/contracts/activity';
+import {
+    classifyMeetingMinute,
+    createMeetingTally,
+    parseMeetingApps,
+    recordMeetingPoll
+} from '@/main/services/meeting';
+import type { MeetingTally } from '@/main/services/meeting';
+import type { ActivitySample } from '@/main/types/suspicious-activity';
 
 export interface IdleSignal {
     mouseIdleMs: number;
@@ -20,7 +30,14 @@ interface MinWindow {
     keyboardIdleMs: number;
 }
 
+interface SampleCounters {
+    keystrokes: number;
+    clicks: number;
+    mouseMovements: number;
+}
+
 type Sidecar = ChildProcessByStdio<null, Readable, Readable>;
+type SampleListener = (sample: ActivitySample) => void;
 
 const MAX_RESPAWN_ATTEMPTS = 3;
 const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
@@ -29,7 +46,11 @@ let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
 let lastCounters: EventCounts | null = null;
+let meetingTally: MeetingTally = createMeetingTally();
+let currentMeetingApps: MeetingApp[] = [];
 let pendingCounts: EventCounts | null = null;
+let lastSampleCounters: SampleCounters | null = null;
+let sampleListener: SampleListener | null = null;
 let sidecarFailed = false;
 let failureReported = false;
 let stopped = true;
@@ -53,7 +74,9 @@ export function sidecarBinaryPath(): string {
 }
 
 function reportFailure(error: unknown): void {
-    if (failureReported) return;
+    if (failureReported) {
+        return;
+    }
 
     failureReported = true;
     console.error('[idle-sidecar] falling back to combined idle signal', error);
@@ -69,6 +92,9 @@ function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
     lastCounters = null;
+    lastSampleCounters = null;
+    meetingTally = createMeetingTally();
+    currentMeetingApps = [];
 }
 
 function trackMin(
@@ -76,7 +102,9 @@ function trackMin(
     mouseIdleMs: number,
     keyboardIdleMs: number
 ): MinWindow {
-    if (!window) return { mouseIdleMs, keyboardIdleMs };
+    if (!window) {
+        return { mouseIdleMs, keyboardIdleMs };
+    }
 
     return {
         mouseIdleMs: Math.min(window.mouseIdleMs, mouseIdleMs),
@@ -89,7 +117,9 @@ function countSince(previous: number | undefined, current: number): number {
 }
 
 function trackCounts(keystrokes: unknown, mouseMovements: unknown): void {
-    if (typeof keystrokes !== 'number' || typeof mouseMovements !== 'number') return;
+    if (typeof keystrokes !== 'number' || typeof mouseMovements !== 'number') {
+        return;
+    }
 
     pendingCounts = {
         keystrokes:
@@ -101,17 +131,53 @@ function trackCounts(keystrokes: unknown, mouseMovements: unknown): void {
     lastCounters = { keystrokes, mouseMovements };
 }
 
+function isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+
+function emitSample(parsed: Record<string, unknown>): void {
+    const { keystrokes, clicks, mouseMovements, pointerX, pointerY } = parsed;
+
+    if (
+        !isFiniteNumber(keystrokes) ||
+        !isFiniteNumber(clicks) ||
+        !isFiniteNumber(mouseMovements) ||
+        !isFiniteNumber(pointerX) ||
+        !isFiniteNumber(pointerY)
+    ) {
+        return;
+    }
+
+    const previous = lastSampleCounters;
+
+    lastSampleCounters = { keystrokes, clicks, mouseMovements };
+    sampleListener?.({
+        at: Date.now(),
+        pointerX,
+        pointerY,
+        keystrokes: countSince(previous?.keystrokes, keystrokes),
+        clicks: countSince(previous?.clicks, clicks),
+        mouseMovements: countSince(previous?.mouseMovements, mouseMovements)
+    });
+}
+
+export function onActivitySample(listener: SampleListener): () => void {
+    sampleListener = listener;
+
+    return () => {
+        if (sampleListener === listener) {
+            sampleListener = null;
+        }
+    };
+}
+
 function handleLine(line: string): void {
     try {
-        const parsed = JSON.parse(line) as {
-            mouseIdleMs?: unknown;
-            keyboardIdleMs?: unknown;
-            keystrokes?: unknown;
-            mouseMovements?: unknown;
-        };
+        const parsed = JSON.parse(line) as Record<string, unknown>;
 
-        if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number')
+        if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number') {
             return;
+        }
 
         idleWatchWindow = trackMin(idleWatchWindow, parsed.mouseIdleMs, parsed.keyboardIdleMs);
         activitySampleWindow = trackMin(
@@ -120,24 +186,32 @@ function handleLine(line: string): void {
             parsed.keyboardIdleMs
         );
         trackCounts(parsed.keystrokes, parsed.mouseMovements);
+        currentMeetingApps = parseMeetingApps(parsed.meetingApps);
+        recordMeetingPoll(meetingTally, currentMeetingApps);
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
+        emitSample(parsed);
     } catch {}
 }
 
 function clearRespawnTimer(): void {
-    if (respawnTimer === null) return;
+    if (respawnTimer === null) {
+        return;
+    }
 
     clearTimeout(respawnTimer);
     respawnTimer = null;
 }
 
 function scheduleRespawn(): void {
-    if (stopped) return;
+    if (stopped) {
+        return;
+    }
 
     if (respawnAttempts >= MAX_RESPAWN_ATTEMPTS) {
         reportGivenUp();
+
         return;
     }
 
@@ -160,6 +234,7 @@ function spawnSidecar(): void {
         resetWindows();
         reportFailure(error);
         scheduleRespawn();
+
         return;
     }
 
@@ -168,7 +243,9 @@ function spawnSidecar(): void {
     createInterface({ input: spawned.stdout }).on('line', handleLine);
 
     spawned.on('error', (error) => {
-        if (child !== spawned) return;
+        if (child !== spawned) {
+            return;
+        }
 
         child = null;
         sidecarFailed = true;
@@ -178,7 +255,9 @@ function spawnSidecar(): void {
     });
 
     spawned.on('exit', () => {
-        if (child !== spawned) return;
+        if (child !== spawned) {
+            return;
+        }
 
         child = null;
         sidecarFailed = true;
@@ -204,7 +283,9 @@ export function stopIdleSidecar(): void {
     stopped = true;
     clearRespawnTimer();
 
-    if (!child) return;
+    if (!child) {
+        return;
+    }
 
     const current = child;
 
@@ -217,6 +298,7 @@ function readCombinedIdleMs(): number {
         return powerMonitor.getSystemIdleTime() * 1000;
     } catch (error) {
         reportFailure(error);
+
         return 0;
     }
 }
@@ -257,4 +339,16 @@ export function consumeEventCounts(): EventCounts | null {
     pendingCounts = null;
 
     return counts;
+}
+
+export function consumeMeetingApp(): MeetingApp | null {
+    const tally = meetingTally;
+
+    meetingTally = createMeetingTally();
+
+    return sidecarFailed ? null : classifyMeetingMinute(tally);
+}
+
+export function isInMeeting(): boolean {
+    return !sidecarFailed && currentMeetingApps.length > 0;
 }

@@ -1,7 +1,7 @@
 import type { BrowserWindow } from 'electron';
+import type { TasksError, WorkspaceTask } from '@/contracts/organizations';
 import { withSession } from '@/main/ipc/with-session';
 import { listOrganizationTasks } from '@/main/services/workspace';
-import type { TasksError, WorkspaceTask } from '@/contracts/organizations';
 import type { Outcome } from '@/main/types/global';
 
 const CACHE_TTL_MS = 60_000;
@@ -38,7 +38,9 @@ export async function loadTasks(
     try {
         return await request;
     } finally {
-        if (inFlight?.request === request) inFlight = null;
+        if (inFlight?.request === request) {
+            inFlight = null;
+        }
     }
 }
 

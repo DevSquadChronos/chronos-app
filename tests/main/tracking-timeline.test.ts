@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
 import type { TimelineEntry } from '@/contracts/time-entries';
+import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
 
 const SESSION_A = 'session-a';
 const SESSION_B = 'session-b';
@@ -335,17 +335,11 @@ describe('mergeTimelineEntries', () => {
             expect(recordedSessionIds).toEqual([SESSION_A]);
         });
 
-        it.each([
-            ['a period is missing on the server', []],
-            [
-                'the server still has a period open',
-                [server(11, 501, '2026-10-22T09:10:00.000Z', null, 60)]
-            ]
-        ])('does not report a session while %s', (_label, extra) => {
+        it('does not report a session while the server still has a period open', () => {
             const { recordedSessionIds } = mergeTimelineEntries({
                 server: [
                     server(10, 501, '2026-10-22T09:00:00.000Z', '2026-10-22T09:05:00.000Z', 300),
-                    ...extra
+                    server(11, 501, '2026-10-22T09:10:00.000Z', null, 60)
                 ],
                 local: localTimelineEntries({
                     closed: [
@@ -385,6 +379,143 @@ describe('mergeTimelineEntries', () => {
             });
 
             expect(entries.map((entry) => entry.trackedSeconds)).toEqual([240]);
+        });
+
+        describe('after a recorded session was edited on the web', () => {
+            const edited = [
+                server(10, 501, '2026-10-22T09:00:00.000Z', '2026-10-22T09:03:00.000Z', 180)
+            ];
+            const original = [
+                local(
+                    -1,
+                    SESSION_A,
+                    501,
+                    '2026-10-22T09:00:00.000Z',
+                    '2026-10-22T09:05:00.000Z',
+                    300
+                ),
+                local(
+                    -2,
+                    SESSION_A,
+                    501,
+                    '2026-10-22T09:08:00.000Z',
+                    '2026-10-22T09:12:00.000Z',
+                    240
+                )
+            ];
+
+            it('drops the leftover local periods of a session the server already recorded', () => {
+                const { entries, recordedSessionIds } = mergeTimelineEntries({
+                    server: edited,
+                    local: original
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10]);
+                expect(recordedSessionIds).toEqual([SESSION_A]);
+            });
+
+            it('keeps the periods of a session the server has not matched at all', () => {
+                const { entries, recordedSessionIds } = mergeTimelineEntries({
+                    server: [],
+                    local: original
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([-1, -2]);
+                expect(recordedSessionIds).toEqual([]);
+            });
+
+            it('keeps the periods of a session matched only by a still open server entry', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: [server(10, 501, '2026-10-22T09:00:00.000Z', null, 0)],
+                    local: original
+                });
+
+                expect(entries.map((entry) => entry.id)).toContain(-2);
+            });
+
+            it('keeps every period of a session that is still running', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: edited,
+                    local: [
+                        original[0],
+                        original[1],
+                        local(-3, SESSION_A, 501, '2026-10-22T09:15:00.000Z', null, 0)
+                    ]
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10, -2, -3]);
+            });
+
+            it('does not touch the periods of another session', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: edited,
+                    local: [
+                        ...original,
+                        local(
+                            -3,
+                            SESSION_B,
+                            502,
+                            '2026-10-22T10:00:00.000Z',
+                            '2026-10-22T10:05:00.000Z',
+                            300
+                        )
+                    ]
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10, -3]);
+            });
+        });
+
+        describe('when the web edit moved the start of a recorded period', () => {
+            const row = (taskId: number, endedAt: string | null) =>
+                local(-1, SESSION_A, taskId, '2026-10-22T09:54:00.000Z', endedAt, 120);
+            const edited = (taskId: number) =>
+                server(10, taskId, '2026-10-22T09:30:00.000Z', '2026-10-22T09:56:00.000Z', 1560);
+
+            it('replaces the local period with the recorded entry of the same task', () => {
+                const { entries, recordedSessionIds } = mergeTimelineEntries({
+                    server: [edited(501)],
+                    local: [row(501, '2026-10-22T09:56:00.000Z')]
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10]);
+                expect(recordedSessionIds).toEqual([SESSION_A]);
+            });
+
+            it('keeps the local period when the overlapping entry is another task', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: [edited(777)],
+                    local: [row(501, '2026-10-22T09:56:00.000Z')]
+                });
+
+                expect(entries.map((entry) => entry.id).sort()).toEqual([-1, 10]);
+            });
+
+            it('keeps the local period when the same task entry does not overlap it', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: [
+                        server(
+                            10,
+                            501,
+                            '2026-10-22T09:30:00.000Z',
+                            '2026-10-22T09:54:00.000Z',
+                            1440
+                        )
+                    ],
+                    local: [row(501, '2026-10-22T09:56:00.000Z')]
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10, -1]);
+            });
+
+            it('keeps the running period', () => {
+                const { entries } = mergeTimelineEntries({
+                    server: [edited(501)],
+                    local: [row(501, null)]
+                });
+
+                expect(entries.map((entry) => entry.id)).toEqual([10, -1]);
+            });
         });
     });
 });

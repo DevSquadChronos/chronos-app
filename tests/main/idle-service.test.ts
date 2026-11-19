@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DB_DIR = '/tmp/dtt-app-test-idle';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 const consumeIdleWatchSignal = vi.fn();
+const isInMeeting = vi.fn();
 const startIdleSidecar = vi.fn();
 const stopIdleSidecar = vi.fn();
 const getTracking = vi.fn();
@@ -18,11 +19,19 @@ const excludeIdleSpan = vi.fn();
 const getSnapshot = vi.fn();
 const trimRestoredSession = vi.fn();
 const requestAttention = vi.fn();
+const startSuspiciousActivityWatch = vi.fn();
+const stopSuspiciousActivityWatch = vi.fn();
 
 vi.mock('@/main/services/idle-sidecar', () => ({
     consumeIdleWatchSignal: () => consumeIdleWatchSignal(),
+    isInMeeting: () => isInMeeting(),
     startIdleSidecar: () => startIdleSidecar(),
     stopIdleSidecar: () => stopIdleSidecar()
+}));
+
+vi.mock('@/main/services/suspicious-activity', () => ({
+    startSuspiciousActivityWatch: () => startSuspiciousActivityWatch(),
+    stopSuspiciousActivityWatch: () => stopSuspiciousActivityWatch()
 }));
 
 vi.mock('@/main/services/tracking', () => ({
@@ -91,7 +100,10 @@ function signalFor(mouseSeconds: number, keyboardSeconds: number, ticks = 1) {
         keyboardIdleMs: keyboardSeconds * 1000,
         source: 'sidecar'
     });
-    for (let tick = 0; tick < ticks; tick += 1) vi.advanceTimersByTime(POLL_MS);
+
+    for (let tick = 0; tick < ticks; tick += 1) {
+        vi.advanceTimersByTime(POLL_MS);
+    }
 }
 
 describe('idle service', () => {
@@ -101,6 +113,8 @@ describe('idle service', () => {
         mkdirSync(DB_DIR, { recursive: true });
         removeDbFiles();
         consumeIdleWatchSignal.mockReset();
+        isInMeeting.mockReset();
+        isInMeeting.mockReturnValue(false);
         startIdleSidecar.mockReset();
         stopIdleSidecar.mockReset();
         getTracking.mockReset();
@@ -208,6 +222,22 @@ describe('idle service', () => {
         idleFor(600);
 
         expect(service.getPendingPrompt()).toBeNull();
+    });
+
+    it('runs the suspicious activity watch exactly while the idle watch runs', async () => {
+        const win = createWindow();
+        const service = await loadService(win);
+        startSuspiciousActivityWatch.mockClear();
+        stopSuspiciousActivityWatch.mockClear();
+
+        service.startIdleWatch();
+
+        expect(startSuspiciousActivityWatch).toHaveBeenCalledOnce();
+        expect(stopSuspiciousActivityWatch).toHaveBeenCalledOnce();
+
+        service.stopIdleWatch();
+
+        expect(stopSuspiciousActivityWatch).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the prompt open however long nobody answers', async () => {
@@ -356,6 +386,50 @@ describe('idle service', () => {
             idleStartedAt: new Date(Date.now() - 310_000).toISOString()
         });
     });
+    describe('while a call is open', () => {
+        it('raises nothing however long the member sits without input', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            isInMeeting.mockReturnValue(true);
+            service.startIdleWatch();
+            idleFor(1800, 360);
+
+            expect(service.getPendingPrompt()).toBeNull();
+            expect(sentPrompts(win)).toEqual([]);
+        });
+
+        it('measures idleness from the end of the call rather than from the last input', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            isInMeeting.mockReturnValue(true);
+            service.startIdleWatch();
+            idleFor(1800, 360);
+
+            isInMeeting.mockReturnValue(false);
+            idleFor(1805);
+
+            expect(service.getPendingPrompt()).toBeNull();
+
+            idleFor(1805 + 295, 59);
+
+            expect(service.getPendingPrompt()).toEqual(
+                expect.objectContaining({ idleMs: DEFAULT_THRESHOLD_MS })
+            );
+        });
+
+        it('still raises a prompt for idleness that had nothing to do with a call', async () => {
+            const win = createWindow();
+            const service = await loadService(win);
+
+            service.startIdleWatch();
+            idleFor(300);
+
+            expect(service.getPendingPrompt()).not.toBeNull();
+        });
+    });
+
     describe('answering the prompt', () => {
         async function raisePrompt(win: ReturnType<typeof createWindow>) {
             const service = await loadService(win);
@@ -365,7 +439,9 @@ describe('idle service', () => {
 
             const prompt = service.getPendingPrompt();
 
-            if (!prompt) throw new Error('expected a pending prompt');
+            if (!prompt) {
+                throw new Error('expected a pending prompt');
+            }
 
             return { service, prompt };
         }

@@ -1,16 +1,16 @@
 import type { BrowserWindow } from 'electron';
+import type { WorkspaceTask } from '@/contracts/organizations';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import { TRAY_STATUS } from '@/contracts/tray';
 import type { TrayMenuState, TraySession, TrayTask } from '@/contracts/tray';
-import type { TrackingSnapshot } from '@/contracts/tracking';
-import type { WorkspaceTask } from '@/contracts/organizations';
-import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
-import { getActiveOrganizationSlug } from '@/main/services/active-organization';
-import { getDailyBaselineMs, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { startOfDay } from '@/helpers/periods';
 import { taskLabel } from '@/helpers/task-label';
+import { getActiveOrganizationSlug } from '@/main/services/active-organization';
+import { TrustedDate } from '@/main/services/clock';
+import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
+import { getDailyBaselineMs, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { buildTaskSections } from './recent';
 import { loadTasks } from './tasks';
-import { TrustedDate } from '@/main/services/clock';
 
 function toSession(snapshot: TrackingSnapshot): TraySession {
     return {
@@ -66,12 +66,15 @@ export async function buildTrayMenuState(
     };
     const empty = { lastTask: null, workedTodayMs: sessionMs, today: [], recent: [], tasks: [] };
 
-    if (!organizationSlug) return { ...base, ...empty, tasksUnavailable: false };
+    if (!organizationSlug) {
+        return { ...base, ...empty, tasksUnavailable: false };
+    }
 
     const result = await loadTasks(getWindow, organizationSlug);
 
     if (!result.ok) {
         console.error('[tray] task list failed', result.error.code);
+
         return { ...base, ...empty, tasksUnavailable: true };
     }
 

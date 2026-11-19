@@ -8,14 +8,27 @@ function readRecord() {
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
 
-        if (!stored || typeof stored !== 'object') return null;
+        if (!stored || typeof stored !== 'object') {
+            return null;
+        }
 
         const { day, hidden, currentId, recentIds } = stored;
 
-        if (typeof day !== 'string' || typeof hidden !== 'boolean') return null;
-        if (currentId !== null && !findSystemMessage(currentId)) return null;
-        if (!Array.isArray(recentIds) || recentIds.length > RECENT_LIMIT) return null;
-        if (!recentIds.every((id) => findSystemMessage(id))) return null;
+        if (typeof day !== 'string' || typeof hidden !== 'boolean') {
+            return null;
+        }
+
+        if (currentId !== null && !findSystemMessage(currentId)) {
+            return null;
+        }
+
+        if (!Array.isArray(recentIds) || recentIds.length > RECENT_LIMIT) {
+            return null;
+        }
+
+        if (!recentIds.every((id) => findSystemMessage(id))) {
+            return null;
+        }
 
         return { day, hidden, currentId, recentIds: [...new Set(recentIds)] };
     } catch {
@@ -50,9 +63,17 @@ function freshDay(day, recentIds) {
 function resolveRecord(dayKey) {
     const stored = readRecord();
 
-    if (!stored) return freshDay(dayKey, []);
-    if (stored.day !== dayKey) return freshDay(dayKey, stored.recentIds);
-    if (stored.hidden || stored.currentId) return stored;
+    if (!stored) {
+        return freshDay(dayKey, []);
+    }
+
+    if (stored.day !== dayKey) {
+        return freshDay(dayKey, stored.recentIds);
+    }
+
+    if (stored.hidden || stored.currentId) {
+        return stored;
+    }
 
     return withPick(stored);
 }

@@ -12,10 +12,16 @@ export function recordServerDate(
     receivedMono: number
 ): boolean {
     const sample = sampleFromResponse(dateHeader, sentMono, receivedMono);
-    if (sample === null) return false;
+
+    if (sample === null) {
+        return false;
+    }
 
     lastSampleMono = receivedMono;
-    if (!shouldReanchor(anchor, sample)) return false;
+
+    if (!shouldReanchor(anchor, sample)) {
+        return false;
+    }
 
     const previous = anchor;
     anchor = sample;
@@ -47,6 +53,7 @@ export class TrustedDate extends Date {
 
 export function trustedInstant(): Instant {
     const mono = performance.now();
+
     return { iso: new Date(trustedAt(mono)).toISOString(), mono };
 }
 
@@ -60,6 +67,7 @@ export function getClockOffsetMs(): number {
 
 export function getClockState(): ClockState {
     const mono = performance.now();
+
     if (anchor === null) {
         return { serverMs: Date.now(), monoAtSync: mono, rttMs: null, verified: false };
     }

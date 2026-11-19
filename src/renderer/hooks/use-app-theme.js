@@ -5,9 +5,12 @@ export default function useAppTheme(refreshKey) {
     useEffect(() => {
         const apply = () => document.documentElement.classList.toggle('dark', resolveDark());
         const handleStorage = (event) => {
-            if (event.key === null || event.key === THEME_STORAGE_KEY) apply();
+            if (event.key === null || event.key === THEME_STORAGE_KEY) {
+                apply();
+            }
         };
         let media;
+
         try {
             media = window.matchMedia?.('(prefers-color-scheme: dark)');
         } catch {

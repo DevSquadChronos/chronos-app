@@ -5,35 +5,35 @@ import type {
     SignInResult,
     SignOutResult
 } from '@/contracts/auth';
+import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
+import type { ClockNow } from '@/contracts/clock';
+import type { GitRemotesStatus } from '@/contracts/git-remotes';
+import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
     ListOrganizationsResult,
     ListTasksResult,
     SetActiveOrganizationResult,
-    RecentDayTotal,
     SetTaskPinnedResult,
     CreateTaskResult,
     ListProjectsResult,
     NewTaskDraft,
     TaskLocalOverlayEntry
 } from '@/contracts/organizations';
-import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
-import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
-import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
+import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
-import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { TimeDataChange } from '@/contracts/time-data';
-import type { ClockNow } from '@/contracts/clock';
-import type { TrayMenuState } from '@/contracts/tray';
-import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
-import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
+import type { GetTimeSummaryResult } from '@/contracts/time-summary';
 import type {
     RemoveTimeboxResult,
     SaveTimeboxResult,
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
+import type { TrayMenuState } from '@/contracts/tray';
+import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
     signIn: () => Promise<SignInResult>;
@@ -53,13 +53,17 @@ export interface OrganizationsApi {
 export interface TasksApi {
     list: (organizationSlug: string) => Promise<ListTasksResult>;
     localOverlay: (organizationSlug: string) => Promise<TaskLocalOverlayEntry[]>;
-    recentDayTotals: (organizationSlug: string) => Promise<RecentDayTotal[]>;
     setPinned: (
         organizationSlug: string,
         taskId: number,
         pinned: boolean
     ) => Promise<SetTaskPinnedResult>;
     create: (organizationSlug: string, draft: NewTaskDraft) => Promise<CreateTaskResult>;
+}
+
+export interface CalendarApi {
+    listEvents: () => Promise<ListCalendarEventsResult>;
+    createEventTask: (organizationSlug: string, eventId: string) => Promise<CreateEventTaskResult>;
 }
 
 export interface TimeboxApi {
@@ -151,6 +155,7 @@ export interface TrayApi {
 
 export interface WebAppApi {
     openTimeEdit: (input: WebAppOpenTimeEditInput) => Promise<WebAppOpenResult>;
+    openIntegrations: (organizationSlug: string) => Promise<WebAppOpenResult>;
 }
 
 export interface WindowApi {
@@ -159,6 +164,7 @@ export interface WindowApi {
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
+    calendar: CalendarApi;
     timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;

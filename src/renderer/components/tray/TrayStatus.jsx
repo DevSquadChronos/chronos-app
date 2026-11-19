@@ -3,7 +3,9 @@ import { formatDurationShort, formatElapsedCompact } from '@/renderer/lib/utils'
 import TrayMenuItem from './TrayMenuItem';
 
 function statusLabel(status, session) {
-    if (!session) return 'No timer running';
+    if (!session) {
+        return 'No timer running';
+    }
 
     return status === TRAY_STATUS.PAUSED ? `Paused · ${session.taskTitle}` : session.taskTitle;
 }
@@ -30,7 +32,9 @@ function TimerActions({ status, lastTask, actions }) {
         );
     }
 
-    if (!lastTask) return null;
+    if (!lastTask) {
+        return null;
+    }
 
     return (
         <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>

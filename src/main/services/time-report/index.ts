@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import type { QueuedTimeReport } from '@/contracts/time-report';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import type { QueuedTimeReport } from '@/contracts/time-report';
 import { TRACKING_STATUS } from '@/contracts/tracking';
-import type { TrackingSession } from '@/main/types/models';
-import { elapsedOfOpenPeriodMs, getTracking, isSessionSynced } from '@/main/services/tracking';
-import { readSession } from '@/main/services/storage';
+import { TrustedDate } from '@/main/services/clock';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
+import { readSession } from '@/main/services/storage';
 import { pauseAllSync } from '@/main/services/sync/account';
 import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
 import {
     isTimeReportQueuePaused,
     setTimeReportQueuePendingProvider
 } from '@/main/services/sync/time-report-queue';
+import { elapsedOfOpenPeriodMs, getTracking, isSessionSynced } from '@/main/services/tracking';
+import type { TrackingSession } from '@/main/types/models';
 import { uploadTimeReport } from './api';
-import { TrustedDate } from '@/main/services/clock';
 
 const REPORT_INTERVAL_MS = 60_000;
 const MAX_UPLOAD_ATTEMPTS = 10;
@@ -76,7 +76,9 @@ function persistReport(
         'clientSessionId' | 'organizationSlug' | 'taskId' | 'userId' | 'capturedAt' | 'elapsedMs'
     >
 ): void {
-    if (meta.elapsedMs <= 0) return;
+    if (meta.elapsedMs <= 0) {
+        return;
+    }
 
     try {
         const id = randomUUID();
@@ -116,7 +118,9 @@ export async function retryQueuedUploads(): Promise<void> {
     const stored = readSession();
     const queue = getQueue();
 
-    if (isTimeReportQueuePaused() || !stored || queue.length === 0) return;
+    if (isTimeReportQueuePaused() || !stored || queue.length === 0) {
+        return;
+    }
 
     for (const entry of queue) {
         if (!isSessionSynced(entry.clientSessionId) || isBackedOff(entry.clientSessionId)) {
@@ -202,7 +206,9 @@ function delta(session: TrackingSession): number {
 }
 
 function flushInterval(session: TrackingSession | null): void {
-    if (!session) return;
+    if (!session) {
+        return;
+    }
 
     persistReport({
         clientSessionId: session.clientSessionId,
@@ -217,7 +223,9 @@ function flushInterval(session: TrackingSession | null): void {
 function reportTick(): void {
     const session = getTracking();
 
-    if (!session || session.status !== TRACKING_STATUS.RUNNING) return;
+    if (!session || session.status !== TRACKING_STATUS.RUNNING) {
+        return;
+    }
 
     flushInterval(session);
 }

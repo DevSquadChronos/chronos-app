@@ -1,4 +1,5 @@
-import { BASE_ERROR_CODE, type BaseError } from './errors';
+import { BASE_ERROR_CODE } from './errors';
+import type { BaseError } from './errors';
 import type { TrackingSnapshot } from './tracking';
 
 export interface IdlePrompt {
@@ -17,7 +18,7 @@ export const IDLE_ERROR_CODE = {
 
 export type IdleErrorCode = (typeof IDLE_ERROR_CODE)[keyof typeof IDLE_ERROR_CODE];
 
-export interface IdleError extends BaseError<IdleErrorCode> {}
+export type IdleError = BaseError<IdleErrorCode>;
 
 export type IdleResult =
     { ok: true; tracking: TrackingSnapshot | null } | { ok: false; error: IdleError };

@@ -1,20 +1,12 @@
 import type { BrowserWindow, IpcMain } from 'electron';
 import { z } from 'zod';
-import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
-import {
-    forgetAwaitingRecord,
-    getTracking,
-    listAwaitingRecordToday,
-    listClosedUnsyncedToday
-} from '@/main/services/tracking';
-import { localTimelineEntries, mergeTimelineEntries } from '@/main/services/tracking/timeline';
-import { readSession } from '@/main/services/storage';
-import { withSession } from './with-session';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
-import { startOfDay } from '@/helpers/periods';
-import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
-import type { TimelineEntry, ListTimeEntriesResult } from '@/contracts/time-entries';
-import { TrustedDate } from '@/main/services/clock';
+import type { ListTimeEntriesResult } from '@/contracts/time-entries';
+import { openProjectPage, readTimeEntries } from '@/main/services/time-entries';
+import { forgetAwaitingRecord } from '@/main/services/tracking';
+import { localEntriesToday } from '@/main/services/tracking/local-entries';
+import { mergeTimelineEntries } from '@/main/services/tracking/timeline';
+import { withSession } from './with-session';
 
 const organizationSlugSchema = z
     .string()
@@ -28,29 +20,6 @@ const openProjectPayloadSchema = z.object({
     organizationSlug: organizationSlugSchema,
     projectId: z.number().int().positive()
 });
-
-function localEntriesToday(organizationSlug: string): TimelineEntry[] {
-    const stored = readSession();
-
-    if (!stored) return [];
-
-    let closed: (TrackingSession | AwaitingRecordSession)[] = [];
-
-    try {
-        closed = [
-            ...listClosedUnsyncedToday(stored.userId, organizationSlug),
-            ...listAwaitingRecordToday(stored.userId, organizationSlug)
-        ];
-    } catch {}
-
-    const live = getTracking();
-
-    return localTimelineEntries({
-        closed,
-        live: live && live.organizationSlug === organizationSlug ? live : null,
-        dayStart: startOfDay(new TrustedDate()).getTime()
-    });
-}
 
 export function registerTimeEntriesHandlers(
     ipc: IpcMain,
@@ -93,7 +62,9 @@ export function registerTimeEntriesHandlers(
     ipc.handle('time-entries:open-project', async (_event, payload: unknown): Promise<void> => {
         const parsed = openProjectPayloadSchema.safeParse(payload);
 
-        if (!parsed.success) return;
+        if (!parsed.success) {
+            return;
+        }
 
         await openProjectPage(parsed.data.organizationSlug, parsed.data.projectId);
     });

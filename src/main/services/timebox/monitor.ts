@@ -1,19 +1,16 @@
-import { TIMEBOX_ALERT_KIND, type TimeboxAlert, type TimeboxAlertKind } from '@/contracts/timebox';
-import { TRACKING_STATUS, type TrackingSnapshot } from '@/contracts/tracking';
+import { TIMEBOX_ALERT_KIND } from '@/contracts/timebox';
+import type { TimeboxAlert, TimeboxAlertKind } from '@/contracts/timebox';
+import { TRACKING_STATUS } from '@/contracts/tracking';
+import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import { TIMEBOX_WARNING_MS, timeboxLeftMs, timeboxUsedMs } from '@/helpers/timebox';
-import type { CachedTimebox, TimeboxReportOutcome } from '@/main/types/timebox';
+import { TrustedDate } from '@/main/services/clock';
 import { getSnapshot } from '@/main/services/tracking';
+import type { CachedTimebox, TimeboxReportOutcome } from '@/main/types/timebox';
 import { getCachedTimebox, isFreshForToday } from './cache';
 import { todayMsFor } from './countdown';
-import {
-    hasShown,
-    listUnreported,
-    markReported,
-    recordShown,
-    type ShownTimeboxKey
-} from './shown-store';
-import { TrustedDate } from '@/main/services/clock';
+import { hasShown, listUnreported, markReported, recordShown } from './shown-store';
+import type { ShownTimeboxKey } from './shown-store';
 
 export interface TimeboxMonitorDeps {
     notify: (alert: TimeboxAlert) => void;
@@ -39,7 +36,9 @@ function firedId(key: ShownTimeboxKey): string {
 }
 
 function clearTimer(): void {
-    if (!timer) return;
+    if (!timer) {
+        return;
+    }
 
     clearTimeout(timer);
     timer = null;
@@ -66,13 +65,18 @@ function keyFor(entry: CachedTimebox, kind: TimeboxAlertKind, today: string): Sh
 }
 
 async function report(key: ShownTimeboxKey): Promise<void> {
-    if (!deps) return;
+    if (!deps) {
+        return;
+    }
 
     try {
         const outcome = await deps.report(key.organizationSlug, key.taskId, key.kind);
 
-        if (outcome === 'reported' || outcome === 'gone') markReported(key);
-        else console.info('[timebox] report pending', key.kind, `task=${key.taskId}`, outcome);
+        if (outcome === 'reported' || outcome === 'gone') {
+            markReported(key);
+        } else {
+            console.info('[timebox] report pending', key.kind, `task=${key.taskId}`, outcome);
+        }
     } catch (error) {
         console.error(
             '[timebox] report failed',
@@ -87,7 +91,9 @@ function fire(
     kind: TimeboxAlertKind,
     today: string
 ): void {
-    if (!deps) return;
+    if (!deps) {
+        return;
+    }
 
     const key = keyFor(entry, kind, today);
     const pauses =
@@ -125,15 +131,21 @@ function fire(
 function evaluate(): void {
     clearTimer();
 
-    if (!deps) return;
+    if (!deps) {
+        return;
+    }
 
     const snapshot = getSnapshot();
 
-    if (!snapshot || snapshot.status !== TRACKING_STATUS.RUNNING) return;
+    if (!snapshot || snapshot.status !== TRACKING_STATUS.RUNNING) {
+        return;
+    }
 
     const entry = getCachedTimebox(snapshot.organizationSlug, snapshot.task.id);
 
-    if (!entry) return;
+    if (!entry) {
+        return;
+    }
 
     const now = new TrustedDate().now();
     const today = localDayKey(new Date(now));
@@ -165,6 +177,7 @@ function evaluate(): void {
     if (dueKind) {
         fire(entry, snapshot, dueKind, today);
         evaluate();
+
         return;
     }
 
@@ -172,7 +185,9 @@ function evaluate(): void {
     const nextDayInMs = timebox.counts === 'today' ? msUntilNextDay(now) + DAY_ROLLOVER_MS : null;
     const delays = [dueInMs, nextDayInMs].filter((delay) => delay !== null);
 
-    if (delays.length === 0) return;
+    if (delays.length === 0) {
+        return;
+    }
 
     timer = setTimeout(evaluate, Math.max(0, Math.min(MAX_TIMEOUT_MS, ...delays)));
 }
