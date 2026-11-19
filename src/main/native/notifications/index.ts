@@ -18,18 +18,16 @@ function routeAction(payload: AlertNotificationPayload): void {
         return;
     }
 
-    if (payload.kind === 'idle_time') {
+    if (payload.taskId === undefined) {
         handlers.onOpenChronos(payload.organizationSlug);
 
         return;
     }
 
-    if (payload.taskId !== undefined) {
-        handlers.onOpenTask({
-            organizationSlug: payload.organizationSlug,
-            taskId: payload.taskId
-        });
-    }
+    handlers.onOpenTask({
+        organizationSlug: payload.organizationSlug,
+        taskId: payload.taskId
+    });
 }
 
 export function showAlertNotification(payload: AlertNotificationPayload): void {
