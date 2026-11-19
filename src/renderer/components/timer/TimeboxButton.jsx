@@ -32,7 +32,7 @@ export default function TimeboxButton({ task }) {
             )}
         >
             <Icon aria-hidden="true" />
-            {box ? timeboxLeftLabel(leftMs) : t('timer.timebox.setTimebox')}
+            {box ? timeboxLeftLabel(leftMs, t) : t('timer.timebox.setTimebox')}
         </Button>
     );
 }

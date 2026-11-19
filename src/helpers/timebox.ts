@@ -1,5 +1,7 @@
 import type { Timebox, TimeboxAlert } from '@/contracts/timebox';
 
+export type TimeboxTranslate = (key: string, params?: Record<string, string | number>) => string;
+
 export const TIMEBOX_WARNING_MS = 600_000;
 
 export const TIMEBOX_LIMIT_OPTIONS_MIN = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
@@ -39,21 +41,31 @@ export function formatTimeboxMinutes(minutes: number): string {
     return rest ? `${hours}h ${String(rest).padStart(2, '0')}m` : `${hours}h`;
 }
 
-export function timeboxLeftLabel(leftMs: number): string {
-    return leftMs > 0
-        ? `${formatTimeboxMinutes(leftMs / MINUTE_MS)} left`
-        : `${formatTimeboxMinutes(-leftMs / MINUTE_MS)} over`;
+export function timeboxLeftLabel(leftMs: number, t: TimeboxTranslate): string {
+    const duration = formatTimeboxMinutes(Math.abs(leftMs) / MINUTE_MS);
+
+    return leftMs > 0 ? t('timebox.left', { duration }) : t('timebox.over', { duration });
 }
 
-export function timeboxAlertText(alert: TimeboxAlert): { title: string; body: string } {
+export function timeboxAlertText(
+    alert: TimeboxAlert,
+    t: TimeboxTranslate
+): { title: string; body: string } {
     const limit = formatTimeboxMinutes(alert.limitSeconds / 60);
 
     if (alert.kind === 'warning') {
-        return { title: '10 minutes left', body: `${alert.taskTitle} · ${limit} timebox` };
+        return {
+            title: t('timebox.warning.title'),
+            body: t('timebox.warning.body', { task: alert.taskTitle, limit })
+        };
     }
 
     return {
-        title: 'Timebox reached',
-        body: `${alert.taskTitle} · ${limit} · ${alert.paused ? 'Timer paused' : 'Timer still running'}`
+        title: t('timebox.reached.title'),
+        body: t('timebox.reached.body', {
+            task: alert.taskTitle,
+            limit,
+            state: t(alert.paused ? 'timebox.paused' : 'timebox.running')
+        })
     };
 }

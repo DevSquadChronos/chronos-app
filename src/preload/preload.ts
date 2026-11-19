@@ -49,6 +49,10 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
 
+    language: {
+        set: (language: string): Promise<boolean> => ipcRenderer.invoke('language:set', language)
+    },
+
     updates: {
         getStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updates:get-status'),
 

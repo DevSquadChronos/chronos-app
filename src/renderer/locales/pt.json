@@ -360,5 +360,19 @@
         "dismiss": "Descartar",
         "commandPaletteTitle": "Paleta de comandos",
         "commandPaletteDescription": "Busque um comando para executar..."
+    },
+    "timebox": {
+        "warning": {
+            "title": "Faltam 10 minutos",
+            "body": "{{task}} · timebox de {{limit}}"
+        },
+        "reached": {
+            "title": "Timebox atingido",
+            "body": "{{task}} · {{limit}} · {{state}}"
+        },
+        "paused": "Timer pausado",
+        "running": "Timer ainda em execução",
+        "left": "{{duration}} restante",
+        "over": "{{duration}} além"
     }
 }

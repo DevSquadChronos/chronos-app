@@ -2,6 +2,7 @@ import { Menu } from 'electron';
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
 import type { WorkspaceTask } from '@/contracts/organizations';
 import type { TrackingSnapshot } from '@/contracts/tracking';
+import { t } from '@/main/i18n';
 import { seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import type { ProjectGroup, SwitchTaskHandler, TrayMenuHandlers } from '@/main/types/tray';
 import { groupTasksByProject, splitProjectTasks } from './groups';
@@ -38,7 +39,7 @@ function buildProjectGroupItems(
 
     if (overflow.length > 0) {
         items.push({
-            label: `More… (${overflow.length})`,
+            label: t('tray.moreCount', { count: overflow.length }),
             submenu: overflow.map((task) => buildTaskItem(task, snapshot, onSwitchTask))
         });
     }
@@ -56,7 +57,7 @@ async function buildTaskListItems(
     if (!result.ok) {
         console.error('[tray] task list failed', result.error.code);
 
-        return [{ label: 'Unable to load tasks', enabled: false }];
+        return [{ label: t('tray.unableToLoadTasks'), enabled: false }];
     }
 
     seedDailyMs(result.value, snapshot);
@@ -75,17 +76,17 @@ function trailingItems(
 ): MenuItemConstructorOptions[] {
     return [
         { type: 'separator' },
-        { label: 'Open Chronos', click: () => handlers.onOpenWindow() },
+        { label: t('tray.openChronos'), click: () => handlers.onOpenWindow() },
         { type: 'separator' },
         ...(signedIn
             ? [
                   {
-                      label: 'Sign out',
+                      label: t('tray.signOut'),
                       click: () => handlers.onSignOut()
                   } as MenuItemConstructorOptions
               ]
             : []),
-        { label: 'Quit', click: () => handlers.onQuit() }
+        { label: t('tray.quit'), click: () => handlers.onQuit() }
     ];
 }
 
@@ -97,12 +98,12 @@ export async function buildTrayMenu(
 ): Promise<Menu> {
     if (!snapshot) {
         return Menu.buildFromTemplate([
-            { label: 'No active session', enabled: false },
+            { label: t('tray.noActiveSession'), enabled: false },
             ...trailingItems(handlers, signedIn)
         ]);
     }
 
-    const pauseResumeLabel = snapshot.status === 'running' ? 'Pause' : 'Resume';
+    const pauseResumeLabel = t(snapshot.status === 'running' ? 'tray.pause' : 'tray.resume');
     const taskItems = await buildTaskListItems(snapshot, getWindow, handlers.onSwitchTask);
 
     return Menu.buildFromTemplate([

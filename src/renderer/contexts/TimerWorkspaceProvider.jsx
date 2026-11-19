@@ -8,6 +8,7 @@ import {
     useRef,
     useState
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
 import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
@@ -34,6 +35,7 @@ import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/
 const MAX_TOASTS = 3;
 
 export function useTimerWorkspaceState() {
+    const { t } = useTranslation();
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
@@ -679,13 +681,15 @@ export function useTimerWorkspaceState() {
 
     const trackingRef = useRef(trackingState);
     const toastsRef = useRef(toasts);
+    const tRef = useRef(t);
     trackingRef.current = trackingState;
     toastsRef.current = toasts;
+    tRef.current = t;
 
     useEffect(
         () =>
             window.api?.timebox?.onAlert?.((alert) => {
-                const { title, body } = timeboxAlertText(alert);
+                const { title, body } = timeboxAlertText(alert, tRef.current);
                 const isLimit = alert.kind === 'limit';
                 const resumes = alert.paused;
                 let id = null;

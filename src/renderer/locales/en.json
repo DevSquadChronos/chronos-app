@@ -360,5 +360,19 @@
         "dismiss": "Dismiss",
         "commandPaletteTitle": "Command Palette",
         "commandPaletteDescription": "Search for a command to run..."
+    },
+    "timebox": {
+        "warning": {
+            "title": "10 minutes left",
+            "body": "{{task}} · {{limit}} timebox"
+        },
+        "reached": {
+            "title": "Timebox reached",
+            "body": "{{task}} · {{limit}} · {{state}}"
+        },
+        "paused": "Timer paused",
+        "running": "Timer still running",
+        "left": "{{duration}} left",
+        "over": "{{duration}} over"
     }
 }
