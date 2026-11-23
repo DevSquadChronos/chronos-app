@@ -248,7 +248,10 @@
             "saveFailed": "Não foi possível salvar o timebox. Tente novamente.",
             "cancel": "Cancelar",
             "footerTrackedToday": "{{duration}} rastreado hoje",
-            "footerTrackedTotal": "{{duration}} rastreado no total"
+            "footerTrackedTotal": "{{duration}} rastreado no total",
+            "toastSet": "Timebox definido · {{duration}}",
+            "toastUpdated": "Timebox atualizado",
+            "toastRemoved": "Timebox removido"
         },
         "toasts": {
             "label": "Notificação"
@@ -331,7 +334,19 @@
         "openSystemSettings": "Abrir Configurações do Sistema"
     },
     "shortcuts": {
-        "title": "Atalhos de teclado"
+        "title": "Atalhos de teclado",
+        "descriptions": {
+            "focus-search": "Focar na busca",
+            "move-selection": "Mover a seleção entre tarefas",
+            "start-tracking": "Iniciar a tarefa selecionada",
+            "toggle-tracking": "Reproduzir/pausar a tarefa atual",
+            "edit-time": "Editar tempo (ir para o web app)",
+            "create-task": "Criar nova tarefa (ir para o web app)",
+            "command-palette": "Abrir a paleta de comandos",
+            "toggle-sidebar": "Recolher/expandir a barra lateral",
+            "open-profile-menu": "Abrir o menu de perfil",
+            "show-shortcuts": "Mostrar a sobreposição de atalhos"
+        }
     },
     "commandPalette": {
         "focusSearch": "Focar na busca",
@@ -375,5 +390,12 @@
         "running": "Timer ainda em execução",
         "left": "{{duration}} restante",
         "over": "{{duration}} além"
+    },
+    "relativeDay": {
+        "today": "Hoje",
+        "yesterday": "Ontem",
+        "tomorrow": "Amanhã",
+        "daysAgo_one": "há {{count}} dia",
+        "daysAgo_other": "há {{count}} dias"
     }
 }

@@ -20,7 +20,9 @@ export default function ShortcutsOverlay() {
                             key={shortcut.id}
                             className="flex items-center justify-between gap-4 text-sm"
                         >
-                            <span className="text-muted-foreground">{shortcut.description}</span>
+                            <span className="text-muted-foreground">
+                                {t(`shortcuts.descriptions.${shortcut.id}`)}
+                            </span>
                             <span className="flex gap-1">
                                 {shortcut.keys.map((key) => (
                                     <kbd

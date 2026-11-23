@@ -248,7 +248,10 @@
             "saveFailed": "Couldn't save the timebox. Try again.",
             "cancel": "Cancel",
             "footerTrackedToday": "{{duration}} tracked today",
-            "footerTrackedTotal": "{{duration}} tracked in total"
+            "footerTrackedTotal": "{{duration}} tracked in total",
+            "toastSet": "Timebox set · {{duration}}",
+            "toastUpdated": "Timebox updated",
+            "toastRemoved": "Timebox removed"
         },
         "toasts": {
             "label": "Notification"
@@ -331,7 +334,19 @@
         "openSystemSettings": "Open System Settings"
     },
     "shortcuts": {
-        "title": "Keyboard shortcuts"
+        "title": "Keyboard shortcuts",
+        "descriptions": {
+            "focus-search": "Focus search",
+            "move-selection": "Move selection between tasks",
+            "start-tracking": "Start selected task",
+            "toggle-tracking": "Play/pause current task",
+            "edit-time": "Edit time (go to web app)",
+            "create-task": "Create new task (go to web app)",
+            "command-palette": "Open command palette",
+            "toggle-sidebar": "Collapse/expand sidebar",
+            "open-profile-menu": "Open profile menu",
+            "show-shortcuts": "Show shortcuts overlay"
+        }
     },
     "commandPalette": {
         "focusSearch": "Focus search",
@@ -375,5 +390,12 @@
         "running": "Timer still running",
         "left": "{{duration}} left",
         "over": "{{duration}} over"
+    },
+    "relativeDay": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "tomorrow": "Tomorrow",
+        "daysAgo_one": "{{count}} day ago",
+        "daysAgo_other": "{{count}} days ago"
     }
 }

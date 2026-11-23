@@ -110,7 +110,7 @@ Prefer `invoke`/`handle`. Validate payloads in main. Push listeners strip `IpcRe
 forward serializable args, return unsubscribe. Ship main + preload + renderer + `contracts/`
 together. Guard navigation / `shell.openExternal`.
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `auth:sign-in` / `auth:cancel-sign-in`
+Current surface: `app:info` → `window.api.getAppInfo()`; `language:set` → `window.api.language.set(language)` (DTT-290: renderer pushes the chosen language — one of `SUPPORTED_LANGUAGES` from `src/contracts/language.ts`, the single source of truth shared by main `services/language` and renderer `lib/locale.js` — to main so the tray and native notifications read it; main-window sender only, strict validation, persisted file-backed in `language.json`, resolves `boolean`, calls `refreshTrayTitle()`; no `language:get`, the renderer owns the preference in `localStorage chronos-language`); `auth:sign-in` / `auth:cancel-sign-in`
 → `window.api.auth.signIn()` / `cancelSignIn()` (Sign in with Chronos, DTT-201: main opens the
 browser on dtt-admin `/auth/desktop/authorize` with `state` + PKCE S256, takes the
 `dtt-app://auth/callback` deep link, redeems the code at `POST /api/auth/desktop/token`; one

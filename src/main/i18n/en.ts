@@ -35,5 +35,8 @@ export const en: Record<string, string> = {
     'timebox.paused': 'Timer paused',
     'timebox.running': 'Timer still running',
     'timebox.left': '{{duration}} left',
-    'timebox.over': '{{duration}} over'
+    'timebox.over': '{{duration}} over',
+
+    'updates.ready.title': 'Update ready',
+    'updates.ready.body': 'Chronos {{version}} is available. Install it from Settings → Updates.'
 };

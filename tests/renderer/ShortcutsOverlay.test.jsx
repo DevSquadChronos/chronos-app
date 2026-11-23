@@ -2,7 +2,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
+import en from '@/renderer/locales/en.json';
 import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
+
+const descriptionOf = (shortcut) => en.shortcuts.descriptions[shortcut.id];
 
 function mockApi() {
     window.api = {
@@ -47,13 +50,13 @@ describe('ShortcutsOverlay', () => {
         open();
 
         for (const shortcut of KEYBOARD_SHORTCUTS) {
-            expect(await screen.findByText(shortcut.description)).toBeInTheDocument();
+            expect(await screen.findByText(descriptionOf(shortcut))).toBeInTheDocument();
         }
     });
 
     it('renders nothing when closed', async () => {
         await renderOverlay();
 
-        expect(screen.queryByText(KEYBOARD_SHORTCUTS[0].description)).not.toBeInTheDocument();
+        expect(screen.queryByText(descriptionOf(KEYBOARD_SHORTCUTS[0]))).not.toBeInTheDocument();
     });
 });

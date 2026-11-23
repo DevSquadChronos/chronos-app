@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CALENDAR_ERROR_CODE } from '@/contracts/calendar';
 import { formatClock, formatEventDay, localDayKey } from '@/helpers/relative-day';
 import useCalendarEvents from '@/renderer/hooks/use-calendar-events';
@@ -9,7 +10,7 @@ export const CALENDAR_ROW_PREFIX = 'calendar:';
 const START_FAILED = "Couldn't start the timer. Try again.";
 const PIN_FAILED = "Couldn't update your plan. Try again.";
 
-function toRow(event) {
+function toRow(event, t) {
     const rowId = `${CALENDAR_ROW_PREFIX}${event.id}`;
 
     return {
@@ -22,7 +23,7 @@ function toRow(event) {
             project: { name: CALENDAR_PROJECT_NAME }
         },
         timeLabel: `${formatClock(event.startsAt)} – ${formatClock(event.endsAt)}`,
-        relativeDay: formatEventDay(event.startsAt)
+        relativeDay: formatEventDay(event.startsAt, t)
     };
 }
 
@@ -40,6 +41,7 @@ export default function useCalendarPlan({
     pinInToday,
     notify
 }) {
+    const { t } = useTranslation();
     const { status, events, reload } = useCalendarEvents(dayKey);
     const slugRef = useRef(organizationSlug);
     const inFlightRef = useRef(new Map());
@@ -49,7 +51,7 @@ export default function useCalendarPlan({
         inFlightRef.current = new Map();
     }, [organizationSlug]);
 
-    const allRows = useMemo(() => events.map(toRow), [events]);
+    const allRows = useMemo(() => events.map((event) => toRow(event, t)), [events, t]);
 
     const taskByEventId = useMemo(
         () =>

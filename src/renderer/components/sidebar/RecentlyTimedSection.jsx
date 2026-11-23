@@ -39,7 +39,7 @@ export default function RecentlyTimedSection() {
                     selected={task.id === selectedTaskId}
                     tracked={task.id === trackedTaskId}
                     timeLabel={timeLabelFor(task)}
-                    relativeDay={formatRelativeDay(task.lastTrackedAt)}
+                    relativeDay={formatRelativeDay(task.lastTrackedAt, t)}
                     rowId={`recent:${task.id}`}
                     pinned={todayPlan.isPinned(task.id)}
                     draggable={todayPlan.drag.enabled}

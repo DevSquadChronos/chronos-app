@@ -1,4 +1,5 @@
 import { Notification } from 'electron';
+import { t } from '@/main/i18n';
 
 export interface UpdateNotificationHandlers {
     onOpen: () => void;
@@ -15,8 +16,8 @@ export function showUpdateReadyNotification(
     }
 
     const notification = new Notification({
-        title: 'Update ready',
-        body: `Chronos ${version} is available. Install it from Settings → Updates.`
+        title: t('updates.ready.title'),
+        body: t('updates.ready.body', { version })
     });
 
     notification.on('click', handlers.onOpen);

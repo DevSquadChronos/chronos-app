@@ -644,16 +644,18 @@ export function useTimerWorkspaceState() {
             setTimeboxSheet((current) => ({ ...current, open: false }));
             confirm(
                 existing
-                    ? { tone: 'success', title: 'Timebox updated' }
+                    ? { tone: 'success', title: t('timer.timebox.toastUpdated') }
                     : {
                           tone: 'success',
-                          title: `Timebox set · ${formatTimeboxMinutes(result.timebox.limitSeconds / 60)}`
+                          title: t('timer.timebox.toastSet', {
+                              duration: formatTimeboxMinutes(result.timebox.limitSeconds / 60)
+                          })
                       }
             );
 
             return result;
         },
-        [tasks, activeOrganizationSlug, patchTask, confirm]
+        [tasks, activeOrganizationSlug, patchTask, confirm, t]
     );
 
     const removeTimebox = useCallback(
@@ -672,11 +674,11 @@ export function useTimerWorkspaceState() {
 
             patchTask(taskId, { timebox: null });
             setTimeboxSheet((current) => ({ ...current, open: false }));
-            confirm({ tone: 'neutral', title: 'Timebox removed' });
+            confirm({ tone: 'neutral', title: t('timer.timebox.toastRemoved') });
 
             return result;
         },
-        [activeOrganizationSlug, patchTask, confirm]
+        [activeOrganizationSlug, patchTask, confirm, t]
     );
 
     const trackingRef = useRef(trackingState);

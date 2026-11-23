@@ -36,5 +36,9 @@ export const es: Record<string, string> = {
     'timebox.paused': 'Temporizador en pausa',
     'timebox.running': 'Temporizador aún en marcha',
     'timebox.left': '{{duration}} restante',
-    'timebox.over': '{{duration}} de más'
+    'timebox.over': '{{duration}} de más',
+
+    'updates.ready.title': 'Actualización lista',
+    'updates.ready.body':
+        'Chronos {{version}} está disponible. Instálala en Ajustes → Actualizaciones.'
 };

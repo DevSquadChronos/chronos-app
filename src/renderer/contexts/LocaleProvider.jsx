@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import i18n from '@/renderer/lib/i18n';
 import {
     SUPPORTED_LANGUAGES,
+    localeTag,
     readLanguagePreference,
     writeLanguagePreference
 } from '@/renderer/lib/locale';
@@ -16,12 +17,16 @@ export function useLocaleState() {
 
         writeLanguagePreference(value);
         i18n.changeLanguage(value);
+        document.documentElement.lang = localeTag(value);
         window.api?.language?.set(value);
         setLanguageState(value);
     }, []);
 
     useEffect(() => {
-        window.api?.language?.set(readLanguagePreference());
+        const current = readLanguagePreference();
+
+        document.documentElement.lang = localeTag(current);
+        window.api?.language?.set(current);
     }, []);
 
     return { language, setLanguage };
