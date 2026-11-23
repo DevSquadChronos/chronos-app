@@ -61,6 +61,8 @@ import {
     setIdleWindowProvider,
     takePendingIdleInstant
 } from './services/idle';
+import { onLanguageChanged } from './services/language';
+import { syncLanguage } from './services/language-sync';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
@@ -252,6 +254,7 @@ app.whenReady().then(() => {
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
     registerUpdateHandlers(ipcMain, () => mainWindow);
     registerLanguageHandlers(ipcMain, () => mainWindow);
+    onLanguageChanged(() => void syncLanguage());
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);

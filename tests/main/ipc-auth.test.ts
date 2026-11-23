@@ -48,6 +48,8 @@ const forgetKnownOrganizations = vi.fn();
 const forgetKnownCalendarEvents = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
+const syncLanguage = vi.fn();
+const syncLanguageIfStale = vi.fn();
 const stopLiveConnection = vi.fn();
 const emitSessionUpdated = vi.fn();
 
@@ -179,6 +181,11 @@ vi.mock('@/main/services/live-updates', () => ({
     stopLiveConnection: (...args: unknown[]) => stopLiveConnection(...args)
 }));
 
+vi.mock('@/main/services/language-sync', () => ({
+    syncLanguage: (...args: unknown[]) => syncLanguage(...args),
+    syncLanguageIfStale: (...args: unknown[]) => syncLanguageIfStale(...args)
+}));
+
 vi.mock('@/main/services/api', () => ({
     apiBaseUrl: () => 'http://localhost:8000'
 }));
@@ -268,6 +275,8 @@ describe('auth IPC (DTT-103)', () => {
         forgetKnownCalendarEvents.mockReset();
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
+        syncLanguage.mockReset();
+        syncLanguageIfStale.mockReset();
         stopLiveConnection.mockReset();
         emitSessionUpdated.mockReset();
 
@@ -340,6 +349,12 @@ describe('auth IPC (DTT-103)', () => {
             expect(syncRestoredTracking.mock.invocationCallOrder[0]).toBeLessThan(
                 reconcileLiveConnection.mock.invocationCallOrder[0]
             );
+        });
+
+        it('reports the app language to the backend after sign-in', async () => {
+            await signIn();
+
+            expect(syncLanguage).toHaveBeenCalledTimes(1);
         });
 
         it('resumes sync on every fresh sign-in without an app restart', async () => {

@@ -26,6 +26,7 @@ import {
     stopIdleWatch,
     takePendingIdleInstant
 } from '@/main/services/idle';
+import { syncLanguage, syncLanguageIfStale } from '@/main/services/language-sync';
 import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/live-updates';
 import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
 import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
@@ -141,6 +142,7 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     syncRestoredTracking(getWindow);
     void reconcileMonitoring();
     reconcileLiveConnection();
+    void syncLanguage();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -246,6 +248,10 @@ export function registerAuthHandlers(ipc: IpcMain, getWindow: () => BrowserWindo
         const summary = toSessionSummary(stored);
         const member = validation.ok ? validation.value : null;
 
+        if (member) {
+            void syncLanguageIfStale(stored.token, member.language);
+        }
+
         return {
             signedIn: true,
             email: member?.email ?? summary.email,
@@ -281,6 +287,8 @@ export async function revalidateSessionOnResume(win: BrowserWindow | null): Prom
     if (!validation.ok) {
         return;
     }
+
+    void syncLanguageIfStale(stored.token, validation.value.language);
 
     const refreshed = {
         ...stored,
