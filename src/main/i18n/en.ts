@@ -37,6 +37,6 @@ export const en: Record<string, string> = {
     'timebox.left': '{{duration}} left',
     'timebox.over': '{{duration}} over',
 
-    'updates.ready.title': 'Update ready',
-    'updates.ready.body': 'Chronos {{version}} is available. Install it from Settings → Updates.'
+    'update.ready.title': 'Update ready',
+    'update.ready.body': 'Chronos {{version}} is available. Install it from Settings → Updates.'
 };

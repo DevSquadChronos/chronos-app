@@ -38,7 +38,7 @@ export const es: Record<string, string> = {
     'timebox.left': '{{duration}} restante',
     'timebox.over': '{{duration}} de más',
 
-    'updates.ready.title': 'Actualización lista',
-    'updates.ready.body':
+    'update.ready.title': 'Actualización disponible',
+    'update.ready.body':
         'Chronos {{version}} está disponible. Instálala en Ajustes → Actualizaciones.'
 };

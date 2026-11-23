@@ -16,8 +16,8 @@ export function showUpdateReadyNotification(
     }
 
     const notification = new Notification({
-        title: t('updates.ready.title'),
-        body: t('updates.ready.body', { version })
+        title: t('update.ready.title'),
+        body: t('update.ready.body', { version })
     });
 
     notification.on('click', handlers.onOpen);

@@ -38,7 +38,7 @@ export const pt: Record<string, string> = {
     'timebox.left': '{{duration}} restante',
     'timebox.over': '{{duration}} além',
 
-    'updates.ready.title': 'Atualização pronta',
-    'updates.ready.body':
-        'Chronos {{version}} está disponível. Instale em Configurações → Atualizações.'
+    'update.ready.title': 'Atualização disponível',
+    'update.ready.body':
+        'O Chronos {{version}} está disponível. Instale em Configurações → Atualizações.'
 };
