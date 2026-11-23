@@ -397,5 +397,33 @@
         "tomorrow": "Tomorrow",
         "daysAgo_one": "{{count}} day ago",
         "daysAgo_other": "{{count}} days ago"
+    },
+    "systemMessages": {
+        "morning-coffee-first": "Good morning. Coffee first, commits second.",
+        "morning-timer-patient": "Morning. No rush, the timer is patient.",
+        "morning-tasks-snacks": "Good morning. Today's plan: tasks, snacks, repeat.",
+        "morning-rooster": "Good morning. The rooster already clocked in. Your turn.",
+        "morning-early-bird": "Good morning. The early bird gets the first task done.",
+        "morning-rise-shine": "Rise and shine. The tasks won't track themselves.",
+        "morning-sunny-side-up": "Good morning. Hope your day turns out sunny side up.",
+        "motivation-small-steps": "Small steps still count as progress. Keep going.",
+        "motivation-got-this": "You've got this. One task at a time.",
+        "motivation-next-25": "Focus on the next 25 minutes. Future you says thanks.",
+        "motivation-ship-it": "Done is better than perfect. Ship it.",
+        "motivation-brick-by-brick": "Brick by brick. That's how every great thing gets built.",
+        "motivation-summit": "Every summit starts at the bottom. You're already climbing.",
+        "motivation-battery-low": "Battery low? A short break is productive too.",
+        "motivation-checkmarks": "Every checkmark is a tiny victory. Collect them all.",
+        "motivation-turtle": "Slow and steady still wins the race. Ask the turtle.",
+        "fun-bugs-scared": "Fun fact: bugs are scared of people who track their time.",
+        "fun-sloths": "Reminder: even sloths finish things. Eventually.",
+        "fun-idle-coffee": "Your coffee has been idle for 12 minutes. Just saying.",
+        "fun-stretch": "Stretch break. Your back asked nicely.",
+        "fun-rubber-duck": "Stuck? Explain it to a rubber duck. It never judges.",
+        "fun-cat-proud": "Your cat would be proud. Probably. It's hard to tell with cats.",
+        "fun-hydration": "Hydration check. Plants aren't the only ones who need water.",
+        "fun-pizza": "Unofficial fact: tasks feel 30% lighter after a slice of pizza.",
+        "fun-socks": "Fun fact: nobody can tell your socks don't match on a call.",
+        "fun-trex": "The T. rex had tiny arms and still got things done."
     }
 }

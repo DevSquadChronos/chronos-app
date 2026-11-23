@@ -397,5 +397,33 @@
         "tomorrow": "Mañana",
         "daysAgo_one": "hace {{count}} día",
         "daysAgo_other": "hace {{count}} días"
+    },
+    "systemMessages": {
+        "morning-coffee-first": "Buenos días. Primero el café, después los commits.",
+        "morning-timer-patient": "Buenos días. Sin prisa, el temporizador es paciente.",
+        "morning-tasks-snacks": "Buenos días. Plan de hoy: tareas, snacks, repetir.",
+        "morning-rooster": "Buenos días. El gallo ya fichó. Te toca.",
+        "morning-early-bird": "Buenos días. Al que madruga, la primera tarea se le da.",
+        "morning-rise-shine": "Arriba, que las tareas no se registran solas.",
+        "morning-sunny-side-up": "Buenos días. Que tu día salga en su punto.",
+        "motivation-small-steps": "Los pasos pequeños también cuentan como progreso. Sigue así.",
+        "motivation-got-this": "Tú puedes. Una tarea a la vez.",
+        "motivation-next-25": "Concéntrate en los próximos 25 minutos. Tu yo del futuro te lo agradece.",
+        "motivation-ship-it": "Hecho es mejor que perfecto. Publícalo.",
+        "motivation-brick-by-brick": "Ladrillo a ladrillo. Así se construye todo lo grande.",
+        "motivation-summit": "Toda cima empieza abajo. Ya estás subiendo.",
+        "motivation-battery-low": "¿Batería baja? Una pausa corta también es productiva.",
+        "motivation-checkmarks": "Cada tarea completada es una pequeña victoria. Colecciónalas todas.",
+        "motivation-turtle": "Lento pero seguro aún gana la carrera. Pregúntale a la tortuga.",
+        "fun-bugs-scared": "Dato curioso: los bugs le temen a quien registra su tiempo.",
+        "fun-sloths": "Recordatorio: hasta los perezosos terminan las cosas. Con el tiempo.",
+        "fun-idle-coffee": "Tu café lleva 12 minutos inactivo. Solo digo.",
+        "fun-stretch": "Pausa para estirar. Tu espalda lo pidió con amabilidad.",
+        "fun-rubber-duck": "¿Atascado? Explícaselo a un patito de goma. Nunca juzga.",
+        "fun-cat-proud": "Tu gato estaría orgulloso. Probablemente. Con los gatos nunca se sabe.",
+        "fun-hydration": "Hora de hidratarte. Las plantas no son las únicas que necesitan agua.",
+        "fun-pizza": "Dato no oficial: las tareas pesan un 30% menos tras una porción de pizza.",
+        "fun-socks": "Dato curioso: nadie nota que tus calcetines no combinan en una llamada.",
+        "fun-trex": "El T. rex tenía bracitos y aun así sacaba el trabajo adelante."
     }
 }

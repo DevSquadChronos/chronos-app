@@ -397,5 +397,33 @@
         "tomorrow": "Amanhã",
         "daysAgo_one": "há {{count}} dia",
         "daysAgo_other": "há {{count}} dias"
+    },
+    "systemMessages": {
+        "morning-coffee-first": "Bom dia. Primeiro o café, depois os commits.",
+        "morning-timer-patient": "Bom dia. Sem pressa, o timer é paciente.",
+        "morning-tasks-snacks": "Bom dia. Plano de hoje: tarefas, lanches, repetir.",
+        "morning-rooster": "Bom dia. O galo já bateu o ponto. Sua vez.",
+        "morning-early-bird": "Bom dia. Quem madruga conclui a primeira tarefa.",
+        "morning-rise-shine": "Acorda, vai! As tarefas não se cronometram sozinhas.",
+        "morning-sunny-side-up": "Bom dia. Que seu dia seja daqueles no capricho.",
+        "motivation-small-steps": "Passos pequenos também contam como progresso. Siga em frente.",
+        "motivation-got-this": "Você consegue. Uma tarefa de cada vez.",
+        "motivation-next-25": "Foque nos próximos 25 minutos. O seu eu do futuro agradece.",
+        "motivation-ship-it": "Feito é melhor que perfeito. Manda ver.",
+        "motivation-brick-by-brick": "Tijolo por tijolo. É assim que tudo que é grande se constrói.",
+        "motivation-summit": "Todo cume começa lá embaixo. Você já está subindo.",
+        "motivation-battery-low": "Bateria baixa? Uma pausa curta também é produtiva.",
+        "motivation-checkmarks": "Cada item concluído é uma pequena vitória. Colecione todas.",
+        "motivation-turtle": "Devagar e sempre ainda vence a corrida. Pergunte à tartaruga.",
+        "fun-bugs-scared": "Curiosidade: bugs têm medo de quem cronometra o tempo.",
+        "fun-sloths": "Lembrete: até as preguiças terminam as coisas. Uma hora.",
+        "fun-idle-coffee": "Seu café está parado há 12 minutos. Só avisando.",
+        "fun-stretch": "Hora de alongar. Suas costas pediram com jeitinho.",
+        "fun-rubber-duck": "Travou? Explique para um patinho de borracha. Ele nunca julga.",
+        "fun-cat-proud": "Seu gato ficaria orgulhoso. Provavelmente. É difícil saber com gatos.",
+        "fun-hydration": "Hora da água. As plantas não são as únicas que precisam.",
+        "fun-pizza": "Fato não oficial: as tarefas ficam 30% mais leves depois de uma fatia de pizza.",
+        "fun-socks": "Curiosidade: ninguém percebe que suas meias estão trocadas numa call.",
+        "fun-trex": "O T. rex tinha bracinhos e mesmo assim dava conta do recado."
     }
 }

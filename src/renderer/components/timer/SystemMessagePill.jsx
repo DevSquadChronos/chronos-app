@@ -33,7 +33,7 @@ export default function SystemMessagePill() {
                     key={message.id}
                     className="text-sm font-semibold text-ink motion-safe:animate-system-message-in"
                 >
-                    {message.text}
+                    {t(`systemMessages.${message.id}`)}
                 </span>
             </button>
             <Button

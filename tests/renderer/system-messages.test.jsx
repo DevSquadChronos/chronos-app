@@ -6,6 +6,7 @@ import {
     findSystemMessage,
     pickSystemMessage
 } from '@/renderer/lib/system-messages';
+import en from '@/renderer/locales/en.json';
 
 const at = (hour, minute = 0) => new Date(2026, 10, 11, hour, minute, 0);
 const byCategory = (category) => SYSTEM_MESSAGES.filter((message) => message.category === category);
@@ -36,23 +37,27 @@ describe('system message catalog', () => {
         expect(byCategory('fun')).toHaveLength(10);
     });
 
-    it('has unique ids and non-empty emoji and text', () => {
+    it('has unique ids, non-empty emoji and a translation for every id', () => {
         const ids = SYSTEM_MESSAGES.map((message) => message.id);
 
         expect(new Set(ids).size).toBe(ids.length);
 
         for (const message of SYSTEM_MESSAGES) {
             expect(message.emoji.length).toBeGreaterThan(0);
-            expect(message.text.length).toBeGreaterThan(0);
+            expect(en.systemMessages[message.id].length).toBeGreaterThan(0);
         }
     });
 
     it('carries the English copy from the spec', () => {
-        const texts = SYSTEM_MESSAGES.map((message) => message.text);
-
-        expect(texts).toContain('Good morning. Coffee first, commits second.');
-        expect(texts).toContain("You've got this. One task at a time.");
-        expect(texts).toContain('The T. rex had tiny arms and still got things done.');
+        expect(en.systemMessages['morning-coffee-first']).toBe(
+            'Good morning. Coffee first, commits second.'
+        );
+        expect(en.systemMessages['motivation-got-this']).toBe(
+            "You've got this. One task at a time."
+        );
+        expect(en.systemMessages['fun-trex']).toBe(
+            'The T. rex had tiny arms and still got things done.'
+        );
     });
 
     it('finds a message by id and returns undefined for an unknown id', () => {
