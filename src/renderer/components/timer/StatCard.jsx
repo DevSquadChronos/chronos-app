@@ -25,6 +25,8 @@ export default function StatCard({
     label,
     valueMs,
     note = null,
+    noteLoading = false,
+    footnote = null,
     icon: Icon = null,
     tone = 'default',
     trend = null,
@@ -66,6 +68,7 @@ export default function StatCard({
             >
                 {formatDurationShort(valueMs) || '0m'}
             </p>
+            {noteLoading && <Skeleton className={cn('mt-2 h-4 w-40', brand && 'bg-white/20')} />}
             {note && (
                 <p
                     className={cn(
@@ -74,6 +77,11 @@ export default function StatCard({
                     )}
                 >
                     {note}
+                </p>
+            )}
+            {footnote && (
+                <p className={cn('mt-0.5 text-xs', brand ? 'text-white/70' : 'text-ink-muted')}>
+                    {footnote}
                 </p>
             )}
             {goal && (

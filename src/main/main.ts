@@ -15,6 +15,7 @@ import { registerPermissionHandlers } from './ipc/permissions';
 import { registerProjectHandlers } from './ipc/projects';
 import { registerSyncHandlers } from './ipc/sync';
 import { emitSyncStatusChanged } from './ipc/sync-events';
+import { registerTargetHoursHandlers } from './ipc/target-hours';
 import { registerTaskHandlers } from './ipc/tasks';
 import { emitTimeDataChanged } from './ipc/time-data-events';
 import { registerTimeEntriesHandlers } from './ipc/time-entries';
@@ -254,6 +255,7 @@ app.whenReady().then(() => {
     registerTimeboxHandlers(ipcMain, () => mainWindow);
     registerTrackReminderHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
+    registerTargetHoursHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
