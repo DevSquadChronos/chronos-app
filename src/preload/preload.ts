@@ -35,8 +35,13 @@ import type {
     TimeboxDraft
 } from '@/contracts/timebox';
 import type { TimezoneResult } from '@/contracts/timezone';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
+import type { AppInfo, UpdateStatus } from '@/contracts/update';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
@@ -48,8 +53,18 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 }
 
 contextBridge.exposeInMainWorld('api', {
-    getAppInfo: (): Promise<{ name: string; version: string; platform: string }> =>
-        ipcRenderer.invoke('app:info'),
+    getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
+
+    updates: {
+        getStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updates:get-status'),
+
+        check: (): Promise<UpdateStatus> => ipcRenderer.invoke('updates:check'),
+
+        quitAndInstall: (): Promise<void> => ipcRenderer.invoke('updates:quit-and-install'),
+
+        onStatusChanged: (callback: (status: UpdateStatus) => void): (() => void) =>
+            subscribe('updates:on-status-changed', callback)
+    },
 
     auth: {
         signIn: (): Promise<SignInResult> => ipcRenderer.invoke('auth:sign-in'),
@@ -133,6 +148,20 @@ contextBridge.exposeInMainWorld('api', {
 
         onAlert: (callback: (alert: TimeboxAlert) => void): (() => void) =>
             subscribe('timebox:on-alert', callback)
+    },
+
+    trackReminder: {
+        getSettings: (): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:get-settings'),
+
+        setEnabled: (enabled: boolean): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-enabled', { enabled }),
+
+        setFirstReminderMinutes: (minutes: number): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-first-reminder-minutes', { minutes }),
+
+        onSettingsChanged: (callback: (settings: TrackReminderSettings) => void): (() => void) =>
+            subscribe('track-reminder:on-settings-changed', callback)
     },
 
     timeSummary: {

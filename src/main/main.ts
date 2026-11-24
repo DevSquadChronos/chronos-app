@@ -3,6 +3,7 @@ import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
 import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
+import { APP_COPYRIGHT } from './constants/app';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
@@ -23,6 +24,7 @@ import { registerTimeboxHandlers } from './ipc/timebox';
 import { emitTimeboxAlert } from './ipc/timebox-events';
 import { registerTimezoneHandlers } from './ipc/timezone';
 import { emitTimezoneChanged } from './ipc/timezone-events';
+import { registerTrackReminderHandlers } from './ipc/track-reminder';
 import {
     excludeIdleSpanFrom,
     pauseTrackedSession,
@@ -37,6 +39,8 @@ import {
     syncRestoredTracking
 } from './ipc/tracking';
 import { addTrackingStateListener } from './ipc/tracking-events';
+import { emitUpdateStatusChanged } from './ipc/update-events';
+import { registerUpdateHandlers } from './ipc/updates';
 import { registerWebAppHandlers } from './ipc/webapp';
 import { withSession } from './ipc/with-session';
 import {
@@ -44,6 +48,7 @@ import {
     showAlertNotification,
     showTimeboxNotification
 } from './native/notifications';
+import { showUpdateReadyNotification } from './native/notifications/updates';
 import {
     destroyTray,
     handleTimezoneChange,
@@ -86,8 +91,22 @@ import {
     reevaluate as reevaluateTimeboxes,
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
+import {
+    configureTrackReminder,
+    noteTrackReminderTracking,
+    startTrackReminder,
+    stopTrackReminder
+} from './services/track-reminder';
+import { syncTrackReminderPreferences } from './services/track-reminder/preferences';
 import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
 import { localEntriesToday } from './services/tracking/local-entries';
+import {
+    getUpdateStatus,
+    isUpdateReadyMoment,
+    onUpdateStateChanged,
+    takeDownloadedNotification
+} from './services/updates/store';
+import { initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
 
@@ -170,6 +189,7 @@ function showMainWindow(): void {
     }
 
     mainWindow.show();
+    mainWindow.moveTop();
     mainWindow.focus();
 }
 
@@ -243,7 +263,8 @@ app.whenReady().then(() => {
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
         version: app.getVersion(),
-        platform: process.platform
+        platform: process.platform,
+        copyright: APP_COPYRIGHT
     }));
 
     registerAuthHandlers(ipcMain, () => mainWindow);
@@ -253,6 +274,7 @@ app.whenReady().then(() => {
     registerCalendarHandlers(ipcMain, () => mainWindow);
     registerProjectHandlers(ipcMain, () => mainWindow);
     registerTimeboxHandlers(ipcMain, () => mainWindow);
+    registerTrackReminderHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTargetHoursHandlers(ipcMain, () => mainWindow);
     registerTimezoneHandlers(ipcMain, () => mainWindow);
@@ -262,6 +284,7 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
+    registerUpdateHandlers(ipcMain, () => mainWindow);
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
@@ -275,6 +298,10 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    configureTrackReminder({ onRemind: pullAppToFront });
+    addTrackingStateListener((snapshot) => {
+        noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
+    });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -289,6 +316,9 @@ app.whenReady().then(() => {
         await retryControlQueuePending();
         await refreshAndReconcileMonitoring().catch((error: unknown) => {
             console.error('[monitoring] setting refresh failed', error);
+        });
+        await syncTrackReminderPreferences().catch((error: unknown) => {
+            console.error('[track-reminder] preferences sync failed', error);
         });
         await retryQueuedActivityUploads();
         await Promise.all([
@@ -306,12 +336,34 @@ app.whenReady().then(() => {
         reconcileLiveConnection();
     });
 
+    initUpdater();
+
+    let previousUpdateState = getUpdateStatus().state;
+
+    onUpdateStateChanged(() => {
+        const status = getUpdateStatus();
+        const readyMoment = isUpdateReadyMoment(previousUpdateState, status);
+
+        previousUpdateState = status.state;
+        emitUpdateStatusChanged(mainWindow, status);
+
+        if (readyMoment && status.version && takeDownloadedNotification(status.version)) {
+            showUpdateReadyNotification(status.version, { onOpen: pullAppToFront });
+        }
+    });
+
+    if (app.isPackaged) {
+        startUpdateScheduler();
+    }
+
     const storedSession = readSession();
 
     if (storedSession) {
         restoreTracking(storedSession.userId);
         applyPersistedIdleEpisode();
         syncRestoredTracking(() => mainWindow);
+        void syncTrackReminderPreferences();
+        startTrackReminder();
     }
 
     void checkConnectivity().then(reconcileLiveConnection);
@@ -352,6 +404,7 @@ app.on('before-quit', () => {
     stopCliServer();
     destroyTray();
     stopMonitoring();
+    stopTrackReminder();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

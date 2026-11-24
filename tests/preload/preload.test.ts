@@ -686,6 +686,74 @@ describe('preload', () => {
         expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel);
     });
 
+    it('exposes window.api.trackReminder with named methods only', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const trackReminder = (
+            exposed.api as {
+                trackReminder: {
+                    getSettings: () => Promise<unknown>;
+                    setEnabled: (enabled: boolean) => Promise<unknown>;
+                    setFirstReminderMinutes: (minutes: number) => Promise<unknown>;
+                };
+            }
+        ).trackReminder;
+
+        expect(Object.keys(trackReminder).sort()).toEqual([
+            'getSettings',
+            'onSettingsChanged',
+            'setEnabled',
+            'setFirstReminderMinutes'
+        ]);
+
+        await trackReminder.getSettings();
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('track-reminder:get-settings');
+
+        await trackReminder.setEnabled(false);
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('track-reminder:set-enabled', {
+            enabled: false
+        });
+
+        await trackReminder.setFirstReminderMinutes(15);
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+            'track-reminder:set-first-reminder-minutes',
+            { minutes: 15 }
+        );
+    });
+
+    it('wires trackReminder.onSettingsChanged without the IPC event and unsubscribes', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const api = exposed.api as {
+            trackReminder: {
+                onSettingsChanged: (cb: (settings: unknown) => void) => () => void;
+            };
+        };
+        const received: unknown[] = [];
+        const unsubscribe = api.trackReminder.onSettingsChanged((settings) =>
+            received.push(settings)
+        );
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as unknown as [
+            string,
+            (event: unknown, settings: unknown) => void
+        ];
+
+        expect(channel).toBe('track-reminder:on-settings-changed');
+
+        handler({ sender: 'ipc-event' }, { enabled: false });
+
+        expect(received).toEqual([{ enabled: false }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'track-reminder:on-settings-changed',
+            handler
+        );
+    });
     type Api = Record<string, Record<string, (...args: unknown[]) => unknown>>;
 
     const api = (): Api => exposed.api as Api;

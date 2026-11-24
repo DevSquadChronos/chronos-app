@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import TimezoneDialog from '@/renderer/components/sidebar/TimezoneDialog';
+import TimezoneDialog from '@/renderer/components/settings/TimezoneDialog';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
+import useTimezoneSetting from '@/renderer/hooks/use-timezone-setting';
+import { LOAD_STATUS } from '@/renderer/lib/status';
 import { WithOrganizations } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
@@ -33,12 +36,27 @@ function mockApi({ state = FOLLOWING, set = vi.fn() } = {}) {
     return window.api.timezone;
 }
 
+function DialogHarness({ open, onOpenChange }) {
+    const { activeOrganizationSlug, status } = useOrganizations();
+    const setting = useTimezoneSetting(activeOrganizationSlug, open);
+    const noOrganization = status !== LOAD_STATUS.LOADING && !activeOrganizationSlug;
+
+    return (
+        <TimezoneDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            setting={setting}
+            noOrganization={noOrganization}
+        />
+    );
+}
+
 async function renderDialog(open = true) {
     const onOpenChange = vi.fn();
 
     render(
         <WithOrganizations>
-            <TimezoneDialog open={open} onOpenChange={onOpenChange} />
+            <DialogHarness open={open} onOpenChange={onOpenChange} />
         </WithOrganizations>
     );
     await act(async () => {});

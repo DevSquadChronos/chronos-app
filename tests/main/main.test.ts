@@ -32,6 +32,9 @@ const takePendingIdleInstant = vi.fn();
 const applyPersistedIdleEpisode = vi.fn();
 const restoreTracking = vi.fn();
 const readSession = vi.fn();
+const configureTrackReminder = vi.fn();
+const startTrackReminder = vi.fn();
+const stopTrackReminder = vi.fn();
 const getSnapshot = vi.fn();
 const pauseTrackedSession = vi.fn();
 const resumeTrackedSession = vi.fn();
@@ -96,6 +99,14 @@ vi.mock('@/main/services/idle', async () => {
         setIdleWindowProvider: (...args: unknown[]) => setIdleWindowProvider(...args)
     };
 });
+
+vi.mock('@/main/services/track-reminder', () => ({
+    configureTrackReminder: (...args: unknown[]) => configureTrackReminder(...args),
+    startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
+    stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
+    noteTrackReminderTracking: vi.fn(),
+    forgetTrackReminderState: vi.fn()
+}));
 
 vi.mock('@/main/services/storage', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/storage')>(
@@ -446,6 +457,16 @@ vi.mock('@/main/ipc/tracking', async () => {
     };
 });
 
+vi.mock('electron-updater', () => ({
+    autoUpdater: {
+        autoDownload: false,
+        autoInstallOnAppQuit: true,
+        on: vi.fn(),
+        checkForUpdates: vi.fn().mockResolvedValue(undefined),
+        quitAndInstall: vi.fn()
+    }
+}));
+
 vi.mock('electron', () => ({
     app: {
         whenReady: vi.fn().mockResolvedValue(undefined),
@@ -470,6 +491,7 @@ vi.mock('electron', () => ({
                 isDestroyed: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
                 show: vi.fn(),
+                moveTop: vi.fn(),
                 focus: vi.fn(),
                 loadURL: vi.fn(),
                 loadFile: vi.fn(),
@@ -594,6 +616,9 @@ describe('main', () => {
         applyPersistedIdleEpisode.mockReset();
         restoreTracking.mockReset();
         restoreTracking.mockReturnValue(null);
+        configureTrackReminder.mockReset();
+        startTrackReminder.mockReset();
+        stopTrackReminder.mockReset();
         readSession.mockReset();
         readSession.mockReturnValue(null);
         getSnapshot.mockReset();
@@ -1221,7 +1246,8 @@ describe('main', () => {
         expect(handlers['app:info']()).toEqual({
             name: 'Chronos',
             version: '0.1.0',
-            platform: process.platform
+            platform: process.platform,
+            copyright: expect.stringContaining('DevSquad')
         });
     });
 
@@ -1411,5 +1437,43 @@ describe('main', () => {
         expect(restoreTracking.mock.invocationCallOrder[0]).toBeLessThan(
             applyPersistedIdleEpisode.mock.invocationCallOrder[0]
         );
+    });
+
+    it('configures the track reminder but does not start it without a stored session', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(configureTrackReminder).toHaveBeenCalledWith({ onRemind: expect.any(Function) });
+        expect(startTrackReminder).not.toHaveBeenCalled();
+    });
+
+    it('pulls the app to the front when the reminder fires, without starting tracking', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { BrowserWindow } = await import('electron');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        configureTrackReminder.mock.calls[0][0].onRemind();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(mainWindow.focus).toHaveBeenCalled();
+    });
+
+    it('starts the track reminder when a session is stored and stops it on quit', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(startTrackReminder).toHaveBeenCalledTimes(1);
+
+        appEvents['before-quit']();
+
+        expect(stopTrackReminder).toHaveBeenCalledTimes(1);
     });
 });

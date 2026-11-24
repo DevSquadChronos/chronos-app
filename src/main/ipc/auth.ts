@@ -56,6 +56,12 @@ import { isSuspiciousActivityQueuePaused } from '@/main/services/sync/suspicious
 import { isUsbQueuePaused } from '@/main/services/sync/usb-queue';
 import { forgetTimeboxState } from '@/main/services/timebox';
 import {
+    forgetTrackReminderState,
+    startTrackReminder,
+    stopTrackReminder
+} from '@/main/services/track-reminder';
+import { syncTrackReminderPreferences } from '@/main/services/track-reminder/preferences';
+import {
     abandonTracking,
     listPendingSessions,
     pauseTracking,
@@ -151,6 +157,8 @@ function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | 
     syncRestoredTracking(getWindow);
     void reconcileMonitoring();
     reconcileLiveConnection();
+    void syncTrackReminderPreferences();
+    startTrackReminder();
 }
 
 export function signOutCurrentSession(getWindow: () => BrowserWindow | null): void {
@@ -167,6 +175,8 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
 
     abandonTracking();
     stopIdleWatch();
+    stopTrackReminder();
+    forgetTrackReminderState();
     stopMonitoring();
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();

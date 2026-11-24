@@ -8,6 +8,13 @@ const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
 function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } = {}) {
     window.api = {
+        getAppInfo: vi.fn().mockResolvedValue({ name: 'Chronos', version: '1.0.0' }),
+        updates: {
+            getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+            check: vi.fn(),
+            quitAndInstall: vi.fn(),
+            onStatusChanged: vi.fn(() => () => {})
+        },
         auth: {
             getSession: vi.fn().mockResolvedValue({ signedIn: true, name, email, avatar }),
             onSessionInvalidated: vi.fn(() => () => {}),
@@ -17,6 +24,29 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             pause: vi.fn()
+        },
+        organizations: {
+            list: vi.fn().mockResolvedValue({
+                ok: true,
+                organizations: [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }]
+            }),
+            setActive: vi.fn().mockResolvedValue({ ok: true })
+        },
+        timezone: {
+            getState: vi.fn().mockResolvedValue({
+                ok: true,
+                state: {
+                    custom: null,
+                    organization: 'America/New_York',
+                    effective: 'America/New_York'
+                }
+            }),
+            set: vi.fn()
+        },
+        trackReminder: {
+            getSettings: vi.fn().mockResolvedValue({ ok: true, settings: { enabled: true } }),
+            setEnabled: vi.fn(),
+            onSettingsChanged: vi.fn(() => () => {})
         }
     };
 }
@@ -31,8 +61,10 @@ async function renderFooter(props = {}) {
     const result = render(
         <WithAuth>
             <WithColorScheme>
-                <AuthStatusProbe />
-                <SidebarFooter {...props} />
+                <WithOrganizations>
+                    <AuthStatusProbe />
+                    <SidebarFooter {...props} />
+                </WithOrganizations>
             </WithColorScheme>
         </WithAuth>
     );
@@ -66,51 +98,31 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with Timezone and Log out, without Settings or the theme item', async () => {
+    it('opens a menu with Settings and Log out, without the theme item (DTT-257)', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getAllByRole('menuitem')).toHaveLength(2);
-        expect(screen.getByRole('menuitem', { name: /timezone/i })).toBeInTheDocument();
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: /settings/i })).not.toBeInTheDocument();
+        const items = screen.getAllByRole('menuitem');
+
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveAccessibleName(/settings/i);
+        expect(items[1]).toHaveAccessibleName(/log out/i);
         expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
     });
 
-    it('opens the timezone selector from the menu (DTT-292)', async () => {
+    it('opens the timezone selector from the Settings dialog (DTT-292)', async () => {
         mockApi();
-        window.api.organizations = {
-            list: vi.fn().mockResolvedValue({
-                ok: true,
-                organizations: [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }]
-            }),
-            setActive: vi.fn().mockResolvedValue({ ok: true })
-        };
-        window.api.timezone = {
-            getState: vi.fn().mockResolvedValue({
-                ok: true,
-                state: {
-                    custom: null,
-                    organization: 'America/New_York',
-                    effective: 'America/New_York'
-                }
-            }),
-            set: vi.fn()
-        };
-        render(
-            <WithAuth>
-                <WithColorScheme>
-                    <WithOrganizations>
-                        <SidebarFooter />
-                    </WithOrganizations>
-                </WithColorScheme>
-            </WithAuth>
-        );
-        await act(async () => {});
+        await renderFooter();
         await openMenu();
 
-        await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: /timezone/i })));
+        await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: /settings/i })));
+        await act(async () => {});
+
+        expect(screen.getByRole('heading', { name: 'Timezone', level: 3 })).toBeInTheDocument();
+        expect(screen.getByText(/America\/New_York/)).toBeInTheDocument();
+
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: /change/i })));
         await act(async () => {});
 
         expect(screen.getByPlaceholderText(/search timezones/i)).toBeInTheDocument();

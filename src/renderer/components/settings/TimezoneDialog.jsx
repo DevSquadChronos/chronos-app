@@ -8,8 +8,6 @@ import {
     CommandItem,
     CommandList
 } from '@/renderer/components/ui/command';
-import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
-import useTimezoneSetting from '@/renderer/hooks/use-timezone-setting';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import {
     buildTimezoneEntries,
@@ -29,13 +27,8 @@ function Message({ children }) {
     );
 }
 
-export default function TimezoneDialog({ open, onOpenChange }) {
-    const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
-    const { state, status, saving, error, select } = useTimezoneSetting(
-        activeOrganizationSlug,
-        open
-    );
-    const noOrganization = organizationsStatus !== LOAD_STATUS.LOADING && !activeOrganizationSlug;
+export default function TimezoneDialog({ open, onOpenChange, setting, noOrganization }) {
+    const { state, status, saving, error, select } = setting;
     const entries = useMemo(
         () =>
             state
