@@ -17,9 +17,7 @@ function searchValue(entry) {
 }
 
 function entrySuffix(entry) {
-    const tags = [entry.isOrganizationDefault && 'org', entry.isYours && 'yours'].filter(Boolean);
-
-    return tags.length > 0 ? `(${tags.join(', ')})` : null;
+    return entry.isYours ? '(yours)' : null;
 }
 
 function EntryLabel({ entry, withSuffix = true }) {
@@ -49,8 +47,8 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                 : [],
         [state]
     );
-    const pinned = entries.find((entry) => entry.isOrganizationDefault);
-    const listed = entries.filter((entry) => !entry.isOrganizationDefault);
+    const pinned = entries.find((entry) => entry.isSystemDefault);
+    const listed = entries.filter((entry) => !entry.isSystemDefault);
     const selected = entries.find((entry) => entry.selected);
     const loading = status === LOAD_STATUS.LOADING && !state;
 
@@ -110,11 +108,7 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                         ))}
                     </CommandList>
                     {pinned && (
-                        <div
-                            role="listbox"
-                            aria-label="Organization timezone"
-                            className="border-t p-1"
-                        >
+                        <div role="listbox" aria-label="System timezone" className="border-t p-1">
                             <button
                                 type="button"
                                 role="option"

@@ -5,16 +5,8 @@ import { WithOrganizations } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
 
-const FOLLOWING = {
-    custom: null,
-    organization: 'America/New_York',
-    effective: 'America/New_York'
-};
-const CUSTOM = {
-    custom: 'America/Sao_Paulo',
-    organization: 'America/New_York',
-    effective: 'America/Sao_Paulo'
-};
+const FOLLOWING = { custom: null };
+const CUSTOM = { custom: 'America/Sao_Paulo' };
 
 const SYSTEM_ZONE = 'Asia/Tokyo';
 
@@ -87,13 +79,13 @@ describe('TimezoneCombobox (DTT-292)', () => {
         expect(api.getState).toHaveBeenCalledWith('acme');
     });
 
-    it('shows the followed organization zone on the trigger without a suffix', async () => {
+    it('shows the device timezone on the trigger without a suffix when none is chosen', async () => {
         mockApi();
 
         await renderCard();
 
-        expect(trigger()).toHaveTextContent('New York, America');
-        expect(trigger()).not.toHaveTextContent('(org)');
+        expect(trigger()).toHaveTextContent('Tokyo, Asia');
+        expect(trigger()).not.toHaveTextContent('(yours)');
     });
 
     it('shows the personal timezone on the trigger without a suffix', async () => {
@@ -102,10 +94,10 @@ describe('TimezoneCombobox (DTT-292)', () => {
         await renderCard();
 
         expect(trigger()).toHaveTextContent('Sao Paulo, America');
-        expect(trigger()).not.toHaveTextContent('(org)');
+        expect(trigger()).not.toHaveTextContent('(yours)');
     });
 
-    it('marks the Org entry selected when the member follows it', async () => {
+    it('marks the system entry selected when the member has no personal timezone', async () => {
         mockApi();
 
         await renderOpen();
@@ -115,8 +107,8 @@ describe('TimezoneCombobox (DTT-292)', () => {
         );
 
         expect(selected).toHaveLength(1);
-        expect(selected[0]).toHaveTextContent('New York, America');
-        expect(selected[0]).toHaveTextContent('(org)');
+        expect(selected[0]).toHaveTextContent('Tokyo, Asia');
+        expect(selected[0]).toHaveTextContent('(yours)');
     });
 
     it('marks the personal timezone selected and keeps the default visible', async () => {
@@ -130,10 +122,10 @@ describe('TimezoneCombobox (DTT-292)', () => {
 
         expect(selected).toHaveLength(1);
         expect(selected[0]).toHaveTextContent('Sao Paulo, America');
-        expect(optionNamed(/New York, America/)).toBeTruthy();
+        expect(optionNamed(/Tokyo, Asia/)).toBeTruthy();
     });
 
-    it('marks the device timezone entry as yours on the device timezone entry', async () => {
+    it('marks only the device timezone entry as yours', async () => {
         mockApi();
 
         await renderOpen();
@@ -142,31 +134,15 @@ describe('TimezoneCombobox (DTT-292)', () => {
         expect(trigger()).not.toHaveTextContent('(yours)');
     });
 
-    it('shows both labels on one entry when the device timezone is the organization default', async () => {
-        vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-            timeZone: 'America/New_York'
-        });
-        mockApi();
-
-        await renderOpen();
-
-        const entry = optionNamed(/New York, America/);
-
-        expect(entry).toHaveTextContent('(org, yours)');
-        expect(
-            options().filter((option) => /New York, America/.test(option.textContent))
-        ).toHaveLength(1);
-    });
-
-    it('keeps the org entry pinned below the scrolling list', async () => {
+    it('keeps the system entry pinned below the scrolling list', async () => {
         mockApi({ state: CUSTOM });
 
         await renderOpen();
 
-        const pinned = screen.getByRole('listbox', { name: /organization timezone/i });
+        const pinned = screen.getByRole('listbox', { name: /system timezone/i });
         const list = document.querySelector('[cmdk-list]');
 
-        expect(within(pinned).getByRole('option')).toHaveTextContent('New York, America (org)');
+        expect(within(pinned).getByRole('option')).toHaveTextContent('Tokyo, Asia (yours)');
         expect(list).not.toContainElement(pinned);
         expect(
             list.compareDocumentPosition(pinned) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -191,7 +167,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
 
         await waitFor(() => expect(options()).toHaveLength(2));
         expect(options()[0]).toHaveTextContent('Lisbon, Europe');
-        expect(options()[1]).toHaveTextContent('New York, America');
+        expect(options()[1]).toHaveTextContent('Tokyo, Asia');
     });
 
     it('shows the UTC offset in each option and finds a zone by its IANA name', async () => {
@@ -214,11 +190,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
     it('saves the chosen timezone, closes the list and shows it on the trigger', async () => {
         const set = vi.fn().mockResolvedValue({
             ok: true,
-            state: {
-                custom: 'Europe/Lisbon',
-                organization: 'America/New_York',
-                effective: 'Europe/Lisbon'
-            }
+            state: { custom: 'Europe/Lisbon' }
         });
         mockApi({ set });
 
@@ -230,29 +202,16 @@ describe('TimezoneCombobox (DTT-292)', () => {
         expect(trigger()).toHaveTextContent('Lisbon, Europe');
     });
 
-    it('saves the device timezone as the personal choice', async () => {
-        const set = vi.fn().mockResolvedValue({
-            ok: true,
-            state: { custom: SYSTEM_ZONE, organization: 'America/New_York', effective: SYSTEM_ZONE }
-        });
-        mockApi({ set });
-
-        await renderOpen();
-        await act(async () => fireEvent.click(optionNamed(/Tokyo, Asia/)));
-
-        expect(set).toHaveBeenCalledWith('acme', SYSTEM_ZONE);
-    });
-
-    it('clears the personal timezone with null when the Org entry is chosen', async () => {
+    it('clears the personal timezone with null when the system entry is chosen', async () => {
         const set = vi.fn().mockResolvedValue({ ok: true, state: FOLLOWING });
         mockApi({ state: CUSTOM, set });
 
         await renderOpen();
-        await act(async () => fireEvent.click(optionNamed(/New York, America/)));
+        await act(async () => fireEvent.click(optionNamed(/Tokyo, Asia/)));
 
         expect(set).toHaveBeenCalledWith('acme', null);
-        expect(trigger()).toHaveTextContent('New York, America');
-        expect(trigger()).not.toHaveTextContent('(org)');
+        expect(trigger()).toHaveTextContent('Tokyo, Asia');
+        expect(trigger()).not.toHaveTextContent('(yours)');
     });
 
     it('disables the trigger while the request is in flight', async () => {
@@ -274,11 +233,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
         await act(async () =>
             finish({
                 ok: true,
-                state: {
-                    custom: 'Europe/Lisbon',
-                    organization: 'America/New_York',
-                    effective: 'Europe/Lisbon'
-                }
+                state: { custom: 'Europe/Lisbon' }
             })
         );
 
@@ -292,11 +247,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
             .mockResolvedValueOnce({ ok: false, error: { code: 'invalid_timezone' } })
             .mockResolvedValueOnce({
                 ok: true,
-                state: {
-                    custom: 'Asia/Kolkata',
-                    organization: 'America/New_York',
-                    effective: 'Asia/Kolkata'
-                }
+                state: { custom: 'Asia/Kolkata' }
             });
         mockApi({ set });
 
@@ -305,7 +256,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
 
         expect(set).toHaveBeenCalledWith('acme', 'Asia/Calcutta');
         expect(screen.getByRole('alert')).toHaveTextContent(/not accepted/i);
-        expect(trigger()).toHaveTextContent('New York, America');
+        expect(trigger()).toHaveTextContent('Tokyo, Asia');
         expect(trigger()).not.toBeDisabled();
 
         await openList();
@@ -335,7 +286,7 @@ describe('TimezoneCombobox (DTT-292)', () => {
         await act(async () => fireEvent.click(optionNamed(/Lisbon, Europe/)));
 
         expect(screen.getByRole('alert')).toBeInTheDocument();
-        expect(trigger()).toHaveTextContent('New York, America');
+        expect(trigger()).toHaveTextContent('Tokyo, Asia');
     });
 
     it('shows a message and a disabled trigger when the state cannot be loaded', async () => {

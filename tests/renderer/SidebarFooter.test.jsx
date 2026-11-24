@@ -35,11 +35,7 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         timezone: {
             getState: vi.fn().mockResolvedValue({
                 ok: true,
-                state: {
-                    custom: null,
-                    organization: 'America/New_York',
-                    effective: 'America/New_York'
-                }
+                state: { custom: 'America/New_York' }
             }),
             set: vi.fn()
         },

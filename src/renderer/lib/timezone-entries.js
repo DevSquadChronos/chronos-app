@@ -1,4 +1,4 @@
-export const ORGANIZATION_DEFAULT_ID = 'organization-default';
+export const SYSTEM_DEFAULT_ID = 'system-default';
 
 const ERROR_MESSAGES = {
     invalid_timezone: 'That timezone is not accepted. Choose another one.',
@@ -88,7 +88,7 @@ function zoneEntry(zone, { isYours, selected }, now) {
         label,
         offsetMinutes: minutes,
         searchText: `${zone} ${zone.replaceAll('_', ' ')}`,
-        isOrganizationDefault: false,
+        isSystemDefault: false,
         isYours,
         selected
     };
@@ -99,35 +99,30 @@ function byOffset(first, second) {
 }
 
 export function buildTimezoneEntries({ state, systemZone, zones, now = new Date() }) {
-    const { custom, organization } = state;
-    const followsOrganization = custom === null || custom === organization;
-    const hasSystemEntry = Boolean(systemZone) && systemZone !== organization;
-    const organizationDisplay = zoneDisplay(organization, now);
-    const organizationEntry = {
-        id: ORGANIZATION_DEFAULT_ID,
+    const { custom } = state;
+    const followsSystem = custom === null || custom === systemZone;
+    const systemDisplay = zoneDisplay(systemZone, now);
+    const systemEntry = {
+        id: SYSTEM_DEFAULT_ID,
         value: null,
-        label: organizationDisplay.label,
-        offsetMinutes: organizationDisplay.minutes,
-        searchText: `${organization} ${organization.replaceAll('_', ' ')}`,
-        isOrganizationDefault: true,
-        isYours: systemZone === organization,
-        selected: followsOrganization
+        label: systemDisplay.label,
+        offsetMinutes: systemDisplay.minutes,
+        searchText: `${systemZone} ${systemZone.replaceAll('_', ' ')}`,
+        isSystemDefault: true,
+        isYours: true,
+        selected: followsSystem
     };
     const others = [];
 
-    if (hasSystemEntry) {
-        others.push(zoneEntry(systemZone, { isYours: true, selected: custom === systemZone }, now));
-    }
-
     for (const zone of zones) {
-        if (zone !== organization && zone !== systemZone) {
+        if (zone !== systemZone) {
             others.push(zoneEntry(zone, { isYours: false, selected: custom === zone }, now));
         }
     }
 
-    if (!organizationEntry.selected && !others.some((entry) => entry.selected)) {
+    if (!systemEntry.selected && !others.some((entry) => entry.selected)) {
         others.push(zoneEntry(custom, { isYours: false, selected: true }, now));
     }
 
-    return [organizationEntry, ...others.sort(byOffset)];
+    return [systemEntry, ...others.sort(byOffset)];
 }
