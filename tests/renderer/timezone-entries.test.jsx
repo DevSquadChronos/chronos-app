@@ -18,8 +18,11 @@ const custom = {
     effective: 'Asia/Tokyo'
 };
 
-function build(state, systemZone = 'America/Sao_Paulo', zones = ZONES) {
-    return buildTimezoneEntries({ state, systemZone, zones });
+const WINTER = new Date('2026-01-15T12:00:00Z');
+const SUMMER = new Date('2026-07-15T12:00:00Z');
+
+function build(state, systemZone = 'America/Sao_Paulo', zones = ZONES, now = WINTER) {
+    return buildTimezoneEntries({ state, systemZone, zones, now });
 }
 
 const selected = (entries) => entries.filter((entry) => entry.selected).map((entry) => entry.id);
@@ -31,7 +34,7 @@ describe('buildTimezoneEntries (DTT-292)', () => {
         expect(first).toMatchObject({
             id: ORGANIZATION_DEFAULT_ID,
             value: null,
-            label: 'Organization default (America/New_York)',
+            label: '(UTC -05:00) New York, America',
             isOrganizationDefault: true,
             isYours: false
         });
@@ -48,10 +51,10 @@ describe('buildTimezoneEntries (DTT-292)', () => {
         expect(entries[0].id).toBe(ORGANIZATION_DEFAULT_ID);
     });
 
-    it('puts the device timezone second with the Yours flag', () => {
+    it('flags the device timezone as Yours', () => {
         const entries = build(following);
 
-        expect(entries[1]).toMatchObject({
+        expect(entries.find((entry) => entry.id === 'America/Sao_Paulo')).toMatchObject({
             id: 'America/Sao_Paulo',
             value: 'America/Sao_Paulo',
             isYours: true,
@@ -80,16 +83,38 @@ describe('buildTimezoneEntries (DTT-292)', () => {
         expect(entries.filter((entry) => entry.isYours)).toHaveLength(1);
     });
 
-    it('lists every other supported timezone once, in order', () => {
+    it('lists every other supported timezone once, ordered by UTC offset', () => {
         const ids = build(following).map((entry) => entry.id);
 
         expect(ids).toEqual([
             ORGANIZATION_DEFAULT_ID,
             'America/Sao_Paulo',
+            'UTC',
             'Asia/Kolkata',
-            'Asia/Tokyo',
-            'UTC'
+            'Asia/Tokyo'
         ]);
+    });
+
+    it('labels each entry with its UTC offset, city and region', () => {
+        const labels = Object.fromEntries(build(following).map((entry) => [entry.id, entry.label]));
+
+        expect(labels).toMatchObject({
+            'America/Sao_Paulo': '(UTC -03:00) Sao Paulo, America',
+            UTC: '(UTC +00:00) UTC',
+            'Asia/Kolkata': '(UTC +05:30) Kolkata, Asia',
+            'Asia/Tokyo': '(UTC +09:00) Tokyo, Asia'
+        });
+    });
+
+    it('follows daylight saving time in the offset', () => {
+        expect(build(following, '', ZONES, SUMMER)[0].label).toBe('(UTC -04:00) New York, America');
+    });
+
+    it('keeps the plain timezone name as a label when the offset cannot be read', () => {
+        const state = { ...custom, custom: 'Etc/Unknown', effective: 'Etc/Unknown' };
+        const entry = build(state, '', ['Asia/Tokyo']).find((item) => item.id === 'Etc/Unknown');
+
+        expect(entry.label).toBe('Etc/Unknown');
     });
 
     it('selects the organization default when the personal timezone equals it', () => {
@@ -101,7 +126,10 @@ describe('buildTimezoneEntries (DTT-292)', () => {
     it('offers the device timezone even when the platform list lacks it (legacy alias)', () => {
         const entries = build(following, 'Asia/Calcutta');
 
-        expect(entries[1]).toMatchObject({ id: 'Asia/Calcutta', isYours: true });
+        expect(entries.find((entry) => entry.isYours)).toMatchObject({
+            id: 'Asia/Calcutta',
+            label: '(UTC +05:30) Calcutta, Asia'
+        });
     });
 
     it('omits the Yours entry when the device timezone is unknown', () => {
