@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { formatZonedDate } from '@/helpers/timezone';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
@@ -17,7 +18,7 @@ import useDayKey from '@/renderer/hooks/use-day-key';
 function PageHeader() {
     useDayKey();
 
-    const today = new Date().toLocaleDateString('en-US', {
+    const today = formatZonedDate(new Date(), {
         weekday: 'long',
         month: 'short',
         day: 'numeric'

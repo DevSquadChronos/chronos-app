@@ -1,3 +1,5 @@
+import { addZonedDays, startOfZonedDay, zonedMonthStart, zonedWeekday } from './timezone';
+
 export const TIME_SUMMARY_PERIOD = {
     TODAY: 'today',
     WEEK: 'week',
@@ -16,37 +18,23 @@ export interface PeriodWindow {
 export type PeriodWindows = Record<TimeSummaryPeriod, PeriodWindow>;
 
 export function startOfDay(date: Date): Date {
-    const start = new Date(date);
-    start.setHours(0, 0, 0, 0);
-
-    return start;
+    return startOfZonedDay(date);
 }
 
 function addDays(date: Date, days: number): Date {
-    const shifted = new Date(date);
-    shifted.setDate(shifted.getDate() + days);
-
-    return shifted;
+    return addZonedDays(date, days);
 }
 
 function addMonths(firstOfMonth: Date, months: number): Date {
-    const shifted = new Date(firstOfMonth);
-    shifted.setMonth(shifted.getMonth() + months);
-
-    return shifted;
+    return zonedMonthStart(firstOfMonth, months);
 }
 
 function startOfWeek(date: Date): Date {
-    const start = startOfDay(date);
-
-    return addDays(start, -((start.getDay() + 6) % 7));
+    return addDays(startOfDay(date), -((zonedWeekday(date) + 6) % 7));
 }
 
 function startOfMonth(date: Date): Date {
-    const start = startOfDay(date);
-    start.setDate(1);
-
-    return start;
+    return zonedMonthStart(date, 0);
 }
 
 function window(from: Date, to: Date): PeriodWindow {

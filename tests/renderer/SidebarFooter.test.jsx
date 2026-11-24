@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
-import { WithAuth, WithColorScheme } from './test-utils/providers';
+import { WithAuth, WithColorScheme, WithOrganizations } from './test-utils/providers';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
@@ -66,15 +66,55 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with only Log out, without Settings or the theme item', async () => {
+    it('opens a menu with Timezone and Log out, without Settings or the theme item', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+        expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+        expect(screen.getByRole('menuitem', { name: /timezone/i })).toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: /settings/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
+    });
+
+    it('opens the timezone selector from the menu (DTT-292)', async () => {
+        mockApi();
+        window.api.organizations = {
+            list: vi.fn().mockResolvedValue({
+                ok: true,
+                organizations: [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }]
+            }),
+            setActive: vi.fn().mockResolvedValue({ ok: true })
+        };
+        window.api.timezone = {
+            getState: vi.fn().mockResolvedValue({
+                ok: true,
+                state: {
+                    custom: null,
+                    organization: 'America/New_York',
+                    effective: 'America/New_York'
+                }
+            }),
+            set: vi.fn()
+        };
+        render(
+            <WithAuth>
+                <WithColorScheme>
+                    <WithOrganizations>
+                        <SidebarFooter />
+                    </WithOrganizations>
+                </WithColorScheme>
+            </WithAuth>
+        );
+        await act(async () => {});
+        await openMenu();
+
+        await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: /timezone/i })));
+        await act(async () => {});
+
+        expect(screen.getByPlaceholderText(/search timezones/i)).toBeInTheDocument();
+        expect(window.api.timezone.getState).toHaveBeenCalledWith('acme');
     });
 
     it('shows a Theme row above the account with Light, Dark and System (DTT-242)', async () => {

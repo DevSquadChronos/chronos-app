@@ -50,6 +50,7 @@ const isSuspiciousActivityQueuePaused = vi.fn();
 const setActiveOrganization = vi.fn();
 const forgetKnownOrganizations = vi.fn();
 const forgetKnownCalendarEvents = vi.fn();
+const clearEffectiveTimezone = vi.fn();
 const clearMonitoringSettings = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const stopLiveConnection = vi.fn();
@@ -173,6 +174,10 @@ vi.mock('@/main/services/workspace', () => ({
     forgetKnownOrganizations: (...args: unknown[]) => forgetKnownOrganizations(...args)
 }));
 
+vi.mock('@/main/services/effective-timezone', () => ({
+    clearEffectiveTimezone: (...args: unknown[]) => clearEffectiveTimezone(...args)
+}));
+
 vi.mock('@/main/services/calendar-events', () => ({
     forgetKnownCalendarEvents: (...args: unknown[]) => forgetKnownCalendarEvents(...args)
 }));
@@ -286,6 +291,7 @@ describe('auth IPC (DTT-103)', () => {
         setActiveOrganization.mockReset();
         forgetKnownOrganizations.mockReset();
         forgetKnownCalendarEvents.mockReset();
+        clearEffectiveTimezone.mockReset();
         clearMonitoringSettings.mockReset();
         reconcileLiveConnection.mockReset();
         stopLiveConnection.mockReset();
@@ -766,6 +772,14 @@ describe('auth IPC (DTT-103)', () => {
             expect(forgetKnownOrganizations).toHaveBeenCalledTimes(1);
             expect(forgetKnownCalendarEvents).toHaveBeenCalledTimes(1);
             expect(clearMonitoringSettings).toHaveBeenCalledTimes(1);
+        });
+
+        it('forgets the cached effective timezone with the session', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(clearEffectiveTimezone).toHaveBeenCalledTimes(1);
         });
 
         it('counts pending USB events (not file rows) toward the block', async () => {

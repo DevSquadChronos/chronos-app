@@ -12,6 +12,7 @@ import {
     TimerWorkspaceProvider,
     useTimerWorkspaceState
 } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { TimezoneProvider, useTimezoneState } from '@/renderer/contexts/TimezoneProvider';
 import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 
 export function WithAuth({ children }) {
@@ -20,6 +21,10 @@ export function WithAuth({ children }) {
 
 export function WithColorScheme({ children }) {
     return <ColorSchemeProvider value={useColorSchemeState()}>{children}</ColorSchemeProvider>;
+}
+
+export function WithTimezone({ children }) {
+    return <TimezoneProvider value={useTimezoneState()}>{children}</TimezoneProvider>;
 }
 
 export function WithOrganizations({ children }) {

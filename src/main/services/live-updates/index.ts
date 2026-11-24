@@ -259,6 +259,14 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
             )
             .listen(ALERT_NOTIFICATION_EVENT, (payload: unknown) =>
                 guard('handle alert', () => {
+                    console.log('[alerts] event received on users channel', {
+                        keys:
+                            payload !== null && typeof payload === 'object'
+                                ? Object.keys(payload)
+                                : [],
+                        currentConnection: connection?.echo === echo
+                    });
+
                     if (connection?.echo === echo) {
                         handleAlertNotification(payload);
                     }
@@ -304,6 +312,13 @@ function handleAlertNotification(payload: unknown): void {
 
         return;
     }
+
+    console.log('[alerts] parsed', {
+        id: parsed.id,
+        kind: parsed.kind,
+        organizationSlug: parsed.organizationSlug,
+        taskId: parsed.taskId
+    });
 
     guard('notify alert', () => handlers?.onAlertNotification(parsed));
 }
