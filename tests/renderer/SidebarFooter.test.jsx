@@ -120,12 +120,12 @@ describe('SidebarFooter', () => {
         await act(async () => {});
 
         expect(screen.getByRole('heading', { name: 'Timezone', level: 3 })).toBeInTheDocument();
-        expect(screen.getByText(/America\/New_York/)).toBeInTheDocument();
+        expect(screen.getByText(/New York, America/)).toBeInTheDocument();
 
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: /change/i })));
+        await act(async () => fireEvent.click(screen.getByRole('combobox', { name: 'Timezone' })));
         await act(async () => {});
 
-        expect(screen.getByPlaceholderText(/search timezones/i)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(/search by city or time zone/i)).toBeInTheDocument();
         expect(window.api.timezone.getState).toHaveBeenCalledWith('acme');
     });
 
