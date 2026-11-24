@@ -21,6 +21,7 @@ import type {
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetDailyGoalResult } from '@/contracts/target-hours';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -86,6 +87,10 @@ export interface ProjectsApi {
 
 export interface TimeSummaryApi {
     get: (organizationSlug: string) => Promise<GetTimeSummaryResult>;
+}
+
+export interface TargetHoursApi {
+    getDailyGoal: (organizationSlug: string) => Promise<GetDailyGoalResult>;
 }
 
 export interface TimeEntriesApi {
@@ -161,6 +166,7 @@ export interface WindowApi {
     calendar: CalendarApi;
     timebox: TimeboxApi;
     timeSummary: TimeSummaryApi;
+    targetHours: TargetHoursApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;

@@ -91,6 +91,28 @@ describe('preload', () => {
         expect(Object.keys(timeSummary)).toEqual(['get']);
     });
 
+    it('exposes window.api.targetHours.getDailyGoal wired to the target-hours:get-daily-goal channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const api = exposed.api as {
+            targetHours: { getDailyGoal: (slug: string) => Promise<unknown> };
+        };
+        await api.targetHours.getDailyGoal('atlas-labs');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('target-hours:get-daily-goal', {
+            organizationSlug: 'atlas-labs'
+        });
+    });
+
+    it('exposes the daily goal read as a named method only', async () => {
+        await import('@/preload/preload.ts');
+
+        const targetHours = (exposed.api as { targetHours: Record<string, unknown> }).targetHours;
+
+        expect(Object.keys(targetHours)).toEqual(['getDailyGoal']);
+    });
+
     it('exposes the git remote status as named methods only', async () => {
         await import('@/preload/preload.ts');
 
