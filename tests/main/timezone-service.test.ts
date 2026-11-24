@@ -13,12 +13,8 @@ function jsonResponse(body: unknown, status = 200): Response {
     } as Response;
 }
 
-const FOLLOWING = { custom: null, organization: 'America/New_York', effective: 'America/New_York' };
-const CUSTOM = {
-    custom: 'America/Sao_Paulo',
-    organization: 'America/New_York',
-    effective: 'America/Sao_Paulo'
-};
+const FOLLOWING = { custom: null };
+const CUSTOM = { custom: 'America/Sao_Paulo' };
 
 describe('timezone service', () => {
     beforeEach(() => {
@@ -33,7 +29,7 @@ describe('timezone service', () => {
     });
 
     describe('readTimezoneState', () => {
-        it('returns the default state when the member follows the organization', async () => {
+        it('returns the default state when the member has no personal timezone', async () => {
             fetchMock.mockResolvedValue(jsonResponse(FOLLOWING));
 
             expect(await readTimezoneState('token-123', 'atlas-labs')).toEqual({
@@ -67,13 +63,10 @@ describe('timezone service', () => {
 
         it.each([
             ['an empty body', {}],
-            ['a missing effective', { custom: null, organization: 'America/New_York' }],
             ['an undefined custom', { organization: 'America/New_York', effective: 'UTC' }],
-            ['an unknown organization timezone', { ...FOLLOWING, organization: 'Mars/Olympus' }],
-            ['an unknown effective timezone', { ...FOLLOWING, effective: 'Mars/Olympus' }],
             ['an unknown custom timezone', { ...CUSTOM, custom: 'Mars/Olympus' }],
             ['a numeric custom', { ...CUSTOM, custom: 3 }],
-            ['an empty effective', { ...FOLLOWING, effective: '' }]
+            ['an empty custom', { custom: '' }]
         ])('rejects %s as unknown_error', async (_label, body) => {
             fetchMock.mockResolvedValue(jsonResponse(body));
 

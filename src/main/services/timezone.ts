@@ -9,9 +9,7 @@ import { api, organizationPath, toOutcome } from './api';
 const timezoneSchema = z.string().refine(isValidTimeZone);
 
 const timezoneStateSchema = z.object({
-    custom: timezoneSchema.nullable(),
-    organization: timezoneSchema,
-    effective: timezoneSchema
+    custom: timezoneSchema.nullable()
 });
 
 const HTTP_ERROR_CODES: Record<number, TimezoneErrorCode> = {

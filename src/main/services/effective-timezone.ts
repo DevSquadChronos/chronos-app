@@ -41,7 +41,13 @@ export function loadEffectiveTimezone(): void {
     setActiveTimeZone(effective);
 }
 
-export function applyEffectiveTimezone(timezone: string): void {
+export function applyEffectiveTimezone(timezone: string | null): void {
+    if (timezone === null) {
+        clearEffectiveTimezone();
+
+        return;
+    }
+
     if (!isValidTimeZone(timezone) || timezone === effective) {
         return;
     }

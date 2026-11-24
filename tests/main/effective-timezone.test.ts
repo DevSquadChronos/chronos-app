@@ -112,6 +112,20 @@ describe('effective timezone store', () => {
         expect(listener).toHaveBeenCalledWith(null);
     });
 
+    it('treats a null timezone as a return to the computer timezone', async () => {
+        const { store, helpers } = await load();
+        const listener = vi.fn();
+
+        store.applyEffectiveTimezone('Asia/Tokyo');
+        store.setEffectiveTimezoneListener(listener);
+        store.applyEffectiveTimezone(null);
+
+        expect(store.getEffectiveTimezone()).toBeNull();
+        expect(helpers.activeTimeZone()).toBe(helpers.systemTimeZone());
+        expect(existsSync(FILE)).toBe(false);
+        expect(listener).toHaveBeenCalledWith(null);
+    });
+
     it('does not notify when sign-out finds nothing to forget', async () => {
         const { store } = await load();
         const listener = vi.fn();

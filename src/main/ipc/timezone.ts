@@ -47,7 +47,7 @@ async function run(
         return { ok: false, error: result.error };
     }
 
-    applyEffectiveTimezone(result.value.effective);
+    applyEffectiveTimezone(result.value.custom);
 
     return { ok: true, state: result.value };
 }

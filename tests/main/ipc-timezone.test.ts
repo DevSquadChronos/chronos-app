@@ -32,11 +32,7 @@ vi.mock('@/main/services/workspace', () => ({
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
-const STATE = {
-    custom: 'America/Sao_Paulo',
-    organization: 'America/New_York',
-    effective: 'America/Sao_Paulo'
-};
+const STATE = { custom: 'America/Sao_Paulo' };
 
 function createWindow() {
     return { isDestroyed: () => false, webContents: { send: vi.fn() } };
@@ -120,7 +116,7 @@ describe('timezone IPC', () => {
             expect(readTimezoneState).not.toHaveBeenCalled();
         });
 
-        it('returns the state and applies the effective timezone app-wide', async () => {
+        it('returns the state and applies the personal timezone app-wide', async () => {
             readTimezoneState.mockResolvedValue({ ok: true, value: STATE });
             const handlers = await register();
 
@@ -199,11 +195,7 @@ describe('timezone IPC', () => {
         });
 
         it('clears the personal timezone with an explicit null', async () => {
-            const following = {
-                custom: null,
-                organization: 'America/New_York',
-                effective: 'America/New_York'
-            };
+            const following = { custom: null };
 
             saveTimezone.mockResolvedValue({ ok: true, value: following });
             const handlers = await register();
@@ -215,7 +207,7 @@ describe('timezone IPC', () => {
 
             expect(result).toEqual({ ok: true, state: following });
             expect(saveTimezone).toHaveBeenCalledWith('token-123', 'atlas', null);
-            expect(applyEffectiveTimezone).toHaveBeenCalledWith('America/New_York');
+            expect(applyEffectiveTimezone).toHaveBeenCalledWith(null);
         });
 
         it.each([

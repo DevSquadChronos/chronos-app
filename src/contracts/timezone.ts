@@ -3,8 +3,6 @@ import type { BaseError } from './errors';
 
 export interface TimezoneState {
     custom: string | null;
-    organization: string;
-    effective: string;
 }
 
 export const TIMEZONE_ERROR_CODE = {
