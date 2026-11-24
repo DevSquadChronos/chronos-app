@@ -33,6 +33,10 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { AppInfo, UpdateStatus } from '@/contracts/update';
@@ -142,6 +146,20 @@ contextBridge.exposeInMainWorld('api', {
 
         onAlert: (callback: (alert: TimeboxAlert) => void): (() => void) =>
             subscribe('timebox:on-alert', callback)
+    },
+
+    trackReminder: {
+        getSettings: (): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:get-settings'),
+
+        setEnabled: (enabled: boolean): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-enabled', { enabled }),
+
+        setFirstReminderMinutes: (minutes: number): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-first-reminder-minutes', { minutes }),
+
+        onSettingsChanged: (callback: (settings: TrackReminderSettings) => void): (() => void) =>
+            subscribe('track-reminder:on-settings-changed', callback)
     },
 
     timeSummary: {

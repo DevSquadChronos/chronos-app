@@ -30,6 +30,10 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { AppInfo, UpdateStatus } from '@/contracts/update';
@@ -79,6 +83,13 @@ export interface TimeboxApi {
     ) => Promise<SaveTimeboxResult>;
     remove: (organizationSlug: string, taskId: number) => Promise<RemoveTimeboxResult>;
     onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
+}
+
+export interface TrackReminderApi {
+    getSettings: () => Promise<TrackReminderSettingsResult>;
+    setEnabled: (enabled: boolean) => Promise<TrackReminderSettingsResult>;
+    setFirstReminderMinutes: (minutes: number) => Promise<TrackReminderSettingsResult>;
+    onSettingsChanged: (callback: (settings: TrackReminderSettings) => void) => () => void;
 }
 
 export interface ProjectsApi {
@@ -169,6 +180,7 @@ export interface WindowApi {
     tasks: TasksApi;
     calendar: CalendarApi;
     timebox: TimeboxApi;
+    trackReminder: TrackReminderApi;
     timeSummary: TimeSummaryApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
