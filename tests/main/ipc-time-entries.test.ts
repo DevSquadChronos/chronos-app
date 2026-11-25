@@ -46,6 +46,7 @@ const ENTRIES = [
         startedAt: '2026-09-22T10:54:00.000Z',
         endedAt: '2026-09-22T10:58:00.000Z',
         trackedSeconds: 180,
+        source: '',
         project: { id: 12, name: '[sparta] Claude Design' },
         task: { id: 907, title: 'New hours section' },
         clientSessionId: null
@@ -231,6 +232,7 @@ describe('time entries IPC', () => {
                 startedAt: '2026-09-28T09:00:00.000Z',
                 endedAt: '2026-09-28T09:05:00.000Z',
                 trackedSeconds: 300,
+                source: '',
                 project: { id: null, name: 'Mobile App' },
                 task: { id: 501, title: 'Offline sync' },
                 clientSessionId: 'session-a'
@@ -313,6 +315,7 @@ describe('time entries IPC', () => {
                 startedAt: '2026-09-28T09:00:00.000Z',
                 endedAt: null,
                 trackedSeconds: 0,
+                source: '',
                 project: { id: null, name: 'Mobile App' },
                 task: { id: 501, title: 'Offline sync' },
                 clientSessionId: 'session-b'
@@ -353,6 +356,7 @@ describe('time entries IPC', () => {
                     startedAt: '2026-09-22T11:00:00.000Z',
                     endedAt: null,
                     trackedSeconds: 30,
+                    source: '',
                     project: { id: 12, name: 'Mobile App' },
                     task: { id: 501, title: 'Offline sync' },
                     clientSessionId: null
@@ -392,6 +396,7 @@ describe('time entries IPC', () => {
                     startedAt: '2026-09-22T11:00:00.000Z',
                     endedAt: '2026-09-22T11:20:00.000Z',
                     trackedSeconds: 1200,
+                    source: '',
                     project: { id: 12, name: 'Mobile App' },
                     task: { id: 501, title: 'Offline sync' },
                     clientSessionId: 'session-a'
@@ -401,6 +406,7 @@ describe('time entries IPC', () => {
                     startedAt: '2026-09-22T11:20:00.000Z',
                     endedAt: null,
                     trackedSeconds: 0,
+                    source: '',
                     project: { id: null, name: 'Mobile App' },
                     task: { id: 502, title: 'Release notes' },
                     clientSessionId: 'session-b'
@@ -418,6 +424,7 @@ describe('time entries IPC', () => {
                     startedAt: '2026-09-22T11:00:00.000Z',
                     endedAt: '2026-09-22T11:20:00.000Z',
                     trackedSeconds: 1200,
+                    source: '',
                     project: { id: 12, name: 'Mobile App' },
                     task: { id: 501, title: 'Offline sync' },
                     clientSessionId: null
@@ -427,6 +434,7 @@ describe('time entries IPC', () => {
                     startedAt: '2026-09-22T11:20:00.000Z',
                     endedAt: null,
                     trackedSeconds: 60,
+                    source: '',
                     project: { id: 12, name: 'Mobile App' },
                     task: { id: 502, title: 'Release notes' },
                     clientSessionId: null
