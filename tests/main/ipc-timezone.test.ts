@@ -34,8 +34,11 @@ type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
 const STATE = { custom: 'America/Sao_Paulo' };
 
+const mainWebContents = { send: vi.fn() };
+const event = { sender: mainWebContents };
+
 function createWindow() {
-    return { isDestroyed: () => false, webContents: { send: vi.fn() } };
+    return { isDestroyed: () => false, webContents: mainWebContents };
 }
 
 async function register(win = createWindow()) {
@@ -76,12 +79,48 @@ describe('timezone IPC', () => {
         ]);
     });
 
+    describe('rejects a sender that is not the main window', () => {
+        const otherSender = { sender: { send: vi.fn() } };
+
+        it('answers null from get-effective', async () => {
+            getEffectiveTimezone.mockReturnValue('Asia/Tokyo');
+            const handlers = await register();
+
+            expect(await handlers['timezone:get-effective'](otherSender)).toBeNull();
+            expect(getEffectiveTimezone).not.toHaveBeenCalled();
+        });
+
+        it('forbids get-state without touching the backend', async () => {
+            const handlers = await register();
+
+            expect(
+                await handlers['timezone:get-state'](otherSender, { organizationSlug: 'atlas' })
+            ).toEqual({
+                ok: false,
+                error: { code: TIMEZONE_ERROR_CODE.FORBIDDEN }
+            });
+            expect(readTimezoneState).not.toHaveBeenCalled();
+        });
+
+        it('forbids set without touching the backend', async () => {
+            const handlers = await register();
+
+            expect(
+                await handlers['timezone:set'](otherSender, {
+                    organizationSlug: 'atlas',
+                    timezone: 'Asia/Tokyo'
+                })
+            ).toEqual({ ok: false, error: { code: TIMEZONE_ERROR_CODE.FORBIDDEN } });
+            expect(saveTimezone).not.toHaveBeenCalled();
+        });
+    });
+
     describe('timezone:get-effective', () => {
         it('answers from the cache without a request', async () => {
             getEffectiveTimezone.mockReturnValue('Asia/Tokyo');
             const handlers = await register();
 
-            expect(await handlers['timezone:get-effective']({})).toBe('Asia/Tokyo');
+            expect(await handlers['timezone:get-effective'](event)).toBe('Asia/Tokyo');
             expect(readTimezoneState).not.toHaveBeenCalled();
         });
     });
@@ -99,7 +138,7 @@ describe('timezone IPC', () => {
         ])('rejects %s without calling the backend', async (_label, payload) => {
             const handlers = await register();
 
-            expect(await handlers['timezone:get-state']({}, payload)).toEqual({
+            expect(await handlers['timezone:get-state'](event, payload)).toEqual({
                 ok: false,
                 error: { code: TIMEZONE_ERROR_CODE.UNKNOWN_ERROR }
             });
@@ -111,7 +150,7 @@ describe('timezone IPC', () => {
             const handlers = await register();
 
             expect(
-                await handlers['timezone:get-state']({}, { organizationSlug: 'other-org' })
+                await handlers['timezone:get-state'](event, { organizationSlug: 'other-org' })
             ).toEqual({ ok: false, error: { code: TIMEZONE_ERROR_CODE.FORBIDDEN } });
             expect(readTimezoneState).not.toHaveBeenCalled();
         });
@@ -120,7 +159,9 @@ describe('timezone IPC', () => {
             readTimezoneState.mockResolvedValue({ ok: true, value: STATE });
             const handlers = await register();
 
-            const result = await handlers['timezone:get-state']({}, { organizationSlug: 'atlas' });
+            const result = await handlers['timezone:get-state'](event, {
+                organizationSlug: 'atlas'
+            });
 
             expect(result).toEqual({ ok: true, state: STATE });
             expect(readTimezoneState).toHaveBeenCalledWith('token-123', 'atlas');
@@ -131,9 +172,9 @@ describe('timezone IPC', () => {
             readSession.mockReturnValue(null);
             const handlers = await register();
 
-            expect(await handlers['timezone:get-state']({}, { organizationSlug: 'atlas' })).toEqual(
-                { ok: false, error: { code: TASKS_ERROR_CODE.SESSION_EXPIRED } }
-            );
+            expect(
+                await handlers['timezone:get-state'](event, { organizationSlug: 'atlas' })
+            ).toEqual({ ok: false, error: { code: TASKS_ERROR_CODE.SESSION_EXPIRED } });
             expect(readTimezoneState).not.toHaveBeenCalled();
         });
 
@@ -144,9 +185,9 @@ describe('timezone IPC', () => {
             });
             const handlers = await register();
 
-            expect(await handlers['timezone:get-state']({}, { organizationSlug: 'atlas' })).toEqual(
-                { ok: false, error: { code: TIMEZONE_ERROR_CODE.RATE_LIMITED } }
-            );
+            expect(
+                await handlers['timezone:get-state'](event, { organizationSlug: 'atlas' })
+            ).toEqual({ ok: false, error: { code: TIMEZONE_ERROR_CODE.RATE_LIMITED } });
             expect(applyEffectiveTimezone).not.toHaveBeenCalled();
         });
 
@@ -158,7 +199,7 @@ describe('timezone IPC', () => {
             const win = createWindow();
             const handlers = await register(win);
 
-            await handlers['timezone:get-state']({}, { organizationSlug: 'atlas' });
+            await handlers['timezone:get-state'](event, { organizationSlug: 'atlas' });
 
             expect(clearSession).toHaveBeenCalled();
         });
@@ -172,7 +213,7 @@ describe('timezone IPC', () => {
             readTimezoneState.mockResolvedValue({ ok: false, error: { code } });
             const handlers = await register();
 
-            await handlers['timezone:get-state']({}, { organizationSlug: 'atlas' });
+            await handlers['timezone:get-state'](event, { organizationSlug: 'atlas' });
 
             expect(clearSession).not.toHaveBeenCalled();
         });
@@ -183,10 +224,10 @@ describe('timezone IPC', () => {
             saveTimezone.mockResolvedValue({ ok: true, value: STATE });
             const handlers = await register();
 
-            const result = await handlers['timezone:set'](
-                {},
-                { organizationSlug: 'atlas', timezone: 'America/Sao_Paulo' }
-            );
+            const result = await handlers['timezone:set'](event, {
+                organizationSlug: 'atlas',
+                timezone: 'America/Sao_Paulo'
+            });
 
             expect(result).toEqual({ ok: true, state: STATE });
             expect(saveTimezone).toHaveBeenCalledWith('token-123', 'atlas', 'America/Sao_Paulo');
@@ -200,10 +241,10 @@ describe('timezone IPC', () => {
             saveTimezone.mockResolvedValue({ ok: true, value: following });
             const handlers = await register();
 
-            const result = await handlers['timezone:set'](
-                {},
-                { organizationSlug: 'atlas', timezone: null }
-            );
+            const result = await handlers['timezone:set'](event, {
+                organizationSlug: 'atlas',
+                timezone: null
+            });
 
             expect(result).toEqual({ ok: true, state: following });
             expect(saveTimezone).toHaveBeenCalledWith('token-123', 'atlas', null);
@@ -222,7 +263,7 @@ describe('timezone IPC', () => {
         ])('rejects %s without calling the backend', async (_label, payload) => {
             const handlers = await register();
 
-            expect(await handlers['timezone:set']({}, payload)).toEqual({
+            expect(await handlers['timezone:set'](event, payload)).toEqual({
                 ok: false,
                 error: { code: TIMEZONE_ERROR_CODE.UNKNOWN_ERROR }
             });
@@ -234,10 +275,10 @@ describe('timezone IPC', () => {
             const handlers = await register();
 
             expect(
-                await handlers['timezone:set'](
-                    {},
-                    { organizationSlug: 'other-org', timezone: 'Asia/Tokyo' }
-                )
+                await handlers['timezone:set'](event, {
+                    organizationSlug: 'other-org',
+                    timezone: 'Asia/Tokyo'
+                })
             ).toEqual({ ok: false, error: { code: TIMEZONE_ERROR_CODE.FORBIDDEN } });
             expect(saveTimezone).not.toHaveBeenCalled();
         });
@@ -249,10 +290,10 @@ describe('timezone IPC', () => {
             });
             const handlers = await register();
 
-            const result = await handlers['timezone:set'](
-                {},
-                { organizationSlug: 'atlas', timezone: 'Asia/Calcutta' }
-            );
+            const result = await handlers['timezone:set'](event, {
+                organizationSlug: 'atlas',
+                timezone: 'Asia/Calcutta'
+            });
 
             expect(saveTimezone).toHaveBeenCalledWith('token-123', 'atlas', 'Asia/Calcutta');
             expect(result).toEqual({
@@ -268,10 +309,10 @@ describe('timezone IPC', () => {
             const handlers = await register();
 
             expect(
-                await handlers['timezone:set'](
-                    {},
-                    { organizationSlug: 'atlas', timezone: 'Asia/Tokyo' }
-                )
+                await handlers['timezone:set'](event, {
+                    organizationSlug: 'atlas',
+                    timezone: 'Asia/Tokyo'
+                })
             ).toEqual({ ok: false, error: { code: TASKS_ERROR_CODE.SESSION_EXPIRED } });
         });
     });

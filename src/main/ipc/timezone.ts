@@ -1,4 +1,4 @@
-import type { BrowserWindow, IpcMain } from 'electron';
+import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import { TIMEZONE_ERROR_CODE } from '@/contracts/timezone';
 import type { TimezoneResult } from '@/contracts/timezone';
@@ -32,6 +32,12 @@ const UNKNOWN_ERROR: TimezoneResult = {
 
 const FORBIDDEN: TimezoneResult = { ok: false, error: { code: TIMEZONE_ERROR_CODE.FORBIDDEN } };
 
+function isMainWindow(event: IpcMainInvokeEvent, getWindow: () => BrowserWindow | null): boolean {
+    const win = getWindow();
+
+    return win !== null && !win.isDestroyed() && event.sender === win.webContents;
+}
+
 async function run(
     getWindow: () => BrowserWindow | null,
     organizationSlug: string,
@@ -63,9 +69,15 @@ export function registerTimezoneHandlers(
     ipc: IpcMain,
     getWindow: () => BrowserWindow | null
 ): void {
-    ipc.handle('timezone:get-effective', (): string | null => getEffectiveTimezone());
+    ipc.handle('timezone:get-effective', (event): string | null =>
+        isMainWindow(event, getWindow) ? getEffectiveTimezone() : null
+    );
 
-    ipc.handle('timezone:get-state', async (_event, payload: unknown): Promise<TimezoneResult> => {
+    ipc.handle('timezone:get-state', async (event, payload: unknown): Promise<TimezoneResult> => {
+        if (!isMainWindow(event, getWindow)) {
+            return FORBIDDEN;
+        }
+
         const parsed = getStatePayloadSchema.safeParse(payload);
 
         if (!parsed.success) {
@@ -79,7 +91,11 @@ export function registerTimezoneHandlers(
         );
     });
 
-    ipc.handle('timezone:set', async (_event, payload: unknown): Promise<TimezoneResult> => {
+    ipc.handle('timezone:set', async (event, payload: unknown): Promise<TimezoneResult> => {
+        if (!isMainWindow(event, getWindow)) {
+            return FORBIDDEN;
+        }
+
         const parsed = setPayloadSchema.safeParse(payload);
 
         if (!parsed.success) {
