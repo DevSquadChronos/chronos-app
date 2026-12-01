@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TASK_PIN_ERROR_CODE } from '@/contracts/organizations';
 
 const FAILURE_NOTICE = "Couldn't update your plan. Try again.";
 const NOTICE_MS = 4000;
 
 export default function useTaskPins(organizationSlug, tasks, patchTask, { onConfirmed } = {}) {
+    const { t } = useTranslation();
     const entriesRef = useRef(new Map());
     const slugRef = useRef(organizationSlug);
     const [version, setVersion] = useState(0);
@@ -66,14 +68,14 @@ export default function useTaskPins(organizationSlug, tasks, patchTask, { onConf
                     } else if (result?.error?.code === TASK_PIN_ERROR_CODE.NOT_FOUND) {
                         patchTask(taskId, { pinnedToday: false });
                     } else {
-                        setNotice(FAILURE_NOTICE);
+                        setNotice(t(FAILURE_NOTICE));
                     }
 
                     entries.delete(taskId);
                     rerender();
                 });
         },
-        [patchTask, rerender]
+        [patchTask, rerender, t]
     );
 
     const setPinned = useCallback(
