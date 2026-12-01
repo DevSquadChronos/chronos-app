@@ -12,6 +12,7 @@ import {
     recordMeetingPoll
 } from '@/main/services/meeting';
 import type { MeetingTally } from '@/main/services/meeting';
+import type { ActivitySample } from '@/main/types/suspicious-activity';
 
 export interface IdleSignal {
     mouseIdleMs: number;
@@ -29,7 +30,16 @@ interface MinWindow {
     keyboardIdleMs: number;
 }
 
+export type IdleSidecarOwner = 'idle-watch' | 'track-reminder';
+
+interface SampleCounters {
+    keystrokes: number;
+    clicks: number;
+    mouseMovements: number;
+}
+
 type Sidecar = ChildProcessByStdio<null, Readable, Readable>;
+type SampleListener = (sample: ActivitySample) => void;
 
 const MAX_RESPAWN_ATTEMPTS = 3;
 const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
@@ -37,10 +47,14 @@ const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
 let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
+let trackReminderWindow: MinWindow | null = null;
+const owners = new Set<IdleSidecarOwner>();
 let lastCounters: EventCounts | null = null;
 let meetingTally: MeetingTally = createMeetingTally();
 let currentMeetingApps: MeetingApp[] = [];
 let pendingCounts: EventCounts | null = null;
+let lastSampleCounters: SampleCounters | null = null;
+let sampleListener: SampleListener | null = null;
 let sidecarFailed = false;
 let failureReported = false;
 let stopped = true;
@@ -81,9 +95,22 @@ function reportGivenUp(): void {
 function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
+    trackReminderWindow = null;
     lastCounters = null;
+    lastSampleCounters = null;
     meetingTally = createMeetingTally();
     currentMeetingApps = [];
+}
+
+function resetOwnerWindows(owner: IdleSidecarOwner): void {
+    if (owner === 'track-reminder') {
+        trackReminderWindow = null;
+
+        return;
+    }
+
+    idleWatchWindow = null;
+    activitySampleWindow = null;
 }
 
 function trackMin(
@@ -120,15 +147,49 @@ function trackCounts(keystrokes: unknown, mouseMovements: unknown): void {
     lastCounters = { keystrokes, mouseMovements };
 }
 
+function isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+
+function emitSample(parsed: Record<string, unknown>): void {
+    const { keystrokes, clicks, mouseMovements, pointerX, pointerY } = parsed;
+
+    if (
+        !isFiniteNumber(keystrokes) ||
+        !isFiniteNumber(clicks) ||
+        !isFiniteNumber(mouseMovements) ||
+        !isFiniteNumber(pointerX) ||
+        !isFiniteNumber(pointerY)
+    ) {
+        return;
+    }
+
+    const previous = lastSampleCounters;
+
+    lastSampleCounters = { keystrokes, clicks, mouseMovements };
+    sampleListener?.({
+        at: Date.now(),
+        pointerX,
+        pointerY,
+        keystrokes: countSince(previous?.keystrokes, keystrokes),
+        clicks: countSince(previous?.clicks, clicks),
+        mouseMovements: countSince(previous?.mouseMovements, mouseMovements)
+    });
+}
+
+export function onActivitySample(listener: SampleListener): () => void {
+    sampleListener = listener;
+
+    return () => {
+        if (sampleListener === listener) {
+            sampleListener = null;
+        }
+    };
+}
+
 function handleLine(line: string): void {
     try {
-        const parsed = JSON.parse(line) as {
-            mouseIdleMs?: unknown;
-            keyboardIdleMs?: unknown;
-            keystrokes?: unknown;
-            mouseMovements?: unknown;
-            meetingApps?: unknown;
-        };
+        const parsed = JSON.parse(line) as Record<string, unknown>;
 
         if (typeof parsed.mouseIdleMs !== 'number' || typeof parsed.keyboardIdleMs !== 'number') {
             return;
@@ -140,12 +201,18 @@ function handleLine(line: string): void {
             parsed.mouseIdleMs,
             parsed.keyboardIdleMs
         );
+        trackReminderWindow = trackMin(
+            trackReminderWindow,
+            parsed.mouseIdleMs,
+            parsed.keyboardIdleMs
+        );
         trackCounts(parsed.keystrokes, parsed.mouseMovements);
         currentMeetingApps = parseMeetingApps(parsed.meetingApps);
         recordMeetingPoll(meetingTally, currentMeetingApps);
         sidecarFailed = false;
         failureReported = false;
         respawnAttempts = 0;
+        emitSample(parsed);
     } catch {}
 }
 
@@ -221,8 +288,14 @@ function spawnSidecar(): void {
     });
 }
 
-export function startIdleSidecar(): void {
-    stopIdleSidecar();
+export function startIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.add(owner);
+
+    if (child !== null || respawnTimer !== null) {
+        resetOwnerWindows(owner);
+
+        return;
+    }
 
     stopped = false;
     sidecarFailed = false;
@@ -233,7 +306,13 @@ export function startIdleSidecar(): void {
     spawnSidecar();
 }
 
-export function stopIdleSidecar(): void {
+export function stopIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.delete(owner);
+
+    if (owners.size > 0) {
+        return;
+    }
+
     stopped = true;
     clearRespawnTimer();
 
@@ -280,6 +359,18 @@ export function consumeActivitySampleSignal(): IdleSignal {
         const signal: IdleSignal = { ...activitySampleWindow, source: 'sidecar' };
 
         activitySampleWindow = null;
+
+        return signal;
+    }
+
+    return fallbackSignal();
+}
+
+export function consumeTrackReminderSignal(): IdleSignal {
+    if (!sidecarFailed && trackReminderWindow) {
+        const signal: IdleSignal = { ...trackReminderWindow, source: 'sidecar' };
+
+        trackReminderWindow = null;
 
         return signal;
     }

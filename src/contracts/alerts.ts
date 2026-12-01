@@ -1,4 +1,5 @@
-export type AlertNotificationKind = 'hours_on_task' | 'task_estimate' | 'idle_time';
+export type AlertNotificationKind =
+    'hours_on_task' | 'task_estimate' | 'idle_time' | 'suspicious_command';
 
 export interface AlertNotificationPayload {
     id: string;

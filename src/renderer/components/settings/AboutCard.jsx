@@ -20,20 +20,20 @@ export default function AboutCard() {
     }, []);
 
     return (
-        <section className="space-y-2">
-            <h3 className="text-sm font-semibold text-foreground">{t('About')}</h3>
-            <dl className="space-y-1 text-sm">
+        <section className="space-y-5">
+            <h3 className="text-xl leading-none font-medium text-foreground">{t('About')}</h3>
+            <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('Name')}</dt>
-                    <dd className="text-foreground">{info?.name ?? '—'}</dd>
+                    <dt className="font-semibold text-foreground">{t('Name')}</dt>
+                    <dd className="text-muted-foreground">{info?.name ?? '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('Version')}</dt>
-                    <dd className="text-foreground">{info?.version ?? '—'}</dd>
+                    <dt className="font-semibold text-foreground">{t('Version')}</dt>
+                    <dd className="text-muted-foreground">{info?.version ?? '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('Copyright')}</dt>
-                    <dd className="text-foreground">{info?.copyright ?? '—'}</dd>
+                    <dt className="font-semibold text-foreground">{t('Copyright')}</dt>
+                    <dd className="text-muted-foreground">{info?.copyright ?? '—'}</dd>
                 </div>
             </dl>
         </section>
