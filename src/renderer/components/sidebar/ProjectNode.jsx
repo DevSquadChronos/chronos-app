@@ -49,7 +49,7 @@ export default function ProjectNode({
             <CollapsibleContent className="flex flex-col gap-0.5 pb-1">
                 {project.tasks.length === 0 ? (
                     <p className="px-6 py-2 text-sm text-sidenav-text-faint">
-                        {t('sidebar.project.noTasks')}
+                        {t('No tasks yet.')}
                     </p>
                 ) : (
                     project.tasks.map((task) => (

@@ -24,8 +24,8 @@ export default function SettingsDialog({ trigger }) {
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>{t('settings.title')}</DialogTitle>
-                        <DialogDescription>{t('settings.description')}</DialogDescription>
+                        <DialogTitle>{t('Settings')}</DialogTitle>
+                        <DialogDescription>{t('App information and updates.')}</DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-6">

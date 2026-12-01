@@ -27,17 +27,17 @@ import { cn, formatDurationShort } from '@/renderer/lib/utils';
 const HEADING_ID = 'todays-timeline-heading';
 
 const COLUMNS = [
-    { id: 'project', labelKey: 'timer.timeline.columnProject' },
-    { id: 'task', labelKey: 'timer.timeline.columnTask' },
-    { id: 'started', labelKey: 'timer.timeline.columnStarted', numeric: true },
-    { id: 'ended', labelKey: 'timer.timeline.columnEnded', numeric: true },
-    { id: 'total', labelKey: 'timer.timeline.columnTotal', numeric: true },
-    { id: 'action', labelKey: 'timer.timeline.columnAction', hidden: true }
+    { id: 'project', labelKey: 'Project' },
+    { id: 'task', labelKey: 'Task' },
+    { id: 'started', labelKey: 'Started', numeric: true },
+    { id: 'ended', labelKey: 'Ended', numeric: true },
+    { id: 'total', labelKey: 'Total', numeric: true },
+    { id: 'action', labelKey: 'Action', hidden: true }
 ];
 
 function entriesLabel(t, count) {
     if (count === 0) {
-        return t('timer.timeline.noEntries');
+        return t('No entries yet');
     }
 
     const day = new Date().toLocaleDateString(localeTag(i18n.language), {
@@ -45,7 +45,7 @@ function entriesLabel(t, count) {
         day: 'numeric'
     });
 
-    return t('timer.timeline.entries', { count, day });
+    return t('{{count}} entries · {{day}}', { count, day });
 }
 
 function Shell({ meta = null, children }) {
@@ -58,7 +58,7 @@ function Shell({ meta = null, children }) {
                     id={HEADING_ID}
                     className="text-xl leading-tight font-extrabold tracking-[-0.01em] text-ink"
                 >
-                    {t('timer.timeline.title')}
+                    {t("Today's timeline")}
                 </h2>
                 {meta && <p className="mt-0.5 text-sm text-ink-body">{meta}</p>}
             </div>
@@ -85,8 +85,10 @@ function EmptyTimeline() {
             <span className="flex size-10 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
                 <Clock className="size-5" aria-hidden="true" />
             </span>
-            <p className="text-base font-bold text-ink">{t('timer.timeline.emptyTitle')}</p>
-            <p className="text-sm text-ink-muted">{t('timer.timeline.emptyBody')}</p>
+            <p className="text-base font-bold text-ink">{t('No time tracked today')}</p>
+            <p className="text-sm text-ink-muted">
+                {t('Start a task from the sidebar and its entries show up here.')}
+            </p>
         </Card>
     );
 }
@@ -127,10 +129,12 @@ export default function TimelineTable() {
         return (
             <Shell>
                 <Card className="items-center gap-3 px-5 py-6 text-center">
-                    <p className="text-sm text-ink-muted">{t('timer.timeline.errorBody')}</p>
+                    <p className="text-sm text-ink-muted">
+                        {t('Your timeline is unavailable right now.')}
+                    </p>
                     <Button variant="outline-neutral" size="sm" onClick={onRetry}>
                         <RotateCw />
-                        {t('timer.tryAgain')}
+                        {t('Try again')}
                     </Button>
                 </Card>
             </Shell>
@@ -228,7 +232,7 @@ export default function TimelineTable() {
                                             variant="ghost"
                                             size="icon-sm"
                                             className="text-ink-muted"
-                                            aria-label={t('timer.timeline.editEntryAria', {
+                                            aria-label={t('Edit entry for {{name}}', {
                                                 name: row.taskTitle ?? row.projectName
                                             })}
                                             onClick={() => onEdit(row)}
@@ -242,9 +246,7 @@ export default function TimelineTable() {
                     </TableBody>
                     <TableFooter className="border-line-strong bg-table-foot">
                         <TableRow className="hover:bg-transparent">
-                            <TableCell className="font-extrabold text-ink">
-                                {t('timer.timeline.columnTotal')}
-                            </TableCell>
+                            <TableCell className="font-extrabold text-ink">{t('Total')}</TableCell>
                             <TableCell colSpan={3} />
                             <TableCell className="text-right font-extrabold tabular-nums text-ink">
                                 {formatDurationShort(totalMs) || '0m'}
@@ -257,9 +259,9 @@ export default function TimelineTable() {
 
             {stale && (
                 <div className="flex items-center justify-center gap-2" role="status">
-                    <span className="text-xs text-ink-muted">{t('timer.notUpToDate')}</span>
+                    <span className="text-xs text-ink-muted">{t('Not up to date')}</span>
                     <Button variant="link" size="xs" onClick={onRetry}>
-                        {t('timer.tryAgain')}
+                        {t('Try again')}
                     </Button>
                 </div>
             )}

@@ -13,12 +13,12 @@ export const THEME_OPTIONS = [
 
 export function themeOptionLabel(value, systemDark, t) {
     if (value === 'system') {
-        return t('theme.system', {
-            mode: systemDark ? t('theme.modeDark') : t('theme.modeLight')
+        return t('System ({{mode}})', {
+            mode: systemDark ? t('dark') : t('light')
         });
     }
 
-    return value === 'dark' ? t('theme.dark') : t('theme.light');
+    return value === 'dark' ? t('Dark') : t('Light');
 }
 
 const groupVariants = cva('inline-flex items-center gap-0.5 rounded-full p-0.5', {
@@ -53,7 +53,7 @@ export default function ThemeSwitcher({ variant, className }) {
     return (
         <ToggleGroup.Root
             type="single"
-            aria-label={t('theme.ariaLabel')}
+            aria-label={t('Theme')}
             value={preference}
             onValueChange={(value) => value && setPreference(value)}
             className={cn(groupVariants({ variant }), className)}

@@ -61,11 +61,10 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     const [serverErrors, setServerErrors] = useState({});
 
     const titleError =
-        serverErrors.title ??
-        (tried && !title.trim() ? t('sidebar.newTask.errors.nameRequired') : null);
+        serverErrors.title ?? (tried && !title.trim() ? t('Enter a task name.') : null);
     const projectError =
         serverErrors.projectId ??
-        (tried && !projectId ? t('sidebar.newTask.errors.projectRequired') : null);
+        (tried && !projectId ? t('Choose a project for this task.') : null);
     const descriptionError = serverErrors.description ?? null;
 
     function clearServerError(field) {
@@ -130,10 +129,10 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
         >
             <SheetHeader className="gap-1 border-b border-border px-6 pt-6 pb-5">
                 <SheetTitle className="pr-10 text-xl font-extrabold tracking-[-0.01em] text-ink">
-                    {t('sidebar.newTask.title')}
+                    {t('New task')}
                 </SheetTitle>
                 <SheetDescription className="text-ink-muted">
-                    {t('sidebar.newTask.description')}
+                    {t("It will be pinned to today's plan.")}
                 </SheetDescription>
             </SheetHeader>
 
@@ -141,7 +140,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                 <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="new-task-title">
-                            {t('sidebar.newTask.nameLabel')}
+                            {t('Task name')}
                             <RequiredMark />
                         </Label>
                         <Input
@@ -151,7 +150,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                             aria-invalid={titleError ? true : undefined}
                             aria-describedby={titleError ? 'new-task-title-error' : undefined}
                             maxLength={NAME_MAX_LENGTH}
-                            placeholder={t('sidebar.newTask.namePlaceholder')}
+                            placeholder={t('e.g. Review onboarding copy')}
                             value={title}
                             onChange={(event) => {
                                 setTitle(event.target.value);
@@ -163,7 +162,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
 
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="new-task-project">
-                            {t('sidebar.newTask.projectLabel')}
+                            {t('Project')}
                             <RequiredMark />
                         </Label>
                         <Select
@@ -186,8 +185,8 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                                 <SelectValue
                                     placeholder={
                                         projects.status === 'loading'
-                                            ? t('sidebar.newTask.loadingProjects')
-                                            : t('sidebar.newTask.selectProject')
+                                            ? t('Loading projects…')
+                                            : t('Select a project')
                                     }
                                 />
                             </SelectTrigger>
@@ -201,12 +200,12 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                         </Select>
                         {projects.status === 'empty' && (
                             <p className="text-xs text-muted-foreground">
-                                {t('sidebar.newTask.noProjects')}
+                                {t('No projects available.')}
                             </p>
                         )}
                         {projects.status === 'error' && (
                             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                                {t('sidebar.newTask.loadError')}
+                                {t("Couldn't load your projects.")}
                                 <Button
                                     type="button"
                                     variant="link"
@@ -214,7 +213,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                                     className="h-auto p-0 text-xs"
                                     onClick={projects.retry}
                                 >
-                                    {t('sidebar.tryAgain')}
+                                    {t('Try again')}
                                 </Button>
                             </p>
                         )}
@@ -222,14 +221,12 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="new-task-description">
-                            {t('sidebar.newTask.descriptionLabel')}
-                        </Label>
+                        <Label htmlFor="new-task-description">{t('Description')}</Label>
                         <Textarea
                             id="new-task-description"
                             className="rounded-2xl border-input px-4"
                             maxLength={DESCRIPTION_MAX_LENGTH}
-                            placeholder={t('sidebar.newTask.descriptionPlaceholder')}
+                            placeholder={t('e.g. Notes or acceptance criteria')}
                             aria-invalid={descriptionError ? true : undefined}
                             aria-describedby={
                                 descriptionError ? 'new-task-description-error' : undefined
@@ -245,7 +242,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
 
                     {failed && (
                         <p role="alert" className="text-sm text-danger-ink">
-                            {t('sidebar.newTask.createError')}
+                            {t("Couldn't create the task. Try again.")}
                         </p>
                     )}
                 </div>
@@ -257,11 +254,11 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                         disabled={saving}
                         onClick={onClose}
                     >
-                        {t('sidebar.newTask.cancel')}
+                        {t('Cancel')}
                     </Button>
                     <Button type="submit" disabled={saving}>
                         {saving && <Spinner aria-hidden="true" />}
-                        {t('sidebar.newTask.create')}
+                        {t('Create task')}
                     </Button>
                 </SheetFooter>
             </form>

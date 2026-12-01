@@ -60,7 +60,7 @@ function ToastClose({ className, ...props }) {
     return (
         <ToastPrimitive.Close
             data-slot="toast-close"
-            aria-label={t('ui.dismiss')}
+            aria-label={t('Dismiss')}
             className={cn(
                 'flex size-7 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric focus-visible:outline-none',
                 className

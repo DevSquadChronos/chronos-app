@@ -57,13 +57,17 @@ export default function ScreenRecordingPermissionGate() {
                 onInteractOutside={(event) => event.preventDefault()}
             >
                 <DialogHeader>
-                    <DialogTitle>{t('permissions.screenRecordingTitle')}</DialogTitle>
-                    <DialogDescription>{t('permissions.screenRecordingBody')}</DialogDescription>
+                    <DialogTitle>{t('Screen recording permission required')}</DialogTitle>
+                    <DialogDescription>
+                        {t(
+                            'Time tracking needs screen-recording access to capture activity screenshots. Grant the permission in System Settings, then this dialog will close on its own.'
+                        )}
+                    </DialogDescription>
                 </DialogHeader>
 
                 <DialogFooter>
                     <Button onClick={() => window.api?.permissions?.openScreenRecordingSettings()}>
-                        {t('permissions.openSystemSettings')}
+                        {t('Open System Settings')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

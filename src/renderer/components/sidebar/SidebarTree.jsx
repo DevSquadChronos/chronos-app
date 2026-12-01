@@ -21,7 +21,7 @@ function SidebarTreeSkeleton() {
         <div
             className="flex flex-col gap-1 px-3 pb-3"
             role="status"
-            aria-label={t('sidebar.tree.loadingProjects')}
+            aria-label={t('Loading projects')}
         >
             <div className="flex h-8 items-center gap-2">
                 <Skeleton className="h-4 w-24" />
@@ -108,19 +108,29 @@ export default function SidebarTree() {
     }
 
     if (status === LOAD_STATUS.EMPTY) {
-        return <SidebarMessage>{t('sidebar.tree.emptyNoProjects')}</SidebarMessage>;
+        return (
+            <SidebarMessage>
+                {t(
+                    'You are not on any project with tasks yet. Contact your Product Manager or Owner to get access.'
+                )}
+            </SidebarMessage>
+        );
     }
 
     if (status === LOAD_STATUS.ERROR && errorCode === TASKS_ERROR_CODE.FORBIDDEN) {
-        return <SidebarMessage>{t('sidebar.tree.forbidden')}</SidebarMessage>;
+        return (
+            <SidebarMessage>{t('You no longer have access to this organization.')}</SidebarMessage>
+        );
     }
 
     if (status === LOAD_STATUS.ERROR) {
         return (
             <div className="flex flex-col items-start gap-2 px-6 py-4">
-                <p className="text-sm text-sidenav-text-faint">{t('sidebar.tree.loadError')}</p>
+                <p className="text-sm text-sidenav-text-faint">
+                    {t("We couldn't load your projects.")}
+                </p>
                 <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-                    {t('sidebar.tryAgain')}
+                    {t('Try again')}
                 </Button>
             </div>
         );
@@ -136,11 +146,9 @@ export default function SidebarTree() {
                 <span className="flex size-10 items-center justify-center rounded-full bg-white/[0.08] text-sidenav-text-muted">
                     <SearchX className="size-5" aria-hidden="true" />
                 </span>
-                <p className="text-sm font-bold text-sidenav-text">
-                    {t('sidebar.tree.noTasksFound')}
-                </p>
+                <p className="text-sm font-bold text-sidenav-text">{t('No tasks found')}</p>
                 <p className="text-xs break-words text-sidenav-text-faint">
-                    {t('sidebar.tree.createAsNewTask', { term: searchTerm })}
+                    {t('Create “{{term}}” as a new task.', { term: searchTerm })}
                 </p>
                 <button
                     type="button"
@@ -148,7 +156,7 @@ export default function SidebarTree() {
                     className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-sidenav-field-border bg-white/[0.08] px-3.5 py-1.5 text-xs font-bold text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-brand-electric"
                 >
                     <Plus className="size-3.5" aria-hidden="true" />
-                    {t('sidebar.tree.createTask')}
+                    {t('Create task')}
                 </button>
             </div>
         );
@@ -156,11 +164,7 @@ export default function SidebarTree() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <SectionHeading
-                title={t('sidebar.sections.projects')}
-                meta={`· ${projects.length}`}
-                rule
-            />
+            <SectionHeading title={t('Projects')} meta={`· ${projects.length}`} rule />
 
             {projects.map((project) => (
                 <ProjectNode

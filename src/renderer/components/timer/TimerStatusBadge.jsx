@@ -4,17 +4,17 @@ import { cn } from '@/renderer/lib/utils';
 
 const BADGES = {
     [TIMER_STATUS.IDLE]: {
-        labelKey: 'timer.statusBadge.idle',
+        labelKey: 'Not tracking',
         pill: 'bg-sunken text-ink-muted',
         dot: 'bg-ink-muted'
     },
     [TIMER_STATUS.RUNNING]: {
-        labelKey: 'timer.statusBadge.running',
+        labelKey: 'Tracking',
         pill: 'bg-live/10 text-live',
         dot: 'bg-live motion-safe:animate-pulse'
     },
     [TIMER_STATUS.PAUSED]: {
-        labelKey: 'timer.statusBadge.paused',
+        labelKey: 'Paused',
         pill: 'bg-amber-50 text-amber-800 dark:bg-amber-300/15 dark:text-amber-200',
         dot: 'bg-amber-500'
     }

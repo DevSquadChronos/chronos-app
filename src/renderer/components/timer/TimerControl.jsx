@@ -10,7 +10,7 @@ export default function TimerControl({ status, onPause, onResume }) {
         return (
             <Button variant="danger" size="lg" className="min-w-36" onClick={onPause}>
                 <Pause />
-                {t('timer.control.pause')}
+                {t('Pause')}
             </Button>
         );
     }
@@ -19,7 +19,7 @@ export default function TimerControl({ status, onPause, onResume }) {
         return (
             <Button size="lg" className="min-w-36" onClick={onResume}>
                 <Play />
-                {t('timer.control.resume')}
+                {t('Resume')}
             </Button>
         );
     }
@@ -27,7 +27,7 @@ export default function TimerControl({ status, onPause, onResume }) {
     return (
         <Button size="lg" className="min-w-36" disabled>
             <Play />
-            {t('timer.control.startTracking')}
+            {t('Start tracking')}
         </Button>
     );
 }

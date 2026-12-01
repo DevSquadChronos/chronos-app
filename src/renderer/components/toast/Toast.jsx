@@ -77,7 +77,7 @@ export default function Toast({
 
             <button
                 type="button"
-                aria-label={t('toast.dismiss')}
+                aria-label={t('Dismiss')}
                 onClick={onDismiss}
                 className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >

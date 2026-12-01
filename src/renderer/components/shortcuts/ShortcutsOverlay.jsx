@@ -11,7 +11,7 @@ export default function ShortcutsOverlay() {
         <Dialog open={isShortcutsOverlayOpen} onOpenChange={setIsShortcutsOverlayOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{t('shortcuts.title')}</DialogTitle>
+                    <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
                 </DialogHeader>
 
                 <ul className="flex flex-col gap-2">

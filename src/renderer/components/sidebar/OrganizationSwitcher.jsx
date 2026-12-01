@@ -35,7 +35,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
                             {activeOrganization.name}
                         </span>
                         <span className="truncate text-xs text-sidenav-text-faint">
-                            {t('sidebar.organization.label')}
+                            {t('Organization')}
                         </span>
                     </span>
                     <ChevronsUpDown className="ml-auto size-4 shrink-0 text-sidenav-icon" />
@@ -44,7 +44,7 @@ export default function OrganizationSwitcher({ organizations, activeOrganization
 
             <DropdownMenuContent align="start" sideOffset={4} className="w-64">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    {t('sidebar.organization.heading')}
+                    {t('Organizations')}
                 </DropdownMenuLabel>
 
                 {organizations.map((organization) => {

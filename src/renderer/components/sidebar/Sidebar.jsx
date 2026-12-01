@@ -132,9 +132,7 @@ export default function Sidebar({ ref }) {
             <>
                 <SidebarBrandHeader
                     collapsed={false}
-                    toggleLabel={
-                        collapsed ? t('sidebar.toggle.expand') : t('sidebar.toggle.collapse')
-                    }
+                    toggleLabel={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
                     onToggle={
                         isNarrowViewport ? undefined : collapsed ? handleExpand : handleCollapse
                     }
@@ -181,7 +179,7 @@ export default function Sidebar({ ref }) {
                     <div className="flex flex-1 flex-col items-center gap-2 py-3">
                         <button
                             type="button"
-                            aria-label={t('sidebar.search.ariaLabel')}
+                            aria-label={t('Search projects and tasks')}
                             onClick={handleExpand}
                             className="flex size-10 items-center justify-center rounded-full text-sidenav-icon transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
                         >
@@ -199,7 +197,7 @@ export default function Sidebar({ ref }) {
         <div className="relative flex h-full shrink-0 py-3 pl-3">
             <aside
                 role="navigation"
-                aria-label={t('sidebar.nav.ariaLabel')}
+                aria-label={t('Tasks')}
                 className={cn(
                     PANEL_CLASSES,
                     'transition-[width] duration-200 ease-in-out',
@@ -219,7 +217,7 @@ export default function Sidebar({ ref }) {
 
                     <aside
                         role="navigation"
-                        aria-label={t('sidebar.nav.ariaLabel')}
+                        aria-label={t('Tasks')}
                         onMouseLeave={() => !menuOpen && setPeeking(false)}
                         className={cn(
                             PANEL_CLASSES,
