@@ -43,6 +43,11 @@ Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `p
 `pnpm test` are the verification gates — esbuild and Vite strip types without checking
 them, so only `pnpm typecheck` catches a type error. Format with Prettier before handoff.
 
+`pnpm build:mac` ad-hoc signs the app (`mac.identity: "-"`, `hardenedRuntime: false`): Electron 42
+sends notifications through `UNUserNotificationCenter`, which ignores a bundle with no signature,
+and electron-builder skips signing when no certificate is found. Replace both with the Developer ID
+once there is one.
+
 ## Testing
 
 Vitest (`vitest.config.ts`, two projects): `node` for `src/main/`+`src/preload/`+`src/cli/` (mocks the
@@ -134,6 +139,7 @@ reach the renderer); `sync:get-status` /
 `clock:get-now` / `clock:on-changed` → `window.api.clock.getNow()` / `onChanged()` (trusted time,
 DTT-275: `{ nowMs, verified }`; accepted senders are the main window and the tray popup main frame
 only; the push has no payload and fires on a material re-anchor or an OS clock change);
+`target-hours:get-daily-goal` → `window.api.targetHours.getDailyGoal()` (DTT-284: the daily goal Chronos reports for the signed-in member in one organization, from `GET …/target-hours/daily-goal` (DTT-283); strict zod payload and response, an invalid answer is an `unknown_error` and never a default goal; the exact goal crosses as a fraction `goalSecondsNumerator` / `goalSecondsDenominator` plus `displayMinutes` for the label only, and the card computes progress from the fraction; the renderer keeps goals per organization, refetches on totals refresh, day change, window focus and the account-timezone midnight, and shows time worked with no goal when none is current — never an 8h guess; weekend asterisk comes from the goal's own `date`);
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone); a successful `tasks:list` also seeds main's per-task daily baselines (`seedDailyMs`, only tasks without one, then re-pushes the tracking state if the running task had none), so a switch resumes the logged time without the tray's own `GET …/tasks` (which can `429`, and a failed seed is never retried); `reseedDailyMs` (after a live update) never lowers a task's baseline within 2 min of a session of it closing locally (the backend lags a `202` by ~30 s, so its total would drop the time just tracked), then trusts the backend again so web edits and deletes show;
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `calendar:list-events` → `window.api.calendar.listEvents()` (DTT-178: the user's timed events for the local today and tomorrow from `GET /api/calendar/events`; main drops all-day events and the Google account, keeps the served event ids for the create check and forgets them at sign-out; `connected: false` → connect prompt) and `calendar:create-event-task` → `window.api.calendar.createEventTask()` (find-or-create the event's task, `POST …/calendar/events/{id}/task`; strict zod, known organizations and served event ids only); `webApp:open-integrations` → `window.api.webApp.openIntegrations()` (Chronos Integrations page, URL built in main). Tasks carry `calendarEventId`; event tasks live in Chronos's hidden "Google Calendar" project and never show in the Projects tree or the tray menu groups;

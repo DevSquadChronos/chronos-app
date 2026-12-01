@@ -25,6 +25,7 @@ import type {
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetDailyGoalResult } from '@/contracts/target-hours';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -137,6 +138,11 @@ contextBridge.exposeInMainWorld('api', {
     timeSummary: {
         get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
             ipcRenderer.invoke('time-summary:get', { organizationSlug })
+    },
+
+    targetHours: {
+        getDailyGoal: (organizationSlug: string): Promise<GetDailyGoalResult> =>
+            ipcRenderer.invoke('target-hours:get-daily-goal', { organizationSlug })
     },
 
     timeEntries: {
