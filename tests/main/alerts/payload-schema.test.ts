@@ -30,6 +30,23 @@ describe('parseAlertNotification', () => {
         expect(parsed?.taskId).toBeUndefined();
     });
 
+    it('accepts a suspicious_command payload without taskId', () => {
+        const parsed = parseAlertNotification({
+            ...base,
+            id: 'suspicious-activity-event:42',
+            kind: 'suspicious_command'
+        });
+
+        expect(parsed?.kind).toBe('suspicious_command');
+        expect(parsed?.taskId).toBeUndefined();
+    });
+
+    it('rejects a suspicious_command payload carrying a taskId', () => {
+        expect(
+            parseAlertNotification({ ...base, kind: 'suspicious_command', taskId: 3 })
+        ).toBeNull();
+    });
+
     it('rejects an unknown kind', () => {
         expect(parseAlertNotification({ ...base, kind: 'other', taskId: 1 })).toBeNull();
     });

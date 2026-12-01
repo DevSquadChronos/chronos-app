@@ -80,6 +80,16 @@ const REPAIRABLE_QUEUE_TABLES: Record<string, readonly string[]> = {
         'previous_url',
         'occurred_at',
         'upload_attempts'
+    ],
+    suspicious_activity_events: [
+        'id',
+        'user_id',
+        'organization_slug',
+        'pattern',
+        'occurred_at',
+        'details_json',
+        'upload_attempts',
+        'integrity'
     ]
 };
 

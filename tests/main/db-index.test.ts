@@ -102,6 +102,22 @@ describe('db lifecycle', () => {
         );
     });
 
+    it('creates the suspicious activity events queue table and its index', async () => {
+        const { getDb } = await loadDb();
+
+        const names = getDb()
+            .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")
+            .all()
+            .map((row) => row.name);
+
+        expect(names).toEqual(
+            expect.arrayContaining([
+                'suspicious_activity_events',
+                'idx_suspicious_activity_events_order'
+            ])
+        );
+    });
+
     it('restricts the db file to owner-only permissions', async () => {
         const { getDb } = await loadDb();
 
@@ -151,7 +167,13 @@ describe('db lifecycle', () => {
     });
 
     describe('integrity column', () => {
-        const TABLES = ['tracking_sessions', 'screenshots', 'activities', 'tracked_time_reports'];
+        const TABLES = [
+            'tracking_sessions',
+            'screenshots',
+            'activities',
+            'tracked_time_reports',
+            'suspicious_activity_events'
+        ];
 
         function columnsOf(
             db: { prepare: (sql: string) => { all: () => unknown[] } },
@@ -441,6 +463,36 @@ describe('db lifecycle', () => {
             expect(db.prepare('SELECT COUNT(*) AS count FROM git_remote_events').get()?.count).toBe(
                 0
             );
+        });
+
+        it('drops and recreates a drifted suspicious_activity_events table', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE suspicious_activity_events');
+            oldDb.exec(`CREATE TABLE suspicious_activity_events (
+                id TEXT PRIMARY KEY,
+                pattern TEXT NOT NULL
+            )`);
+            oldDb.exec(
+                `INSERT INTO suspicious_activity_events (id, pattern) VALUES ('e1', 'suspicious_command')`
+            );
+            asUnversioned(oldDb);
+
+            const second = await loadDb();
+            const db = second.getDb();
+            const columns = (
+                db.prepare('PRAGMA table_info(suspicious_activity_events)').all() as {
+                    name: string;
+                }[]
+            ).map((row) => row.name);
+
+            expect(columns).toEqual(
+                expect.arrayContaining(['details_json', 'upload_attempts', 'integrity'])
+            );
+            expect(
+                db.prepare('SELECT COUNT(*) AS count FROM suspicious_activity_events').get()?.count
+            ).toBe(0);
         });
 
         it('never touches tracking_sessions, even on a hypothetical drift', async () => {

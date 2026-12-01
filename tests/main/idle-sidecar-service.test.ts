@@ -427,6 +427,237 @@ describe('idle sidecar service', () => {
             expect(service.consumeEventCounts()).toEqual({ keystrokes: 2, mouseMovements: 2 });
         });
     });
+
+    describe('multiple owners', () => {
+        it('shares one spawn between two owners', async () => {
+            spawnMock.mockReturnValue(createFakeChild());
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the child while another owner remains', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+            service.stopIdleSidecar('idle-watch');
+
+            expect(child.kill).not.toHaveBeenCalled();
+
+            service.stopIdleSidecar('track-reminder');
+
+            expect(child.kill).toHaveBeenCalledTimes(1);
+        });
+
+        it('schedules no respawn once the last owner stopped', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+            service.stopIdleSidecar('idle-watch');
+            service.stopIdleSidecar('track-reminder');
+            child.emit('exit', null, 'SIGTERM');
+
+            await vi.advanceTimersByTimeAsync(10_000);
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a running child alive when the same owner starts again', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+            expect(child.kill).not.toHaveBeenCalled();
+        });
+
+        it('does not spawn twice when a second owner starts during a pending respawn', async () => {
+            spawnMock.mockImplementation(() => {
+                throw new Error('binary not found');
+            });
+
+            const service = await loadService();
+            service.startIdleSidecar('idle-watch');
+            service.startIdleSidecar('track-reminder');
+
+            expect(spawnMock).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(1_000);
+
+            expect(spawnMock).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps the reminder channel independent from the other channels', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+
+            emitLine(child.stdout, { mouseIdleMs: 700, keyboardIdleMs: 800 });
+            await flush();
+
+            expect(service.consumeTrackReminderSignal()).toEqual({
+                mouseIdleMs: 700,
+                keyboardIdleMs: 800,
+                source: 'sidecar'
+            });
+            expect(service.consumeTrackReminderSignal().source).toBe('fallback');
+            expect(service.consumeIdleWatchSignal().mouseIdleMs).toBe(700);
+            expect(service.consumeActivitySampleSignal().mouseIdleMs).toBe(700);
+        });
+
+        it('drops idle-watch and activity readings taken before idle-watch joins', async () => {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar('track-reminder');
+
+            emitLine(child.stdout, { mouseIdleMs: 100, keyboardIdleMs: 100 });
+            await flush();
+
+            service.startIdleSidecar('idle-watch');
+
+            emitLine(child.stdout, { mouseIdleMs: 90_000, keyboardIdleMs: 90_000 });
+            await flush();
+
+            expect(service.consumeIdleWatchSignal().mouseIdleMs).toBe(90_000);
+            expect(service.consumeActivitySampleSignal().mouseIdleMs).toBe(90_000);
+            expect(service.consumeTrackReminderSignal().mouseIdleMs).toBe(100);
+        });
+    });
+
+    describe('activity samples', () => {
+        async function startWithChild() {
+            const child = createFakeChild();
+            spawnMock.mockReturnValue(child);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+
+            return { child, service };
+        }
+
+        function emitSample(child: FakeChild, overrides: Record<string, unknown> = {}) {
+            emitLine(child.stdout, {
+                mouseIdleMs: 0,
+                keyboardIdleMs: 0,
+                keystrokes: 100,
+                mouseMovements: 2_000,
+                clicks: 30,
+                pointerX: 812.5,
+                pointerY: 403,
+                ...overrides
+            });
+        }
+
+        it('delivers position and per-sample deltas, starting from zero', async () => {
+            const { child, service } = await startWithChild();
+            const listener = vi.fn();
+            service.onActivitySample(listener);
+
+            emitSample(child);
+            emitSample(child, {
+                keystrokes: 103,
+                mouseMovements: 2_010,
+                clicks: 31,
+                pointerX: 900
+            });
+            await flush();
+
+            expect(listener.mock.calls.map(([sample]) => ({ ...sample, at: 0 }))).toEqual([
+                {
+                    at: 0,
+                    pointerX: 812.5,
+                    pointerY: 403,
+                    keystrokes: 0,
+                    clicks: 0,
+                    mouseMovements: 0
+                },
+                {
+                    at: 0,
+                    pointerX: 900,
+                    pointerY: 403,
+                    keystrokes: 3,
+                    clicks: 1,
+                    mouseMovements: 10
+                }
+            ]);
+            expect(listener.mock.calls[0][0].at).toEqual(expect.any(Number));
+        });
+
+        it.each([
+            ['an old sidecar without the new fields', { clicks: undefined, pointerX: undefined }],
+            ['a non-finite position', { pointerX: 'NaN' }],
+            ['a missing pointer', { pointerY: undefined }]
+        ])('skips %s', async (_label, overrides) => {
+            const { child, service } = await startWithChild();
+            const listener = vi.fn();
+            service.onActivitySample(listener);
+
+            emitSample(child, overrides);
+            await flush();
+
+            expect(listener).not.toHaveBeenCalled();
+        });
+
+        it('keeps the existing counts and idle windows intact', async () => {
+            const { child, service } = await startWithChild();
+            service.onActivitySample(vi.fn());
+
+            emitSample(child, { keystrokes: 1_000, mouseMovements: 50_000 });
+            emitSample(child, { keystrokes: 1_010, mouseMovements: 50_100 });
+            await flush();
+
+            expect(service.consumeEventCounts()).toEqual({ keystrokes: 10, mouseMovements: 100 });
+            expect(service.consumeIdleWatchSignal()).toMatchObject({ source: 'sidecar' });
+        });
+
+        it('stops delivering after unsubscribe', async () => {
+            const { child, service } = await startWithChild();
+            const listener = vi.fn();
+            const unsubscribe = service.onActivitySample(listener);
+
+            unsubscribe();
+            emitSample(child);
+            await flush();
+
+            expect(listener).not.toHaveBeenCalled();
+        });
+
+        it('starts deltas from zero again after a respawn', async () => {
+            const first = createFakeChild();
+            const second = createFakeChild();
+            spawnMock.mockReturnValueOnce(first).mockReturnValueOnce(second);
+
+            const service = await loadService();
+            service.startIdleSidecar();
+            const listener = vi.fn();
+            service.onActivitySample(listener);
+
+            emitSample(first, { clicks: 10 });
+            await flush();
+            first.emit('exit', 1);
+            await vi.advanceTimersByTimeAsync(1_000);
+            emitSample(second, { clicks: 500 });
+            await flush();
+
+            expect(listener.mock.calls.map(([sample]) => sample.clicks)).toEqual([0, 0]);
+        });
+    });
 });
 
 describe('idle sidecar meeting detection', () => {

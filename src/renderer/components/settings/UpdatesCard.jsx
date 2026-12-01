@@ -103,9 +103,9 @@ export default function UpdatesCard() {
     const downloaded = status.state === UPDATE_STATE.DOWNLOADED;
 
     return (
-        <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">{t('Updates')}</h3>
-            <p className="text-sm text-muted-foreground">{statusText(status, t)}</p>
+        <section className="space-y-5">
+            <h3 className="text-xl leading-none font-medium text-foreground">{t('Updates')}</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">{statusText(status, t)}</p>
 
             {status.state === UPDATE_STATE.DOWNLOADING && status.percent !== null && (
                 <Progress value={status.percent} />
