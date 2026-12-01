@@ -31,9 +31,11 @@ function PageHeader() {
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
             <div className="min-w-0">
                 <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.02em] text-ink">
-                    {t('timer.pageTitle')}
+                    {t('Time Tracker')}
                 </h1>
-                <p className="mt-1 text-sm text-ink-body">{t('timer.pageSubtitle')}</p>
+                <p className="mt-1 text-sm text-ink-body">
+                    {t('Track your work without interrupting your workflow.')}
+                </p>
             </div>
             <p className="text-sm font-semibold text-ink-muted">{today}</p>
         </header>

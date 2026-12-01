@@ -22,14 +22,14 @@ export function formatRelativeDay(
     );
 
     if (days <= 0) {
-        return t('relativeDay.today');
+        return t('Today');
     }
 
     if (days === 1) {
-        return t('relativeDay.yesterday');
+        return t('Yesterday');
     }
 
-    return t('relativeDay.daysAgo', { count: days });
+    return t('{{count}} days ago', { count: days });
 }
 
 export function formatClock(iso: string): string {
@@ -43,7 +43,5 @@ export function formatEventDay(
     t: RelativeDayTranslate,
     now: Date = new Date()
 ): string {
-    return startOfDay(new Date(iso)) > startOfDay(now)
-        ? t('relativeDay.tomorrow')
-        : t('relativeDay.today');
+    return startOfDay(new Date(iso)) > startOfDay(now) ? t('Tomorrow') : t('Today');
 }

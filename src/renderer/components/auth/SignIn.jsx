@@ -7,11 +7,11 @@ import { Spinner } from '@/renderer/components/ui/spinner';
 import { cn } from '@/renderer/lib/utils';
 
 const ERROR_KEY = {
-    sign_in_cancelled: 'auth.errors.signInCancelled',
-    sign_in_failed: 'auth.errors.signInFailed',
-    network_error: 'auth.errors.networkError',
-    session_expired: 'auth.errors.sessionExpired',
-    unknown_error: 'auth.errors.unknownError'
+    sign_in_cancelled: 'Sign-in was not completed. Please try again.',
+    sign_in_failed: 'Sign-in failed, please try again.',
+    network_error: "Can't reach the server. Check your connection and try again.",
+    session_expired: 'Your session has expired. Please sign in again.',
+    unknown_error: 'Something went wrong. Please try again.'
 };
 
 // Native buttons: the shadcn `Button` variants force `rounded-sm!` from `@layer components`,
@@ -89,16 +89,16 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                 >
                     <div className="flex w-[min(100%,432px)] flex-col">
                         <span className="text-[11px] font-bold tracking-[0.14em] text-tekhelet uppercase dark:text-[#C9B3EE]">
-                            {t('auth.signIn.eyebrow')}
+                            {t('Sign in')}
                         </span>
                         <h1
                             id="sign-in-title"
                             className="mt-1.5 mb-1 text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]"
                         >
-                            {t('auth.signIn.welcome')}
+                            {t('Welcome back')}
                         </h1>
                         <p className="text-[#4A5168] dark:text-[#B8BCCB]">
-                            {t('auth.signIn.subtitle')}
+                            {t('Sign in to your Chronos workspace.')}
                         </p>
 
                         <div className="mt-7 flex flex-col gap-4">
@@ -119,7 +119,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         className="flex items-center justify-center gap-2 text-[#4A5168] dark:text-[#B8BCCB]"
                                     >
                                         <Spinner />
-                                        {t('auth.signIn.finishInBrowser')}
+                                        {t('Finish signing in in your browser')}
                                     </p>
                                     <button
                                         type="button"
@@ -131,7 +131,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         onClick={handleSignIn}
                                     >
                                         <ExternalLink />
-                                        {t('auth.signIn.reopenBrowser')}
+                                        {t('Reopen browser')}
                                     </button>
                                     <button
                                         type="button"
@@ -142,7 +142,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         )}
                                         onClick={handleCancel}
                                     >
-                                        {t('auth.signIn.cancel')}
+                                        {t('Cancel')}
                                     </button>
                                 </div>
                             ) : (
@@ -155,7 +155,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                     onClick={handleSignIn}
                                 >
                                     <ExternalLink />
-                                    {t('auth.signIn.signInWithChronos')}
+                                    {t('Sign in with Chronos')}
                                 </button>
                             )}
                         </div>

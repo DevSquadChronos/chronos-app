@@ -15,7 +15,7 @@ export default function WorkspaceToasts() {
     const { toasts } = useTimerWorkspace();
 
     return (
-        <ToastProvider duration={TOAST_DURATION_MS} label={t('timer.toasts.label')}>
+        <ToastProvider duration={TOAST_DURATION_MS} label={t('Notification')}>
             {toasts.items.map((toast) => (
                 <Toast
                     key={toast.id}

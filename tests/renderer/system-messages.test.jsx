@@ -44,18 +44,19 @@ describe('system message catalog', () => {
 
         for (const message of SYSTEM_MESSAGES) {
             expect(message.emoji.length).toBeGreaterThan(0);
-            expect(en.systemMessages[message.id].length).toBeGreaterThan(0);
+            expect(message.text.length).toBeGreaterThan(0);
+            expect(en[message.text]).toBe(message.text);
         }
     });
 
     it('carries the English copy from the spec', () => {
-        expect(en.systemMessages['morning-coffee-first']).toBe(
+        expect(findSystemMessage('morning-coffee-first').text).toBe(
             'Good morning. Coffee first, commits second.'
         );
-        expect(en.systemMessages['motivation-got-this']).toBe(
+        expect(findSystemMessage('motivation-got-this').text).toBe(
             "You've got this. One task at a time."
         );
-        expect(en.systemMessages['fun-trex']).toBe(
+        expect(findSystemMessage('fun-trex').text).toBe(
             'The T. rex had tiny arms and still got things done.'
         );
     });

@@ -644,10 +644,10 @@ export function useTimerWorkspaceState() {
             setTimeboxSheet((current) => ({ ...current, open: false }));
             confirm(
                 existing
-                    ? { tone: 'success', title: t('timer.timebox.toastUpdated') }
+                    ? { tone: 'success', title: t('Timebox updated') }
                     : {
                           tone: 'success',
-                          title: t('timer.timebox.toastSet', {
+                          title: t('Timebox set · {{duration}}', {
                               duration: formatTimeboxMinutes(result.timebox.limitSeconds / 60)
                           })
                       }
@@ -674,7 +674,7 @@ export function useTimerWorkspaceState() {
 
             patchTask(taskId, { timebox: null });
             setTimeboxSheet((current) => ({ ...current, open: false }));
-            confirm({ tone: 'neutral', title: t('timer.timebox.toastRemoved') });
+            confirm({ tone: 'neutral', title: t('Timebox removed') });
 
             return result;
         },

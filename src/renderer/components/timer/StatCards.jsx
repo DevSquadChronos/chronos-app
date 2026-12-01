@@ -22,14 +22,14 @@ function comparisonTrend(currentSeconds, previousSeconds) {
 
 function comparisonNote(t, currentSeconds, previousSeconds, period) {
     if (previousSeconds === 0) {
-        return t(period === 'week' ? 'timer.stats.noTimeLastWeek' : 'timer.stats.noTimeLastMonth');
+        return t(period === 'week' ? 'No time tracked last week' : 'No time tracked last month');
     }
 
     const differenceMs = (currentSeconds - previousSeconds) * 1000;
     const sign = differenceMs < 0 ? '−' : '+';
     const diff = `${sign}${formatDurationShort(Math.abs(differenceMs)) || '0m'}`;
 
-    return t(period === 'week' ? 'timer.stats.diffVsLastWeek' : 'timer.stats.diffVsLastMonth', {
+    return t(period === 'week' ? '{{diff}} vs. last week' : '{{diff}} vs. last month', {
         diff
     });
 }
@@ -60,10 +60,12 @@ export default function StatCards() {
     if (status === LOAD_STATUS.ERROR || (!summary && status !== LOAD_STATUS.LOADING)) {
         return (
             <Card className="flex flex-col items-center gap-3 px-5 py-6 text-center">
-                <p className="text-sm text-ink-muted">{t('timer.stats.errorBody')}</p>
+                <p className="text-sm text-ink-muted">
+                    {t('Your tracked totals are unavailable right now.')}
+                </p>
                 <Button variant="outline-neutral" size="sm" onClick={onRetry}>
                     <RotateCw />
-                    {t('timer.tryAgain')}
+                    {t('Try again')}
                 </Button>
             </Card>
         );
@@ -83,15 +85,15 @@ export default function StatCards() {
         <div className="flex flex-col gap-2">
             <div className={GRID_CLASSES}>
                 <StatCard
-                    label={t('timer.stats.workedToday')}
+                    label={t('Worked today')}
                     icon={Clock}
                     tone="brand"
                     valueMs={todayMs}
-                    note={t('timer.stats.dailyGoal', { percent: goalPercent })}
+                    note={t('{{percent}}% of 8h daily goal', { percent: goalPercent })}
                     goal={{ value: Math.min(100, goalPercent) }}
                 />
                 <StatCard
-                    label={t('timer.stats.trackedThisWeek')}
+                    label={t('Tracked this week')}
                     icon={CalendarDays}
                     trend={comparisonTrend(summary.weekSeconds, summary.previousWeekSeconds)}
                     valueMs={summary.weekSeconds * 1000}
@@ -103,7 +105,7 @@ export default function StatCards() {
                     )}
                 />
                 <StatCard
-                    label={t('timer.stats.trackedThisMonth')}
+                    label={t('Tracked this month')}
                     icon={TrendingUp}
                     trend={comparisonTrend(summary.monthSeconds, summary.previousMonthSeconds)}
                     valueMs={summary.monthSeconds * 1000}
@@ -118,9 +120,9 @@ export default function StatCards() {
 
             {stale && (
                 <div className="flex items-center justify-center gap-2" role="status">
-                    <span className="text-xs text-ink-muted">{t('timer.notUpToDate')}</span>
+                    <span className="text-xs text-ink-muted">{t('Not up to date')}</span>
                     <Button variant="link" size="xs" onClick={onRetry}>
-                        {t('timer.tryAgain')}
+                        {t('Try again')}
                     </Button>
                 </div>
             )}

@@ -1,44 +1,40 @@
 export const pt: Record<string, string> = {
-    'tray.pause': 'Pausar',
-    'tray.resume': 'Retomar',
-    'tray.openChronos': 'Abrir Chronos',
-    'tray.signOut': 'Sair',
-    'tray.quit': 'Encerrar',
-    'tray.noActiveSession': 'Nenhuma sessão ativa',
-    'tray.moreCount': 'Mais… ({{count}})',
-    'tray.unableToLoadTasks': 'Não foi possível carregar as tarefas',
-
-    'confirm.cancel': 'Cancelar',
-    'confirm.ok': 'OK',
-    'confirm.pauseSignOut.message': 'Pausar o rastreamento e sair?',
-    'confirm.pauseSignOut.detail':
+    Pause: 'Pausar',
+    Resume: 'Retomar',
+    'Open Chronos': 'Abrir Chronos',
+    'Sign out': 'Sair',
+    Quit: 'Encerrar',
+    'No active session': 'Nenhuma sessão ativa',
+    'More… ({{count}})': 'Mais… ({{count}})',
+    'Unable to load tasks': 'Não foi possível carregar as tarefas',
+    Cancel: 'Cancelar',
+    OK: 'OK',
+    'Pause tracking and sign out?': 'Pausar o rastreamento e sair?',
+    'The timer is running. Signing out pauses it first so the time tracked so far is saved.':
         'O timer está rodando. Sair pausa ele antes para que o tempo registrado até agora seja salvo.',
-    'confirm.pauseSignOut.confirm': 'Pausar o rastreamento e sair',
-    'confirm.signOut.message': 'Sair?',
-    'confirm.signOut.detailPaused':
+    'Pause tracking and sign out': 'Pausar o rastreamento e sair',
+    'Sign out?': 'Sair?',
+    'Your paused time entry is already saved. It will be waiting when you sign in again.':
         'Seu registro de tempo pausado já está salvo. Ele estará esperando quando você entrar de novo.',
-    'confirm.signOut.detailSignedIn':
+    "You'll need to sign in again to continue tracking time.":
         'Você precisará entrar de novo para continuar registrando o tempo.',
-    'confirm.signOut.confirm': 'Sair',
-    'confirm.offline.message': 'Você está offline',
-    'confirm.offline.detail':
+    "You're offline": 'Você está offline',
+    'Reconnect to the internet before signing out so your tracked time can finish syncing.':
         'Reconecte-se à internet antes de sair para que o tempo registrado termine de sincronizar.',
-    'confirm.blocked.message': 'Ainda não é possível sair',
-    'confirm.blocked.detail_one':
+    "Can't sign out yet": 'Ainda não é possível sair',
+    "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them._one":
         '{{count}} item não sincronizado não pôde ser enviado ao servidor. Verifique sua conexão e tente de novo — sair agora arriscaria perdê-lo.',
-    'confirm.blocked.detail_other':
+    "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them._other":
         '{{count}} itens não sincronizados não puderam ser enviados ao servidor. Verifique sua conexão e tente de novo — sair agora arriscaria perdê-los.',
-
-    'timebox.warning.title': 'Faltam 10 minutos',
-    'timebox.warning.body': '{{task}} · timebox de {{limit}}',
-    'timebox.reached.title': 'Timebox atingido',
-    'timebox.reached.body': '{{task}} · {{limit}} · {{state}}',
-    'timebox.paused': 'Timer pausado',
-    'timebox.running': 'Timer ainda em execução',
-    'timebox.left': '{{duration}} restante',
-    'timebox.over': '{{duration}} além',
-
-    'update.ready.title': 'Atualização disponível',
-    'update.ready.body':
+    '10 minutes left': 'Faltam 10 minutos',
+    '{{task}} · {{limit}} timebox': '{{task}} · timebox de {{limit}}',
+    'Timebox reached': 'Timebox atingido',
+    '{{task}} · {{limit}} · {{state}}': '{{task}} · {{limit}} · {{state}}',
+    'Timer paused': 'Timer pausado',
+    'Timer still running': 'Timer ainda em execução',
+    '{{duration}} left': '{{duration}} restante',
+    '{{duration}} over': '{{duration}} além',
+    'Update ready': 'Atualização disponível',
+    'Chronos {{version}} is available. Install it from Settings → Updates.':
         'O Chronos {{version}} está disponível. Instale em Configurações → Atualizações.'
 };

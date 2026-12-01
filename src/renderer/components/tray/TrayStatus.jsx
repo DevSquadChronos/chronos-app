@@ -5,11 +5,11 @@ import TrayMenuItem from './TrayMenuItem';
 
 function statusLabel(t, status, session) {
     if (!session) {
-        return t('tray.noTimerRunning');
+        return t('No timer running');
     }
 
     return status === TRAY_STATUS.PAUSED
-        ? t('tray.pausedTask', { title: session.taskTitle })
+        ? t('Paused · {{title}}', { title: session.taskTitle })
         : session.taskTitle;
 }
 
@@ -20,10 +20,10 @@ function TimerActions({ status, lastTask, actions }) {
         return (
             <>
                 <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
-                    {t('tray.pauseTimer')}
+                    {t('Pause timer')}
                 </TrayMenuItem>
                 <TrayMenuItem shortcut="⌘." onClick={actions.stop}>
-                    {t('tray.stopTimer')}
+                    {t('Stop timer')}
                 </TrayMenuItem>
             </>
         );
@@ -32,7 +32,7 @@ function TimerActions({ status, lastTask, actions }) {
     if (status === TRAY_STATUS.PAUSED) {
         return (
             <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
-                {t('tray.resumeTimer')}
+                {t('Resume timer')}
             </TrayMenuItem>
         );
     }
@@ -44,7 +44,7 @@ function TimerActions({ status, lastTask, actions }) {
     return (
         <TrayMenuItem shortcut="⌘P" onClick={actions.primary}>
             <span className="min-w-0 flex-1 truncate">
-                {t('tray.startTask', { title: lastTask.title })}
+                {t('Start {{title}}', { title: lastTask.title })}
             </span>
         </TrayMenuItem>
     );
@@ -79,7 +79,7 @@ export default function TrayStatus({
                 data-testid="worked-today"
                 className="flex h-6 items-center justify-between gap-3 px-2.5 text-[13px] text-muted-foreground"
             >
-                <span>{t('tray.workedToday')}</span>
+                <span>{t('Worked today')}</span>
                 <span className="tabular-nums">
                     {formatDurationShort(workedTodayMs + openMs) || '0m'}
                 </span>

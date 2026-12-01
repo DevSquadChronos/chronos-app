@@ -47,7 +47,7 @@ export function formatLastTimed(iso, now = new Date()) {
     const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
 
     if (days === 1) {
-        return i18n.t('common.yesterday');
+        return i18n.t('Yesterday');
     }
 
     const tag = localeTag(i18n.language);

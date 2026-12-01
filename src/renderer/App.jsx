@@ -48,7 +48,7 @@ function AppContent() {
     if (authStatus === AUTH_STATUS.LOADING) {
         return (
             <main className="flex h-screen items-center justify-center bg-background text-foreground">
-                <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+                <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
             </main>
         );
     }

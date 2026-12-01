@@ -2,10 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
-import en from '@/renderer/locales/en.json';
 import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
-const descriptionOf = (shortcut) => en.shortcuts.descriptions[shortcut.id];
+const descriptionOf = (shortcut) => shortcut.description;
 
 function mockApi() {
     window.api = {

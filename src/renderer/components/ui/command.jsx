@@ -36,8 +36,8 @@ function CommandDialog({
     ...props
 }) {
     const { t } = useTranslation();
-    const resolvedTitle = title ?? t('ui.commandPaletteTitle');
-    const resolvedDescription = description ?? t('ui.commandPaletteDescription');
+    const resolvedTitle = title ?? t('Command Palette');
+    const resolvedDescription = description ?? t('Search for a command to run...');
 
     return (
         <Dialog {...props}>

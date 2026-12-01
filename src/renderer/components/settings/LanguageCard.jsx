@@ -4,9 +4,9 @@ import { useLocale } from '@/renderer/contexts/LocaleProvider';
 import { SUPPORTED_LANGUAGES } from '@/renderer/lib/locale';
 
 const OPTION_LABEL_KEYS = {
-    en: 'settings.language.english',
-    pt: 'settings.language.portuguese',
-    es: 'settings.language.spanish'
+    en: 'English',
+    pt: 'Português',
+    es: 'Español'
 };
 
 export default function LanguageCard() {
@@ -15,14 +15,8 @@ export default function LanguageCard() {
 
     return (
         <section className="space-y-2">
-            <h3 className="text-sm font-semibold text-foreground">
-                {t('settings.language.title')}
-            </h3>
-            <RadioGroup
-                value={language}
-                onValueChange={setLanguage}
-                aria-label={t('settings.language.title')}
-            >
+            <h3 className="text-sm font-semibold text-foreground">{t('Language')}</h3>
+            <RadioGroup value={language} onValueChange={setLanguage} aria-label={t('Language')}>
                 {SUPPORTED_LANGUAGES.map((value) => (
                     <div key={value} className="flex items-center gap-2">
                         <RadioGroupItem value={value} id={`language-${value}`} />

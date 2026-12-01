@@ -16,7 +16,7 @@ export default function SystemMessagePill() {
         <div className="relative w-fit max-w-full">
             <button
                 type="button"
-                title={t('timer.systemMessage.showAnother')}
+                title={t('Show another message')}
                 onClick={next}
                 className={cn(
                     'flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-card p-1 pr-10 text-left transition-colors outline-none',
@@ -33,14 +33,14 @@ export default function SystemMessagePill() {
                     key={message.id}
                     className="text-sm font-semibold text-ink motion-safe:animate-system-message-in"
                 >
-                    {t(`systemMessages.${message.id}`)}
+                    {t(message.text)}
                 </span>
             </button>
             <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={t('timer.systemMessage.hideForToday')}
+                aria-label={t('Hide for today')}
                 onClick={hide}
                 className="absolute top-1/2 right-2 -translate-y-1/2"
             >

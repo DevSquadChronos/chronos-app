@@ -16,7 +16,7 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
             {collapsed ? (
                 <button
                     type="button"
-                    aria-label={t('sidebar.toggle.expand')}
+                    aria-label={t('Expand sidebar')}
                     onClick={onExpand}
                     className="mx-auto"
                 >
