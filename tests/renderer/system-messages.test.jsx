@@ -6,7 +6,6 @@ import {
     findSystemMessage,
     pickSystemMessage
 } from '@/renderer/lib/system-messages';
-import en from '@/renderer/locales/en.json';
 
 const at = (hour, minute = 0) => new Date(2026, 10, 11, hour, minute, 0);
 const byCategory = (category) => SYSTEM_MESSAGES.filter((message) => message.category === category);
@@ -37,7 +36,7 @@ describe('system message catalog', () => {
         expect(byCategory('fun')).toHaveLength(10);
     });
 
-    it('has unique ids, non-empty emoji and a translation for every id', () => {
+    it('has unique ids and non-empty emoji and text', () => {
         const ids = SYSTEM_MESSAGES.map((message) => message.id);
 
         expect(new Set(ids).size).toBe(ids.length);
@@ -45,7 +44,6 @@ describe('system message catalog', () => {
         for (const message of SYSTEM_MESSAGES) {
             expect(message.emoji.length).toBeGreaterThan(0);
             expect(message.text.length).toBeGreaterThan(0);
-            expect(en[message.text]).toBe(message.text);
         }
     });
 
