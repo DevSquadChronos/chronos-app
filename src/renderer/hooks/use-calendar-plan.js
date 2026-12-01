@@ -135,12 +135,12 @@ export default function useCalendarPlan({
             const { task = null, stale = false } = await resolveTask(row.event);
 
             if (!task && !stale) {
-                notify(failureNotice, 'neutral');
+                notify(t(failureNotice), 'neutral');
             }
 
             return task;
         },
-        [allRows, resolveTask, notify]
+        [allRows, resolveTask, notify, t]
     );
 
     const select = useCallback(
