@@ -70,10 +70,10 @@ export default function IdlePromptDialog() {
             >
                 <DialogHeader className="gap-3">
                     <DialogTitle className="text-2xl leading-snug font-semibold">
-                        {t('idle.title')}
+                        {t('Hi. It seems kind of quiet. Are you still working?')}
                     </DialogTitle>
                     <DialogDescription className="text-base">
-                        {t('idle.stillTracking', {
+                        {t('Still tracking {{task}} · {{project}}.', {
                             task: prompt.task.title,
                             project: prompt.task.projectName
                         })}
@@ -81,7 +81,7 @@ export default function IdlePromptDialog() {
                 </DialogHeader>
 
                 <p className="text-center text-lg font-medium tabular-nums">
-                    {t('idle.idleFor', { duration: formatElapsed(idleMs) })}
+                    {t("You've been idle for {{duration}}", { duration: formatElapsed(idleMs) })}
                 </p>
 
                 <DialogFooter className="gap-3">
@@ -92,7 +92,7 @@ export default function IdlePromptDialog() {
                         disabled={deciding}
                         onClick={() => notWorking(prompt.episodeId)}
                     >
-                        {t('idle.notWorking')}
+                        {t('Not working')}
                     </Button>
                     <Button
                         size="lg"
@@ -100,7 +100,7 @@ export default function IdlePromptDialog() {
                         disabled={deciding}
                         onClick={() => working(prompt.episodeId)}
                     >
-                        {t('idle.working')}
+                        {t('Working')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

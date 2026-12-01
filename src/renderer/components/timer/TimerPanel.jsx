@@ -12,11 +12,11 @@ import { TIMER_STATUS } from '@/renderer/lib/status';
 import { cn } from '@/renderer/lib/utils';
 
 const ERROR_MESSAGE_KEY = {
-    [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'timer.panel.error.alreadyTracking',
-    [TRACKING_ERROR_CODE.NOT_TRACKING]: 'timer.panel.error.notTracking',
-    [TRACKING_ERROR_CODE.NOT_RUNNING]: 'timer.panel.error.notRunning',
-    [TRACKING_ERROR_CODE.NOT_PAUSED]: 'timer.panel.error.notPaused',
-    [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'timer.panel.error.sessionExpired'
+    [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
+    [TRACKING_ERROR_CODE.NOT_TRACKING]: 'There is no session to change.',
+    [TRACKING_ERROR_CODE.NOT_RUNNING]: 'The timer is already paused.',
+    [TRACKING_ERROR_CODE.NOT_PAUSED]: 'The timer is already running.',
+    [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
 };
 
 function syncStatusMessage(t, syncStatus) {
@@ -25,11 +25,11 @@ function syncStatusMessage(t, syncStatus) {
     }
 
     if (!syncStatus.online) {
-        return t('timer.panel.noInternet');
+        return t('No internet connection — buffering.');
     }
 
     if (syncStatus.syncStuck) {
-        return t('timer.panel.serverUnreachable');
+        return t("Can't reach the server — buffering.");
     }
 
     return null;
@@ -37,11 +37,11 @@ function syncStatusMessage(t, syncStatus) {
 
 function trackingMessage(t, tracking) {
     if (tracking?.syncState === TRACKING_SYNC_STATE.REJECTED) {
-        return t('timer.panel.sessionRejected');
+        return t('The server refused this session. It will not be saved.');
     }
 
     if (tracking?.syncState === TRACKING_SYNC_STATE.FAILED) {
-        return t('timer.panel.notSavedYet');
+        return t('Not saved to the server yet.');
     }
 
     return null;
@@ -49,12 +49,14 @@ function trackingMessage(t, tracking) {
 
 function panelMessage(t, error, tracking, screenshotWarning) {
     if (error) {
-        return t(ERROR_MESSAGE_KEY[error] ?? 'timer.panel.error.generic');
+        return t(ERROR_MESSAGE_KEY[error] ?? 'We could not update the timer.');
     }
 
     return (
         trackingMessage(t, tracking) ??
-        (screenshotWarning ? t('timer.panel.screenshotWarning') : null)
+        (screenshotWarning
+            ? t('Screenshots have stopped working. Tracking continues normally.')
+            : null)
     );
 }
 
@@ -72,11 +74,11 @@ function panelStatus(tracking) {
 
 function panelSubtitle(t, tracking, inTodaysPlan) {
     if (!tracking) {
-        return t('timer.panel.subtitleNoTask');
+        return t('Pick a task on the left to start the timer');
     }
 
     return inTodaysPlan
-        ? t('timer.panel.subtitleInPlan', { project: tracking.task.projectName })
+        ? t('{{project}} · In today’s plan', { project: tracking.task.projectName })
         : tracking.task.projectName;
 }
 
@@ -94,7 +96,7 @@ export default function TimerPanel() {
 
     const status = panelStatus(tracking);
     const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
-    const title = tracking ? tracking.task.title : t('timer.panel.noTaskSelected');
+    const title = tracking ? tracking.task.title : t('No task selected');
     const subtitle = panelSubtitle(
         t,
         tracking,
@@ -106,7 +108,7 @@ export default function TimerPanel() {
 
     return (
         <section
-            aria-label={t('timer.panel.ariaLabel')}
+            aria-label={t('Timer')}
             data-running={status === TIMER_STATUS.RUNNING ? 'true' : undefined}
             className={cn(
                 'relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-line-strong bg-card px-8 py-8 text-center',
@@ -146,7 +148,7 @@ export default function TimerPanel() {
                 <div className="flex items-center gap-2">
                     <UserAvatar user={requestedBy} size="sm" />
                     <p className="text-sm text-ink-muted">
-                        {t('timer.panel.requestedBy')}{' '}
+                        {t('Requested by')}{' '}
                         <span className="font-semibold text-ink">{requestedBy.name}</span>
                     </p>
                 </div>

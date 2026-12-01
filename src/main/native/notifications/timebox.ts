@@ -25,7 +25,7 @@ export function showTimeboxNotification(
     const notification = new Notification({
         title,
         body,
-        actions: [{ type: 'button', text: t(alert.paused ? 'tray.resume' : 'tray.pause') }]
+        actions: [{ type: 'button', text: t(alert.paused ? 'Resume' : 'Pause') }]
     });
 
     notification.on('action', () => {

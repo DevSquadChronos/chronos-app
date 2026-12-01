@@ -23,7 +23,7 @@ export default function TimeboxButton({ task }) {
             type="button"
             variant="ghost"
             size="sm"
-            aria-label={box ? t('timer.timebox.editAria') : t('timer.timebox.setAria')}
+            aria-label={box ? t('Edit timebox for this task') : t('Set a timebox for this task')}
             onClick={() => timebox.open(task.id)}
             className={cn(
                 'absolute top-4 right-4',
@@ -32,7 +32,7 @@ export default function TimeboxButton({ task }) {
             )}
         >
             <Icon aria-hidden="true" />
-            {box ? timeboxLeftLabel(leftMs, t) : t('timer.timebox.setTimebox')}
+            {box ? timeboxLeftLabel(leftMs, t) : t('Set timebox')}
         </Button>
     );
 }

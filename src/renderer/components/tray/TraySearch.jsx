@@ -41,7 +41,7 @@ export default function TraySearch({ tasks, onPick, onBack }) {
                 className="flex h-6 w-full items-center gap-1 rounded-[5px] px-1.5 text-left text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
             >
                 <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
-                {t('tray.back')}
+                {t('Back')}
                 <span aria-hidden="true" className="ml-auto pl-3 text-[11px]">
                     esc
                 </span>
@@ -49,12 +49,12 @@ export default function TraySearch({ tasks, onPick, onBack }) {
             <Command loop filter={matches}>
                 <CommandInput
                     autoFocus
-                    placeholder={t('tray.searchProjectsTasks')}
+                    placeholder={t('Search projects & tasks…')}
                     className="text-[13px]"
                 />
                 <CommandList className="max-h-[320px] pt-1">
                     <CommandEmpty className="py-4 text-center text-[13px] text-muted-foreground">
-                        {t('tray.noMatchingTasks')}
+                        {t('No matching tasks')}
                     </CommandEmpty>
                     {tasks.map((task) => (
                         <CommandItem

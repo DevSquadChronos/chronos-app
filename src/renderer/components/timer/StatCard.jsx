@@ -81,7 +81,7 @@ export default function StatCard({
             {goal && (
                 <Progress
                     value={goal.value}
-                    aria-label={t('timer.statCard.progressAria', { label })}
+                    aria-label={t('{{label}} progress', { label })}
                     className={cn('mt-4 h-1.5', brand && 'bg-white/20')}
                     indicatorClassName={cn('duration-300', brand && 'bg-white')}
                 />

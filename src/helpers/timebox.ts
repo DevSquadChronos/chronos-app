@@ -44,7 +44,7 @@ export function formatTimeboxMinutes(minutes: number): string {
 export function timeboxLeftLabel(leftMs: number, t: TimeboxTranslate): string {
     const duration = formatTimeboxMinutes(Math.abs(leftMs) / MINUTE_MS);
 
-    return leftMs > 0 ? t('timebox.left', { duration }) : t('timebox.over', { duration });
+    return leftMs > 0 ? t('{{duration}} left', { duration }) : t('{{duration}} over', { duration });
 }
 
 export function timeboxAlertText(
@@ -55,17 +55,17 @@ export function timeboxAlertText(
 
     if (alert.kind === 'warning') {
         return {
-            title: t('timebox.warning.title'),
-            body: t('timebox.warning.body', { task: alert.taskTitle, limit })
+            title: t('10 minutes left'),
+            body: t('{{task}} · {{limit}} timebox', { task: alert.taskTitle, limit })
         };
     }
 
     return {
-        title: t('timebox.reached.title'),
-        body: t('timebox.reached.body', {
+        title: t('Timebox reached'),
+        body: t('{{task}} · {{limit}} · {{state}}', {
             task: alert.taskTitle,
             limit,
-            state: t(alert.paused ? 'timebox.paused' : 'timebox.running')
+            state: t(alert.paused ? 'Timer paused' : 'Timer still running')
         })
     };
 }

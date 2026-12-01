@@ -16,7 +16,7 @@ function NewTaskButton({ onClick }) {
             className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-bold text-brand-thistle transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
         >
             <Plus className="size-3.5" aria-hidden="true" />
-            {t('sidebar.today.newTask')}
+            {t('New task')}
         </button>
     );
 }
@@ -26,7 +26,7 @@ function headingMeta(t, pinnedCount, totalMs) {
         return undefined;
     }
 
-    const parts = [t('sidebar.today.pinnedCount', { count: pinnedCount })];
+    const parts = [t('{{count}} pinned', { count: pinnedCount })];
 
     if (totalMs > 0) {
         parts.push(formatDurationShort(totalMs));
@@ -74,7 +74,7 @@ export default function TodaySection() {
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
             <SectionHeading
-                title={t('sidebar.sections.today')}
+                title={t('Today')}
                 meta={headingMeta(t, pinnedCount, totalMs)}
                 action={<NewTaskButton onClick={() => newTask.openNewTask()} />}
             />
@@ -101,10 +101,12 @@ export default function TodaySection() {
                         <Pin className="size-4" aria-hidden="true" />
                     </span>
                     <p className="text-sm font-bold text-sidenav-text">
-                        {t('sidebar.today.emptyTitle')}
+                        {t('Pin an item to plan it')}
                     </p>
                     <p className="text-xs text-sidenav-text-faint">
-                        {t('sidebar.today.emptyBody')}
+                        {t(
+                            'Pin or drag tasks here for the rest of today. You can start any task without planning it.'
+                        )}
                     </p>
                 </div>
             ) : (

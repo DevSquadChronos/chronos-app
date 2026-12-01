@@ -109,8 +109,8 @@ const TaskNode = memo(function TaskNode({
                 pinned={pinned}
                 label={
                     pinned
-                        ? t('sidebar.pin.unpin', { title: task.title })
-                        : t('sidebar.pin.pinToday', { title: task.title })
+                        ? t('Unpin {{title}}', { title: task.title })
+                        : t('Pin to today: {{title}}', { title: task.title })
                 }
                 onToggle={() => onTogglePin?.(task)}
             />

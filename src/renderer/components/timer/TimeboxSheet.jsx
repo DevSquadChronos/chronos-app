@@ -31,26 +31,26 @@ const DEFAULT_LIMIT_MIN = 60;
 const COUNTS_OPTIONS = [
     {
         value: 'today',
-        labelKey: 'timer.timebox.countsTodayLabel',
-        hintKey: 'timer.timebox.countsTodayHint'
+        labelKey: 'Today',
+        hintKey: 'Starts again from zero each day.'
     },
     {
         value: 'all_time',
-        labelKey: 'timer.timebox.countsAllTimeLabel',
-        hintKey: 'timer.timebox.countsAllTimeHint'
+        labelKey: 'All time',
+        hintKey: 'Includes every entry on this task.'
     }
 ];
 
 const ON_LIMIT_OPTIONS = [
     {
         value: 'notify',
-        labelKey: 'timer.timebox.onLimitNotifyLabel',
-        descriptionKey: 'timer.timebox.onLimitNotifyDescription'
+        labelKey: 'Notify me',
+        descriptionKey: 'The timer keeps running.'
     },
     {
         value: 'notify_and_pause',
-        labelKey: 'timer.timebox.onLimitNotifyPauseLabel',
-        descriptionKey: 'timer.timebox.onLimitNotifyPauseDescription'
+        labelKey: 'Notify me and pause the timer',
+        descriptionKey: 'Resume whenever you want to keep going.'
     }
 ];
 
@@ -127,8 +127,8 @@ function TimeboxForm({ initialTaskId }) {
     const footerMeta = task
         ? t(
               form.counts === 'today'
-                  ? 'timer.timebox.footerTrackedToday'
-                  : 'timer.timebox.footerTrackedTotal',
+                  ? '{{duration}} tracked today'
+                  : '{{duration}} tracked in total',
               { duration: formatDurationShort(usedMs) || '0m' }
           )
         : null;
@@ -231,12 +231,12 @@ function TimeboxForm({ initialTaskId }) {
                 <div className="flex items-start gap-4 px-6 pt-6 pb-4">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <SheetTitle className="text-xl leading-7 font-extrabold tracking-tight">
-                            {editing
-                                ? t('timer.timebox.editTimebox')
-                                : t('timer.timebox.setTimebox')}
+                            {editing ? t('Edit timebox') : t('Set timebox')}
                         </SheetTitle>
                         <SheetDescription className="text-sm text-pretty text-muted-foreground">
-                            {t('timer.timebox.sheetDescription')}
+                            {t(
+                                'Get a desktop notification when a task reaches the time you gave it. Only you see it.'
+                            )}
                         </SheetDescription>
                     </div>
                     <SheetClose asChild>
@@ -244,7 +244,7 @@ function TimeboxForm({ initialTaskId }) {
                             type="button"
                             variant="outline-neutral"
                             size="icon-sm"
-                            aria-label={t('timer.timebox.close')}
+                            aria-label={t('Close')}
                             disabled={saving}
                             className="btn-ghost border-0"
                         >
@@ -256,7 +256,7 @@ function TimeboxForm({ initialTaskId }) {
                 <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-2 pb-6">
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="timebox-task">
-                            {t('timer.timebox.taskLabel')}
+                            {t('Task')}
                             <RequiredMark />
                         </Label>
                         <Select value={taskId ? String(taskId) : ''} onValueChange={pickTask}>
@@ -269,7 +269,7 @@ function TimeboxForm({ initialTaskId }) {
                                     serverErrors.taskId ? 'timebox-task-error' : undefined
                                 }
                             >
-                                <SelectValue placeholder={t('timer.timebox.taskPlaceholder')} />
+                                <SelectValue placeholder={t('Select a task')} />
                             </SelectTrigger>
                             <SelectContent>
                                 {orderedTasks(tasks, todayPlan.isPinned).map((candidate) => (
@@ -286,7 +286,7 @@ function TimeboxForm({ initialTaskId }) {
 
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="timebox-limit">
-                            {t('timer.timebox.limitLabel')}
+                            {t('Timebox')}
                             <RequiredMark />
                         </Label>
                         <Select
@@ -312,13 +312,15 @@ function TimeboxForm({ initialTaskId }) {
                         </Select>
                         <FieldHint id="timebox-limit-hint" error={serverErrors.limitSeconds}>
                             {pastLimit
-                                ? t('timer.timebox.limitHintPast')
-                                : t('timer.timebox.limitHint')}
+                                ? t(
+                                      'This task is already past it. You will be notified as soon as you save.'
+                                  )
+                                : t('Tracked time on this task counts toward it.')}
                         </FieldHint>
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <Label id="timebox-counts-label">{t('timer.timebox.countsLabel')}</Label>
+                        <Label id="timebox-counts-label">{t('Counts')}</Label>
                         <ToggleGroup
                             type="single"
                             spacing={1}
@@ -344,7 +346,7 @@ function TimeboxForm({ initialTaskId }) {
                     </div>
 
                     <div className="flex flex-col gap-2.5">
-                        <Label id="timebox-on-limit-label">{t('timer.timebox.onLimitLabel')}</Label>
+                        <Label id="timebox-on-limit-label">{t('When time is up')}</Label>
                         <RadioGroup
                             value={form.onLimit}
                             onValueChange={(value) => update({ onLimit: value })}
@@ -387,7 +389,7 @@ function TimeboxForm({ initialTaskId }) {
                             }
                         />
                         <Label htmlFor="timebox-warn" className="font-medium">
-                            {t('timer.timebox.warnLabel')}
+                            {t('Notify me 10 minutes before')}
                         </Label>
                     </div>
 
@@ -402,20 +404,20 @@ function TimeboxForm({ initialTaskId }) {
                                 className="text-danger-400 hover:bg-danger-400/10 hover:text-danger-500 dark:text-danger-300"
                             >
                                 <Trash2 aria-hidden="true" />
-                                {t('timer.timebox.removeButton')}
+                                {t('Remove timebox')}
                             </Button>
                         </div>
                     )}
 
                     {removedNotice && (
                         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                            {t('timer.timebox.removedNotice')}
+                            {t('This timebox was removed.')}
                         </p>
                     )}
 
                     {failed && (
                         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                            {t('timer.timebox.saveFailed')}
+                            {t("Couldn't save the timebox. Try again.")}
                         </p>
                     )}
                 </div>
@@ -427,14 +429,12 @@ function TimeboxForm({ initialTaskId }) {
                     <span className="ml-auto flex gap-2">
                         <SheetClose asChild>
                             <Button type="button" variant="outline-neutral" disabled={saving}>
-                                {t('timer.timebox.cancel')}
+                                {t('Cancel')}
                             </Button>
                         </SheetClose>
                         <Button type="submit" disabled={saving || !task}>
                             {saving && <Spinner aria-hidden="true" />}
-                            {editing
-                                ? t('timer.timebox.saveTimebox')
-                                : t('timer.timebox.setTimebox')}
+                            {editing ? t('Save timebox') : t('Set timebox')}
                         </Button>
                     </span>
                 </div>

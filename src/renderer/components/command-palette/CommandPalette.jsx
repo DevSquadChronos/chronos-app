@@ -33,74 +33,74 @@ export default function CommandPalette() {
     const actions = [
         {
             id: 'focus-search',
-            label: t('commandPalette.focusSearch'),
+            label: t('Focus search'),
             shortcutHint: '/',
             onRun: focusSearch
         },
         {
             id: 'start-tracking',
-            label: t('commandPalette.startSelectedTask'),
+            label: t('Start selected task'),
             shortcutHint: 'Enter',
             disabled: !selectedTask || tracking?.task.id === selectedTask?.id,
             onRun: handleStartOrSwitchFocusedTask
         },
         {
             id: 'pause-tracking',
-            label: t('commandPalette.pauseCurrentTask'),
+            label: t('Pause current task'),
             shortcutHint: 'Space',
             disabled: tracking?.status !== TRACKING_STATUS.RUNNING,
             onRun: pause
         },
         {
             id: 'resume-tracking',
-            label: t('commandPalette.resumeCurrentTask'),
+            label: t('Resume current task'),
             shortcutHint: 'Space',
             disabled: tracking?.status !== TRACKING_STATUS.PAUSED,
             onRun: resume
         },
         {
             id: 'edit-time',
-            label: t('commandPalette.editTime'),
+            label: t("Edit selected task's time (web app)"),
             shortcutHint: 'e',
             disabled: !selectedTask,
             onRun: handleOpenTimeEdit
         },
         {
             id: 'create-task',
-            label: t('commandPalette.createTask'),
+            label: t('Create new task (web app)'),
             shortcutHint: 'c',
             disabled: !selectedTask,
             onRun: handleOpenTaskCreate
         },
         {
             id: 'theme-light',
-            label: t('commandPalette.useLightTheme'),
+            label: t('Use light theme'),
             disabled: preference === 'light',
             onRun: () => setPreference('light')
         },
         {
             id: 'theme-dark',
-            label: t('commandPalette.useDarkTheme'),
+            label: t('Use dark theme'),
             disabled: preference === 'dark',
             onRun: () => setPreference('dark')
         },
         {
             id: 'theme-system',
-            label: t('commandPalette.useSystemTheme', {
-                mode: systemDark ? t('theme.modeDark') : t('theme.modeLight')
+            label: t('Use system theme ({{mode}})', {
+                mode: systemDark ? t('dark') : t('light')
             }),
             disabled: preference === 'system',
             onRun: () => setPreference('system')
         },
         {
             id: 'toggle-sidebar',
-            label: t('commandPalette.toggleSidebar'),
+            label: t('Toggle sidebar'),
             shortcutHint: '⌘/Ctrl+[',
             onRun: toggleSidebar
         },
         {
             id: 'open-profile-menu',
-            label: t('commandPalette.openProfileMenu'),
+            label: t('Open profile menu'),
             shortcutHint: 'p',
             onRun: openProfileMenu
         }
@@ -108,9 +108,9 @@ export default function CommandPalette() {
 
     return (
         <CommandDialog open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen}>
-            <CommandInput placeholder={t('commandPalette.searchPlaceholder')} />
+            <CommandInput placeholder={t('Search actions...')} />
             <CommandList>
-                <CommandEmpty>{t('commandPalette.empty')}</CommandEmpty>
+                <CommandEmpty>{t('No matching action.')}</CommandEmpty>
                 <CommandGroup>
                     {actions.map((action) => (
                         <CommandItem

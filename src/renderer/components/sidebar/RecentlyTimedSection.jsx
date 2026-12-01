@@ -30,7 +30,7 @@ export default function RecentlyTimedSection() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <SectionHeading title={t('sidebar.sections.recentlyTimed')} rule />
+            <SectionHeading title={t('Recently timed')} rule />
 
             {recent.map((task) => (
                 <RecentTaskRow

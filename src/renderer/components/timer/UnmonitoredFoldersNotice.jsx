@@ -6,9 +6,9 @@ import { Button } from '@/renderer/components/ui/button';
 import useGitRemotesStatus from '@/renderer/hooks/use-git-remotes-status';
 
 const FOLDER_LABEL_KEY = {
-    [PROTECTED_FOLDER.DOCUMENTS]: 'timer.unmonitoredFolders.documents',
-    [PROTECTED_FOLDER.DESKTOP]: 'timer.unmonitoredFolders.desktop',
-    [PROTECTED_FOLDER.DOWNLOADS]: 'timer.unmonitoredFolders.downloads'
+    [PROTECTED_FOLDER.DOCUMENTS]: 'Documents',
+    [PROTECTED_FOLDER.DESKTOP]: 'Desktop',
+    [PROTECTED_FOLDER.DOWNLOADS]: 'Downloads'
 };
 
 function joinLabels(t, labels) {
@@ -16,7 +16,7 @@ function joinLabels(t, labels) {
         return labels.join('');
     }
 
-    return t('timer.unmonitoredFolders.labelJoin', {
+    return t('{{list}} and {{last}}', {
         list: labels.slice(0, -1).join(', '),
         last: labels[labels.length - 1]
     });
@@ -42,11 +42,16 @@ export default function UnmonitoredFoldersNotice() {
     return (
         <Alert>
             <FolderLock />
-            <AlertTitle>{t('timer.unmonitoredFolders.title')}</AlertTitle>
+            <AlertTitle>{t("Some folders aren't monitored")}</AlertTitle>
             <AlertDescription>
-                <p>{t('timer.unmonitoredFolders.body', { folders: joinLabels(t, labels) })}</p>
+                <p>
+                    {t(
+                        "Chronos can't check git repositories in {{folders}}. Allow access in System Settings.",
+                        { folders: joinLabels(t, labels) }
+                    )}
+                </p>
                 <Button variant="outline" size="sm" onClick={openSettings}>
-                    {t('timer.unmonitoredFolders.openSettings')}
+                    {t('Open System Settings')}
                 </Button>
             </AlertDescription>
         </Alert>
