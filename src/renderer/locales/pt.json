@@ -90,6 +90,7 @@
     "Description": "Descrição",
     "e.g. Notes or acceptance criteria": "ex.: Notas ou critérios de aceitação",
     "Couldn't create the task. Try again.": "Não foi possível criar a tarefa. Tente novamente.",
+    "Couldn't update your plan. Try again.": "Não foi possível atualizar seu plano. Tente novamente.",
     "Enter a task name.": "Insira um nome para a tarefa.",
     "Choose a project for this task.": "Escolha um projeto para esta tarefa.",
     "Theme": "Tema",
