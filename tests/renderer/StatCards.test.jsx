@@ -1,9 +1,37 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StatCards from '@/renderer/components/timer/StatCards';
+import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { WithTimerWorkspace } from './test-utils/providers';
 
 const ORGANIZATIONS = [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }];
+
+function OrganizationButtons() {
+    const { organizations, setActiveOrganizationId } = useOrganizations();
+
+    return organizations.map((organization) => (
+        <button
+            key={organization.id}
+            type="button"
+            onClick={() => setActiveOrganizationId(organization.id)}
+        >
+            switch to {organization.slug}
+        </button>
+    ));
+}
+
+const WEEKDAY = '2026-11-18';
+const SATURDAY = '2026-11-21';
+
+function dailyGoal({ date = WEEKDAY, numerator = 28800, denominator = 1 } = {}) {
+    return {
+        date,
+        timezone: 'UTC',
+        goalSecondsNumerator: numerator,
+        goalSecondsDenominator: denominator,
+        displayMinutes: Math.round(numerator / denominator / 60)
+    };
+}
 
 const SUMMARY = {
     todaySeconds: 11280,
@@ -30,10 +58,18 @@ function trackingSnapshot(overrides = {}) {
 
 let trackingStateCallback;
 
-async function renderCards({ summary = SUMMARY, tracking = null, getMock } = {}) {
+async function renderCards({
+    summary = SUMMARY,
+    tracking = null,
+    getMock,
+    goal = dailyGoal(),
+    goalMock,
+    organizations = ORGANIZATIONS,
+    extra = null
+} = {}) {
     window.api = {
         organizations: {
-            list: vi.fn().mockResolvedValue({ ok: true, organizations: ORGANIZATIONS })
+            list: vi.fn().mockResolvedValue({ ok: true, organizations })
         },
         tasks: { list: vi.fn().mockResolvedValue({ ok: true, tasks: [] }) },
         tracking: {
@@ -46,12 +82,16 @@ async function renderCards({ summary = SUMMARY, tracking = null, getMock } = {})
         },
         timeSummary: {
             get: getMock ?? vi.fn().mockResolvedValue({ ok: true, summary })
+        },
+        targetHours: {
+            getDailyGoal: goalMock ?? vi.fn().mockResolvedValue({ ok: true, goal })
         }
     };
 
     const result = render(
         <WithTimerWorkspace>
             <StatCards />
+            {extra}
         </WithTimerWorkspace>
     );
 
@@ -61,7 +101,13 @@ async function renderCards({ summary = SUMMARY, tracking = null, getMock } = {})
 }
 
 describe('StatCards', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(`${WEEKDAY}T12:00:00Z`));
+    });
+
     afterEach(() => {
+        vi.useRealTimers();
         cleanup();
         delete window.api;
         trackingStateCallback = undefined;
@@ -115,6 +161,169 @@ describe('StatCards', () => {
         });
 
         expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['the 8h default', dailyGoal(), '25% of 8h daily goal', '25'],
+        ['6h per workday', dailyGoal({ numerator: 21600 }), '33% of 6h daily goal', '33'],
+        [
+            'a 120h month over 23 workdays',
+            dailyGoal({ numerator: 432000, denominator: 23 }),
+            '38% of 5h 13m daily goal',
+            '38'
+        ]
+    ])('measures 1h 58m against %s (DTT-284)', async (_label, goal, meta, barValue) => {
+        await renderCards({ summary: { ...SUMMARY, todaySeconds: 7080 }, goal });
+
+        expect(screen.getByText(meta)).toBeInTheDocument();
+        expect(screen.getByRole('progressbar', { name: 'Worked today progress' })).toHaveAttribute(
+            'aria-valuenow',
+            barValue
+        );
+    });
+
+    it.each([
+        [9 * 3600 + 36 * 60, '120% of 8h daily goal'],
+        [8 * 3600, '100% of 8h daily goal']
+    ])('shows %is worked as "%s" with a full bar (DTT-284)', async (todaySeconds, meta) => {
+        await renderCards({ summary: { ...SUMMARY, todaySeconds } });
+
+        expect(screen.getByText(meta)).toBeInTheDocument();
+        expect(screen.getByRole('progressbar', { name: 'Worked today progress' })).toHaveAttribute(
+            'aria-valuenow',
+            '100'
+        );
+    });
+
+    it('marks the goal and explains it on a Saturday (DTT-284)', async () => {
+        vi.setSystemTime(new Date(`${SATURDAY}T12:00:00Z`));
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 7200 },
+            goal: dailyGoal({ date: SATURDAY })
+        });
+
+        expect(screen.getByText('25% of 8h daily goal*')).toBeInTheDocument();
+        expect(screen.getByText('*expected for weekdays')).toBeInTheDocument();
+    });
+
+    it('marks a per-workday goal on a Sunday (DTT-284)', async () => {
+        vi.setSystemTime(new Date('2026-11-22T12:00:00Z'));
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 7080 },
+            goal: dailyGoal({ date: '2026-11-22', numerator: 21600 })
+        });
+
+        expect(screen.getByText('33% of 6h daily goal*')).toBeInTheDocument();
+        expect(screen.getByText('*expected for weekdays')).toBeInTheDocument();
+    });
+
+    it('shows no asterisk or weekend note on a weekday (DTT-284)', async () => {
+        await renderCards({ summary: { ...SUMMARY, todaySeconds: 7200 } });
+
+        expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+        expect(screen.queryByText(/expected for weekdays/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/\*/)).not.toBeInTheDocument();
+    });
+
+    it('follows the active organization and never mixes goals (DTT-284)', async () => {
+        const globexGoal = {};
+        const goalMock = vi.fn((slug) =>
+            slug === 'acme'
+                ? Promise.resolve({ ok: true, goal: dailyGoal() })
+                : new Promise((resolve) => {
+                      globexGoal.resolve = () =>
+                          resolve({ ok: true, goal: dailyGoal({ numerator: 21600 }) });
+                  })
+        );
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 7080 },
+            goalMock,
+            organizations: [
+                { id: 1, slug: 'acme', name: 'Acme', isCurrent: true },
+                { id: 2, slug: 'globex', name: 'Globex', isCurrent: false }
+            ],
+            extra: <OrganizationButtons />
+        });
+
+        expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'switch to globex' }));
+        await act(async () => {});
+
+        expect(goalMock).toHaveBeenCalledWith('globex');
+        expect(screen.queryByText(/of 8h daily goal/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
+        await act(async () => globexGoal.resolve());
+
+        expect(screen.getByText('33% of 6h daily goal')).toBeInTheDocument();
+    });
+
+    it('picks up a changed target when the window regains focus (DTT-284)', async () => {
+        const goalMock = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, goal: dailyGoal() })
+            .mockResolvedValue({ ok: true, goal: dailyGoal({ numerator: 21600 }) });
+        await renderCards({ summary: { ...SUMMARY, todaySeconds: 7080 }, goalMock });
+
+        expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+
+        vi.setSystemTime(new Date(`${WEEKDAY}T12:00:06Z`));
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+
+        expect(screen.getByText('33% of 6h daily goal')).toBeInTheDocument();
+    });
+
+    it('goes back to the default goal after Use default (DTT-284)', async () => {
+        const goalMock = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: true, goal: dailyGoal({ numerator: 21600 }) })
+            .mockResolvedValue({ ok: true, goal: dailyGoal() });
+        await renderCards({ summary: { ...SUMMARY, todaySeconds: 7080 }, goalMock });
+
+        expect(screen.getByText('33% of 6h daily goal')).toBeInTheDocument();
+
+        vi.setSystemTime(new Date(`${WEEKDAY}T12:00:06Z`));
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+
+        expect(screen.getByText('25% of 8h daily goal')).toBeInTheDocument();
+    });
+
+    it('asks for the goal of the active organization (DTT-284)', async () => {
+        const goalMock = vi.fn().mockResolvedValue({ ok: true, goal: dailyGoal() });
+        await renderCards({ goalMock });
+
+        expect(goalMock).toHaveBeenCalledWith('acme');
+    });
+
+    it('shows a skeleton instead of a goal while the goal loads (DTT-284)', async () => {
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 7080 },
+            goalMock: vi.fn(() => new Promise(() => {}))
+        });
+
+        expect(screen.getByText('1h 58m')).toBeInTheDocument();
+        expect(screen.queryByText(/daily goal/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/8h/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+    });
+
+    it('shows the time worked with no goal when the goal is unavailable (DTT-284)', async () => {
+        await renderCards({
+            summary: { ...SUMMARY, todaySeconds: 7080 },
+            goalMock: vi.fn().mockResolvedValue({ ok: false, error: { code: 'forbidden' } })
+        });
+
+        expect(screen.getByText('1h 58m')).toBeInTheDocument();
+        expect(screen.queryByText(/daily goal/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/8h/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(screen.queryByText(/try again/i)).not.toBeInTheDocument();
     });
 
     it('leaves the goal bar off while the figures are unavailable (DTT-204)', async () => {

@@ -24,6 +24,7 @@ import type {
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetDailyGoalResult } from '@/contracts/target-hours';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -33,6 +34,10 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { AppInfo, UpdateStatus } from '@/contracts/update';
@@ -144,9 +149,28 @@ contextBridge.exposeInMainWorld('api', {
             subscribe('timebox:on-alert', callback)
     },
 
+    trackReminder: {
+        getSettings: (): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:get-settings'),
+
+        setEnabled: (enabled: boolean): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-enabled', { enabled }),
+
+        setFirstReminderMinutes: (minutes: number): Promise<TrackReminderSettingsResult> =>
+            ipcRenderer.invoke('track-reminder:set-first-reminder-minutes', { minutes }),
+
+        onSettingsChanged: (callback: (settings: TrackReminderSettings) => void): (() => void) =>
+            subscribe('track-reminder:on-settings-changed', callback)
+    },
+
     timeSummary: {
         get: (organizationSlug: string): Promise<GetTimeSummaryResult> =>
             ipcRenderer.invoke('time-summary:get', { organizationSlug })
+    },
+
+    targetHours: {
+        getDailyGoal: (organizationSlug: string): Promise<GetDailyGoalResult> =>
+            ipcRenderer.invoke('target-hours:get-daily-goal', { organizationSlug })
     },
 
     timeEntries: {
