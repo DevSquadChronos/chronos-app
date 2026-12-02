@@ -4,6 +4,8 @@ import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import { KEYBOARD_SHORTCUTS } from '@/renderer/lib/keyboard-shortcuts';
 import { WithTimerWorkspace, WithKeyboardShortcuts } from './test-utils/providers';
 
+const descriptionOf = (shortcut) => shortcut.description;
+
 function mockApi() {
     window.api = {
         organizations: { list: vi.fn().mockResolvedValue({ ok: true, organizations: [] }) },
@@ -47,13 +49,13 @@ describe('ShortcutsOverlay', () => {
         open();
 
         for (const shortcut of KEYBOARD_SHORTCUTS) {
-            expect(await screen.findByText(shortcut.description)).toBeInTheDocument();
+            expect(await screen.findByText(descriptionOf(shortcut))).toBeInTheDocument();
         }
     });
 
     it('renders nothing when closed', async () => {
         await renderOverlay();
 
-        expect(screen.queryByText(KEYBOARD_SHORTCUTS[0].description)).not.toBeInTheDocument();
+        expect(screen.queryByText(descriptionOf(KEYBOARD_SHORTCUTS[0]))).not.toBeInTheDocument();
     });
 });

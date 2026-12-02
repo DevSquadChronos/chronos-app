@@ -16,7 +16,8 @@ const entrySchema = z.object({
     started_at: instantSchema,
     ended_at: instantSchema.nullable().catch(null),
     tracked_seconds: z.number().int().min(0).catch(0),
-    project: z.object({ id: z.number().int().positive(), name: z.string().min(1) }),
+    source: z.string().catch(''),
+    project: z.object({ id: z.number().int().positive(), name: z.string().min(1) }).nullable(),
     task: z.object({ id: z.number().int().positive(), title: z.string() }).nullable().catch(null)
 });
 
@@ -40,6 +41,7 @@ function toEntries(data: unknown): TimelineEntry[] {
                 startedAt: parsed.data.started_at,
                 endedAt: parsed.data.ended_at,
                 trackedSeconds: parsed.data.tracked_seconds,
+                source: parsed.data.source,
                 project: parsed.data.project,
                 task: parsed.data.task,
                 clientSessionId: null

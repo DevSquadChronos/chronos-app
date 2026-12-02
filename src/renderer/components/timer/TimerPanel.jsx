@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { TRACKING_ERROR_CODE, TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
 import TimeboxButton from '@/renderer/components/timer/TimeboxButton';
 import TimerControl from '@/renderer/components/timer/TimerControl';
@@ -10,7 +11,7 @@ import useSyncStatus from '@/renderer/hooks/use-sync-status';
 import { TIMER_STATUS } from '@/renderer/lib/status';
 import { cn } from '@/renderer/lib/utils';
 
-const ERROR_MESSAGES = {
+const ERROR_MESSAGE_KEY = {
     [TRACKING_ERROR_CODE.ALREADY_TRACKING]: 'You are already tracking a task.',
     [TRACKING_ERROR_CODE.NOT_TRACKING]: 'There is no session to change.',
     [TRACKING_ERROR_CODE.NOT_RUNNING]: 'The timer is already paused.',
@@ -18,44 +19,45 @@ const ERROR_MESSAGES = {
     [TRACKING_ERROR_CODE.SESSION_EXPIRED]: 'Your session has expired.'
 };
 
-const SCREENSHOT_WARNING_MESSAGE = 'Screenshots have stopped working. Tracking continues normally.';
-const NO_INTERNET_MESSAGE = 'No internet connection — buffering.';
-const SERVER_UNREACHABLE_MESSAGE = "Can't reach the server — buffering.";
-
-function syncStatusMessage(syncStatus) {
+function syncStatusMessage(t, syncStatus) {
     if (!syncStatus) {
         return null;
     }
 
     if (!syncStatus.online) {
-        return NO_INTERNET_MESSAGE;
+        return t('No internet connection — buffering.');
     }
 
     if (syncStatus.syncStuck) {
-        return SERVER_UNREACHABLE_MESSAGE;
+        return t("Can't reach the server — buffering.");
     }
 
     return null;
 }
 
-function trackingMessage(tracking) {
+function trackingMessage(t, tracking) {
     if (tracking?.syncState === TRACKING_SYNC_STATE.REJECTED) {
-        return 'The server refused this session. It will not be saved.';
+        return t('The server refused this session. It will not be saved.');
     }
 
     if (tracking?.syncState === TRACKING_SYNC_STATE.FAILED) {
-        return 'Not saved to the server yet.';
+        return t('Not saved to the server yet.');
     }
 
     return null;
 }
 
-function panelMessage(error, tracking, screenshotWarning) {
+function panelMessage(t, error, tracking, screenshotWarning) {
     if (error) {
-        return ERROR_MESSAGES[error] ?? 'We could not update the timer.';
+        return t(ERROR_MESSAGE_KEY[error] ?? 'We could not update the timer.');
     }
 
-    return trackingMessage(tracking) ?? (screenshotWarning ? SCREENSHOT_WARNING_MESSAGE : null);
+    return (
+        trackingMessage(t, tracking) ??
+        (screenshotWarning
+            ? t('Screenshots have stopped working. Tracking continues normally.')
+            : null)
+    );
 }
 
 function panelStatus(tracking) {
@@ -70,17 +72,18 @@ function panelStatus(tracking) {
     return TIMER_STATUS.IDLE;
 }
 
-function panelSubtitle(tracking, inTodaysPlan) {
+function panelSubtitle(t, tracking, inTodaysPlan) {
     if (!tracking) {
-        return 'Pick a task on the left to start the timer';
+        return t('Pick a task on the left to start the timer');
     }
 
     return inTodaysPlan
-        ? `${tracking.task.projectName} · In today’s plan`
+        ? t('{{project}} · In today’s plan', { project: tracking.task.projectName })
         : tracking.task.projectName;
 }
 
 export default function TimerPanel() {
+    const { t } = useTranslation();
     const { tracking: trackingSlice, taskSelection, taskList, todayPlan } = useTimerWorkspace();
     const { tracking, elapsedMs, error, pause, resume } = trackingSlice;
     const { selectedTask, trackedTaskId } = taskSelection;
@@ -93,18 +96,19 @@ export default function TimerPanel() {
 
     const status = panelStatus(tracking);
     const displayMs = tracking ? tracking.dailyBaselineMs + elapsedMs : elapsedMs;
-    const title = tracking ? tracking.task.title : 'No task selected';
+    const title = tracking ? tracking.task.title : t('No task selected');
     const subtitle = panelSubtitle(
+        t,
         tracking,
         trackedTaskId !== null && todayPlan.isPinned(trackedTaskId)
     );
 
-    const message = panelMessage(error, tracking, screenshotWarning);
-    const syncMessage = syncStatusMessage(syncStatus);
+    const message = panelMessage(t, error, tracking, screenshotWarning);
+    const syncMessage = syncStatusMessage(t, syncStatus);
 
     return (
         <section
-            aria-label="Timer"
+            aria-label={t('Timer')}
             data-running={status === TIMER_STATUS.RUNNING ? 'true' : undefined}
             className={cn(
                 'relative flex flex-col items-center gap-5 overflow-hidden rounded-2xl border border-line-strong bg-card px-8 py-8 text-center',
@@ -144,7 +148,7 @@ export default function TimerPanel() {
                 <div className="flex items-center gap-2">
                     <UserAvatar user={requestedBy} size="sm" />
                     <p className="text-sm text-ink-muted">
-                        Requested by{' '}
+                        {t('Requested by')}{' '}
                         <span className="font-semibold text-ink">{requestedBy.name}</span>
                     </p>
                 </div>

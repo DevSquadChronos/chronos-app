@@ -1,5 +1,7 @@
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import SignOutConfirmDialog from '@/renderer/components/auth/SignOutConfirmDialog';
+import SettingsDialog from '@/renderer/components/settings/SettingsDialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,6 +15,7 @@ import { useAuth } from '@/renderer/contexts/AuthProvider';
 import { cn } from '@/renderer/lib/utils';
 
 export default function ProfileDropdown({ compact = false, onOpenChange, ref }) {
+    const { t } = useTranslation();
     const { name, email, avatar, signOut } = useAuth();
 
     return (
@@ -21,7 +24,7 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
                 <button
                     ref={ref}
                     type="button"
-                    aria-label={compact ? `${name} account menu` : undefined}
+                    aria-label={compact ? t('{{name}} account menu', { name }) : undefined}
                     className={cn(
                         'flex h-auto min-h-12 items-center gap-2.5 rounded-xl py-2 text-left outline-hidden transition-colors hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-brand-electric',
                         compact ? 'w-fit justify-center px-2' : 'w-full px-2'
@@ -57,6 +60,17 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
 
                 <DropdownMenuSeparator />
 
+                <SettingsDialog
+                    trigger={
+                        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                            <Settings />
+                            {t('Settings')}
+                        </DropdownMenuItem>
+                    }
+                />
+
+                <DropdownMenuSeparator />
+
                 <SignOutConfirmDialog
                     onSignedOut={signOut}
                     trigger={
@@ -65,7 +79,7 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
                             onSelect={(event) => event.preventDefault()}
                         >
                             <LogOut />
-                            Log out
+                            {t('Log out')}
                         </DropdownMenuItem>
                     }
                 />

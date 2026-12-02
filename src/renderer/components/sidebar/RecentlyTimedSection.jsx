@@ -1,16 +1,19 @@
+import { useTranslation } from 'react-i18next';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDayKey from '@/renderer/hooks/use-day-key';
 import { formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
 
 export default function RecentlyTimedSection() {
+    const { t } = useTranslation();
     const { taskList, taskSelection, todayPlan } = useTimerWorkspace();
     const { selectedItem, trackedTaskId, runningTaskId, selectRecentlyTimedTask } = taskSelection;
     const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
-    const today = localDayKey(new Date());
+    const today = useDayKey();
 
     if (searchTerm || recent.length === 0) {
         return null;
@@ -28,7 +31,7 @@ export default function RecentlyTimedSection() {
 
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
-            <SectionHeading title="Recently timed" rule />
+            <SectionHeading title={t('Recently timed')} rule />
 
             {recent.map((task) => (
                 <RecentTaskRow
@@ -37,7 +40,7 @@ export default function RecentlyTimedSection() {
                     selected={task.id === selectedTaskId}
                     tracked={task.id === trackedTaskId}
                     timeLabel={timeLabelFor(task)}
-                    relativeDay={formatRelativeDay(task.lastTrackedAt)}
+                    relativeDay={formatRelativeDay(task.lastTrackedAt, t)}
                     rowId={`recent:${task.id}`}
                     pinned={todayPlan.isPinned(task.id)}
                     draggable={todayPlan.drag.enabled}

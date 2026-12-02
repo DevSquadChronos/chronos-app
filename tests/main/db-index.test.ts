@@ -15,6 +15,15 @@ async function loadDb() {
     return import('@/main/services/db');
 }
 
+/** Simulate a db written before migrations were versioned (user_version 0). */
+function asUnversioned(db: { exec: (sql: string) => void }) {
+    db.exec('PRAGMA user_version = 0');
+}
+
+function userVersion(db: { prepare: (sql: string) => { get: () => unknown } }): number {
+    return (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+}
+
 function removeDbFiles() {
     for (const suffix of ['', '-wal', '-shm']) {
         rmSync(`${DB_PATH}${suffix}`, { force: true });
@@ -203,6 +212,7 @@ describe('db lifecycle', () => {
                 id, client_session_id, organization_slug, task_id, user_id, captured_at,
                 elapsed_ms, upload_attempts
             ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 60000, 0)`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -240,6 +250,7 @@ describe('db lifecycle', () => {
             ) VALUES ('s1', 'atlas-labs', 'member-1', 501, 'Offline sync', 'Mobile App',
                 'paused', '2026-09-04T13:00:00.000Z', 0, '[]', 'pending', 0,
                 '2026-09-04T13:00:00.000Z')`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -260,7 +271,7 @@ describe('db lifecycle', () => {
         });
     });
 
-    describe('drifted queue table repair', () => {
+    describe('drifted queue table repair (unversioned dbs only)', () => {
         it('drops and recreates a queue table left over with an old column shape (regression: CREATE TABLE IF NOT EXISTS is a no-op against it)', async () => {
             const first = await loadDb();
             const oldDb = first.getDb();
@@ -279,6 +290,7 @@ describe('db lifecycle', () => {
                 id, client_session_id, organization_slug, task_id, user_id, captured_at,
                 upload_attempts
             ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 0)`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -313,6 +325,7 @@ describe('db lifecycle', () => {
                 id, client_session_id, organization_slug, task_id, user_id, captured_at,
                 activity_percent, upload_attempts
             ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 0)`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -353,6 +366,8 @@ describe('db lifecycle', () => {
                 mouse_activity_percent, keyboard_activity_percent, upload_attempts
             ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 40, 25, 0)`);
 
+            asUnversioned(oldDb);
+
             const second = await loadDb();
             const db = second.getDb();
             const columns = (
@@ -390,6 +405,7 @@ describe('db lifecycle', () => {
                 action TEXT NOT NULL
             )`);
             oldDb.exec(`INSERT INTO usb_events (id, action) VALUES ('e1', 'connected')`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -410,6 +426,7 @@ describe('db lifecycle', () => {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 event_id TEXT NOT NULL
             )`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -432,6 +449,7 @@ describe('db lifecycle', () => {
                 action TEXT NOT NULL
             )`);
             oldDb.exec(`INSERT INTO git_remote_events (id, action) VALUES ('e1', 'added')`);
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -459,6 +477,7 @@ describe('db lifecycle', () => {
             oldDb.exec(
                 `INSERT INTO suspicious_activity_events (id, pattern) VALUES ('e1', 'suspicious_command')`
             );
+            asUnversioned(oldDb);
 
             const second = await loadDb();
             const db = second.getDb();
@@ -494,6 +513,160 @@ describe('db lifecycle', () => {
             expect(
                 reopened.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get()?.count
             ).toBe(1);
+        });
+    });
+
+    describe('versioned migrations', () => {
+        const SESSION_INSERT = `INSERT INTO tracking_sessions (
+            client_session_id, organization_slug, user_id, task_id, task_title,
+            project_name, status, started_at, duration_ms, periods_json, sync_state,
+            is_current, updated_at
+        ) VALUES ('s1', 'atlas-labs', 'member-1', 501, 'Offline sync', 'Mobile App',
+            'paused', '2026-09-04T13:00:00.000Z', 0, '[]', 'pending', 0,
+            '2026-09-04T13:00:00.000Z')`;
+
+        function sessionCount(db: { prepare: (sql: string) => { get: () => unknown } }) {
+            return (
+                db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get() as {
+                    count: number;
+                }
+            ).count;
+        }
+
+        function withSteps(steps: { version: number; statements: string[] }[]) {
+            vi.doMock('@/main/database/migrations', async (importOriginal) => ({
+                ...(await importOriginal<object>()),
+                MIGRATIONS: steps
+            }));
+        }
+
+        afterEach(() => {
+            vi.doUnmock('@/main/database/migrations');
+        });
+
+        it('numbers its steps consecutively after the baseline', async () => {
+            const { BASELINE_VERSION, MIGRATIONS } = await import('@/main/database/migrations');
+
+            MIGRATIONS.forEach((step, index) => {
+                expect(step.version).toBe(BASELINE_VERSION + index + 1);
+            });
+        });
+
+        it('stamps a fresh db with the latest schema version', async () => {
+            const { BASELINE_VERSION, MIGRATIONS } = await import('@/main/database/migrations');
+            const { getDb } = await loadDb();
+
+            expect(userVersion(getDb())).toBe(MIGRATIONS.at(-1)?.version ?? BASELINE_VERSION);
+        });
+
+        it('brings a db from before versioning to the baseline without losing its rows', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec(SESSION_INSERT);
+            asUnversioned(oldDb);
+
+            const second = await loadDb();
+            const db = second.getDb();
+
+            expect(userVersion(db)).toBeGreaterThanOrEqual(1);
+            expect(sessionCount(db)).toBe(1);
+        });
+
+        it('never drops a queue table once the db is versioned', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec('DROP TABLE activities');
+            oldDb.exec(`CREATE TABLE activities (
+                id TEXT PRIMARY KEY,
+                client_session_id TEXT NOT NULL,
+                organization_slug TEXT NOT NULL,
+                task_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                upload_attempts INTEGER NOT NULL DEFAULT 0
+            )`);
+            oldDb.exec(`INSERT INTO activities (
+                id, client_session_id, organization_slug, task_id, user_id, captured_at,
+                upload_attempts
+            ) VALUES ('r1', 's1', 'atlas-labs', 501, 'member-1', '2026-09-04T13:00:00.000Z', 0)`);
+
+            const second = await loadDb();
+            const db = second.getDb();
+
+            expect(db.prepare('SELECT COUNT(*) AS count FROM activities').get()?.count).toBe(1);
+        });
+
+        it('applies each pending step once, in order, keeping the rows (an app update)', async () => {
+            const first = await loadDb();
+
+            first.getDb().exec(SESSION_INSERT);
+
+            withSteps([
+                { version: 2, statements: ['ALTER TABLE tracking_sessions ADD COLUMN note TEXT'] },
+                { version: 3, statements: ["UPDATE tracking_sessions SET note = 'migrated'"] }
+            ]);
+
+            const updated = await loadDb();
+            const db = updated.getDb();
+
+            expect(userVersion(db)).toBe(3);
+            expect(sessionCount(db)).toBe(1);
+            expect(db.prepare('SELECT note FROM tracking_sessions').get()?.note).toBe('migrated');
+
+            // A second ALTER would throw "duplicate column": reopening proves each step ran once.
+            const reopened = await loadDb();
+
+            expect(() => reopened.getDb()).not.toThrow();
+            expect(userVersion(reopened.getDb())).toBe(3);
+        });
+
+        it('keeps the data and stops at the last good version when a step fails', async () => {
+            const first = await loadDb();
+
+            first.getDb().exec(SESSION_INSERT);
+
+            withSteps([
+                { version: 2, statements: ['ALTER TABLE tracking_sessions ADD COLUMN note TEXT'] },
+                {
+                    version: 3,
+                    statements: [
+                        'ALTER TABLE tracking_sessions ADD COLUMN extra TEXT',
+                        'NOT VALID SQL'
+                    ]
+                }
+            ]);
+
+            const updated = await loadDb();
+            let db: ReturnType<typeof updated.getDb> | undefined;
+
+            expect(() => {
+                db = updated.getDb();
+            }).not.toThrow();
+            expect(userVersion(db!)).toBe(2);
+            expect(sessionCount(db!)).toBe(1);
+
+            const columns = (
+                db!.prepare('PRAGMA table_info(tracking_sessions)').all() as { name: string }[]
+            ).map((row) => row.name);
+
+            expect(columns).toContain('note');
+            expect(columns).not.toContain('extra');
+        });
+
+        it('leaves a db written by a newer app version alone', async () => {
+            const first = await loadDb();
+            const oldDb = first.getDb();
+
+            oldDb.exec(SESSION_INSERT);
+            oldDb.exec('PRAGMA user_version = 99');
+
+            const second = await loadDb();
+            const db = second.getDb();
+
+            expect(userVersion(db)).toBe(99);
+            expect(sessionCount(db)).toBe(1);
         });
     });
 });

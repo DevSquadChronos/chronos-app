@@ -9,6 +9,7 @@ import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import { refreshAndReconcileMonitoring } from '@/main/services/monitoring';
 import { readSession } from '@/main/services/storage';
 import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
+import { refreshEffectiveTimezone } from './timezone';
 import { withSession } from './with-session';
 
 const setActiveOrganizationSchema = z.object({
@@ -49,6 +50,10 @@ export function registerOrganizationHandlers(
 
             setActiveOrganizationSlug(slug);
             void refreshAndReconcileMonitoring();
+
+            if (slug !== null) {
+                void refreshEffectiveTimezone(getWindow, slug);
+            }
 
             return { ok: true };
         }

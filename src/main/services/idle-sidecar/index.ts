@@ -30,6 +30,8 @@ interface MinWindow {
     keyboardIdleMs: number;
 }
 
+export type IdleSidecarOwner = 'idle-watch' | 'track-reminder';
+
 interface SampleCounters {
     keystrokes: number;
     clicks: number;
@@ -45,6 +47,8 @@ const RESPAWN_BACKOFF_MS = [1_000, 2_000, 4_000];
 let child: Sidecar | null = null;
 let idleWatchWindow: MinWindow | null = null;
 let activitySampleWindow: MinWindow | null = null;
+let trackReminderWindow: MinWindow | null = null;
+const owners = new Set<IdleSidecarOwner>();
 let lastCounters: EventCounts | null = null;
 let meetingTally: MeetingTally = createMeetingTally();
 let currentMeetingApps: MeetingApp[] = [];
@@ -91,10 +95,22 @@ function reportGivenUp(): void {
 function resetWindows(): void {
     idleWatchWindow = null;
     activitySampleWindow = null;
+    trackReminderWindow = null;
     lastCounters = null;
     lastSampleCounters = null;
     meetingTally = createMeetingTally();
     currentMeetingApps = [];
+}
+
+function resetOwnerWindows(owner: IdleSidecarOwner): void {
+    if (owner === 'track-reminder') {
+        trackReminderWindow = null;
+
+        return;
+    }
+
+    idleWatchWindow = null;
+    activitySampleWindow = null;
 }
 
 function trackMin(
@@ -185,6 +201,11 @@ function handleLine(line: string): void {
             parsed.mouseIdleMs,
             parsed.keyboardIdleMs
         );
+        trackReminderWindow = trackMin(
+            trackReminderWindow,
+            parsed.mouseIdleMs,
+            parsed.keyboardIdleMs
+        );
         trackCounts(parsed.keystrokes, parsed.mouseMovements);
         currentMeetingApps = parseMeetingApps(parsed.meetingApps);
         recordMeetingPoll(meetingTally, currentMeetingApps);
@@ -267,8 +288,14 @@ function spawnSidecar(): void {
     });
 }
 
-export function startIdleSidecar(): void {
-    stopIdleSidecar();
+export function startIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.add(owner);
+
+    if (child !== null || respawnTimer !== null) {
+        resetOwnerWindows(owner);
+
+        return;
+    }
 
     stopped = false;
     sidecarFailed = false;
@@ -279,7 +306,13 @@ export function startIdleSidecar(): void {
     spawnSidecar();
 }
 
-export function stopIdleSidecar(): void {
+export function stopIdleSidecar(owner: IdleSidecarOwner = 'idle-watch'): void {
+    owners.delete(owner);
+
+    if (owners.size > 0) {
+        return;
+    }
+
     stopped = true;
     clearRespawnTimer();
 
@@ -326,6 +359,18 @@ export function consumeActivitySampleSignal(): IdleSignal {
         const signal: IdleSignal = { ...activitySampleWindow, source: 'sidecar' };
 
         activitySampleWindow = null;
+
+        return signal;
+    }
+
+    return fallbackSignal();
+}
+
+export function consumeTrackReminderSignal(): IdleSignal {
+    if (!sidecarFailed && trackReminderWindow) {
+        const signal: IdleSignal = { ...trackReminderWindow, source: 'sidecar' };
+
+        trackReminderWindow = null;
 
         return signal;
     }

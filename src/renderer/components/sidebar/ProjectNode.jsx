@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
     Collapsible,
     CollapsibleContent,
@@ -20,6 +21,8 @@ export default function ProjectNode({
     onSelectTask,
     onTogglePin
 }) {
+    const { t } = useTranslation();
+
     return (
         <Collapsible open={isExpanded} onOpenChange={() => onToggleExpand(project.id)}>
             <CollapsibleTrigger asChild>
@@ -45,7 +48,9 @@ export default function ProjectNode({
 
             <CollapsibleContent className="flex flex-col gap-0.5 pb-1">
                 {project.tasks.length === 0 ? (
-                    <p className="px-6 py-2 text-sm text-sidenav-text-faint">No tasks yet.</p>
+                    <p className="px-6 py-2 text-sm text-sidenav-text-faint">
+                        {t('No tasks yet.')}
+                    </p>
                 ) : (
                     project.tasks.map((task) => (
                         <TaskNode

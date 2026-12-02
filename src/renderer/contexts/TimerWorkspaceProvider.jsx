@@ -8,6 +8,7 @@ import {
     useRef,
     useState
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { TIMEBOX_ERROR_CODE } from '@/contracts/timebox';
 import { TRACKING_STATUS, TRACKING_SYNC_STATE } from '@/contracts/tracking';
@@ -34,6 +35,7 @@ import { insertInOrder, orderTodayTasks, removeFromOrder } from '@/renderer/lib/
 const MAX_TOASTS = 3;
 
 export function useTimerWorkspaceState() {
+    const { t } = useTranslation();
     const { activeOrganizationSlug, status: organizationsStatus } = useOrganizations();
 
     const tracking = useTracking();
@@ -642,16 +644,18 @@ export function useTimerWorkspaceState() {
             setTimeboxSheet((current) => ({ ...current, open: false }));
             confirm(
                 existing
-                    ? { tone: 'success', title: 'Timebox updated' }
+                    ? { tone: 'success', title: t('Timebox updated') }
                     : {
                           tone: 'success',
-                          title: `Timebox set · ${formatTimeboxMinutes(result.timebox.limitSeconds / 60)}`
+                          title: t('Timebox set · {{duration}}', {
+                              duration: formatTimeboxMinutes(result.timebox.limitSeconds / 60)
+                          })
                       }
             );
 
             return result;
         },
-        [tasks, activeOrganizationSlug, patchTask, confirm]
+        [tasks, activeOrganizationSlug, patchTask, confirm, t]
     );
 
     const removeTimebox = useCallback(
@@ -670,22 +674,24 @@ export function useTimerWorkspaceState() {
 
             patchTask(taskId, { timebox: null });
             setTimeboxSheet((current) => ({ ...current, open: false }));
-            confirm({ tone: 'neutral', title: 'Timebox removed' });
+            confirm({ tone: 'neutral', title: t('Timebox removed') });
 
             return result;
         },
-        [activeOrganizationSlug, patchTask, confirm]
+        [activeOrganizationSlug, patchTask, confirm, t]
     );
 
     const trackingRef = useRef(trackingState);
     const toastsRef = useRef(toasts);
+    const tRef = useRef(t);
     trackingRef.current = trackingState;
     toastsRef.current = toasts;
+    tRef.current = t;
 
     useEffect(
         () =>
             window.api?.timebox?.onAlert?.((alert) => {
-                const { title, body } = timeboxAlertText(alert);
+                const { title, body } = timeboxAlertText(alert, tRef.current);
                 const isLimit = alert.kind === 'limit';
                 const resumes = alert.paused;
                 let id = null;

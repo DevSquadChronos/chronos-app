@@ -1,6 +1,7 @@
 import { TRACKING_STATUS } from '@/contracts/tracking';
 
 const PROJECT_COLOR_COUNT = 6;
+const PTO_LABEL = 'PTO';
 
 function isRunning(entry, tracking) {
     return (
@@ -65,9 +66,10 @@ function trackedRow(entry, dayStart, tracking, now) {
         durationMs: running
             ? Math.max(0, now - tracking.runningSince)
             : entry.trackedSeconds * 1000,
-        projectId: entry.project.id,
-        projectName: entry.project.name,
+        projectId: entry.project?.id ?? null,
+        projectName: entry.project?.name ?? PTO_LABEL,
         taskTitle: entry.task?.title ?? null,
+        isPto: entry.source === 'pto',
         running
     };
 }

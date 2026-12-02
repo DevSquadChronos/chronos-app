@@ -1,6 +1,7 @@
 import { Notification } from 'electron';
 import type { TimeboxAlert } from '@/contracts/timebox';
 import { timeboxAlertText } from '@/helpers/timebox';
+import { t } from '@/main/i18n';
 
 export interface TimeboxNotificationHandlers {
     onPause: (taskId: number) => void;
@@ -20,11 +21,11 @@ export function showTimeboxNotification(
         return;
     }
 
-    const { title, body } = timeboxAlertText(alert);
+    const { title, body } = timeboxAlertText(alert, t);
     const notification = new Notification({
         title,
         body,
-        actions: [{ type: 'button', text: alert.paused ? 'Resume' : 'Pause' }]
+        actions: [{ type: 'button', text: t(alert.paused ? 'Resume' : 'Pause') }]
     });
 
     notification.on('action', () => {
