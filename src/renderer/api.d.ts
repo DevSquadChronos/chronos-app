@@ -31,8 +31,13 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
+import type { AppInfo, UpdateStatus } from '@/contracts/update';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
@@ -79,6 +84,13 @@ export interface TimeboxApi {
     ) => Promise<SaveTimeboxResult>;
     remove: (organizationSlug: string, taskId: number) => Promise<RemoveTimeboxResult>;
     onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
+}
+
+export interface TrackReminderApi {
+    getSettings: () => Promise<TrackReminderSettingsResult>;
+    setEnabled: (enabled: boolean) => Promise<TrackReminderSettingsResult>;
+    setFirstReminderMinutes: (minutes: number) => Promise<TrackReminderSettingsResult>;
+    onSettingsChanged: (callback: (settings: TrackReminderSettings) => void) => () => void;
 }
 
 export interface ProjectsApi {
@@ -157,14 +169,23 @@ export interface WebAppApi {
     openIntegrations: (organizationSlug: string) => Promise<WebAppOpenResult>;
 }
 
+export interface UpdatesApi {
+    getStatus: () => Promise<UpdateStatus>;
+    check: () => Promise<UpdateStatus>;
+    quitAndInstall: () => Promise<void>;
+    onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
+}
+
 export interface WindowApi {
-    getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
+    getAppInfo: () => Promise<AppInfo>;
+    updates: UpdatesApi;
     auth: AuthApi;
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
     calendar: CalendarApi;
     timebox: TimeboxApi;
+    trackReminder: TrackReminderApi;
     timeSummary: TimeSummaryApi;
     targetHours: TargetHoursApi;
     timeEntries: TimeEntriesApi;

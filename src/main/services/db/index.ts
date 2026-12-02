@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { app } from 'electron';
 import { INTEGRITY_TABLES } from '@/main/constants/integrity';
-import { MIGRATIONS } from '@/main/database/migrations';
+import { BASELINE_SCHEMA, BASELINE_VERSION, MIGRATIONS } from '@/main/database/migrations';
 
 const DB_FILE_NAME = 'chronos.sqlite3';
 const SIDECAR_SUFFIXES = ['-wal', '-shm'];
@@ -184,19 +184,77 @@ function repairDriftedQueueTables(instance: DatabaseSync): void {
     }
 }
 
+function userVersion(instance: DatabaseSync): number {
+    return (instance.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+}
+
+/** Run `apply` and stamp `version` atomically: a failure leaves the db as it was. */
+function stampVersion(instance: DatabaseSync, version: number, apply: () => void): void {
+    instance.exec('BEGIN');
+
+    try {
+        apply();
+        instance.exec(`PRAGMA user_version = ${version}`);
+        instance.exec('COMMIT');
+    } catch (error) {
+        instance.exec('ROLLBACK');
+
+        throw error;
+    }
+}
+
+// A db from before versioning can hold any older shape, so the baseline still
+// carries the repairs that used to run on every start. Once stamped, they never
+// run again: later changes are steps that keep their rows.
+function applyBaseline(instance: DatabaseSync): void {
+    stampVersion(instance, BASELINE_VERSION, () => {
+        addIntegrityColumns(instance);
+        addLaterColumns(instance);
+        repairDriftedQueueTables(instance);
+
+        for (const statement of BASELINE_SCHEMA) {
+            instance.exec(statement);
+        }
+    });
+}
+
+// A failed step is rolled back and the db stays on the last version that applied,
+// rows intact — never recreated empty, which would drop what an update was
+// carrying. The next release can ship a fixed step.
+function applyMigrations(instance: DatabaseSync): void {
+    let version = userVersion(instance);
+
+    for (const step of MIGRATIONS) {
+        if (step.version <= version) {
+            continue;
+        }
+
+        try {
+            stampVersion(instance, step.version, () => {
+                for (const statement of step.statements) {
+                    instance.exec(statement);
+                }
+            });
+            version = step.version;
+        } catch (error) {
+            console.error('[db] migration', step.version, 'failed; staying on', version, error);
+
+            return;
+        }
+    }
+}
+
 function open(path: string): DatabaseSync {
     const instance = new DatabaseSync(path);
 
     instance.exec('PRAGMA journal_mode = WAL');
     instance.exec('PRAGMA synchronous = FULL');
 
-    addIntegrityColumns(instance);
-    addLaterColumns(instance);
-    repairDriftedQueueTables(instance);
-
-    for (const statement of MIGRATIONS) {
-        instance.exec(statement);
+    if (userVersion(instance) < BASELINE_VERSION) {
+        applyBaseline(instance);
     }
+
+    applyMigrations(instance);
 
     return instance;
 }

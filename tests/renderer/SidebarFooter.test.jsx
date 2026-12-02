@@ -17,6 +17,11 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             pause: vi.fn()
+        },
+        trackReminder: {
+            getSettings: vi.fn().mockResolvedValue({ ok: true, settings: { enabled: true } }),
+            setEnabled: vi.fn(),
+            onSettingsChanged: vi.fn(() => () => {})
         }
     };
 }
@@ -66,14 +71,16 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with only Log out, without Settings or the theme item', async () => {
+    it('opens a menu with Settings and Log out, without the theme item (DTT-257)', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getAllByRole('menuitem')).toHaveLength(1);
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: /settings/i })).not.toBeInTheDocument();
+        const items = screen.getAllByRole('menuitem');
+
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveAccessibleName(/settings/i);
+        expect(items[1]).toHaveAccessibleName(/log out/i);
         expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
     });
 

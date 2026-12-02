@@ -24,6 +24,9 @@ const retryQueuedActivityUploads = vi.fn();
 const stopActivityReportTimer = vi.fn();
 const syncRestoredTracking = vi.fn();
 const stopIdleWatch = vi.fn();
+const startTrackReminder = vi.fn();
+const stopTrackReminder = vi.fn();
+const forgetTrackReminderState = vi.fn();
 const stopCaptureTimer = vi.fn();
 const trayListener = vi.fn();
 const isOnline = vi.fn();
@@ -84,6 +87,12 @@ vi.mock('@/main/services/idle', () => ({
     stopIdleWatch: (...args: unknown[]) => stopIdleWatch(...args),
     takePendingIdleInstant: (...args: unknown[]) => takePendingIdleInstant(...args),
     applyPersistedIdleEpisode: (...args: unknown[]) => applyPersistedIdleEpisode(...args)
+}));
+
+vi.mock('@/main/services/track-reminder', () => ({
+    startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
+    stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
+    forgetTrackReminderState: (...args: unknown[]) => forgetTrackReminderState(...args)
 }));
 
 vi.mock('@/main/services/screenshot', () => ({
@@ -259,6 +268,9 @@ describe('auth IPC (DTT-103)', () => {
         cancelSignIn.mockReset();
         abandonTracking.mockReset();
         stopIdleWatch.mockReset();
+        startTrackReminder.mockReset();
+        stopTrackReminder.mockReset();
+        forgetTrackReminderState.mockReset();
         stopCaptureTimer.mockReset();
         trayListener.mockReset();
         revokeSession.mockReset();
@@ -335,6 +347,12 @@ describe('auth IPC (DTT-103)', () => {
                 ok: true,
                 session: { signedIn: true, signInMethod: 'chronos' }
             });
+        });
+
+        it('starts the track reminder after sign-in', async () => {
+            await signIn();
+
+            expect(startTrackReminder).toHaveBeenCalledTimes(1);
         });
 
         it('resumes both sync queues and restores buffered tracking', async () => {
@@ -519,6 +537,21 @@ describe('auth IPC (DTT-103)', () => {
     });
 
     describe('auth:sign-out', () => {
+        it('stops the track reminder and forgets its state on sign-out', async () => {
+            const handlers = await register(createWindow());
+
+            await handlers['auth:sign-out']({}, {});
+
+            expect(stopTrackReminder).toHaveBeenCalledTimes(1);
+            expect(forgetTrackReminderState).toHaveBeenCalledTimes(1);
+            expect(stopIdleWatch.mock.invocationCallOrder[0]).toBeLessThan(
+                stopTrackReminder.mock.invocationCallOrder[0]
+            );
+            expect(stopTrackReminder.mock.invocationCallOrder[0]).toBeLessThan(
+                clearSession.mock.invocationCallOrder[0]
+            );
+        });
+
         it('takes the idle watch and the capture timer down with the session', async () => {
             const handlers = await register(createWindow());
 
