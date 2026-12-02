@@ -1,18 +1,18 @@
+import i18n from '@/renderer/lib/i18n';
+
 export const SYSTEM_DEFAULT_ID = 'system-default';
 
 const ERROR_MESSAGES = {
-    invalid_timezone: 'That timezone is not accepted. Choose another one.',
-    forbidden: 'You are not an active member of this organization.',
-    not_found: 'This organization could not be found.',
-    rate_limited: 'Too many requests. Wait a moment and try again.',
-    network_error: 'No connection. Check that you are online and try again.',
-    session_expired: 'Your session expired. Sign in again to change your timezone.'
+    invalid_timezone: () => i18n.t('That timezone is not accepted. Choose another one.'),
+    forbidden: () => i18n.t('You are not an active member of this organization.'),
+    not_found: () => i18n.t('This organization could not be found.'),
+    rate_limited: () => i18n.t('Too many requests. Wait a moment and try again.'),
+    network_error: () => i18n.t('No connection. Check that you are online and try again.'),
+    session_expired: () => i18n.t('Your session expired. Sign in again to change your timezone.')
 };
 
-const FALLBACK_MESSAGE = 'Could not save your timezone. Try again.';
-
 export function timezoneErrorMessage(code) {
-    return ERROR_MESSAGES[code] ?? FALLBACK_MESSAGE;
+    return (ERROR_MESSAGES[code] ?? (() => i18n.t('Could not save your timezone. Try again.')))();
 }
 
 export function supportedTimeZones() {

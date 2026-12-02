@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import RemindersCard from '@/renderer/components/settings/RemindersCard';
 import ProfileDropdown from '@/renderer/components/sidebar/ProfileDropdown';
 import ToastStack from '@/renderer/components/toast/ToastStack';
-import { WithAuth, WithOrganizations, WithToasts } from './test-utils/providers';
+import { WithAuth, WithLocale, WithOrganizations, WithToasts } from './test-utils/providers';
 
 const ok = (enabled, firstReminderMinutes = 2) => ({
     ok: true,
@@ -288,11 +288,13 @@ describe('SettingsDialog', () => {
         mockApi();
         render(
             <WithAuth>
-                <WithToasts>
-                    <WithOrganizations>
-                        <ProfileDropdown />
-                    </WithOrganizations>
-                </WithToasts>
+                <WithLocale>
+                    <WithToasts>
+                        <WithOrganizations>
+                            <ProfileDropdown />
+                        </WithOrganizations>
+                    </WithToasts>
+                </WithLocale>
             </WithAuth>
         );
         await act(async () => {});

@@ -1,8 +1,11 @@
 import { PanelLeftIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import AppLogo from '@/renderer/components/ui/app-logo';
 import { cn } from '@/renderer/lib/utils';
 
 export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, onToggle }) {
+    const { t } = useTranslation();
+
     return (
         <div
             className={cn(
@@ -13,7 +16,7 @@ export default function SidebarBrandHeader({ collapsed, onExpand, toggleLabel, o
             {collapsed ? (
                 <button
                     type="button"
-                    aria-label="Expand sidebar"
+                    aria-label={t('Expand sidebar')}
                     onClick={onExpand}
                     className="mx-auto"
                 >

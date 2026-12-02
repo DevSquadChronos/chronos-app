@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CircleCheck, Info, XIcon } from 'lucide-react';
 import { Toast as ToastPrimitive } from 'radix-ui';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/renderer/lib/utils';
 
@@ -54,10 +55,12 @@ function ToastTitle({ className, ...props }) {
 }
 
 function ToastClose({ className, ...props }) {
+    const { t } = useTranslation();
+
     return (
         <ToastPrimitive.Close
             data-slot="toast-close"
-            aria-label="Dismiss"
+            aria-label={t('Dismiss')}
             className={cn(
                 'flex size-7 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric focus-visible:outline-none',
                 className

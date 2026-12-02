@@ -1,4 +1,5 @@
 import { CalendarDays } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { CALENDAR_STATUS } from '@/renderer/hooks/use-calendar-events';
 import RecentTaskRow from './RecentTaskRow';
@@ -18,25 +19,28 @@ function EmptyBlock({ title, body, children }) {
 }
 
 function ConnectButton({ onClick }) {
+    const { t } = useTranslation();
+
     return (
         <button
             type="button"
             onClick={onClick}
             className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-bold text-brand-thistle transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
         >
-            Connect
+            {t('Connect')}
         </button>
     );
 }
 
 function Body({ calendar }) {
+    const { t } = useTranslation();
     const { status, hasEvents, openIntegrations } = calendar;
 
     if (status === CALENDAR_STATUS.NOT_CONNECTED) {
         return (
             <EmptyBlock
-                title="Connect Google Calendar"
-                body="Link your Google Calendar in Chronos to start meetings from here."
+                title={t('Connect Google Calendar')}
+                body={t('Link your Google Calendar in Chronos to start meetings from here.')}
             >
                 <ConnectButton onClick={openIntegrations} />
             </EmptyBlock>
@@ -44,14 +48,19 @@ function Body({ calendar }) {
     }
 
     if (status === CALENDAR_STATUS.ERROR) {
-        return <EmptyBlock title="Couldn't load your calendar" body="We'll try again shortly." />;
+        return (
+            <EmptyBlock
+                title={t("Couldn't load your calendar")}
+                body={t("We'll try again shortly.")}
+            />
+        );
     }
 
     if (status === CALENDAR_STATUS.READY && hasEvents) {
         return (
             <EmptyBlock
-                title="All caught up"
-                body="Your events for today and tomorrow are already pinned or timed."
+                title={t('All caught up')}
+                body={t('Your events for today and tomorrow are already pinned or timed.')}
             />
         );
     }
@@ -59,8 +68,8 @@ function Body({ calendar }) {
     if (status === CALENDAR_STATUS.READY) {
         return (
             <EmptyBlock
-                title="No upcoming events"
-                body="Events from your Google Calendar for today and tomorrow show up here."
+                title={t('No upcoming events')}
+                body={t('Events from your Google Calendar for today and tomorrow show up here.')}
             />
         );
     }
@@ -69,6 +78,7 @@ function Body({ calendar }) {
 }
 
 export default function CalendarSection() {
+    const { t } = useTranslation();
     const { taskList, taskSelection, todayPlan, calendar } = useTimerWorkspace();
     const { drag } = todayPlan;
     const { selectedItem } = taskSelection;
@@ -81,8 +91,8 @@ export default function CalendarSection() {
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
             <SectionHeading
-                title="Calendar"
-                meta={<span className="text-brand-electric">Google Calendar</span>}
+                title={t('Calendar')}
+                meta={<span className="text-brand-electric">{t('Google Calendar')}</span>}
                 rule
             />
 

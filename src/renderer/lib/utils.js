@@ -2,6 +2,8 @@ import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { formatRunningShort } from '@/helpers/duration';
 import { formatZonedDate, zonedCalendarDay } from '@/helpers/timezone';
+import i18n from '@/renderer/lib/i18n';
+import { localeTag } from '@/renderer/lib/locale';
 
 export {
     formatCountdown,
@@ -42,14 +44,16 @@ export function formatLastTimed(iso, now = new Date()) {
     const days = zonedCalendarDay(now) - zonedCalendarDay(iso);
 
     if (days === 1) {
-        return 'Yesterday';
+        return i18n.t('Yesterday');
     }
+
+    const tag = localeTag(i18n.language);
 
     if (days > 1 && days < 7) {
-        return formatZonedDate(iso, { weekday: 'short' });
+        return formatZonedDate(iso, { weekday: 'short' }, undefined, tag);
     }
 
-    return formatZonedDate(iso, { month: 'short', day: 'numeric' });
+    return formatZonedDate(iso, { month: 'short', day: 'numeric' }, undefined, tag);
 }
 
 function getInitial(name) {

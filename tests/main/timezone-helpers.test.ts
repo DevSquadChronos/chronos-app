@@ -199,6 +199,9 @@ describe('msUntilNextZonedDay', () => {
     });
 });
 
+const t = (key: string, params?: { count?: number }) =>
+    key.replace('{{count}}', String(params?.count ?? ''));
+
 describe('day labels under another timezone', () => {
     it('keys the day by the active timezone', () => {
         setActiveTimeZone(TOKYO);
@@ -211,17 +214,17 @@ describe('day labels under another timezone', () => {
         setActiveTimeZone(TOKYO);
         const now = new Date('2026-06-15T20:00:00Z');
 
-        expect(formatRelativeDay('2026-06-15T18:00:00Z', now)).toBe('Today');
-        expect(formatRelativeDay('2026-06-15T10:00:00Z', now)).toBe('Yesterday');
-        expect(formatRelativeDay('2026-06-12T10:00:00Z', now)).toBe('4 days ago');
+        expect(formatRelativeDay('2026-06-15T18:00:00Z', t, now)).toBe('Today');
+        expect(formatRelativeDay('2026-06-15T10:00:00Z', t, now)).toBe('Yesterday');
+        expect(formatRelativeDay('2026-06-12T10:00:00Z', t, now)).toBe('4 days ago');
     });
 
     it('labels days across a DST change by calendar days', () => {
         setActiveTimeZone(NEW_YORK);
         const now = new Date('2026-03-09T16:00:00Z');
 
-        expect(formatRelativeDay('2026-03-08T16:00:00Z', now)).toBe('Yesterday');
-        expect(formatRelativeDay('2026-03-07T16:00:00Z', now)).toBe('2 days ago');
+        expect(formatRelativeDay('2026-03-08T16:00:00Z', t, now)).toBe('Yesterday');
+        expect(formatRelativeDay('2026-03-07T16:00:00Z', t, now)).toBe('2 days ago');
     });
 
     it('formats clocks in the active timezone', () => {
@@ -235,8 +238,8 @@ describe('day labels under another timezone', () => {
         setActiveTimeZone(TOKYO);
         const now = new Date('2026-06-15T10:00:00Z');
 
-        expect(formatEventDay('2026-06-15T14:00:00Z', now)).toBe('Today');
-        expect(formatEventDay('2026-06-15T15:30:00Z', now)).toBe('Tomorrow');
+        expect(formatEventDay('2026-06-15T14:00:00Z', t, now)).toBe('Today');
+        expect(formatEventDay('2026-06-15T15:30:00Z', t, now)).toBe('Tomorrow');
     });
 
     it('formats the local date of an instant in the active timezone', () => {

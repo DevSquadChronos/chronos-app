@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { Button } from '@/renderer/components/ui/button';
@@ -12,6 +13,7 @@ import {
 } from '@/renderer/components/ui/dialog';
 
 export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
+    const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [hasActiveEntry, setHasActiveEntry] = useState(false);
@@ -70,7 +72,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                 </span>
             ) : (
                 <Button variant="danger" disabled={pending} onClick={beginSignOut}>
-                    Sign out
+                    {t('Sign out')}
                 </Button>
             )}
 
@@ -79,38 +81,51 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                     <DialogHeader>
                         <DialogTitle>
                             {isOffline
-                                ? "You're offline"
+                                ? t("You're offline")
                                 : isBlocked
-                                  ? "Can't sign out yet"
+                                  ? t("Can't sign out yet")
                                   : isRunning
-                                    ? 'Pause tracking and sign out?'
-                                    : 'Sign out?'}
+                                    ? t('Pause tracking and sign out?')
+                                    : t('Sign out?')}
                         </DialogTitle>
                         <DialogDescription>
                             {isOffline
-                                ? 'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+                                ? t(
+                                      'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+                                  )
                                 : isBlocked
-                                  ? `${blockReason.pendingCount} unsynced item${blockReason.pendingCount === 1 ? '' : 's'} couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.`
+                                  ? t(
+                                        "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.",
+                                        {
+                                            count: blockReason.pendingCount
+                                        }
+                                    )
                                   : isRunning
-                                    ? 'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                    ? t(
+                                          'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                      )
                                     : hasActiveEntry
-                                      ? 'Your paused time entry is already saved. It will be waiting when you sign in again.'
-                                      : "You'll need to sign in again to continue tracking time."}
+                                      ? t(
+                                            'Your paused time entry is already saved. It will be waiting when you sign in again.'
+                                        )
+                                      : t(
+                                            "You'll need to sign in again to continue tracking time."
+                                        )}
                         </DialogDescription>
                     </DialogHeader>
 
                     <DialogFooter>
                         <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button variant="danger" disabled={pending} onClick={confirmSignOut}>
                             {pending
-                                ? 'Signing out…'
+                                ? t('Signing out…')
                                 : isBlocked
-                                  ? 'Try again'
+                                  ? t('Try again')
                                   : isRunning
-                                    ? 'Pause tracking and sign out'
-                                    : 'Sign out'}
+                                    ? t('Pause tracking and sign out')
+                                    : t('Sign out')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

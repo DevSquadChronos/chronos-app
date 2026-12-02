@@ -155,7 +155,8 @@ export function msUntilNextZonedDay(now: number, timeZone: string = activeTimeZo
 export function formatZonedDate(
     value: Date | string,
     options: Intl.DateTimeFormatOptions,
-    timeZone: string = activeTimeZone()
+    timeZone: string = activeTimeZone(),
+    locale: string = 'en-US'
 ): string {
-    return new Date(value).toLocaleDateString('en-US', { ...options, timeZone });
+    return new Date(value).toLocaleDateString(locale, { ...options, timeZone });
 }

@@ -1,9 +1,11 @@
 import { Search, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/renderer/components/ui/input.jsx';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 
 export default function SidebarSearch({ ref }) {
+    const { t } = useTranslation();
     const { taskList, newTask } = useTimerWorkspace();
     const { search: value, onSearchChange: onChange, status, noMatches, searchTerm } = taskList;
 
@@ -17,7 +19,7 @@ export default function SidebarSearch({ ref }) {
             <Input
                 ref={ref}
                 type="text"
-                placeholder="Search projects & tasks"
+                placeholder={t('Search projects & tasks')}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
@@ -33,7 +35,7 @@ export default function SidebarSearch({ ref }) {
             {value && (
                 <button
                     type="button"
-                    aria-label="Clear search"
+                    aria-label={t('Clear search')}
                     onClick={() => onChange('')}
                     className="absolute top-[calc(50%-6px)] right-6 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-sidenav-icon transition-colors hover:bg-white/10 hover:text-white"
                 >

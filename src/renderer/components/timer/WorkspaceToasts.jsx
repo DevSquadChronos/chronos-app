@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
     Toast,
     ToastClose,
@@ -10,10 +11,11 @@ import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 const TOAST_DURATION_MS = 4500;
 
 export default function WorkspaceToasts() {
+    const { t } = useTranslation();
     const { toasts } = useTimerWorkspace();
 
     return (
-        <ToastProvider duration={TOAST_DURATION_MS} label="Notification">
+        <ToastProvider duration={TOAST_DURATION_MS} label={t('Notification')}>
             {toasts.items.map((toast) => (
                 <Toast
                     key={toast.id}

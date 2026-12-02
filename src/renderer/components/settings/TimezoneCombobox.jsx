@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { systemTimeZone } from '@/helpers/timezone';
 import {
     Command,
@@ -12,16 +13,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/renderer/components/u
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { buildTimezoneEntries, supportedTimeZones } from '@/renderer/lib/timezone-entries';
 
-function searchValue(entry) {
-    return [entry.label, entry.searchText, entry.isYours && 'yours'].filter(Boolean).join(' ');
-}
-
-function entrySuffix(entry) {
-    return entry.isYours ? '(yours)' : null;
+function searchValue(entry, yoursLabel) {
+    return [entry.label, entry.searchText, entry.isYours && yoursLabel].filter(Boolean).join(' ');
 }
 
 function EntryLabel({ entry, withSuffix = true }) {
-    const suffix = withSuffix ? entrySuffix(entry) : null;
+    const { t } = useTranslation();
+    const suffix = withSuffix && entry.isYours ? t('(yours)') : null;
 
     return (
         <span className="min-w-0 flex-1 truncate">
@@ -33,6 +31,7 @@ function EntryLabel({ entry, withSuffix = true }) {
 }
 
 export default function TimezoneCombobox({ setting, disabled = false }) {
+    const { t } = useTranslation();
     const { state, status, saving, select } = setting;
     const [open, setOpen] = useState(false);
     const listId = useId();
@@ -63,7 +62,7 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                 <button
                     type="button"
                     role="combobox"
-                    aria-label="Timezone"
+                    aria-label={t('Timezone')}
                     aria-expanded={open}
                     aria-controls={listId}
                     disabled={disabled || saving || !state}
@@ -71,12 +70,12 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                 >
                     <Globe aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                     {loading ? (
-                        <span className="flex-1 truncate">Loading…</span>
+                        <span className="flex-1 truncate">{t('Loading…')}</span>
                     ) : selected ? (
                         <EntryLabel entry={selected} withSuffix={false} />
                     ) : (
                         <span className="flex-1 truncate text-muted-foreground">
-                            Select a timezone
+                            {t('Select a timezone')}
                         </span>
                     )}
                     <ChevronDown aria-hidden="true" className="size-4 shrink-0 opacity-50" />
@@ -92,13 +91,13 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                 }}
             >
                 <Command loop>
-                    <CommandInput placeholder="Search by city or time zone" />
+                    <CommandInput placeholder={t('Search by city or time zone')} />
                     <CommandList>
-                        <CommandEmpty>No timezone found.</CommandEmpty>
+                        <CommandEmpty>{t('No timezone found.')}</CommandEmpty>
                         {listed.map((entry) => (
                             <CommandItem
                                 key={entry.id}
-                                value={searchValue(entry)}
+                                value={searchValue(entry, t('yours'))}
                                 aria-checked={entry.selected}
                                 onSelect={() => pick(entry)}
                             >
@@ -108,7 +107,11 @@ export default function TimezoneCombobox({ setting, disabled = false }) {
                         ))}
                     </CommandList>
                     {pinned && (
-                        <div role="listbox" aria-label="System timezone" className="border-t p-1">
+                        <div
+                            role="listbox"
+                            aria-label={t('System timezone')}
+                            className="border-t p-1"
+                        >
                             <button
                                 type="button"
                                 role="option"

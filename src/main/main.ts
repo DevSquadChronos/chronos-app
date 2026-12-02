@@ -10,6 +10,7 @@ import { emitSessionInvalidated } from './ipc/auth-events';
 import { registerCalendarHandlers } from './ipc/calendar';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
 import { registerIdleHandlers } from './ipc/idle';
+import { registerLanguageHandlers } from './ipc/language';
 import { registerOrganizationHandlers } from './ipc/organizations';
 import { registerPermissionHandlers } from './ipc/permissions';
 import { registerProjectHandlers } from './ipc/projects';
@@ -285,6 +286,7 @@ app.whenReady().then(() => {
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
     registerUpdateHandlers(ipcMain, () => mainWindow);
+    registerLanguageHandlers(ipcMain, () => mainWindow);
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);

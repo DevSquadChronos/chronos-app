@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
-import { WithAuth, WithColorScheme, WithOrganizations } from './test-utils/providers';
+import { WithAuth, WithColorScheme, WithLocale, WithOrganizations } from './test-utils/providers';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
@@ -57,10 +57,12 @@ async function renderFooter(props = {}) {
     const result = render(
         <WithAuth>
             <WithColorScheme>
-                <WithOrganizations>
-                    <AuthStatusProbe />
-                    <SidebarFooter {...props} />
-                </WithOrganizations>
+                <WithLocale>
+                    <WithOrganizations>
+                        <AuthStatusProbe />
+                        <SidebarFooter {...props} />
+                    </WithOrganizations>
+                </WithLocale>
             </WithColorScheme>
         </WithAuth>
     );
