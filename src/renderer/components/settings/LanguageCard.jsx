@@ -5,7 +5,8 @@ import { SUPPORTED_LANGUAGES } from '@/renderer/lib/locale';
 
 const OPTION_LABEL_KEYS = {
     en: 'English',
-    pt: 'Português'
+    pt: 'Português',
+    es: 'Español'
 };
 
 export default function LanguageCard() {

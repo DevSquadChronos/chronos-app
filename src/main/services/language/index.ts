@@ -1,17 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
+import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from '@/contracts/language';
+import type { Language } from '@/contracts/language';
 
-export const SUPPORTED_LANGUAGES = ['en', 'pt'] as const;
-
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
-
-export const DEFAULT_LANGUAGE: Language = 'en';
+export { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES };
+export type { Language };
 
 const LANGUAGE_FILE_NAME = 'language.json';
 
 let cached: Language | null = null;
-const listeners = new Set<(language: Language) => void>();
 
 export function isSupportedLanguage(value: unknown): value is Language {
     return typeof value === 'string' && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
@@ -30,7 +28,11 @@ function readFromDisk(): Language {
                 : undefined;
 
         return isSupportedLanguage(value) ? value : DEFAULT_LANGUAGE;
-    } catch {
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+            console.warn('[language] could not read the stored language', error);
+        }
+
         return DEFAULT_LANGUAGE;
     }
 }
@@ -48,21 +50,17 @@ export function setLanguage(value: unknown): boolean {
         return false;
     }
 
+    if (getLanguage() === value) {
+        return true;
+    }
+
     cached = value;
 
     try {
         writeFileSync(languageFilePath(), JSON.stringify({ language: value }));
-    } catch {}
-
-    for (const listener of listeners) {
-        listener(value);
+    } catch (error) {
+        console.warn('[language] could not persist the language', error);
     }
 
     return true;
-}
-
-export function onLanguageChanged(listener: (language: Language) => void): () => void {
-    listeners.add(listener);
-
-    return () => listeners.delete(listener);
 }

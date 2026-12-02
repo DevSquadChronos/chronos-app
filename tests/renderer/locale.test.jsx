@@ -22,6 +22,9 @@ describe('locale preference', () => {
     it('reads a stored supported language', () => {
         localStorage.setItem(LANGUAGE_STORAGE_KEY, 'pt');
         expect(readLanguagePreference()).toBe('pt');
+
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, 'es');
+        expect(readLanguagePreference()).toBe('es');
     });
 
     it('falls back to English for an unsupported stored value', () => {
@@ -47,6 +50,7 @@ describe('locale preference', () => {
     it('maps a language to a BCP-47 tag', () => {
         expect(localeTag('en')).toBe('en-US');
         expect(localeTag('pt')).toBe('pt-BR');
+        expect(localeTag('es')).toBe('es-ES');
         expect(localeTag('fr')).toBe('en-US');
     });
 });

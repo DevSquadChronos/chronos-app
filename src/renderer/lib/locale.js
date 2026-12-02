@@ -1,12 +1,13 @@
+import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from '@/contracts/language';
+
+export { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES };
+
 export const LANGUAGE_STORAGE_KEY = 'chronos-language';
-
-export const SUPPORTED_LANGUAGES = ['en', 'pt'];
-
-export const DEFAULT_LANGUAGE = 'en';
 
 const LOCALE_TAGS = {
     en: 'en-US',
-    pt: 'pt-BR'
+    pt: 'pt-BR',
+    es: 'es-ES'
 };
 
 export function readLanguagePreference() {

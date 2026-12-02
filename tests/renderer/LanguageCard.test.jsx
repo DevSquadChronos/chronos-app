@@ -26,12 +26,13 @@ describe('LanguageCard', () => {
         localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     });
 
-    it('renders both language options under the English heading', () => {
+    it('renders all three language options under the English heading', () => {
         renderCard();
 
         expect(screen.getByText('Language')).toBeInTheDocument();
         expect(screen.getByRole('radio', { name: 'English' })).toBeInTheDocument();
         expect(screen.getByRole('radio', { name: 'Português' })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Español' })).toBeInTheDocument();
     });
 
     it('selects Português, persists it, and re-renders the heading live', async () => {
@@ -42,6 +43,17 @@ describe('LanguageCard', () => {
         });
 
         expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt');
+        expect(screen.getByText('Idioma')).toBeInTheDocument();
+    });
+
+    it('selects Español and persists it', async () => {
+        renderCard();
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('radio', { name: 'Español' }));
+        });
+
+        expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es');
         expect(screen.getByText('Idioma')).toBeInTheDocument();
     });
 });
