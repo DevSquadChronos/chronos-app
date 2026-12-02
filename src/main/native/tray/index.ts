@@ -102,6 +102,13 @@ function rollOverDay(): void {
     emitTrackingStateChanged(getWindow(), getSnapshot());
 }
 
+export function handleTimezoneChange(): void {
+    forgetUserState();
+    emitTrackingStateChanged(getWindow(), getSnapshot());
+    refreshDisplay();
+    refreshDailyBaseline(null);
+}
+
 function retrySeedingOnceOnline(): void {
     if (!isOnline()) {
         return;

@@ -54,6 +54,10 @@ const setTimeboxChangedListener = vi.fn();
 const setTimeboxesReplacedListener = vi.fn();
 const configureTimeboxMonitor = vi.fn();
 const reevaluateTimeboxes = vi.fn();
+const handleTimezoneChange = vi.fn();
+const emitTimezoneChanged = vi.fn();
+const loadEffectiveTimezone = vi.fn();
+const setEffectiveTimezoneListener = vi.fn();
 const recordTimeboxShown = vi.fn();
 const setMainWindowProvider = vi.fn();
 const setIdleWindowProvider = vi.fn();
@@ -116,7 +120,20 @@ vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args),
     refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args),
-    refreshTrayTitle: (...args: unknown[]) => refreshTrayTitle(...args)
+    refreshTrayTitle: (...args: unknown[]) => refreshTrayTitle(...args),
+    handleTimezoneChange: (...args: unknown[]) => handleTimezoneChange(...args)
+}));
+
+vi.mock('@/main/ipc/timezone-events', () => ({
+    emitTimezoneChanged: (...args: unknown[]) => emitTimezoneChanged(...args)
+}));
+
+vi.mock('@/main/services/effective-timezone', () => ({
+    loadEffectiveTimezone: (...args: unknown[]) => loadEffectiveTimezone(...args),
+    setEffectiveTimezoneListener: (...args: unknown[]) => setEffectiveTimezoneListener(...args),
+    applyEffectiveTimezone: vi.fn(),
+    getEffectiveTimezone: vi.fn(),
+    clearEffectiveTimezone: vi.fn()
 }));
 
 vi.mock('@/main/native/notifications', async () => {
@@ -625,6 +642,10 @@ describe('main', () => {
         setTimeboxesReplacedListener.mockReset();
         configureTimeboxMonitor.mockReset();
         reevaluateTimeboxes.mockReset();
+        handleTimezoneChange.mockReset();
+        emitTimezoneChanged.mockReset();
+        loadEffectiveTimezone.mockReset();
+        setEffectiveTimezoneListener.mockReset();
         recordTimeboxShown.mockReset();
         setMainWindowProvider.mockReset();
         setIdleWindowProvider.mockReset();
@@ -945,6 +966,32 @@ describe('main', () => {
             onSessionInvalid();
 
             expect(emitSessionInvalidated).toHaveBeenCalledWith(mainWindow);
+        });
+
+        it('loads the last known timezone before restoring anything', async () => {
+            await boot();
+
+            expect(loadEffectiveTimezone).toHaveBeenCalledTimes(1);
+            expect(loadEffectiveTimezone.mock.invocationCallOrder[0]).toBeLessThan(
+                restoreTracking.mock.invocationCallOrder[0] ?? Infinity
+            );
+        });
+
+        it('refreshes every day-based view when the effective timezone changes', async () => {
+            await boot();
+            const mainWindow = await currentWindow();
+            const [onChange] = setEffectiveTimezoneListener.mock.calls[0] as [
+                (timezone: string | null) => void
+            ];
+
+            onChange('Asia/Tokyo');
+
+            expect(emitTimezoneChanged).toHaveBeenCalledWith(mainWindow, 'Asia/Tokyo');
+            expect(handleTimezoneChange).toHaveBeenCalledTimes(1);
+            expect(reevaluateTimeboxes).toHaveBeenCalledTimes(1);
+            expect(mainWindow.webContents.send).toHaveBeenCalledWith('time-data:on-changed', {
+                organizationSlug: null
+            });
         });
 
         it('reevaluates the timeboxes when the machine wakes from sleep', async () => {

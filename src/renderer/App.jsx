@@ -21,6 +21,7 @@ import {
     TimerWorkspaceProvider,
     useTimerWorkspaceState
 } from '@/renderer/contexts/TimerWorkspaceProvider';
+import { TimezoneProvider, useTimezoneState } from '@/renderer/contexts/TimezoneProvider';
 import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
 import { AUTH_STATUS } from '@/renderer/lib/status';
 
@@ -28,11 +29,25 @@ export default function App() {
     return (
         <LocaleProvider value={useLocaleState()}>
             <ColorSchemeProvider value={useColorSchemeState()}>
-                <AuthProvider value={useAuthState()}>
-                    <AppContent />
-                </AuthProvider>
+                <TimezoneLayer />
             </ColorSchemeProvider>
         </LocaleProvider>
+    );
+}
+
+function TimezoneLayer() {
+    return (
+        <TimezoneProvider value={useTimezoneState()}>
+            <AuthLayer />
+        </TimezoneProvider>
+    );
+}
+
+function AuthLayer() {
+    return (
+        <AuthProvider value={useAuthState()}>
+            <AppContent />
+        </AuthProvider>
     );
 }
 

@@ -16,6 +16,7 @@ import {
 } from '@/main/services/auth';
 import { forgetKnownCalendarEvents } from '@/main/services/calendar-events';
 import { cancelSignIn, startSignIn } from '@/main/services/chronos-sso';
+import { clearEffectiveTimezone } from '@/main/services/effective-timezone';
 import {
     countPendingEvents as countPendingGitRemoteEvents,
     discardAll as discardGitRemoteQueue,
@@ -180,6 +181,7 @@ export function signOutCurrentSession(getWindow: () => BrowserWindow | null): vo
     setActiveOrganizationSlug(null);
     forgetKnownOrganizations();
     forgetKnownCalendarEvents();
+    clearEffectiveTimezone();
     forgetTimeboxState();
     clearMonitoringSettings();
     clearSession();

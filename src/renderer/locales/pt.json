@@ -303,5 +303,21 @@
     "Hydration check. Plants aren't the only ones who need water.": "Hora da água. As plantas não são as únicas que precisam.",
     "Unofficial fact: tasks feel 30% lighter after a slice of pizza.": "Fato não oficial: as tarefas ficam 30% mais leves depois de uma fatia de pizza.",
     "Fun fact: nobody can tell your socks don't match on a call.": "Curiosidade: ninguém percebe que suas meias estão trocadas numa call.",
-    "The T. rex had tiny arms and still got things done.": "O T. rex tinha bracinhos e mesmo assim dava conta do recado."
+    "The T. rex had tiny arms and still got things done.": "O T. rex tinha bracinhos e mesmo assim dava conta do recado.",
+    "Timezone": "Fuso horário",
+    "Timezone for your days": "Fuso horário dos seus dias",
+    "The app uses it for your days. It applies to all your organizations and to the web app.": "O app o usa para os seus dias. Vale para todas as suas organizações e para o app web.",
+    "(yours)": "(o seu)",
+    "yours": "seu",
+    "Select a timezone": "Selecione um fuso horário",
+    "Search by city or time zone": "Buscar por cidade ou fuso horário",
+    "No timezone found.": "Nenhum fuso horário encontrado.",
+    "System timezone": "Fuso horário do sistema",
+    "That timezone is not accepted. Choose another one.": "Esse fuso horário não é aceito. Escolha outro.",
+    "You are not an active member of this organization.": "Você não é um membro ativo desta organização.",
+    "This organization could not be found.": "Não foi possível encontrar esta organização.",
+    "Too many requests. Wait a moment and try again.": "Muitas solicitações. Aguarde um momento e tente novamente.",
+    "No connection. Check that you are online and try again.": "Sem conexão. Verifique se você está online e tente novamente.",
+    "Your session expired. Sign in again to change your timezone.": "Sua sessão expirou. Entre novamente para alterar seu fuso horário.",
+    "Could not save your timezone. Try again.": "Não foi possível salvar seu fuso horário. Tente novamente."
 }

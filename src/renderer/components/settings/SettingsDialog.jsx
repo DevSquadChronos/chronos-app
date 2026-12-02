@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/renderer/components/ui/dia
 import AboutCard from './AboutCard';
 import LanguageCard from './LanguageCard';
 import RemindersCard from './RemindersCard';
+import TimezoneCard from './TimezoneCard';
 import UpdatesCard from './UpdatesCard';
 
 export default function SettingsDialog({ trigger }) {
@@ -28,6 +29,7 @@ export default function SettingsDialog({ trigger }) {
                         <LanguageCard />
                         <UpdatesCard />
                         <RemindersCard />
+                        <TimezoneCard />
                     </div>
                 </DialogContent>
             </Dialog>

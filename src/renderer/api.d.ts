@@ -31,6 +31,7 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { TimezoneResult } from '@/contracts/timezone';
 import type {
     TrackReminderSettings,
     TrackReminderSettingsResult
@@ -103,6 +104,13 @@ export interface TimeSummaryApi {
 
 export interface TargetHoursApi {
     getDailyGoal: (organizationSlug: string) => Promise<GetDailyGoalResult>;
+}
+
+export interface TimezoneApi {
+    getState: (organizationSlug: string) => Promise<TimezoneResult>;
+    set: (organizationSlug: string, timezone: string | null) => Promise<TimezoneResult>;
+    getEffective: () => Promise<string | null>;
+    onChanged: (callback: (timezone: string | null) => void) => () => void;
 }
 
 export interface TimeEntriesApi {
@@ -193,6 +201,7 @@ export interface WindowApi {
     trackReminder: TrackReminderApi;
     timeSummary: TimeSummaryApi;
     targetHours: TargetHoursApi;
+    timezone: TimezoneApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;

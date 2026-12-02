@@ -303,5 +303,21 @@
     "Hydration check. Plants aren't the only ones who need water.": "Hora de hidratarte. Las plantas no son las únicas que necesitan agua.",
     "Unofficial fact: tasks feel 30% lighter after a slice of pizza.": "Dato no oficial: las tareas pesan un 30% menos tras una porción de pizza.",
     "Fun fact: nobody can tell your socks don't match on a call.": "Dato curioso: nadie nota que tus calcetines no combinan en una llamada.",
-    "The T. rex had tiny arms and still got things done.": "El T. rex tenía bracitos y aun así sacaba el trabajo adelante."
+    "The T. rex had tiny arms and still got things done.": "El T. rex tenía bracitos y aun así sacaba el trabajo adelante.",
+    "Timezone": "Zona horaria",
+    "Timezone for your days": "Zona horaria de tus días",
+    "The app uses it for your days. It applies to all your organizations and to the web app.": "La app la usa para tus días. Se aplica a todas tus organizaciones y a la app web.",
+    "(yours)": "(la tuya)",
+    "yours": "tuya",
+    "Select a timezone": "Selecciona una zona horaria",
+    "Search by city or time zone": "Buscar por ciudad o zona horaria",
+    "No timezone found.": "No se encontró ninguna zona horaria.",
+    "System timezone": "Zona horaria del sistema",
+    "That timezone is not accepted. Choose another one.": "Esa zona horaria no es válida. Elige otra.",
+    "You are not an active member of this organization.": "No eres un miembro activo de esta organización.",
+    "This organization could not be found.": "No se pudo encontrar esta organización.",
+    "Too many requests. Wait a moment and try again.": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
+    "No connection. Check that you are online and try again.": "Sin conexión. Comprueba que estás en línea e inténtalo de nuevo.",
+    "Your session expired. Sign in again to change your timezone.": "Tu sesión caducó. Inicia sesión de nuevo para cambiar tu zona horaria.",
+    "Could not save your timezone. Try again.": "No se pudo guardar tu zona horaria. Inténtalo de nuevo."
 }

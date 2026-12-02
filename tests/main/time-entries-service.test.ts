@@ -58,6 +58,7 @@ describe('time entries service', () => {
                     startedAt: '2026-09-22T10:54:00.000Z',
                     endedAt: '2026-09-22T10:58:00.000Z',
                     trackedSeconds: 180,
+                    source: '',
                     project: { id: 12, name: '[sparta] Claude Design' },
                     task: { id: 907, title: 'New hours section' },
                     clientSessionId: null
@@ -67,6 +68,7 @@ describe('time entries service', () => {
                     startedAt: '2026-09-22T12:40:00.000Z',
                     endedAt: null,
                     trackedSeconds: 620,
+                    source: '',
                     project: { id: 12, name: '[sparta] Claude Design' },
                     task: null,
                     clientSessionId: null
@@ -126,7 +128,7 @@ describe('time entries service', () => {
                 entries: [
                     { ...ENTRY, id: 'nope' },
                     { ...ENTRY, started_at: 'not-a-date' },
-                    { ...ENTRY, project: null },
+                    { ...ENTRY, project: { id: 'x', name: '' } },
                     ENTRY
                 ]
             })
@@ -136,6 +138,26 @@ describe('time entries service', () => {
 
         expect(result.ok).toBe(true);
         expect(result.ok && result.value.map((entry) => entry.id)).toEqual([4821]);
+    });
+
+    it('keeps a PTO entry that has no project or task', async () => {
+        const pto = { ...ENTRY, id: 217, source: 'pto', project: null, task: null };
+
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [pto] }));
+
+        const result = await readTimeEntries('token-123', 'atlas-labs');
+
+        expect(result.ok && result.value).toEqual([
+            expect.objectContaining({ id: 217, source: 'pto', project: null, task: null })
+        ]);
+    });
+
+    it('defaults a missing source to an empty string', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ entries: [ENTRY] }));
+
+        const result = await readTimeEntries('token-123', 'atlas-labs');
+
+        expect(result.ok && result.value[0].source).toBe('');
     });
 
     it('nulls a malformed task rather than dropping the row', async () => {

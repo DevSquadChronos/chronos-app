@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setActiveTimeZone } from '@/helpers/timezone';
 import { formatLastTimed } from '@/renderer/lib/utils';
 
 const NOW = new Date(2026, 9, 13, 9, 30);
@@ -21,5 +22,24 @@ describe('formatLastTimed (DTT-181)', () => {
         yesterday.setDate(yesterday.getDate() - 1);
 
         expect(formatLastTimed(yesterday.toISOString())).toBe('Yesterday');
+    });
+
+    describe('under another timezone', () => {
+        afterEach(() => setActiveTimeZone(null));
+
+        it('counts days in the effective timezone', () => {
+            setActiveTimeZone('Asia/Tokyo');
+            const now = new Date('2026-10-13T20:00:00Z');
+
+            expect(formatLastTimed('2026-10-13T10:00:00Z', now)).toBe('Yesterday');
+            expect(formatLastTimed('2026-10-13T16:00:00Z', now)).toBe('Oct 14');
+        });
+
+        it('names the weekday in the effective timezone', () => {
+            setActiveTimeZone('Asia/Tokyo');
+            const now = new Date('2026-10-13T20:00:00Z');
+
+            expect(formatLastTimed('2026-10-11T16:00:00Z', now)).toBe('Mon');
+        });
     });
 });

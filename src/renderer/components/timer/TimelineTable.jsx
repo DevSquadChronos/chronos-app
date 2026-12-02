@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startOfDay } from '@/helpers/periods';
 import { formatClock } from '@/helpers/relative-day';
+import { formatZonedDate } from '@/helpers/timezone';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -17,6 +18,7 @@ import {
 } from '@/renderer/components/ui/table';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDayKey from '@/renderer/hooks/use-day-key';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
 import i18n from '@/renderer/lib/i18n';
 import { localeTag } from '@/renderer/lib/locale';
@@ -40,10 +42,12 @@ function entriesLabel(t, count) {
         return t('No entries yet');
     }
 
-    const day = new Date().toLocaleDateString(localeTag(i18n.language), {
-        month: 'long',
-        day: 'numeric'
-    });
+    const day = formatZonedDate(
+        new Date(),
+        { month: 'long', day: 'numeric' },
+        undefined,
+        localeTag(i18n.language)
+    );
 
     return t('{{count}} entries · {{day}}', { count, day });
 }
@@ -95,6 +99,9 @@ function EmptyTimeline() {
 
 export default function TimelineTable() {
     const { t } = useTranslation();
+
+    useDayKey();
+
     const { activeOrganizationSlug } = useOrganizations();
     const { tracking: trackingSlice } = useTimerWorkspace();
     const { tracking, summaryToken } = trackingSlice;
@@ -199,7 +206,11 @@ export default function TimelineTable() {
                                             data-slot="project-swatch"
                                             aria-hidden="true"
                                             className="size-2 shrink-0 rounded-[2px]"
-                                            style={{ backgroundColor: projectColor(row.projectId) }}
+                                            style={{
+                                                backgroundColor: row.isPto
+                                                    ? 'var(--pto)'
+                                                    : projectColor(row.projectId)
+                                            }}
                                         />
                                         <span className="truncate text-ink" title={row.projectName}>
                                             {row.projectName}

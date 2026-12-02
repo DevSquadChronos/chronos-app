@@ -1,6 +1,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActiveTimeZone } from '@/helpers/timezone';
 import useDayKey from '@/renderer/hooks/use-day-key';
+import { WithTimezone } from './test-utils/providers';
 
 describe('useDayKey', () => {
     beforeEach(() => {
@@ -9,6 +11,7 @@ describe('useDayKey', () => {
     });
 
     afterEach(() => {
+        setActiveTimeZone(null);
         cleanup();
         vi.useRealTimers();
     });
@@ -49,5 +52,54 @@ describe('useDayKey', () => {
 
         expect(removeSpy).toHaveBeenCalledWith('focus', expect.any(Function));
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("returns the day of the effective timezone, not the computer's", () => {
+        vi.setSystemTime(new Date('2026-10-12T20:00:00Z'));
+        setActiveTimeZone('Asia/Tokyo');
+
+        const { result } = renderHook(() => useDayKey());
+
+        expect(result.current).toBe('2026-10-13');
+    });
+
+    it('rolls over at midnight of the effective timezone', () => {
+        vi.setSystemTime(new Date('2026-10-12T14:59:00Z'));
+        setActiveTimeZone('Asia/Tokyo');
+
+        const { result } = renderHook(() => useDayKey());
+
+        expect(result.current).toBe('2026-10-12');
+
+        act(() => vi.advanceTimersByTime(65_000));
+
+        expect(result.current).toBe('2026-10-13');
+    });
+
+    it('moves to the new day as soon as the timezone changes', async () => {
+        vi.setSystemTime(new Date('2026-10-12T20:00:00Z'));
+        let pushed;
+        window.api = {
+            timezone: {
+                getEffective: vi.fn().mockResolvedValue(null),
+                onChanged: vi.fn((callback) => {
+                    pushed = callback;
+
+                    return () => {};
+                })
+            }
+        };
+
+        const { result } = renderHook(() => useDayKey(), { wrapper: WithTimezone });
+
+        await act(async () => {});
+        act(() => pushed('Asia/Tokyo'));
+
+        expect(result.current).toBe('2026-10-13');
+
+        act(() => pushed('America/Los_Angeles'));
+
+        expect(result.current).toBe('2026-10-12');
+        delete window.api;
     });
 });
