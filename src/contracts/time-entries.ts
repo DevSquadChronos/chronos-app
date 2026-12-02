@@ -15,7 +15,8 @@ export interface TimelineEntry {
     startedAt: string;
     endedAt: string | null;
     trackedSeconds: number;
-    project: TimelineEntryProject;
+    source: string;
+    project: TimelineEntryProject | null;
     task: TimelineEntryTask | null;
     clientSessionId: string | null;
 }

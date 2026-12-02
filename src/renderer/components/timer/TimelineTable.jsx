@@ -188,7 +188,11 @@ export default function TimelineTable() {
                                             data-slot="project-swatch"
                                             aria-hidden="true"
                                             className="size-2 shrink-0 rounded-[2px]"
-                                            style={{ backgroundColor: projectColor(row.projectId) }}
+                                            style={{
+                                                backgroundColor: row.isPto
+                                                    ? 'var(--pto)'
+                                                    : projectColor(row.projectId)
+                                            }}
                                         />
                                         <span className="truncate text-ink" title={row.projectName}>
                                             {row.projectName}
