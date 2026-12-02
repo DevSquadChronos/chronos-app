@@ -63,10 +63,12 @@ function entryLine(entry: TimelineEntry): string {
         entry.endedAt !== null &&
         localDate(new Date(entry.endedAt)) !== localDate(new Date(entry.startedAt));
     const end = entry.endedAt ? `${localClock(entry.endedAt)}${nextDay ? ' (+1d)' : ''}` : 'now  ';
-    const task = clean(entry.task?.title ?? '(no task)');
     const id = entry.id > 0 ? `#${entry.id}` : 'not synced yet';
+    const label = entry.project
+        ? `${clean(entry.project.name)} / ${clean(entry.task?.title ?? '(no task)')}`
+        : 'PTO';
 
-    return `${localClock(entry.startedAt)}–${end}  ${formatDuration(entry.trackedSeconds).padStart(7)}  ${clean(entry.project.name)} / ${task}  ${id}`;
+    return `${localClock(entry.startedAt)}–${end}  ${formatDuration(entry.trackedSeconds).padStart(7)}  ${label}  ${id}`;
 }
 
 function periodLine(label: string, trackedSeconds: number, activity: PeriodActivity): string {

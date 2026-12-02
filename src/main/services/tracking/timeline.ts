@@ -64,6 +64,7 @@ export function localTimelineEntries({
                         : Math.round(
                               (Date.parse(period.endedAt) - Date.parse(period.startedAt)) / 1000
                           ),
+                source: '',
                 project: { id: null, name: session.projectName },
                 task: { id: session.taskId, title: session.taskTitle },
                 clientSessionId: session.clientSessionId
