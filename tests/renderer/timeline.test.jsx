@@ -86,6 +86,39 @@ describe('buildTimelineRows', () => {
         expect(row.taskTitle).toBeNull();
     });
 
+    it('shows a PTO entry with no project as a PTO row that never runs', () => {
+        const pto = entry({
+            id: 217,
+            source: 'pto',
+            project: null,
+            task: null,
+            startedAt: new Date(2026, 8, 22, 0, 0).toISOString(),
+            endedAt: new Date(2026, 8, 22, 8, 0).toISOString(),
+            trackedSeconds: 28_800
+        });
+        let rows;
+
+        expect(() => {
+            rows = build([pto], { tracking: tracking() });
+        }).not.toThrow();
+
+        const row = rows.find((candidate) => candidate.id === 217);
+
+        expect(row).toMatchObject({
+            projectId: null,
+            projectName: 'PTO',
+            taskTitle: null,
+            isPto: true,
+            running: false,
+            durationMs: 28_800_000
+        });
+    });
+
+    it('does not flag a regular entry as PTO', () => {
+        expect(firstTracked(build([entry({ source: 'timer' })])).isPto).toBe(false);
+        expect(firstTracked(build([entry()])).isPto).toBe(false);
+    });
+
     it('clips an entry that started before the day to the day start', () => {
         const row = firstTracked(
             build([

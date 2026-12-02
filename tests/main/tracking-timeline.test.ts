@@ -31,6 +31,7 @@ function server(
         startedAt,
         endedAt,
         trackedSeconds,
+        source: '',
         project: { id: 12, name: 'Mobile App' },
         task: { id: taskId, title: `Task ${taskId}` },
         clientSessionId: null
@@ -50,6 +51,7 @@ function local(
         startedAt,
         endedAt,
         trackedSeconds,
+        source: '',
         project: { id: null, name: 'Mobile App' },
         task: { id: taskId, title: `Task ${taskId}` },
         clientSessionId
@@ -168,6 +170,7 @@ describe('mergeTimelineEntries', () => {
                     300
                 ),
                 id: 10,
+                source: '',
                 project: { id: 12, name: 'Mobile App' }
             }
         ]);
@@ -186,6 +189,7 @@ describe('mergeTimelineEntries', () => {
             {
                 ...local(-1, SESSION_B, 502, '2026-10-22T09:30:00.000Z', null, 0),
                 id: 11,
+                source: '',
                 project: { id: 12, name: 'Mobile App' }
             }
         ]);
@@ -302,6 +306,7 @@ describe('mergeTimelineEntries', () => {
                     1200
                 ),
                 id: 10,
+                source: '',
                 project: { id: 12, name: 'Mobile App' }
             },
             local(-2, SESSION_B, 502, '2026-10-22T09:20:00.000Z', null, 0)
