@@ -9,8 +9,15 @@ import {
     timeboxLeftMs,
     timeboxUsedMs
 } from '@/helpers/timebox';
+import type { TimeboxTranslate } from '@/helpers/timebox';
+import { en } from '@/main/i18n/en';
 
 const MINUTE = 60_000;
+
+const t: TimeboxTranslate = (key, params = {}) =>
+    (en[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+        String(params[name] ?? '')
+    );
 
 function timebox(overrides: Partial<Timebox> = {}): Timebox {
     return {
@@ -73,10 +80,10 @@ describe('timebox helpers', () => {
     });
 
     it('labels time left and time over', () => {
-        expect(timeboxLeftLabel(74 * MINUTE)).toBe('1h 14m left');
-        expect(timeboxLeftLabel(-16 * MINUTE)).toBe('16m over');
-        expect(timeboxLeftLabel(0)).toBe('0m over');
-        expect(timeboxLeftLabel(30_000)).toBe('1m left');
+        expect(timeboxLeftLabel(74 * MINUTE, t)).toBe('1h 14m left');
+        expect(timeboxLeftLabel(-16 * MINUTE, t)).toBe('16m over');
+        expect(timeboxLeftLabel(0, t)).toBe('0m over');
+        expect(timeboxLeftLabel(30_000, t)).toBe('1m left');
     });
 
     it('exposes the warning lead and the prototype limit options', () => {
@@ -95,21 +102,21 @@ describe('timebox helpers', () => {
         };
 
         it('words the 10-minute warning', () => {
-            expect(timeboxAlertText(alert)).toEqual({
+            expect(timeboxAlertText(alert, t)).toEqual({
                 title: '10 minutes left',
                 body: 'Design system audit · 1h 30m timebox'
             });
         });
 
         it('words the limit while the timer keeps running', () => {
-            expect(timeboxAlertText({ ...alert, kind: 'limit' })).toEqual({
+            expect(timeboxAlertText({ ...alert, kind: 'limit' }, t)).toEqual({
                 title: 'Timebox reached',
                 body: 'Design system audit · 1h 30m · Timer still running'
             });
         });
 
         it('words the limit once the timer paused', () => {
-            expect(timeboxAlertText({ ...alert, kind: 'limit', paused: true })).toEqual({
+            expect(timeboxAlertText({ ...alert, kind: 'limit', paused: true }, t)).toEqual({
                 title: 'Timebox reached',
                 body: 'Design system audit · 1h 30m · Timer paused'
             });

@@ -254,5 +254,13 @@
     "dark": "escuro",
     "light": "claro",
     "Command Palette": "Paleta de comandos",
-    "Search for a command to run...": "Busque um comando para executar..."
+    "Search for a command to run...": "Busque um comando para executar...",
+    "10 minutes left": "Faltam 10 minutos",
+    "{{task}} · {{limit}} timebox": "{{task}} · timebox de {{limit}}",
+    "Timebox reached": "Timebox atingido",
+    "{{task}} · {{limit}} · {{state}}": "{{task}} · {{limit}} · {{state}}",
+    "Timer paused": "Timer pausado",
+    "Timer still running": "Timer ainda em execução",
+    "{{duration}} left": "{{duration}} restante",
+    "{{duration}} over": "{{duration}} além"
 }

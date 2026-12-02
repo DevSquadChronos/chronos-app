@@ -176,8 +176,13 @@ export interface UpdatesApi {
     onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
 }
 
+export interface LanguageApi {
+    set: (language: string) => Promise<boolean>;
+}
+
 export interface WindowApi {
     getAppInfo: () => Promise<AppInfo>;
+    language: LanguageApi;
     updates: UpdatesApi;
     auth: AuthApi;
     organizations: OrganizationsApi;

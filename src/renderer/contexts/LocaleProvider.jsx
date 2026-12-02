@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import i18n from '@/renderer/lib/i18n';
 import {
     SUPPORTED_LANGUAGES,
@@ -16,7 +16,12 @@ export function useLocaleState() {
 
         writeLanguagePreference(value);
         i18n.changeLanguage(value);
+        window.api?.language?.set(value);
         setLanguageState(value);
+    }, []);
+
+    useEffect(() => {
+        window.api?.language?.set(readLanguagePreference());
     }, []);
 
     return { language, setLanguage };
