@@ -1,0 +1,12 @@
+{
+    "{{count}} hours_one": "{{count}} hour",
+    "{{count}} hours_other": "{{count}} hours",
+    "{{count}} minutes_one": "{{count}} minute",
+    "{{count}} minutes_other": "{{count}} minutes",
+    "{{count}} seconds_one": "{{count}} second",
+    "{{count}} seconds_other": "{{count}} seconds",
+    "{{count}} entries · {{day}}_one": "{{count}} entry · {{day}}",
+    "{{count}} entries · {{day}}_other": "{{count}} entries · {{day}}",
+    "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them._one": "{{count}} unsynced item couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.",
+    "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them._other": "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them."
+}

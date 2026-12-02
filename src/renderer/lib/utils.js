@@ -2,6 +2,8 @@ import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { formatRunningShort } from '@/helpers/duration';
 import { startOfDay } from '@/helpers/periods';
+import i18n from '@/renderer/lib/i18n';
+import { localeTag } from '@/renderer/lib/locale';
 
 export {
     formatCountdown,
@@ -45,14 +47,16 @@ export function formatLastTimed(iso, now = new Date()) {
     const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
 
     if (days === 1) {
-        return 'Yesterday';
+        return i18n.t('Yesterday');
     }
+
+    const tag = localeTag(i18n.language);
 
     if (days > 1 && days < 7) {
-        return date.toLocaleDateString('en-US', { weekday: 'short' });
+        return date.toLocaleDateString(tag, { weekday: 'short' });
     }
 
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString(tag, { month: 'short', day: 'numeric' });
 }
 
 function getInitial(name) {

@@ -1,9 +1,11 @@
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/renderer/components/ui/button';
 import useSystemMessage from '@/renderer/hooks/use-system-message';
 import { cn } from '@/renderer/lib/utils';
 
 export default function SystemMessagePill() {
+    const { t } = useTranslation();
     const { message, next, hide } = useSystemMessage();
 
     if (!message) {
@@ -14,7 +16,7 @@ export default function SystemMessagePill() {
         <div className="relative w-fit max-w-full">
             <button
                 type="button"
-                title="Show another message"
+                title={t('Show another message')}
                 onClick={next}
                 className={cn(
                     'flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-card p-1 pr-10 text-left transition-colors outline-none',
@@ -38,7 +40,7 @@ export default function SystemMessagePill() {
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Hide for today"
+                aria-label={t('Hide for today')}
                 onClick={hide}
                 className="absolute top-1/2 right-2 -translate-y-1/2"
             >

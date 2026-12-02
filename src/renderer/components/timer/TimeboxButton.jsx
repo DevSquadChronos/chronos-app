@@ -1,10 +1,12 @@
 import { AlarmClock, Hourglass } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { timeboxLeftLabel, timeboxLeftMs } from '@/helpers/timebox';
 import { Button } from '@/renderer/components/ui/button';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { cn } from '@/renderer/lib/utils';
 
 export default function TimeboxButton({ task }) {
+    const { t } = useTranslation();
     const { timebox } = useTimerWorkspace();
 
     if (!task) {
@@ -21,7 +23,7 @@ export default function TimeboxButton({ task }) {
             type="button"
             variant="ghost"
             size="sm"
-            aria-label={box ? 'Edit timebox for this task' : 'Set a timebox for this task'}
+            aria-label={box ? t('Edit timebox for this task') : t('Set a timebox for this task')}
             onClick={() => timebox.open(task.id)}
             className={cn(
                 'absolute top-4 right-4',
@@ -30,7 +32,7 @@ export default function TimeboxButton({ task }) {
             )}
         >
             <Icon aria-hidden="true" />
-            {box ? timeboxLeftLabel(leftMs) : 'Set timebox'}
+            {box ? timeboxLeftLabel(leftMs) : t('Set timebox')}
         </Button>
     );
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import logoMark from '@/renderer/images/logo-mark.png';
 
 const BRAND_BACKGROUND =
@@ -11,6 +12,8 @@ const MARK_STYLE = {
 };
 
 export default function SignInSidebar() {
+    const { t } = useTranslation();
+
     return (
         <aside
             className="relative isolate flex flex-col gap-10 overflow-hidden p-7 text-[#E7E3F0] min-[900px]:px-[42px] min-[900px]:pt-[42px] min-[900px]:pb-10"
@@ -37,19 +40,19 @@ export default function SignInSidebar() {
 
             <div className="flex flex-col gap-[18px] min-[900px]:my-auto">
                 <h2 className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance text-white min-[900px]:text-[46px]">
-                    Every hour, accounted for.
+                    {t('Every hour, accounted for.')}
                 </h2>
                 <span
                     aria-hidden
                     className="h-0.5 w-14 bg-electric shadow-[0_0_12px_rgba(83,244,255,0.7)]"
                 />
                 <p className="max-w-[34ch] text-[17px] leading-[1.6] text-pretty text-[#D9D4E6]">
-                    Chronos turns tracked time into clarity — for you and your whole team.
+                    {t('Chronos turns tracked time into clarity — for you and your whole team.')}
                 </p>
             </div>
 
             <p className="border-t border-[rgba(212,196,234,0.14)] pt-6 text-[13px] text-[#B8BCCB]">
-                Built for teams like DevSquad
+                {t('Built for teams like DevSquad')}
             </p>
         </aside>
     );

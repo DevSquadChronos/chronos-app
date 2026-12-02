@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import {
     CommandDialog,
@@ -13,6 +14,7 @@ import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcu
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 
 export default function CommandPalette() {
+    const { t } = useTranslation();
     const { preference, systemDark, setPreference } = useColorScheme();
     const { tracking: trackingSlice, taskSelection } = useTimerWorkspace();
     const { tracking, pause, resume } = trackingSlice;
@@ -31,72 +33,74 @@ export default function CommandPalette() {
     const actions = [
         {
             id: 'focus-search',
-            label: 'Focus search',
+            label: t('Focus search'),
             shortcutHint: '/',
             onRun: focusSearch
         },
         {
             id: 'start-tracking',
-            label: 'Start selected task',
+            label: t('Start selected task'),
             shortcutHint: 'Enter',
             disabled: !selectedTask || tracking?.task.id === selectedTask?.id,
             onRun: handleStartOrSwitchFocusedTask
         },
         {
             id: 'pause-tracking',
-            label: 'Pause current task',
+            label: t('Pause current task'),
             shortcutHint: 'Space',
             disabled: tracking?.status !== TRACKING_STATUS.RUNNING,
             onRun: pause
         },
         {
             id: 'resume-tracking',
-            label: 'Resume current task',
+            label: t('Resume current task'),
             shortcutHint: 'Space',
             disabled: tracking?.status !== TRACKING_STATUS.PAUSED,
             onRun: resume
         },
         {
             id: 'edit-time',
-            label: "Edit selected task's time (web app)",
+            label: t("Edit selected task's time (web app)"),
             shortcutHint: 'e',
             disabled: !selectedTask,
             onRun: handleOpenTimeEdit
         },
         {
             id: 'create-task',
-            label: 'Create new task (web app)',
+            label: t('Create new task (web app)'),
             shortcutHint: 'c',
             disabled: !selectedTask,
             onRun: handleOpenTaskCreate
         },
         {
             id: 'theme-light',
-            label: 'Use light theme',
+            label: t('Use light theme'),
             disabled: preference === 'light',
             onRun: () => setPreference('light')
         },
         {
             id: 'theme-dark',
-            label: 'Use dark theme',
+            label: t('Use dark theme'),
             disabled: preference === 'dark',
             onRun: () => setPreference('dark')
         },
         {
             id: 'theme-system',
-            label: `Use system theme (${systemDark ? 'dark' : 'light'})`,
+            label: t('Use system theme ({{mode}})', {
+                mode: systemDark ? t('dark') : t('light')
+            }),
             disabled: preference === 'system',
             onRun: () => setPreference('system')
         },
         {
             id: 'toggle-sidebar',
-            label: 'Toggle sidebar',
+            label: t('Toggle sidebar'),
             shortcutHint: '⌘/Ctrl+[',
             onRun: toggleSidebar
         },
         {
             id: 'open-profile-menu',
-            label: 'Open profile menu',
+            label: t('Open profile menu'),
             shortcutHint: 'p',
             onRun: openProfileMenu
         }
@@ -104,9 +108,9 @@ export default function CommandPalette() {
 
     return (
         <CommandDialog open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen}>
-            <CommandInput placeholder="Search actions..." />
+            <CommandInput placeholder={t('Search actions...')} />
             <CommandList>
-                <CommandEmpty>No matching action.</CommandEmpty>
+                <CommandEmpty>{t('No matching action.')}</CommandEmpty>
                 <CommandGroup>
                     {actions.map((action) => (
                         <CommandItem

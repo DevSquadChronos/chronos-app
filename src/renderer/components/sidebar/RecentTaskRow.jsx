@@ -1,4 +1,5 @@
 import { memo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { taskLabel } from '@/helpers/task-label';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import { cn } from '@/renderer/lib/utils';
@@ -24,6 +25,7 @@ const RecentTaskRow = memo(function RecentTaskRow({
     onDrop,
     onDragEnd
 }) {
+    const { t } = useTranslation();
     const buttonRef = useRef(null);
 
     useFocusWhenSelected(buttonRef, selected);
@@ -127,7 +129,11 @@ const RecentTaskRow = memo(function RecentTaskRow({
 
             <PinButton
                 pinned={pinned}
-                label={pinned ? `Unpin ${task.title}` : `Pin to today: ${task.title}`}
+                label={
+                    pinned
+                        ? t('Unpin {{title}}', { title: task.title })
+                        : t('Pin to today: {{title}}', { title: task.title })
+                }
                 onToggle={() => onTogglePin?.(task)}
             />
         </div>

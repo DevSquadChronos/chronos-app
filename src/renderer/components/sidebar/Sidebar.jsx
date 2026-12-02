@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollArea } from '@/renderer/components/ui/scroll-area';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
@@ -23,6 +24,7 @@ const PANEL_CLASSES =
     'dark flex h-full flex-col overflow-hidden rounded-[20px] border border-sidenav-border bg-sidenav text-sidenav-text';
 
 export default function Sidebar({ ref }) {
+    const { t } = useTranslation();
     const { organizations, activeOrganizationId, setActiveOrganizationId } = useOrganizations();
     const { collapsed, collapse, expand, toggle, isNarrowViewport } = useSidebarCollapse();
     const { todayPlan } = useTimerWorkspace();
@@ -130,7 +132,7 @@ export default function Sidebar({ ref }) {
             <>
                 <SidebarBrandHeader
                     collapsed={false}
-                    toggleLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    toggleLabel={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
                     onToggle={
                         isNarrowViewport ? undefined : collapsed ? handleExpand : handleCollapse
                     }
@@ -177,7 +179,7 @@ export default function Sidebar({ ref }) {
                     <div className="flex flex-1 flex-col items-center gap-2 py-3">
                         <button
                             type="button"
-                            aria-label="Search projects and tasks"
+                            aria-label={t('Search projects and tasks')}
                             onClick={handleExpand}
                             className="flex size-10 items-center justify-center rounded-full text-sidenav-icon transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
                         >
@@ -195,7 +197,7 @@ export default function Sidebar({ ref }) {
         <div className="relative flex h-full shrink-0 py-3 pl-3">
             <aside
                 role="navigation"
-                aria-label="Tasks"
+                aria-label={t('Tasks')}
                 className={cn(
                     PANEL_CLASSES,
                     'transition-[width] duration-200 ease-in-out',
@@ -215,7 +217,7 @@ export default function Sidebar({ ref }) {
 
                     <aside
                         role="navigation"
-                        aria-label="Tasks"
+                        aria-label={t('Tasks')}
                         onMouseLeave={() => !menuOpen && setPeeking(false)}
                         className={cn(
                             PANEL_CLASSES,
