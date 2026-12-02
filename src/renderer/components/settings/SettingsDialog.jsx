@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/renderer/components/ui/dialog';
 import AboutCard from './AboutCard';
 import RemindersCard from './RemindersCard';
+import TimezoneCard from './TimezoneCard';
 import UpdatesCard from './UpdatesCard';
 
 export default function SettingsDialog({ trigger }) {
@@ -24,6 +25,7 @@ export default function SettingsDialog({ trigger }) {
                         <AboutCard />
                         <UpdatesCard />
                         <RemindersCard />
+                        <TimezoneCard />
                     </div>
                 </DialogContent>
             </Dialog>

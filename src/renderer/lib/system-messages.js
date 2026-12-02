@@ -1,3 +1,5 @@
+import { zonedParts } from '@/helpers/timezone';
+
 export const RECENT_LIMIT = 5;
 export const MORNING_END_HOUR = 12;
 
@@ -166,7 +168,8 @@ export function findSystemMessage(id) {
 
 export function pickSystemMessage({ now = new Date(), recentIds = [], random = Math.random } = {}) {
     const eligible = SYSTEM_MESSAGES.filter(
-        (message) => message.category !== 'morning' || now.getHours() < MORNING_END_HOUR
+        (message) =>
+            message.category !== 'morning' || zonedParts(now.getTime()).hour < MORNING_END_HOUR
     );
     const fresh = eligible.filter((message) => !recentIds.includes(message.id));
     const pool = fresh.length > 0 ? fresh : eligible;

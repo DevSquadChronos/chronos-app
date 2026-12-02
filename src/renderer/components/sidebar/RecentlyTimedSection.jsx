@@ -1,5 +1,6 @@
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDayKey from '@/renderer/hooks/use-day-key';
 import { formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
@@ -10,7 +11,7 @@ export default function RecentlyTimedSection() {
     const { recentlyTimed: recent, searchTerm, dailyMs } = taskList;
     const selectedTaskId = selectedItem?.section === 'recently-timed' ? selectedItem.taskId : null;
 
-    const today = localDayKey(new Date());
+    const today = useDayKey();
 
     if (searchTerm || recent.length === 0) {
         return null;

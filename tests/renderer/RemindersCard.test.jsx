@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import RemindersCard from '@/renderer/components/settings/RemindersCard';
 import ProfileDropdown from '@/renderer/components/sidebar/ProfileDropdown';
 import ToastStack from '@/renderer/components/toast/ToastStack';
-import { WithAuth, WithToasts } from './test-utils/providers';
+import { WithAuth, WithOrganizations, WithToasts } from './test-utils/providers';
 
 const ok = (enabled, firstReminderMinutes = 2) => ({
     ok: true,
@@ -36,6 +36,10 @@ function mockApi({ settings = Promise.resolve(ok(true, 2)), setEnabled, setMinut
             signOut: vi.fn().mockResolvedValue({ ok: true })
         },
         tracking: { getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }) },
+        organizations: {
+            list: vi.fn().mockResolvedValue({ ok: true, organizations: [] }),
+            setActive: vi.fn().mockResolvedValue({ ok: true })
+        },
         updates: {
             getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
             check: vi.fn(),
@@ -285,7 +289,9 @@ describe('SettingsDialog', () => {
         render(
             <WithAuth>
                 <WithToasts>
-                    <ProfileDropdown />
+                    <WithOrganizations>
+                        <ProfileDropdown />
+                    </WithOrganizations>
                 </WithToasts>
             </WithAuth>
         );
@@ -301,9 +307,13 @@ describe('SettingsDialog', () => {
 
         const updates = await screen.findByRole('heading', { name: 'Updates' });
         const reminders = await screen.findByRole('heading', { name: 'Reminders' });
+        const timezone = await screen.findByRole('heading', { name: 'Timezone', level: 3 });
 
         expect(
             updates.compareDocumentPosition(reminders) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(
+            reminders.compareDocumentPosition(timezone) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
         expect(screen.getByText('Remind me to track time')).toBeInTheDocument();
     });

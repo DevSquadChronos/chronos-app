@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { formatRunningShort } from '@/helpers/duration';
-import { startOfDay } from '@/helpers/periods';
+import { formatZonedDate, zonedCalendarDay } from '@/helpers/timezone';
 
 export {
     formatCountdown,
@@ -38,21 +38,18 @@ export function formatTaskTime(ms, running = false) {
     return running ? formatRunningShort(ms) : formatDurationShort(ms);
 }
 
-const DAY_MS = 86_400_000;
-
 export function formatLastTimed(iso, now = new Date()) {
-    const date = new Date(iso);
-    const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
+    const days = zonedCalendarDay(now) - zonedCalendarDay(iso);
 
     if (days === 1) {
         return 'Yesterday';
     }
 
     if (days > 1 && days < 7) {
-        return date.toLocaleDateString('en-US', { weekday: 'short' });
+        return formatZonedDate(iso, { weekday: 'short' });
     }
 
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return formatZonedDate(iso, { month: 'short', day: 'numeric' });
 }
 
 function getInitial(name) {

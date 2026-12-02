@@ -2,6 +2,7 @@ import { Clock, Pencil, RotateCw } from 'lucide-react';
 import { useCallback } from 'react';
 import { startOfDay } from '@/helpers/periods';
 import { formatClock } from '@/helpers/relative-day';
+import { formatZonedDate } from '@/helpers/timezone';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -16,6 +17,7 @@ import {
 } from '@/renderer/components/ui/table';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDayKey from '@/renderer/hooks/use-day-key';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
@@ -37,7 +39,7 @@ function entriesLabel(count) {
         return 'No entries yet';
     }
 
-    const day = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    const day = formatZonedDate(new Date(), { month: 'long', day: 'numeric' });
 
     return `${count} ${count === 1 ? 'entry' : 'entries'} · ${day}`;
 }
@@ -84,6 +86,8 @@ function EmptyTimeline() {
 }
 
 export default function TimelineTable() {
+    useDayKey();
+
     const { activeOrganizationSlug } = useOrganizations();
     const { tracking: trackingSlice } = useTimerWorkspace();
     const { tracking, summaryToken } = trackingSlice;

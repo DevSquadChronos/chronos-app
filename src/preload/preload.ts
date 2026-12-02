@@ -34,6 +34,7 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { TimezoneResult } from '@/contracts/timezone';
 import type {
     TrackReminderSettings,
     TrackReminderSettingsResult
@@ -171,6 +172,19 @@ contextBridge.exposeInMainWorld('api', {
     targetHours: {
         getDailyGoal: (organizationSlug: string): Promise<GetDailyGoalResult> =>
             ipcRenderer.invoke('target-hours:get-daily-goal', { organizationSlug })
+    },
+
+    timezone: {
+        getState: (organizationSlug: string): Promise<TimezoneResult> =>
+            ipcRenderer.invoke('timezone:get-state', { organizationSlug }),
+
+        set: (organizationSlug: string, timezone: string | null): Promise<TimezoneResult> =>
+            ipcRenderer.invoke('timezone:set', { organizationSlug, timezone }),
+
+        getEffective: (): Promise<string | null> => ipcRenderer.invoke('timezone:get-effective'),
+
+        onChanged: (callback: (timezone: string | null) => void): (() => void) =>
+            subscribe('timezone:on-changed', callback)
     },
 
     timeEntries: {

@@ -22,6 +22,8 @@ import { registerTimeEntriesHandlers } from './ipc/time-entries';
 import { registerTimeSummaryHandlers } from './ipc/time-summary';
 import { registerTimeboxHandlers } from './ipc/timebox';
 import { emitTimeboxAlert } from './ipc/timebox-events';
+import { registerTimezoneHandlers } from './ipc/timezone';
+import { emitTimezoneChanged } from './ipc/timezone-events';
 import { registerTrackReminderHandlers } from './ipc/track-reminder';
 import {
     excludeIdleSpanFrom,
@@ -47,13 +49,21 @@ import {
     showTimeboxNotification
 } from './native/notifications';
 import { showUpdateReadyNotification } from './native/notifications/updates';
-import { destroyTray, initTray, refreshDailyBaseline, refreshTrayTitle } from './native/tray';
+import {
+    destroyTray,
+    handleTimezoneChange,
+    initTray,
+    refreshDailyBaseline,
+    refreshTrayTitle
+} from './native/tray';
+import { getActiveOrganizationSlug } from './services/active-organization';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { createCliCommandHandler } from './services/cli/commands';
 import { installCliLink } from './services/cli/install';
 import { startCliServer, stopCliServer } from './services/cli/server';
 import { getDb } from './services/db';
+import { loadEffectiveTimezone, setEffectiveTimezoneListener } from './services/effective-timezone';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import {
     applyPersistedIdleEpisode,
@@ -236,8 +246,19 @@ function configureTimeboxes(): void {
     powerMonitor.on('resume', reevaluateTimeboxes);
 }
 
+function configureTimezone(): void {
+    loadEffectiveTimezone();
+    setEffectiveTimezoneListener((timezone) => {
+        emitTimezoneChanged(mainWindow, timezone);
+        handleTimezoneChange();
+        reevaluateTimeboxes();
+        emitTimeDataChanged(mainWindow, { organizationSlug: getActiveOrganizationSlug() });
+    });
+}
+
 app.whenReady().then(() => {
     getDb();
+    configureTimezone();
 
     ipcMain.handle('app:info', () => ({
         name: app.getName(),
@@ -256,6 +277,7 @@ app.whenReady().then(() => {
     registerTrackReminderHandlers(ipcMain, () => mainWindow);
     registerTimeSummaryHandlers(ipcMain, () => mainWindow);
     registerTargetHoursHandlers(ipcMain, () => mainWindow);
+    registerTimezoneHandlers(ipcMain, () => mainWindow);
     registerTimeEntriesHandlers(ipcMain, () => mainWindow);
     registerTrackingHandlers(ipcMain, () => mainWindow);
     registerIdleHandlers(ipcMain);
