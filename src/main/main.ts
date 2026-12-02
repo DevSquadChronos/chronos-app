@@ -76,6 +76,11 @@ import {
     reevaluate as reevaluateTimeboxes,
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
+import {
+    catchUpTimerCommands,
+    configureTimerCommands,
+    runTimerCommand
+} from './services/timer-commands';
 import { checkpointNow, getSnapshot, pauseTracking, restoreTracking } from './services/tracking';
 import { localEntriesToday } from './services/tracking/local-entries';
 import { flushUsbQueue } from './services/usb/queue';
@@ -253,6 +258,14 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    configureTimerCommands({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+    });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -261,7 +274,9 @@ app.whenReady().then(() => {
             );
         },
         onAlertNotification: (payload) => showAlertNotification(payload),
-        onSessionInvalid: () => emitSessionInvalidated(mainWindow)
+        onSessionInvalid: () => emitSessionInvalidated(mainWindow),
+        onTimerCommand: (command) => void runTimerCommand(command),
+        onSubscribed: () => void catchUpTimerCommands()
     });
     startHeartbeat(async () => {
         await retryControlQueuePending();

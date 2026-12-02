@@ -21,6 +21,9 @@ const flushSuspiciousActivityQueue = vi.fn();
 const refreshDailyBaseline = vi.fn();
 const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
+const configureTimerCommands = vi.fn();
+const runTimerCommand = vi.fn();
+const catchUpTimerCommands = vi.fn();
 const reconcileLiveConnection = vi.fn();
 const checkConnectivity = vi.fn();
 const retryControlQueue = vi.fn();
@@ -34,6 +37,9 @@ const restoreTracking = vi.fn();
 const readSession = vi.fn();
 const getSnapshot = vi.fn();
 const pauseTrackedSession = vi.fn();
+const startTrackedTask = vi.fn();
+const switchTrackedTask = vi.fn();
+const getScreenRecordingStatus = vi.fn();
 const resumeTrackedSession = vi.fn();
 const syncRestoredTracking = vi.fn();
 const addTrackingStateListener = vi.fn();
@@ -59,6 +65,19 @@ type LiveUpdatesCallbacks = {
     onChanged: (organizationSlug: string | null) => void;
     onAlertNotification: (payload: unknown) => void;
     onSessionInvalid: () => void;
+    onTimerCommand: (command: unknown) => void;
+    onSubscribed: () => void;
+};
+
+type TimerCommandConfig = {
+    withSession: (
+        read: (token: string) => Promise<unknown>
+    ) => Promise<{ ok: boolean; value?: unknown }>;
+    startTrackedTask: (input: unknown) => unknown;
+    switchTrackedTask: (input: unknown) => unknown;
+    pauseTrackedSession: () => unknown;
+    resumeTrackedSession: () => unknown;
+    canTrack: () => boolean;
 };
 
 type TimeboxMonitorConfig = {
@@ -328,6 +347,12 @@ vi.mock('@/main/services/live-updates', () => ({
     stopLiveConnection: vi.fn()
 }));
 
+vi.mock('@/main/services/timer-commands', () => ({
+    configureTimerCommands: (...args: unknown[]) => configureTimerCommands(...args),
+    runTimerCommand: (...args: unknown[]) => runTimerCommand(...args),
+    catchUpTimerCommands: (...args: unknown[]) => catchUpTimerCommands(...args)
+}));
+
 vi.mock('@/main/services/screenshot', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/screenshot')>(
         '../../src/main/services/screenshot'
@@ -413,6 +438,17 @@ vi.mock('@/main/services/tracking', async () => {
     };
 });
 
+vi.mock('@/main/services/permissions/screen-recording', async () => {
+    const actual = await vi.importActual<
+        typeof import('@/main/services/permissions/screen-recording')
+    >('../../src/main/services/permissions/screen-recording');
+
+    return {
+        ...actual,
+        getScreenRecordingStatus: (...args: unknown[]) => getScreenRecordingStatus(...args)
+    };
+});
+
 vi.mock('@/main/ipc/tracking', async () => {
     const actual = await vi.importActual<typeof import('@/main/ipc/tracking')>(
         '../../src/main/ipc/tracking'
@@ -424,6 +460,8 @@ vi.mock('@/main/ipc/tracking', async () => {
         syncOnQuit: (...args: unknown[]) => syncOnQuit(...args),
         reconcileTrackedPeriods: (...args: unknown[]) => reconcileTrackedPeriods(...args),
         pauseTrackedSession: (...args: unknown[]) => pauseTrackedSession(...args),
+        startTrackedTask: (...args: unknown[]) => startTrackedTask(...args),
+        switchTrackedTask: (...args: unknown[]) => switchTrackedTask(...args),
         resumeTrackedSession: (...args: unknown[]) => resumeTrackedSession(...args),
         syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
     };
@@ -557,6 +595,9 @@ describe('main', () => {
         reconcileTrackedPeriods.mockReset();
         reconcileTrackedPeriods.mockResolvedValue(undefined);
         configureLiveUpdates.mockReset();
+        configureTimerCommands.mockReset();
+        runTimerCommand.mockReset();
+        catchUpTimerCommands.mockReset();
         reconcileLiveConnection.mockReset();
         checkConnectivity.mockReset();
         checkConnectivity.mockResolvedValue(undefined);
@@ -911,6 +952,55 @@ describe('main', () => {
             expect(showAlertNotification).toHaveBeenCalledWith(payload);
         });
 
+        it('runs timer commands pushed by live updates and catches up once subscribed', async () => {
+            await boot();
+            const { onTimerCommand, onSubscribed } = configureLiveUpdates.mock
+                .calls[0][0] as LiveUpdatesCallbacks;
+            const command = { id: 5, action: 'pause' };
+
+            onTimerCommand(command);
+            onSubscribed();
+
+            expect(runTimerCommand).toHaveBeenCalledWith(command);
+            expect(catchUpTimerCommands).toHaveBeenCalledTimes(1);
+        });
+
+        it('gives timer commands the tracking actions bound to the main window', async () => {
+            await boot();
+            const mainWindow = await currentWindow();
+            const config = configureTimerCommands.mock.calls[0][0] as TimerCommandConfig;
+
+            const input = { organizationSlug: 'acme', taskId: 42 };
+
+            readSession.mockReturnValue({ token: 'desktop-token', userId: '7' });
+            config.startTrackedTask(input);
+            config.switchTrackedTask(input);
+            config.pauseTrackedSession();
+            config.resumeTrackedSession();
+
+            expect(startTrackedTask).toHaveBeenCalledWith(input, expect.any(Function));
+            expect(switchTrackedTask).toHaveBeenCalledWith(input, expect.any(Function));
+            expect(startTrackedTask.mock.calls.at(-1)![1]()).toBe(mainWindow);
+            expect(switchTrackedTask.mock.calls.at(-1)![1]()).toBe(mainWindow);
+            expect(pauseTrackedSession.mock.calls.at(-1)![0]()).toBe(mainWindow);
+            expect(resumeTrackedSession.mock.calls.at(-1)![0]()).toBe(mainWindow);
+
+            const read = vi.fn(async (token: string) => ({ ok: true, value: token }));
+
+            await expect(config.withSession(read)).resolves.toEqual({
+                ok: true,
+                value: 'desktop-token'
+            });
+
+            getScreenRecordingStatus.mockReturnValue('granted');
+
+            expect(config.canTrack()).toBe(true);
+
+            getScreenRecordingStatus.mockReturnValue('denied');
+
+            expect(config.canTrack()).toBe(false);
+        });
+
         it('tells the main window when live updates report an invalid session', async () => {
             await boot();
             const mainWindow = await currentWindow();
@@ -1263,7 +1353,9 @@ describe('main', () => {
         expect(configureLiveUpdates).toHaveBeenCalledWith({
             onChanged: expect.any(Function),
             onAlertNotification: expect.any(Function),
-            onSessionInvalid: expect.any(Function)
+            onSessionInvalid: expect.any(Function),
+            onTimerCommand: expect.any(Function),
+            onSubscribed: expect.any(Function)
         });
     });
 
