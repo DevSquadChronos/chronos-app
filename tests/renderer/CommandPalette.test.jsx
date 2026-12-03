@@ -122,7 +122,7 @@ describe('CommandPalette', () => {
         await renderPalette();
         open();
 
-        const input = await screen.findByPlaceholderText('Search actions...');
+        const input = await screen.findByPlaceholderText('Search actions…');
 
         expect(screen.getByRole('option', { name: /Focus search/ })).toHaveAttribute(
             'aria-selected',

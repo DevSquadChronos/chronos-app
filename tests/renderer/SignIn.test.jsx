@@ -86,7 +86,7 @@ describe('SignIn (DTT-201)', () => {
         clickSignIn();
 
         expect(auth.signIn).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('status')).toHaveTextContent('Finish signing in in your browser');
+        expect(screen.getByRole('status')).toHaveTextContent('Finish signing in from your browser');
         expect(screen.getByRole('button', { name: /reopen browser/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
         expect(
@@ -233,7 +233,7 @@ describe('SignIn (DTT-201)', () => {
             fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 
             expect(screen.getByRole('status')).toHaveTextContent(
-                'Finish signing in in your browser'
+                'Finish signing in from your browser'
             );
         });
     });

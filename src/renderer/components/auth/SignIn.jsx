@@ -119,7 +119,7 @@ export default function SignIn({ initialMessage = null, onSignedIn }) {
                                         className="flex items-center justify-center gap-2 text-[#4A5168] dark:text-[#B8BCCB]"
                                     >
                                         <Spinner />
-                                        {t('Finish signing in in your browser')}
+                                        {t('Finish signing in from your browser')}
                                     </p>
                                     <button
                                         type="button"
