@@ -11,7 +11,7 @@ export default function ShortcutsOverlay() {
         <Dialog open={isShortcutsOverlayOpen} onOpenChange={setIsShortcutsOverlayOpen}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{t('shortcuts.title')}</DialogTitle>
+                    <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
                 </DialogHeader>
 
                 <ul className="flex flex-col gap-2">
@@ -20,7 +20,7 @@ export default function ShortcutsOverlay() {
                             key={shortcut.id}
                             className="flex items-center justify-between gap-4 text-sm"
                         >
-                            <span className="text-muted-foreground">{shortcut.description}</span>
+                            <span className="text-muted-foreground">{t(shortcut.description)}</span>
                             <span className="flex gap-1">
                                 {shortcut.keys.map((key) => (
                                     <kbd

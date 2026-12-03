@@ -48,11 +48,15 @@ describe('system message catalog', () => {
     });
 
     it('carries the English copy from the spec', () => {
-        const texts = SYSTEM_MESSAGES.map((message) => message.text);
-
-        expect(texts).toContain('Good morning. Coffee first, commits second.');
-        expect(texts).toContain("You've got this. One task at a time.");
-        expect(texts).toContain('The T. rex had tiny arms and still got things done.');
+        expect(findSystemMessage('morning-coffee-first').text).toBe(
+            'Good morning. Coffee first, commits second.'
+        );
+        expect(findSystemMessage('motivation-got-this').text).toBe(
+            "You've got this. One task at a time."
+        );
+        expect(findSystemMessage('fun-trex').text).toBe(
+            'The T. rex had tiny arms and still got things done.'
+        );
     });
 
     it('finds a message by id and returns undefined for an unknown id', () => {

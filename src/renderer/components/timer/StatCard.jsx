@@ -26,6 +26,8 @@ export default function StatCard({
     label,
     valueMs,
     note = null,
+    noteLoading = false,
+    footnote = null,
     icon: Icon = null,
     tone = 'default',
     trend = null,
@@ -68,6 +70,7 @@ export default function StatCard({
             >
                 {formatDurationShort(valueMs) || '0m'}
             </p>
+            {noteLoading && <Skeleton className={cn('mt-2 h-4 w-40', brand && 'bg-white/20')} />}
             {note && (
                 <p
                     className={cn(
@@ -78,10 +81,15 @@ export default function StatCard({
                     {note}
                 </p>
             )}
+            {footnote && (
+                <p className={cn('mt-0.5 text-xs', brand ? 'text-white/70' : 'text-ink-muted')}>
+                    {footnote}
+                </p>
+            )}
             {goal && (
                 <Progress
                     value={goal.value}
-                    aria-label={t('timer.statCard.progressAria', { label })}
+                    aria-label={t('{{label}} progress', { label })}
                     className={cn('mt-4 h-1.5', brand && 'bg-white/20')}
                     indicatorClassName={cn('duration-300', brand && 'bg-white')}
                 />

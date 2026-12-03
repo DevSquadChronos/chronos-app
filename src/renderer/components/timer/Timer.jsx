@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TRACKING_SYNC_STATE } from '@/contracts/tracking';
+import { formatZonedDate } from '@/helpers/timezone';
 import CommandPalette from '@/renderer/components/command-palette/CommandPalette';
 import ShortcutsOverlay from '@/renderer/components/shortcuts/ShortcutsOverlay';
 import Sidebar from '@/renderer/components/sidebar/Sidebar';
@@ -21,19 +22,26 @@ function PageHeader() {
 
     useDayKey();
 
-    const today = new Date().toLocaleDateString(localeTag(i18n.language), {
-        weekday: 'long',
-        month: 'short',
-        day: 'numeric'
-    });
+    const today = formatZonedDate(
+        new Date(),
+        {
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric'
+        },
+        undefined,
+        localeTag(i18n.language)
+    );
 
     return (
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
             <div className="min-w-0">
                 <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.02em] text-ink">
-                    {t('timer.pageTitle')}
+                    {t('Time Tracker')}
                 </h1>
-                <p className="mt-1 text-sm text-ink-body">{t('timer.pageSubtitle')}</p>
+                <p className="mt-1 text-sm text-ink-body">
+                    {t('Track your work without interrupting your workflow.')}
+                </p>
             </div>
             <p className="text-sm font-semibold text-ink-muted">{today}</p>
         </header>

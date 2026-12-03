@@ -13,7 +13,7 @@ function ThemeRow() {
     return (
         <div className="flex h-10 items-center justify-between gap-2 pr-1 pl-2.5">
             <span className="text-sm font-medium whitespace-nowrap text-sidenav-text-muted">
-                {t('sidebar.footer.theme')}
+                {t('Theme')}
             </span>
             <ThemeSwitcher variant="sidenav" />
         </div>
@@ -26,14 +26,14 @@ function ThemeCycleButton() {
     const index = THEME_OPTIONS.findIndex((option) => option.value === preference);
     const { icon: Icon } = THEME_OPTIONS[index];
     const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length].value;
-    const tip = t('sidebar.footer.themeTip', {
+    const tip = t('Theme: {{label}}', {
         label: themeOptionLabel(preference, systemDark, t)
     });
 
     return (
         <button
             type="button"
-            aria-label={t('sidebar.footer.changeTo', {
+            aria-label={t('{{tip}}. Change to {{label}}', {
                 tip,
                 label: themeOptionLabel(next, systemDark, t)
             })}

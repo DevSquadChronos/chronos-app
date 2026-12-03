@@ -7,12 +7,12 @@ function pad(value) {
 
 function spoken(t, { hours, minutes, seconds }) {
     const parts = [
-        t('timer.display.hours', { count: hours }),
-        t('timer.display.minutes', { count: minutes }),
-        t('timer.display.seconds', { count: seconds })
+        t('{{count}} hours', { count: hours }),
+        t('{{count}} minutes', { count: minutes }),
+        t('{{count}} seconds', { count: seconds })
     ];
 
-    return t('timer.display.elapsedAria', { duration: parts.join(', ') });
+    return t('{{duration}} elapsed', { duration: parts.join(', ') });
 }
 
 export default function TimerDisplay({ ms = 0 }) {

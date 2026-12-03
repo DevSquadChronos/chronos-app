@@ -72,7 +72,7 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                 </span>
             ) : (
                 <Button variant="danger" disabled={pending} onClick={beginSignOut}>
-                    {t('auth.signOut.trigger')}
+                    {t('Sign out')}
                 </Button>
             )}
 
@@ -81,40 +81,51 @@ export default function SignOutConfirmDialog({ onSignedOut, trigger }) {
                     <DialogHeader>
                         <DialogTitle>
                             {isOffline
-                                ? t('auth.signOut.titleOffline')
+                                ? t("You're offline")
                                 : isBlocked
-                                  ? t('auth.signOut.titleBlocked')
+                                  ? t("Can't sign out yet")
                                   : isRunning
-                                    ? t('auth.signOut.titlePause')
-                                    : t('auth.signOut.title')}
+                                    ? t('Pause tracking and sign out?')
+                                    : t('Sign out?')}
                         </DialogTitle>
                         <DialogDescription>
                             {isOffline
-                                ? t('auth.signOut.bodyOffline')
+                                ? t(
+                                      'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+                                  )
                                 : isBlocked
-                                  ? t('auth.signOut.blockedBody', {
-                                        count: blockReason.pendingCount
-                                    })
+                                  ? t(
+                                        "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.",
+                                        {
+                                            count: blockReason.pendingCount
+                                        }
+                                    )
                                   : isRunning
-                                    ? t('auth.signOut.bodyPause')
+                                    ? t(
+                                          'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+                                      )
                                     : hasActiveEntry
-                                      ? t('auth.signOut.bodySaved')
-                                      : t('auth.signOut.bodyDefault')}
+                                      ? t(
+                                            'Your paused time entry is already saved. It will be waiting when you sign in again.'
+                                        )
+                                      : t(
+                                            "You'll need to sign in again to continue tracking time."
+                                        )}
                         </DialogDescription>
                     </DialogHeader>
 
                     <DialogFooter>
                         <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-                            {t('auth.signOut.cancel')}
+                            {t('Cancel')}
                         </Button>
                         <Button variant="danger" disabled={pending} onClick={confirmSignOut}>
                             {pending
-                                ? t('auth.signOut.pending')
+                                ? t('Signing out…')
                                 : isBlocked
-                                  ? t('auth.signOut.tryAgain')
+                                  ? t('Try again')
                                   : isRunning
-                                    ? t('auth.signOut.pauseAndSignOut')
-                                    : t('auth.signOut.confirm')}
+                                    ? t('Pause tracking and sign out')
+                                    : t('Sign out')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

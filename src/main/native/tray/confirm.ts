@@ -12,16 +12,22 @@ interface ConfirmCopy {
 function copyFor(snapshot: TrackingSnapshot | null): ConfirmCopy {
     if (snapshot?.status === TRACKING_STATUS.RUNNING) {
         return {
-            message: t('confirm.pauseSignOut.message'),
-            detail: t('confirm.pauseSignOut.detail'),
-            confirmLabel: t('confirm.pauseSignOut.confirm')
+            message: t('Pause tracking and sign out?'),
+            detail: t(
+                'The timer is running. Signing out pauses it first so the time tracked so far is saved.'
+            ),
+            confirmLabel: t('Pause tracking and sign out')
         };
     }
 
     return {
-        message: t('confirm.signOut.message'),
-        detail: snapshot ? t('confirm.signOut.detailPaused') : t('confirm.signOut.detailSignedIn'),
-        confirmLabel: t('confirm.signOut.confirm')
+        message: t('Sign out?'),
+        detail: snapshot
+            ? t(
+                  'Your paused time entry is already saved. It will be waiting when you sign in again.'
+              )
+            : t("You'll need to sign in again to continue tracking time."),
+        confirmLabel: t('Sign out')
     };
 }
 
@@ -30,7 +36,7 @@ export async function confirmSignOut(snapshot: TrackingSnapshot | null): Promise
 
     const { response } = await dialog.showMessageBox({
         type: 'question',
-        buttons: [t('confirm.cancel'), confirmLabel],
+        buttons: [t('Cancel'), confirmLabel],
         defaultId: 0,
         cancelId: 0,
         message,
@@ -43,19 +49,24 @@ export async function confirmSignOut(snapshot: TrackingSnapshot | null): Promise
 export async function alertOfflineSignOutBlocked(): Promise<void> {
     await dialog.showMessageBox({
         type: 'warning',
-        buttons: [t('confirm.ok')],
+        buttons: [t('OK')],
         defaultId: 0,
-        message: t('confirm.offline.message'),
-        detail: t('confirm.offline.detail')
+        message: t("You're offline"),
+        detail: t(
+            'Reconnect to the internet before signing out so your tracked time can finish syncing.'
+        )
     });
 }
 
 export async function alertSignOutBlocked(pendingCount: number): Promise<void> {
     await dialog.showMessageBox({
         type: 'warning',
-        buttons: [t('confirm.ok')],
+        buttons: [t('OK')],
         defaultId: 0,
-        message: t('confirm.blocked.message'),
-        detail: t('confirm.blocked.detail', { count: pendingCount })
+        message: t("Can't sign out yet"),
+        detail: t(
+            "{{count}} unsynced items couldn't be sent to the server. Check your connection and try again — signing out now would risk losing them.",
+            { count: pendingCount }
+        )
     });
 }

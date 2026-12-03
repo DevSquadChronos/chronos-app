@@ -39,7 +39,7 @@ function buildProjectGroupItems(
 
     if (overflow.length > 0) {
         items.push({
-            label: t('tray.moreCount', { count: overflow.length }),
+            label: t('More… ({{count}})', { count: overflow.length }),
             submenu: overflow.map((task) => buildTaskItem(task, snapshot, onSwitchTask))
         });
     }
@@ -57,7 +57,7 @@ async function buildTaskListItems(
     if (!result.ok) {
         console.error('[tray] task list failed', result.error.code);
 
-        return [{ label: t('tray.unableToLoadTasks'), enabled: false }];
+        return [{ label: t('Unable to load tasks'), enabled: false }];
     }
 
     seedDailyMs(result.value, snapshot);
@@ -76,17 +76,17 @@ function trailingItems(
 ): MenuItemConstructorOptions[] {
     return [
         { type: 'separator' },
-        { label: t('tray.openChronos'), click: () => handlers.onOpenWindow() },
+        { label: t('Open Chronos'), click: () => handlers.onOpenWindow() },
         { type: 'separator' },
         ...(signedIn
             ? [
                   {
-                      label: t('tray.signOut'),
+                      label: t('Sign out'),
                       click: () => handlers.onSignOut()
                   } as MenuItemConstructorOptions
               ]
             : []),
-        { label: t('tray.quit'), click: () => handlers.onQuit() }
+        { label: t('Quit'), click: () => handlers.onQuit() }
     ];
 }
 
@@ -98,12 +98,12 @@ export async function buildTrayMenu(
 ): Promise<Menu> {
     if (!snapshot) {
         return Menu.buildFromTemplate([
-            { label: t('tray.noActiveSession'), enabled: false },
+            { label: t('No active session'), enabled: false },
             ...trailingItems(handlers, signedIn)
         ]);
     }
 
-    const pauseResumeLabel = t(snapshot.status === 'running' ? 'tray.pause' : 'tray.resume');
+    const pauseResumeLabel = t(snapshot.status === 'running' ? 'Pause' : 'Resume');
     const taskItems = await buildTaskListItems(snapshot, getWindow, handlers.onSwitchTask);
 
     return Menu.buildFromTemplate([

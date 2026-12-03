@@ -6,9 +6,14 @@ allowBuilds:
     esbuild: true
     electron-winstaller: true
 
+minimumReleaseAgeExclude:
+    - minimatch@11.0.1
+
 overrides:
     semver@5: 5.7.2
     semver@6: 6.3.1
     undici@7: ^7.30.1
     undici@8: ^8.12.2
     source-map-js: ^1.2.2
+    minimatch@9: ^11.0.1
+    minimatch@10: ^11.0.1

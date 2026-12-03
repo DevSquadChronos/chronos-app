@@ -27,6 +27,9 @@ Treat **Secure IPC Bridge** as non-negotiable.
 - `pnpm dev` — Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .`
 - `pnpm build` — `vite build` → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`
 - `pnpm build-mac` — `pnpm build` + `electron-builder --mac --universal` into `release/`
+  (ad-hoc signed: `mac.identity: "-"`, `hardenedRuntime: false`. Electron 42 sends notifications through
+  `UNUserNotificationCenter`, which ignores a bundle with no signature, and electron-builder skips signing
+  when no certificate is found. Replace both with the Developer ID once there is one)
 - `pnpm format` — Prettier over the repo
 - `pnpm lint` — ESLint with `--fix` over the repo; `pnpm lint:check` — ESLint without fixing, fails on any error (what the hook runs)
 - `pnpm typecheck` — `tsc --noEmit` over `src/`
@@ -110,7 +113,7 @@ Prefer `invoke`/`handle`. Validate payloads in main. Push listeners strip `IpcRe
 forward serializable args, return unsubscribe. Ship main + preload + renderer + `contracts/`
 together. Guard navigation / `shell.openExternal`.
 
-Current surface: `app:info` → `window.api.getAppInfo()`; `auth:sign-in` / `auth:cancel-sign-in`
+Current surface: `app:info` → `window.api.getAppInfo()`; `language:set` → `window.api.language.set(language)` (DTT-290: renderer pushes the chosen language — one of `SUPPORTED_LANGUAGES` from `src/contracts/language.ts`, the single source of truth shared by main `services/language` and renderer `lib/locale.js` — to main so the tray and native notifications read it; main-window sender only, strict validation, persisted file-backed in `language.json`, resolves `boolean`, calls `refreshTrayTitle()`; no `language:get`, the renderer owns the preference in `localStorage chronos-language`); `auth:sign-in` / `auth:cancel-sign-in`
 → `window.api.auth.signIn()` / `cancelSignIn()` (Sign in with Chronos, DTT-201: main opens the
 browser on dtt-admin `/auth/desktop/authorize` with `state` + PKCE S256, takes the
 `dtt-app://auth/callback` deep link, redeems the code at `POST /api/auth/desktop/token`; one
@@ -123,10 +126,12 @@ USB and git remote events belong to — no USB or repository data ever crosses i
 `window.api.gitRemotes.*` (main window only; only the list of denied protected folders —
 `documents` / `desktop` / `downloads` — crosses, and the settings URL is a main-side constant);
 `time-data:on-changed` → `window.api.timeData.onChanged()`;
+`target-hours:get-daily-goal` → `window.api.targetHours.getDailyGoal()` (DTT-284: the daily goal Chronos reports for the signed-in member in one organization, from `GET …/target-hours/daily-goal` (DTT-283); strict zod payload and response, an invalid answer is an `unknown_error` and never a default goal; the exact goal crosses as a fraction `goalSecondsNumerator` / `goalSecondsDenominator` plus `displayMinutes` for the label only, and the card computes progress from the fraction; the renderer keeps goals per organization, refetches on totals refresh, day change, window focus and the account-timezone midnight, and shows time worked with no goal when none is current — never an 8h guess; weekend asterisk comes from the goal's own `date`);
 `tasks:set-pinned` → `window.api.tasks.setPinned()` (pin / unpin a task for today: `PUT`/`DELETE …/tasks/{id}/pin`; strict zod payload, rejects organizations missing from `isKnownOrganization()`; `404` comes back as `not_found` and the renderer drops the pin silently). `tasks:list` tasks carry `pinnedToday` (Chronos decides "today" from the member's profile timezone); a successful `tasks:list` also seeds main's per-task daily baselines (`seedDailyMs`, only tasks without one, then re-pushes the tracking state if the running task had none), so a switch resumes the logged time without the tray's own `GET …/tasks` (which can `429`, and a failed seed is never retried); `reseedDailyMs` (after a live update) never lowers a task's baseline within 2 min of a session of it closing locally (the backend lags a `202` by ~30 s, so its total would drop the time just tracked), then trusts the backend again so web edits and deletes show;
 `projects:list` → `window.api.projects.list()` (live projects the member can create tasks in, including empty ones) and `tasks:create` → `window.api.tasks.create()` (creates a custom task already pinned to today; strict zod draft, known organizations only; a `422` comes back as `validation_failed` with per-field messages, read from the `data` that `api.ts` now keeps on `http-error`);
 `calendar:list-events` → `window.api.calendar.listEvents()` (DTT-178: the user's timed events for the local today and tomorrow from `GET /api/calendar/events`; main drops all-day events and the Google account, keeps the served event ids for the create check and forgets them at sign-out; `connected: false` → connect prompt) and `calendar:create-event-task` → `window.api.calendar.createEventTask()` (find-or-create the event's task, `POST …/calendar/events/{id}/task`; strict zod, known organizations and served event ids only); `webApp:open-integrations` → `window.api.webApp.openIntegrations()` (Chronos Integrations page, URL built in main). Tasks carry `calendarEventId`; event tasks live in Chronos's hidden "Google Calendar" project and never show in the Projects tree or the tray menu groups;
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
+`track-reminder:get-settings` / `track-reminder:set-enabled` / `track-reminder:set-first-reminder-minutes` / `track-reminder:on-settings-changed` → `window.api.trackReminder.getSettings()` / `setEnabled()` / `setFirstReminderMinutes()` / `onSettingsChanged()` (DTT-282: main window only; strict `{ enabled }` / `{ minutes }` (whole number 1–120) zod payloads; errors `forbidden` / `validation_failed` / `unknown_error`; drives the "Reminders" section of the Settings dialog next to the update check — the "Remind me to track time" switch and the "Remind me after" minutes input — both optimistic and rolled back to the last confirmed value);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
@@ -220,6 +225,34 @@ silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git re
 share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
 `src/main/services/monitoring.ts`.
 
+Suspicious activity (DTT-268) lives in `src/main/services/suspicious-activity/`. It reports the two patterns
+the app detects itself to `POST …/suspicious-activity-events`, through plain `api` (the route is not
+signed). The other two patterns, external device and git remote, are derived by the server from the USB and
+git remote reports.
+
+- **When it runs**: only while the idle watch runs. `startIdleWatch` and `stopIdleWatch` start and stop it,
+  so it follows "tracking is running".
+- **`suspicious_command`**: polls `stat()` on `~/.zsh_history` and `~/.bash_history` every 5 s.
+    - It diffs each read as a multiset of logical lines (SHA-256 of the line, in memory only), so zsh
+      copy-rename rewrites and `SAVEHIST` trims do not re-report anything. Lines present when the watch
+      starts are never reported.
+    - Each new command is matched against `SUSPICIOUS_COMMAND_RULES` (`constants/suspicious-commands.ts`):
+      bounded, linear regexes, with lines over 16 KiB skipped.
+    - Secrets are masked to a fixed `***` (`mask.ts`) before the command is persisted.
+- **`artificial_activity`**: the default sidecar line also carries cumulative `clicks` and
+  `pointerX`/`pointerY` (`CGEvent::location`, no TCC permission).
+    - `onActivitySample` turns them into per-second deltas, which feed `artificial.ts`.
+    - `artificial.ts` keeps a 1-minute window with no keystrokes and flags pointer movement on a timer
+      (tiny box or a few repeated steps), or clicks on a timer in the same spot, at most once per window.
+    - A gap of more than 5 s or a `lock-screen` clears the window.
+- **Queue**: rows go to `suspicious_activity_events`, which is in `INTEGRITY_FIELDS`. It is flushed after
+  each insert, on the heartbeat and before sign-out.
+    - `202` deletes the row; `401` calls `pauseAllSync`.
+    - `403`/`404`/`422` drop the row.
+    - Network errors, `429` and `5xx` keep the row for a retry.
+- **Privacy**: command text never reaches logs (only the occurrence id plus the rule or outcome) and
+  never crosses IPC.
+
 Timebox (DTT-220) lives in `src/main/services/timebox/`: `listOrganizationTasks` fills an in-memory
 cache, and `monitor.ts` arms one timeout to the running task's next moment (10 minutes left, then the
 limit), re-evaluated on tracking changes, list refreshes, saves, `powerMonitor` resume and the local day
@@ -231,6 +264,27 @@ is recorded in `timebox-notifications.json` (deleted on sign-out) so it never re
 (`TimeboxButton`), the Set timebox sidesheet (`TimeboxSheet`, shadcn `sheet`/`radio-group`/`checkbox`/
 `toggle-group`), the Today plan row ("1h 46m / 3h") and the in-house toast stack (`ToastProvider`,
 `components/toast/`), styled after `specs/feature-DTT-220/Chronos Time Tracker Timebox.html`.
+
+Track reminder (DTT-282) lives in `src/main/services/track-reminder/`. While signed in, with an
+active organization and no session running (a paused one counts as not tracking), a 5 s poll reads the idle sidecar (shared
+owners `idle-watch` / `track-reminder`). It fires after the member's `firstReminderMinutes` (default 2,
+1–120) of sustained activity (input within the last 30 s, gaps of at most 60 s); screen lock, suspend
+and tracking changes reset the streak, and nothing counts while the screen is locked. Rules
+(`policy.ts`, constants in `constants/track-reminder.ts`): it fires once, then is disarmed; it is
+re-armed when a session is paused or ends, when the member comes back after 5 minutes away
+(`AWAY_MS`) or a screen lock / suspend, or when a new local day starts (state `{ day, armed }` in
+`track-reminder-state.json`, deleted on sign-out); no cooldown, no daily cap. A reminder shows no
+notification: it only pulls the Chronos window to the front (`pullAppToFront` in `main.ts`) and never
+starts tracking. The setting lives in the backend per member (`GET`/`PATCH /api/auth/preferences`,
+`track_reminder.{ enabled, first_reminder_minutes }`; `422` → `validation_failed`, nothing applied)
+and is cached in `track-reminder.json` (`{ enabled, firstReminderMinutes }`, off by default like the backend, kept across
+sign-out). `services/track-reminder/preferences.ts` serializes every save and pull in one queue: a
+save patches the backend first and stores its answer; if the backend is unreachable (network, `5xx`,
+`401`, `429`, malformed body) the change is applied locally and kept in `track-reminder-pending.json`
+(deleted on sign-out) until the heartbeat, sign-in or startup sync sends it (a rejected `422` queue is
+dropped and the backend values win); with nothing queued that sync pulls and replaces the local cache,
+which pushes `track-reminder:on-settings-changed`. Turning it off stops the engine and releases its
+sidecar owner.
 
 CLI (DTT-255, macOS only): `chronos` drives the running app; it is not a second tracker. Commands: `status`,
 `tasks`, `start`, `switch`, `pause`, `resume`, `stop`, `hours`, `entries`. There are no manual entry commands yet

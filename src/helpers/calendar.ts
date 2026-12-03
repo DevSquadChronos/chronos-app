@@ -1,17 +1,20 @@
 import type { PeriodWindow } from './periods';
+import { zonedDayStart, zonedParts } from './timezone';
 
 function pad(value: number): string {
     return String(value).padStart(2, '0');
 }
 
 export function localDate(date: Date): string {
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const { year, month, day } = zonedParts(date.getTime());
+
+    return `${year}-${pad(month + 1)}-${pad(day)}`;
 }
 
 export function localClock(iso: string): string {
-    const date = new Date(iso);
+    const { hour, minute } = zonedParts(new Date(iso).getTime());
 
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${pad(hour)}:${pad(minute)}`;
 }
 
 export function isCalendarDate(date: string): boolean {
@@ -20,15 +23,20 @@ export function isCalendarDate(date: string): boolean {
     }
 
     const [year, month, day] = date.split('-').map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
 
-    return localDate(new Date(year, month - 1, day)) === date;
+    return (
+        check.getUTCFullYear() === year &&
+        check.getUTCMonth() === month - 1 &&
+        check.getUTCDate() === day
+    );
 }
 
 export function localDayWindow(date: string): PeriodWindow {
     const [year, month, day] = date.split('-').map(Number);
 
     return {
-        from: new Date(year, month - 1, day).toISOString(),
-        to: new Date(year, month - 1, day + 1).toISOString()
+        from: new Date(zonedDayStart(year, month - 1, day)).toISOString(),
+        to: new Date(zonedDayStart(year, month - 1, day + 1)).toISOString()
     };
 }

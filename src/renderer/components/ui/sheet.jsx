@@ -61,7 +61,7 @@ function SheetContent({ className, children, side = 'right', showCloseButton = t
                 {showCloseButton && (
                     <SheetPrimitive.Close className="absolute top-5 right-5 flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none">
                         <XIcon className="size-4" />
-                        <span className="sr-only">{t('ui.close')}</span>
+                        <span className="sr-only">{t('Close')}</span>
                     </SheetPrimitive.Close>
                 )}
             </SheetPrimitive.Content>

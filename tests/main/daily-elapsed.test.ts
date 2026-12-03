@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceTask } from '@/contracts/organizations';
 import type { TrackingSnapshot } from '@/contracts/tracking';
+import { setActiveTimeZone } from '@/helpers/timezone';
 import {
     getDailyBaselineMs,
     noteSessionChange,
@@ -175,5 +176,41 @@ describe('daily elapsed reseed while the backend lags', () => {
         reseedDailyMs([task(501, 30)], null);
 
         expect(getDailyBaselineMs(501)).toBe(30_000);
+    });
+});
+
+describe('daily elapsed day guard under another timezone', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-13T14:30:00Z'));
+        resetDailyElapsed();
+    });
+
+    afterEach(() => {
+        setActiveTimeZone(null);
+        vi.useRealTimers();
+    });
+
+    it('rolls over at midnight of the active timezone, not the computer', () => {
+        setActiveTimeZone('Asia/Tokyo');
+        resetIfNewDay();
+        seedDailyMs([task(501, 270)], null);
+
+        vi.setSystemTime(new Date('2026-10-13T14:59:59Z'));
+        expect(resetIfNewDay()).toBe(false);
+
+        vi.setSystemTime(new Date('2026-10-13T15:00:01Z'));
+        expect(resetIfNewDay()).toBe(true);
+        expect(getDailyBaselineMs(501)).toBe(0);
+    });
+
+    it('rolls over when the timezone moves the date', () => {
+        setActiveTimeZone('Asia/Tokyo');
+        resetIfNewDay();
+        seedDailyMs([task(501, 270)], null);
+
+        setActiveTimeZone('Pacific/Kiritimati');
+
+        expect(resetIfNewDay()).toBe(true);
     });
 });

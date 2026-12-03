@@ -17,6 +17,7 @@ const flushUsbQueue = vi.fn();
 const stopMonitoring = vi.fn();
 const refreshAndReconcileMonitoring = vi.fn();
 const flushGitRemoteQueue = vi.fn();
+const flushSuspiciousActivityQueue = vi.fn();
 const refreshDailyBaseline = vi.fn();
 const reconcileTrackedPeriods = vi.fn();
 const configureLiveUpdates = vi.fn();
@@ -31,6 +32,9 @@ const takePendingIdleInstant = vi.fn();
 const applyPersistedIdleEpisode = vi.fn();
 const restoreTracking = vi.fn();
 const readSession = vi.fn();
+const configureTrackReminder = vi.fn();
+const startTrackReminder = vi.fn();
+const stopTrackReminder = vi.fn();
 const getSnapshot = vi.fn();
 const pauseTrackedSession = vi.fn();
 const resumeTrackedSession = vi.fn();
@@ -50,6 +54,10 @@ const setTimeboxChangedListener = vi.fn();
 const setTimeboxesReplacedListener = vi.fn();
 const configureTimeboxMonitor = vi.fn();
 const reevaluateTimeboxes = vi.fn();
+const handleTimezoneChange = vi.fn();
+const emitTimezoneChanged = vi.fn();
+const loadEffectiveTimezone = vi.fn();
+const setEffectiveTimezoneListener = vi.fn();
 const recordTimeboxShown = vi.fn();
 const setMainWindowProvider = vi.fn();
 const setIdleWindowProvider = vi.fn();
@@ -92,6 +100,14 @@ vi.mock('@/main/services/idle', async () => {
     };
 });
 
+vi.mock('@/main/services/track-reminder', () => ({
+    configureTrackReminder: (...args: unknown[]) => configureTrackReminder(...args),
+    startTrackReminder: (...args: unknown[]) => startTrackReminder(...args),
+    stopTrackReminder: (...args: unknown[]) => stopTrackReminder(...args),
+    noteTrackReminderTracking: vi.fn(),
+    forgetTrackReminderState: vi.fn()
+}));
+
 vi.mock('@/main/services/storage', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/storage')>(
         '../../src/main/services/storage'
@@ -104,7 +120,20 @@ vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
     destroyTray: (...args: unknown[]) => destroyTray(...args),
     refreshDailyBaseline: (...args: unknown[]) => refreshDailyBaseline(...args),
-    refreshTrayTitle: (...args: unknown[]) => refreshTrayTitle(...args)
+    refreshTrayTitle: (...args: unknown[]) => refreshTrayTitle(...args),
+    handleTimezoneChange: (...args: unknown[]) => handleTimezoneChange(...args)
+}));
+
+vi.mock('@/main/ipc/timezone-events', () => ({
+    emitTimezoneChanged: (...args: unknown[]) => emitTimezoneChanged(...args)
+}));
+
+vi.mock('@/main/services/effective-timezone', () => ({
+    loadEffectiveTimezone: (...args: unknown[]) => loadEffectiveTimezone(...args),
+    setEffectiveTimezoneListener: (...args: unknown[]) => setEffectiveTimezoneListener(...args),
+    applyEffectiveTimezone: vi.fn(),
+    getEffectiveTimezone: vi.fn(),
+    clearEffectiveTimezone: vi.fn()
 }));
 
 vi.mock('@/main/native/notifications', async () => {
@@ -363,6 +392,17 @@ vi.mock('@/main/services/usb/queue', async () => {
     return { ...actual, flushUsbQueue: (...args: unknown[]) => flushUsbQueue(...args) };
 });
 
+vi.mock('@/main/services/suspicious-activity/queue', async () => {
+    const actual = await vi.importActual<
+        typeof import('@/main/services/suspicious-activity/queue')
+    >('../../src/main/services/suspicious-activity/queue');
+
+    return {
+        ...actual,
+        flushSuspiciousActivityQueue: (...args: unknown[]) => flushSuspiciousActivityQueue(...args)
+    };
+});
+
 vi.mock('@/main/services/git-remotes/queue', async () => {
     const actual = await vi.importActual<typeof import('@/main/services/git-remotes/queue')>(
         '../../src/main/services/git-remotes/queue'
@@ -451,6 +491,7 @@ vi.mock('electron', () => ({
                 isDestroyed: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
                 show: vi.fn(),
+                moveTop: vi.fn(),
                 focus: vi.fn(),
                 loadURL: vi.fn(),
                 loadFile: vi.fn(),
@@ -550,6 +591,7 @@ describe('main', () => {
         stopMonitoring.mockReset();
         refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
         flushGitRemoteQueue.mockReset().mockResolvedValue(undefined);
+        flushSuspiciousActivityQueue.mockReset().mockResolvedValue(undefined);
         refreshDailyBaseline.mockReset();
         reconcileTrackedPeriods.mockReset();
         reconcileTrackedPeriods.mockResolvedValue(undefined);
@@ -574,6 +616,9 @@ describe('main', () => {
         applyPersistedIdleEpisode.mockReset();
         restoreTracking.mockReset();
         restoreTracking.mockReturnValue(null);
+        configureTrackReminder.mockReset();
+        startTrackReminder.mockReset();
+        stopTrackReminder.mockReset();
         readSession.mockReset();
         readSession.mockReturnValue(null);
         getSnapshot.mockReset();
@@ -597,6 +642,10 @@ describe('main', () => {
         setTimeboxesReplacedListener.mockReset();
         configureTimeboxMonitor.mockReset();
         reevaluateTimeboxes.mockReset();
+        handleTimezoneChange.mockReset();
+        emitTimezoneChanged.mockReset();
+        loadEffectiveTimezone.mockReset();
+        setEffectiveTimezoneListener.mockReset();
         recordTimeboxShown.mockReset();
         setMainWindowProvider.mockReset();
         setIdleWindowProvider.mockReset();
@@ -919,6 +968,32 @@ describe('main', () => {
             expect(emitSessionInvalidated).toHaveBeenCalledWith(mainWindow);
         });
 
+        it('loads the last known timezone before restoring anything', async () => {
+            await boot();
+
+            expect(loadEffectiveTimezone).toHaveBeenCalledTimes(1);
+            expect(loadEffectiveTimezone.mock.invocationCallOrder[0]).toBeLessThan(
+                restoreTracking.mock.invocationCallOrder[0] ?? Infinity
+            );
+        });
+
+        it('refreshes every day-based view when the effective timezone changes', async () => {
+            await boot();
+            const mainWindow = await currentWindow();
+            const [onChange] = setEffectiveTimezoneListener.mock.calls[0] as [
+                (timezone: string | null) => void
+            ];
+
+            onChange('Asia/Tokyo');
+
+            expect(emitTimezoneChanged).toHaveBeenCalledWith(mainWindow, 'Asia/Tokyo');
+            expect(handleTimezoneChange).toHaveBeenCalledTimes(1);
+            expect(reevaluateTimeboxes).toHaveBeenCalledTimes(1);
+            expect(mainWindow.webContents.send).toHaveBeenCalledWith('time-data:on-changed', {
+                organizationSlug: null
+            });
+        });
+
         it('reevaluates the timeboxes when the machine wakes from sleep', async () => {
             const { powerMonitor } = await import('electron');
             await boot();
@@ -1217,6 +1292,17 @@ describe('main', () => {
         expect(flushGitRemoteQueue).toHaveBeenCalledTimes(1);
     });
 
+    it('flushes the suspicious activity queue on every heartbeat tick', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const onTick = startHeartbeat.mock.calls[0][0] as () => Promise<void>;
+        await onTick();
+
+        expect(flushSuspiciousActivityQueue).toHaveBeenCalledTimes(1);
+    });
+
     it('refreshes the monitoring settings before flushing on each tick', async () => {
         await import('@/main/main.ts');
         await Promise.resolve();
@@ -1351,5 +1437,43 @@ describe('main', () => {
         expect(restoreTracking.mock.invocationCallOrder[0]).toBeLessThan(
             applyPersistedIdleEpisode.mock.invocationCallOrder[0]
         );
+    });
+
+    it('configures the track reminder but does not start it without a stored session', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(configureTrackReminder).toHaveBeenCalledWith({ onRemind: expect.any(Function) });
+        expect(startTrackReminder).not.toHaveBeenCalled();
+    });
+
+    it('pulls the app to the front when the reminder fires, without starting tracking', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+        const { BrowserWindow } = await import('electron');
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+
+        configureTrackReminder.mock.calls[0][0].onRemind();
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
+        expect(mainWindow.focus).toHaveBeenCalled();
+    });
+
+    it('starts the track reminder when a session is stored and stops it on quit', async () => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
+
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(startTrackReminder).toHaveBeenCalledTimes(1);
+
+        appEvents['before-quit']();
+
+        expect(stopTrackReminder).toHaveBeenCalledTimes(1);
     });
 });

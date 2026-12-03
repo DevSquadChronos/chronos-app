@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { refreshTrayTitle } from '@/main/native/tray';
 import { setLanguage } from '@/main/services/language';
+import { syncLanguage } from '@/main/services/language-sync';
 
 function isMainWindowSender(
     getWindow: () => BrowserWindow | null,
@@ -24,6 +25,7 @@ export function registerLanguageHandlers(
 
         if (changed) {
             refreshTrayTitle();
+            void syncLanguage();
         }
 
         return changed;

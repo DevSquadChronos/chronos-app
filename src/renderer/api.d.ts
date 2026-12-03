@@ -21,6 +21,7 @@ import type {
 import type { ScreenRecordingStatus } from '@/contracts/permissions';
 import type { ScreenshotWarning } from '@/contracts/screenshots';
 import type { SyncStatus } from '@/contracts/sync';
+import type { GetDailyGoalResult } from '@/contracts/target-hours';
 import type { TimeDataChange } from '@/contracts/time-data';
 import type { ListTimeEntriesResult } from '@/contracts/time-entries';
 import type { GetTimeSummaryResult } from '@/contracts/time-summary';
@@ -30,6 +31,11 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { TimezoneResult } from '@/contracts/timezone';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
 import type { AppInfo, UpdateStatus } from '@/contracts/update';
@@ -81,12 +87,30 @@ export interface TimeboxApi {
     onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
 }
 
+export interface TrackReminderApi {
+    getSettings: () => Promise<TrackReminderSettingsResult>;
+    setEnabled: (enabled: boolean) => Promise<TrackReminderSettingsResult>;
+    setFirstReminderMinutes: (minutes: number) => Promise<TrackReminderSettingsResult>;
+    onSettingsChanged: (callback: (settings: TrackReminderSettings) => void) => () => void;
+}
+
 export interface ProjectsApi {
     list: (organizationSlug: string) => Promise<ListProjectsResult>;
 }
 
 export interface TimeSummaryApi {
     get: (organizationSlug: string) => Promise<GetTimeSummaryResult>;
+}
+
+export interface TargetHoursApi {
+    getDailyGoal: (organizationSlug: string) => Promise<GetDailyGoalResult>;
+}
+
+export interface TimezoneApi {
+    getState: (organizationSlug: string) => Promise<TimezoneResult>;
+    set: (organizationSlug: string, timezone: string | null) => Promise<TimezoneResult>;
+    getEffective: () => Promise<string | null>;
+    onChanged: (callback: (timezone: string | null) => void) => () => void;
 }
 
 export interface TimeEntriesApi {
@@ -174,7 +198,10 @@ export interface WindowApi {
     tasks: TasksApi;
     calendar: CalendarApi;
     timebox: TimeboxApi;
+    trackReminder: TrackReminderApi;
     timeSummary: TimeSummaryApi;
+    targetHours: TargetHoursApi;
+    timezone: TimezoneApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;

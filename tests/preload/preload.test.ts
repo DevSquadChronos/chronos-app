@@ -91,6 +91,28 @@ describe('preload', () => {
         expect(Object.keys(timeSummary)).toEqual(['get']);
     });
 
+    it('exposes window.api.targetHours.getDailyGoal wired to the target-hours:get-daily-goal channel', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const api = exposed.api as {
+            targetHours: { getDailyGoal: (slug: string) => Promise<unknown> };
+        };
+        await api.targetHours.getDailyGoal('atlas-labs');
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('target-hours:get-daily-goal', {
+            organizationSlug: 'atlas-labs'
+        });
+    });
+
+    it('exposes the daily goal read as a named method only', async () => {
+        await import('@/preload/preload.ts');
+
+        const targetHours = (exposed.api as { targetHours: Record<string, unknown> }).targetHours;
+
+        expect(Object.keys(targetHours)).toEqual(['getDailyGoal']);
+    });
+
     it('exposes the git remote status as named methods only', async () => {
         await import('@/preload/preload.ts');
 
@@ -147,6 +169,81 @@ describe('preload', () => {
             'git-remotes:on-status-changed',
             handler
         );
+    });
+
+    it('exposes window.api.timezone wired to its named channels (DTT-292)', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const timezone = (
+            exposed.api as {
+                timezone: {
+                    getState: (slug: string) => Promise<unknown>;
+                    set: (slug: string, timezone: string | null) => Promise<unknown>;
+                    getEffective: () => Promise<unknown>;
+                };
+            }
+        ).timezone;
+
+        await timezone.getState('atlas-labs');
+        await timezone.set('atlas-labs', 'Asia/Tokyo');
+        await timezone.set('atlas-labs', null);
+        await timezone.getEffective();
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('timezone:get-state', {
+            organizationSlug: 'atlas-labs'
+        });
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('timezone:set', {
+            organizationSlug: 'atlas-labs',
+            timezone: 'Asia/Tokyo'
+        });
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('timezone:set', {
+            organizationSlug: 'atlas-labs',
+            timezone: null
+        });
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('timezone:get-effective');
+    });
+
+    it('exposes the timezone bridge as named methods only', async () => {
+        await import('@/preload/preload.ts');
+
+        const timezone = (exposed.api as { timezone: Record<string, unknown> }).timezone;
+
+        expect(Object.keys(timezone).sort()).toEqual([
+            'getEffective',
+            'getState',
+            'onChanged',
+            'set'
+        ]);
+    });
+
+    it('strips the IPC event from pushed timezone changes and unsubscribes cleanly', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const received: unknown[] = [];
+        const timezone = (
+            exposed.api as {
+                timezone: { onChanged: (cb: (timezone: string | null) => void) => () => void };
+            }
+        ).timezone;
+
+        const unsubscribe = timezone.onChanged((value) => received.push(value));
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, timezone: unknown) => void
+        ];
+
+        expect(channel).toBe('timezone:on-changed');
+
+        handler({ sender: 'ipc-event' }, 'Asia/Tokyo');
+        handler({ sender: 'ipc-event' }, null);
+
+        expect(received).toEqual(['Asia/Tokyo', null]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith('timezone:on-changed', handler);
     });
 
     it('never exposes a generic channel passthrough', async () => {
@@ -589,6 +686,74 @@ describe('preload', () => {
         expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel);
     });
 
+    it('exposes window.api.trackReminder with named methods only', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const trackReminder = (
+            exposed.api as {
+                trackReminder: {
+                    getSettings: () => Promise<unknown>;
+                    setEnabled: (enabled: boolean) => Promise<unknown>;
+                    setFirstReminderMinutes: (minutes: number) => Promise<unknown>;
+                };
+            }
+        ).trackReminder;
+
+        expect(Object.keys(trackReminder).sort()).toEqual([
+            'getSettings',
+            'onSettingsChanged',
+            'setEnabled',
+            'setFirstReminderMinutes'
+        ]);
+
+        await trackReminder.getSettings();
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('track-reminder:get-settings');
+
+        await trackReminder.setEnabled(false);
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('track-reminder:set-enabled', {
+            enabled: false
+        });
+
+        await trackReminder.setFirstReminderMinutes(15);
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+            'track-reminder:set-first-reminder-minutes',
+            { minutes: 15 }
+        );
+    });
+
+    it('wires trackReminder.onSettingsChanged without the IPC event and unsubscribes', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const api = exposed.api as {
+            trackReminder: {
+                onSettingsChanged: (cb: (settings: unknown) => void) => () => void;
+            };
+        };
+        const received: unknown[] = [];
+        const unsubscribe = api.trackReminder.onSettingsChanged((settings) =>
+            received.push(settings)
+        );
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as unknown as [
+            string,
+            (event: unknown, settings: unknown) => void
+        ];
+
+        expect(channel).toBe('track-reminder:on-settings-changed');
+
+        handler({ sender: 'ipc-event' }, { enabled: false });
+
+        expect(received).toEqual([{ enabled: false }]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'track-reminder:on-settings-changed',
+            handler
+        );
+    });
     type Api = Record<string, Record<string, (...args: unknown[]) => unknown>>;
 
     const api = (): Api => exposed.api as Api;

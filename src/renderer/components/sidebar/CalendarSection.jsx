@@ -27,7 +27,7 @@ function ConnectButton({ onClick }) {
             onClick={onClick}
             className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-bold text-brand-thistle transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-electric"
         >
-            {t('sidebar.calendar.connect')}
+            {t('Connect')}
         </button>
     );
 }
@@ -39,8 +39,8 @@ function Body({ calendar }) {
     if (status === CALENDAR_STATUS.NOT_CONNECTED) {
         return (
             <EmptyBlock
-                title={t('sidebar.calendar.connectTitle')}
-                body={t('sidebar.calendar.connectBody')}
+                title={t('Connect Google Calendar')}
+                body={t('Link your Google Calendar in Chronos to start meetings from here.')}
             >
                 <ConnectButton onClick={openIntegrations} />
             </EmptyBlock>
@@ -50,8 +50,8 @@ function Body({ calendar }) {
     if (status === CALENDAR_STATUS.ERROR) {
         return (
             <EmptyBlock
-                title={t('sidebar.calendar.errorTitle')}
-                body={t('sidebar.calendar.errorBody')}
+                title={t("Couldn't load your calendar")}
+                body={t("We'll try again shortly.")}
             />
         );
     }
@@ -59,8 +59,8 @@ function Body({ calendar }) {
     if (status === CALENDAR_STATUS.READY && hasEvents) {
         return (
             <EmptyBlock
-                title={t('sidebar.calendar.allCaughtUpTitle')}
-                body={t('sidebar.calendar.allCaughtUpBody')}
+                title={t('All caught up')}
+                body={t('Your events for today and tomorrow are already pinned or timed.')}
             />
         );
     }
@@ -68,8 +68,8 @@ function Body({ calendar }) {
     if (status === CALENDAR_STATUS.READY) {
         return (
             <EmptyBlock
-                title={t('sidebar.calendar.noEventsTitle')}
-                body={t('sidebar.calendar.noEventsBody')}
+                title={t('No upcoming events')}
+                body={t('Events from your Google Calendar for today and tomorrow show up here.')}
             />
         );
     }
@@ -91,12 +91,8 @@ export default function CalendarSection() {
     return (
         <div className="flex flex-col gap-1 px-3 pb-3">
             <SectionHeading
-                title={t('sidebar.sections.calendar')}
-                meta={
-                    <span className="text-brand-electric">
-                        {t('sidebar.calendar.googleCalendar')}
-                    </span>
-                }
+                title={t('Calendar')}
+                meta={<span className="text-brand-electric">{t('Google Calendar')}</span>}
                 rule
             />
 

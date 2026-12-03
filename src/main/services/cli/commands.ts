@@ -15,6 +15,7 @@ import type { TimelineEntry } from '@/contracts/time-entries';
 import { TRACKING_ERROR_CODE, TRACKING_STATUS } from '@/contracts/tracking';
 import type { StartTrackingInput, TrackingResult } from '@/contracts/tracking';
 import { isCalendarDate, localDate, localDayWindow } from '@/helpers/calendar';
+import { activeTimeZone } from '@/helpers/timezone';
 import { CLI_REQUEST_TIMEOUT_MS } from '@/main/constants/cli';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { readTimeEntries } from '@/main/services/time-entries';
@@ -392,7 +393,7 @@ export function createCliCommandHandler(deps: CliDeps): (payload: unknown) => Pr
                         kind: 'hours',
                         hours: {
                             organization,
-                            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+                            timezone: activeTimeZone(),
                             summary: {
                                 ...summary,
                                 todaySeconds: liveTodaySeconds(summary.todaySeconds, organization)

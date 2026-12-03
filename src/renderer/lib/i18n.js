@@ -13,6 +13,8 @@ i18next.use(initReactI18next).init({
     },
     lng: readLanguagePreference(),
     fallbackLng: 'en',
+    keySeparator: false,
+    nsSeparator: false,
     interpolation: { escapeValue: false },
     returnNull: false,
     react: { useSuspense: false }

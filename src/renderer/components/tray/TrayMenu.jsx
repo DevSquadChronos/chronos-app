@@ -56,13 +56,13 @@ export default function TrayMenu({ state, actions, onSearch }) {
                 actions={actions}
             />
             <TrayTaskSection
-                label={t('tray.today')}
+                label={t('Today')}
                 rows={state.today}
                 activeElapsedMs={elapsedMs}
                 onPick={actions.pick}
             />
             <TrayTaskSection
-                label={t('tray.recentlyTimed')}
+                label={t('Recently timed')}
                 rows={state.recent}
                 activeElapsedMs={elapsedMs}
                 onPick={actions.pick}
@@ -70,32 +70,32 @@ export default function TrayMenu({ state, actions, onSearch }) {
             {state.tasksUnavailable && (
                 <>
                     <TraySeparator />
-                    <TrayMenuItem aria-disabled="true">{t('tray.unableToLoadTasks')}</TrayMenuItem>
+                    <TrayMenuItem aria-disabled="true">{t('Unable to load tasks')}</TrayMenuItem>
                 </>
             )}
             <TraySeparator />
             <TrayMenuItem shortcut="⌘F" onClick={onSearch}>
-                {t('tray.searchProjectsTasks')}
+                {t('Search projects & tasks…')}
             </TrayMenuItem>
             <TrayMenuItem
                 shortcut="⌘E"
                 aria-disabled={!hasTask || undefined}
                 onClick={hasTask ? actions.editTime : undefined}
             >
-                {t('tray.editTime')}
+                {t('Edit time…')}
             </TrayMenuItem>
             <TrayMenuItem shortcut="⌘O" onClick={actions.openWindow}>
-                {t('tray.openChronos')}
+                {t('Open Chronos')}
             </TrayMenuItem>
             <TraySeparator />
             <TrayMenuItem shortcut="⌘," onClick={actions.openWindow}>
-                {t('tray.settings')}
+                {t('Settings…')}
             </TrayMenuItem>
             {state.signedIn && (
-                <TrayMenuItem onClick={actions.signOut}>{t('tray.signOut')}</TrayMenuItem>
+                <TrayMenuItem onClick={actions.signOut}>{t('Sign out')}</TrayMenuItem>
             )}
             <TrayMenuItem shortcut="⌘Q" onClick={actions.quit}>
-                {t('tray.quitChronos')}
+                {t('Quit Chronos')}
             </TrayMenuItem>
         </div>
     );
