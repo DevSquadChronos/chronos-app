@@ -1014,6 +1014,12 @@ describe('Timer elapsed display', () => {
     beforeEach(() => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         mockApi({ tasks: TASKS });
+        window.api.tracking.start = vi.fn(() =>
+            Promise.resolve({
+                ok: true,
+                tracking: trackingSnapshot({ runningSince: Date.now() })
+            })
+        );
     });
 
     afterEach(() => {
@@ -1027,11 +1033,6 @@ describe('Timer elapsed display', () => {
     }
 
     it('advances while the session runs', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
-
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
@@ -1047,11 +1048,6 @@ describe('Timer elapsed display', () => {
     });
 
     it('ticks the tracked task’s sidebar row off the same running counter as the main timer', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
-
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
@@ -1070,11 +1066,6 @@ describe('Timer elapsed display', () => {
     });
 
     it('leaves the untracked rows alone while the tracked one ticks', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
-
         renderTimer();
 
         await pickTask('Mobile App', 'Offline sync');
@@ -1096,10 +1087,6 @@ describe('Timer elapsed display', () => {
     });
 
     it('freezes while the session is paused', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
         window.api.tracking.pause = vi.fn().mockResolvedValue({
             ok: true,
             tracking: trackingSnapshot({
@@ -1129,10 +1116,6 @@ describe('Timer elapsed display', () => {
     });
 
     it('drops the live clock from the tracked task’s sidebar row once paused', async () => {
-        window.api.tracking.start = vi.fn().mockResolvedValue({
-            ok: true,
-            tracking: trackingSnapshot({ runningSince: Date.now() })
-        });
         window.api.tracking.pause = vi.fn().mockResolvedValue({
             ok: true,
             tracking: trackingSnapshot({

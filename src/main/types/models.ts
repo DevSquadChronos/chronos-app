@@ -16,6 +16,7 @@ export interface BackendMember {
     email: string;
     name?: string | null;
     avatar?: string | null;
+    language?: string;
 }
 
 export interface BackendTokenResponse {
