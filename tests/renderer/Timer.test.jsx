@@ -735,7 +735,7 @@ describe('Timer project and task panels', () => {
 
         fireEvent.keyDown(window, { key: 'p' });
 
-        expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(await screen.findByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
     });
 
     it('does not also navigate the task list when "p" opens the profile menu', async () => {
@@ -745,7 +745,7 @@ describe('Timer project and task panels', () => {
 
         fireEvent.keyDown(window, { key: 'p' });
 
-        expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(await screen.findByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
         expect(mobileApp).toHaveAttribute('aria-expanded', 'false');
         expect(document.querySelector('section[aria-label="Timer"] h2').textContent).toBe(
             'No task selected'
@@ -760,7 +760,7 @@ describe('Timer project and task panels', () => {
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
         fireEvent.click(await screen.findByText('Open profile menu'));
 
-        expect(await screen.findByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(await screen.findByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
     });
 
     it('expands a collapsed sidebar and focuses search on "/"', async () => {
