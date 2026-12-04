@@ -44,12 +44,12 @@ describe('chronos-sso (DTT-201)', () => {
         }
 
         openExternal.mockReset().mockResolvedValue(undefined);
-        process.env.DTT_ADMIN_API_URL = 'https://chronos.example.com';
+        process.env.CHRONOS_ADMIN_API_URL = 'https://chronos.example.com';
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        delete process.env.DTT_ADMIN_API_URL;
+        delete process.env.CHRONOS_ADMIN_API_URL;
     });
 
     describe('authorization request', () => {
@@ -258,7 +258,7 @@ describe('chronos-sso (DTT-201)', () => {
 
     describe('opening the browser', () => {
         it('refuses to open anything when the Chronos URL is not http(s)', async () => {
-            process.env.DTT_ADMIN_API_URL = 'file:///etc/passwd';
+            process.env.CHRONOS_ADMIN_API_URL = 'file:///etc/passwd';
             const { startSignIn, handleCallbackUrl } = await load();
 
             await expect(startSignIn()).resolves.toEqual({ kind: 'open-failed' });

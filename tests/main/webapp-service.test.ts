@@ -47,10 +47,10 @@ async function load() {
 }
 
 describe('webapp service', () => {
-    const originalBaseUrl = process.env.DTT_ADMIN_API_URL;
+    const originalBaseUrl = process.env.CHRONOS_ADMIN_API_URL;
 
     beforeEach(() => {
-        process.env.DTT_ADMIN_API_URL = BASE_URL;
+        process.env.CHRONOS_ADMIN_API_URL = BASE_URL;
         openExternal.mockReset().mockResolvedValue(undefined);
         listOrganizationTasks.mockReset().mockResolvedValue(tasksWith(TASK_ID));
         readTimeEntries.mockReset().mockResolvedValue({ ok: true, value: [] });
@@ -58,9 +58,9 @@ describe('webapp service', () => {
 
     afterEach(() => {
         if (originalBaseUrl === undefined) {
-            delete process.env.DTT_ADMIN_API_URL;
+            delete process.env.CHRONOS_ADMIN_API_URL;
         } else {
-            process.env.DTT_ADMIN_API_URL = originalBaseUrl;
+            process.env.CHRONOS_ADMIN_API_URL = originalBaseUrl;
         }
     });
 
@@ -81,7 +81,7 @@ describe('webapp service', () => {
         });
 
         it('refuses a base URL that is not http or https', async () => {
-            process.env.DTT_ADMIN_API_URL = 'file:///tmp/admin';
+            process.env.CHRONOS_ADMIN_API_URL = 'file:///tmp/admin';
             const { openDashboard } = await load();
 
             await expect(openDashboard(SLUG)).resolves.toEqual({
@@ -92,7 +92,7 @@ describe('webapp service', () => {
         });
 
         it('refuses a base URL that cannot be parsed', async () => {
-            process.env.DTT_ADMIN_API_URL = 'not a url';
+            process.env.CHRONOS_ADMIN_API_URL = 'not a url';
             const { openDashboard } = await load();
 
             await expect(openDashboard(SLUG)).resolves.toEqual({
@@ -175,7 +175,7 @@ describe('webapp service', () => {
         });
 
         it('refuses a base URL that is not http or https', async () => {
-            process.env.DTT_ADMIN_API_URL = 'javascript:alert(1)';
+            process.env.CHRONOS_ADMIN_API_URL = 'javascript:alert(1)';
             const { openTimeEditPage } = await load();
 
             const result = await openTimeEditPage(TOKEN, SLUG, TASK_ID);
