@@ -96,6 +96,11 @@ import {
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
 import {
+    catchUpTimerCommands,
+    configureTimerCommands,
+    runTimerCommand
+} from './services/timer-commands';
+import {
     configureTrackReminder,
     noteTrackReminderTracking,
     startTrackReminder,
@@ -309,6 +314,14 @@ app.whenReady().then(() => {
     addTrackingStateListener((snapshot) => {
         noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
     });
+    configureTimerCommands({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+    });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
             emitTimeDataChanged(mainWindow, { organizationSlug });
@@ -317,7 +330,9 @@ app.whenReady().then(() => {
             );
         },
         onAlertNotification: (payload) => showAlertNotification(payload),
-        onSessionInvalid: () => emitSessionInvalidated(mainWindow)
+        onSessionInvalid: () => emitSessionInvalidated(mainWindow),
+        onTimerCommand: (command) => void runTimerCommand(command),
+        onSubscribed: () => void catchUpTimerCommands()
     });
     startHeartbeat(async () => {
         await retryControlQueuePending();

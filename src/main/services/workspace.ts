@@ -121,6 +121,10 @@ export function isKnownOrganization(slug: string): boolean {
     return knownOrganizationSlugs.has(slug);
 }
 
+export function listKnownOrganizationSlugs(): string[] {
+    return [...knownOrganizationSlugs];
+}
+
 export function forgetKnownOrganizations(): void {
     knownOrganizationSlugs = new Set();
 }
