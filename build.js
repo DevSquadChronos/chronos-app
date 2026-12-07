@@ -11,7 +11,7 @@ try {
 }
 
 const devServerPort = process.env.DEV_SERVER_PORT || '5174';
-const chronosAdminApiUrl = process.env.CHRONOS_ADMIN_API_URL || 'http://localhost:8000';
+const dttAdminApiUrl = process.env.DTT_ADMIN_API_URL || 'http://localhost:8000';
 const syncHeartbeatIntervalMs = process.env.SYNC_HEARTBEAT_INTERVAL_MS || '60000';
 const reverbAppKey = process.env.REVERB_APP_KEY || '';
 const reverbHost = process.env.REVERB_HOST || '';
@@ -31,7 +31,7 @@ const options = {
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,
         'process.env.DEV_SERVER_PORT': `"${devServerPort}"`,
-        'process.env.CHRONOS_ADMIN_API_URL': `"${chronosAdminApiUrl}"`,
+        'process.env.DTT_ADMIN_API_URL': `"${dttAdminApiUrl}"`,
         'process.env.SYNC_HEARTBEAT_INTERVAL_MS': `"${syncHeartbeatIntervalMs}"`,
         'process.env.REVERB_APP_KEY': `"${reverbAppKey}"`,
         'process.env.REVERB_HOST': `"${reverbHost}"`,

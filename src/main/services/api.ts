@@ -14,7 +14,7 @@ export interface ApiRequestOptions {
 }
 
 export function apiBaseUrl(): string {
-    return process.env.CHRONOS_ADMIN_API_URL || DEFAULT_API_BASE_URL;
+    return process.env.DTT_ADMIN_API_URL || DEFAULT_API_BASE_URL;
 }
 
 export function toBackendTimestamp(isoTimestamp: string): string {

@@ -171,11 +171,11 @@ let server: Server;
 beforeAll(async () => {
     server = createServer((req, res) => void handle(req, res));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    process.env.CHRONOS_ADMIN_API_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    process.env.DTT_ADMIN_API_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
-    delete process.env.CHRONOS_ADMIN_API_URL;
+    delete process.env.DTT_ADMIN_API_URL;
     await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -409,7 +409,7 @@ describe('signing against a contract-faithful backend', () => {
     describe('request without a signature', () => {
         it('is rejected with signature_missing', async () => {
             const response = await fetch(
-                `${process.env.CHRONOS_ADMIN_API_URL}/api/organizations/atlas-labs/tracking/sessions/${SESSION_ID}/time`,
+                `${process.env.DTT_ADMIN_API_URL}/api/organizations/atlas-labs/tracking/sessions/${SESSION_ID}/time`,
                 {
                     method: 'PATCH',
                     headers: {
@@ -427,7 +427,7 @@ describe('signing against a contract-faithful backend', () => {
         it('is rejected when signed with a key the backend never issued', async () => {
             const forged = createHmac('sha256', randomBytes(32)).update('x').digest('hex');
             const response = await fetch(
-                `${process.env.CHRONOS_ADMIN_API_URL}/api/organizations/atlas-labs/tracking/sessions/${SESSION_ID}/time`,
+                `${process.env.DTT_ADMIN_API_URL}/api/organizations/atlas-labs/tracking/sessions/${SESSION_ID}/time`,
                 {
                     method: 'PATCH',
                     headers: {
