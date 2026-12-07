@@ -76,7 +76,7 @@ reformatted) and `pnpm-lock.yaml`.
 | cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
-- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
+- `build.js` `define`s `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `CHRONOS_ADMIN_API_URL`,
   `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` at
   bundle time — `.env` edits need a rebuild
 - Dev loads `http://localhost:${DEV_SERVER_PORT}`; prod loads `dist/app/index.html`

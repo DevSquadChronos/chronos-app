@@ -66,7 +66,7 @@ reformatted) and `pnpm-lock.yaml`.
 | cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
-- `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
+- `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `CHRONOS_ADMIN_API_URL`,
   `SYNC_HEARTBEAT_INTERVAL_MS`, `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` via
   `define` — `.env` edits need a rebuild (`pnpm dev` does it)
 - Config: `.env` (git-ignored; template `.env.example`). `DEV_SERVER_PORT` default `5174`,
