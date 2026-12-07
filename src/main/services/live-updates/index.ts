@@ -7,11 +7,13 @@ import { BACKOFF_SCHEDULE_MS, UNAVAILABLE_TIMEOUT_MS } from '@/main/constants/li
 import { api } from '@/main/services/api';
 import { clearSession, readSession } from '@/main/services/storage';
 import { isOnline } from '@/main/services/sync/heartbeat';
+import { parseTimerCommand } from '@/main/services/timer-commands/parse';
 import type { LiveUpdatesHandlers } from '@/main/types/live-updates';
 import { parseAlertNotification } from './alert-notification';
 
 const TIME_ENTRY_CHANGED_EVENT = '.time-entry.changed';
 const ALERT_NOTIFICATION_EVENT = '.alert.notification';
+const TIMER_COMMAND_EVENT = '.timer.command';
 const BROADCAST_AUTH_PATH = '/api/broadcasting/auth';
 
 const messageSchema = z.object({
@@ -199,6 +201,8 @@ function onSubscribed(echo: Echo<'reverb'>): void {
     active.backoffStep = 0;
     active.hasSubscribed = true;
 
+    guard('notify subscribed', () => handlers?.onSubscribed());
+
     if (active.needsCatchUp) {
         active.needsCatchUp = false;
         guard('notify refresh', () => handlers?.onChanged(null));
@@ -264,6 +268,13 @@ function open(config: BroadcastConfig, userId: string, deferred: boolean): void 
                     }
                 })
             )
+            .listen(TIMER_COMMAND_EVENT, (payload: unknown) =>
+                guard('handle timer command', () => {
+                    if (connection?.echo === echo) {
+                        handleTimerCommand(payload);
+                    }
+                })
+            )
             .subscribed(() => guard('subscribed', () => onSubscribed(echo)));
 
         connection = {
@@ -306,6 +317,18 @@ function handleAlertNotification(payload: unknown): void {
     }
 
     guard('notify alert', () => handlers?.onAlertNotification(parsed));
+}
+
+function handleTimerCommand(payload: unknown): void {
+    const command = parseTimerCommand(payload);
+
+    if (!command) {
+        console.warn('[timer-commands] ignored malformed command');
+
+        return;
+    }
+
+    guard('notify timer command', () => handlers?.onTimerCommand(command));
 }
 
 export function configureLiveUpdates(next: LiveUpdatesHandlers): void {

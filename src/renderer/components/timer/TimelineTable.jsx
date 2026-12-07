@@ -24,6 +24,7 @@ import i18n from '@/renderer/lib/i18n';
 import { localeTag } from '@/renderer/lib/locale';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 import { cn, formatDurationShort } from '@/renderer/lib/utils';
 
 const HEADING_ID = 'todays-timeline-heading';
@@ -43,7 +44,7 @@ function entriesLabel(t, count) {
     }
 
     const day = formatZonedDate(
-        new Date(),
+        new TrustedDate(),
         { month: 'long', day: 'numeric' },
         undefined,
         localeTag(i18n.language)
@@ -115,8 +116,8 @@ export default function TimelineTable() {
     const tracksActiveOrganization =
         tracking !== null && tracking.organizationSlug === activeOrganizationSlug;
     const rows = buildTimelineRows(entries ?? [], {
-        dayStart: startOfDay(new Date()).getTime(),
-        now: Date.now(),
+        dayStart: startOfDay(new TrustedDate()).getTime(),
+        now: new TrustedDate().now(),
         tracking: tracksActiveOrganization ? tracking : null
     });
     const totalMs = rows.reduce((total, row) => total + row.durationMs, 0);

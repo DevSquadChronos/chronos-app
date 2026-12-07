@@ -128,11 +128,19 @@ vi.mock('@/main/services/api', () => ({
 const onChanged = vi.fn();
 const onAlertNotification = vi.fn();
 const onSessionInvalid = vi.fn();
+const onTimerCommand = vi.fn();
+const onSubscribed = vi.fn();
 
 async function loadService() {
     vi.resetModules();
     const service = await import('@/main/services/live-updates');
-    service.configureLiveUpdates({ onChanged, onAlertNotification, onSessionInvalid });
+    service.configureLiveUpdates({
+        onChanged,
+        onAlertNotification,
+        onSessionInvalid,
+        onTimerCommand,
+        onSubscribed
+    });
 
     return service;
 }
@@ -191,6 +199,8 @@ beforeEach(() => {
         onChanged,
         onAlertNotification,
         onSessionInvalid,
+        onTimerCommand,
+        onSubscribed,
         getCACertificates,
         setDefaultCACertificates
     ]) {
@@ -227,7 +237,8 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         expect(echo().channels).toEqual(['users.7']);
         expect(Object.keys(echo().listeners)).toEqual([
             '.time-entry.changed',
-            '.alert.notification'
+            '.alert.notification',
+            '.timer.command'
         ]);
     });
 
@@ -253,6 +264,108 @@ describe('live updates service: admin edits reach the app (US1)', () => {
         deliverAlert({ kind: 'nope' });
 
         expect(onAlertNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it('forwards well-formed timer commands and ignores the rest (DTT-319)', async () => {
+        const { reconcileLiveConnection } = await loadService();
+
+        reconcileLiveConnection();
+
+        const deliverCommand = echo().listeners['.timer.command'];
+
+        deliverCommand({
+            id: 12,
+            action: 'start',
+            taskId: 42,
+            organization: 'acme',
+            expiresAt: '2026-12-01T19:40:10Z'
+        });
+
+        expect(onTimerCommand).toHaveBeenCalledWith({
+            id: 12,
+            action: 'start',
+            taskId: 42,
+            organizationSlug: 'acme',
+            expiresAt: Date.parse('2026-12-01T19:40:10Z')
+        });
+
+        for (const bad of [
+            {
+                id: 13,
+                action: 'stop',
+                taskId: null,
+                organization: 'acme',
+                expiresAt: '2026-12-01T19:40:10Z'
+            },
+            {
+                id: 14,
+                action: 'start',
+                taskId: null,
+                organization: 'acme',
+                expiresAt: '2026-12-01T19:40:10Z'
+            },
+            {
+                id: 15,
+                action: 'pause',
+                taskId: 3,
+                organization: 'acme',
+                expiresAt: '2026-12-01T19:40:10Z'
+            },
+            {
+                id: 16,
+                action: 'pause',
+                taskId: null,
+                organization: 'Acme!',
+                expiresAt: '2026-12-01T19:40:10Z'
+            },
+            { id: 17, action: 'pause', taskId: null, organization: 'acme', expiresAt: 'soon' }
+        ]) {
+            deliverCommand(bad);
+        }
+
+        expect(onTimerCommand).toHaveBeenCalledTimes(1);
+
+        deliverCommand({
+            id: 18,
+            action: 'pause',
+            taskId: null,
+            organization: 'acme',
+            expiresAt: '2026-12-01T19:40:10Z',
+            addedLater: 'a field the server may add one day'
+        });
+
+        expect(onTimerCommand).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: 18, action: 'pause' })
+        );
+    });
+
+    it('ignores timer commands that arrive on a connection that was stopped', async () => {
+        const { reconcileLiveConnection, stopLiveConnection } = await loadService();
+
+        reconcileLiveConnection();
+
+        const deliverCommand = echo().listeners['.timer.command'];
+
+        stopLiveConnection();
+        deliverCommand({
+            id: 12,
+            action: 'pause',
+            taskId: null,
+            organization: 'acme',
+            expiresAt: '2026-12-01T19:40:10Z'
+        });
+
+        expect(onTimerCommand).not.toHaveBeenCalled();
+    });
+
+    it('tells the app every time the channel is subscribed so it can fetch missed commands', async () => {
+        const { reconcileLiveConnection } = await loadService();
+
+        reconcileLiveConnection();
+        subscribeNow();
+        subscribeNow();
+
+        expect(onSubscribed).toHaveBeenCalledTimes(2);
     });
 
     it('builds the client from the per-environment config with the public key only', async () => {

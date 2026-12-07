@@ -5,6 +5,7 @@ import type { TasksError } from '@/contracts/organizations';
 import type { TimelineEntry } from '@/contracts/time-entries';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
 import type { PeriodWindow } from '@/helpers/periods';
+import { TrustedDate } from '@/main/services/clock';
 import type { Outcome } from '@/main/types/global';
 import { api, apiBaseUrl, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
@@ -53,7 +54,7 @@ function toEntries(data: unknown): TimelineEntry[] {
 export async function readTimeEntries(
     token: string,
     organizationSlug: string,
-    window: PeriodWindow = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY],
+    window: PeriodWindow = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY],
     timeoutMs?: number
 ): Promise<Outcome<TimelineEntry[], TasksError>> {
     const { from, to } = window;

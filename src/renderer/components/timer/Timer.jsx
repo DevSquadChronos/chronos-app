@@ -16,6 +16,7 @@ import { useKeyboardShortcutsContext } from '@/renderer/contexts/KeyboardShortcu
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useDayKey from '@/renderer/hooks/use-day-key';
 import { localeTag } from '@/renderer/lib/locale';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 
 function PageHeader() {
     const { t, i18n } = useTranslation();
@@ -23,7 +24,7 @@ function PageHeader() {
     useDayKey();
 
     const today = formatZonedDate(
-        new Date(),
+        new TrustedDate(),
         {
             weekday: 'long',
             month: 'short',

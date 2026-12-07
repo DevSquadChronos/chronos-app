@@ -1,6 +1,7 @@
 import type { WorkspaceTask } from '@/contracts/organizations';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
+import { TrustedDate } from '@/main/services/clock';
 
 let dailyMs = new Map<number, number>();
 let lastSession: { sessionId: string; taskId: number; elapsedMs: number } | null = null;
@@ -10,12 +11,12 @@ let localGainAt = new Map<number, number>();
 const BACKEND_LAG_GRACE_MS = 120_000;
 
 function localDay(): string {
-    return localDayKey(new Date());
+    return localDayKey(new TrustedDate());
 }
 
 function sessionElapsedMs(snapshot: TrackingSnapshot): number {
     if (snapshot.status === 'running' && snapshot.runningSince !== null) {
-        return snapshot.durationMs + Math.max(0, Date.now() - snapshot.runningSince);
+        return snapshot.durationMs + Math.max(0, new TrustedDate().now() - snapshot.runningSince);
     }
 
     return snapshot.durationMs;

@@ -4,6 +4,7 @@ import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import type { TasksError } from '@/contracts/organizations';
 import type { TimeSummary } from '@/contracts/time-summary';
 import { TIME_SUMMARY_PERIOD, buildPeriodWindows } from '@/helpers/periods';
+import { TrustedDate } from '@/main/services/clock';
 import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 import { httpErrorCode } from './workspace';
@@ -29,7 +30,7 @@ const activityEnvelopeSchema = z
 function summaryQuery(): string {
     const params = new URLSearchParams();
 
-    Object.entries(buildPeriodWindows()).forEach(([key, window], index) => {
+    Object.entries(buildPeriodWindows(new TrustedDate())).forEach(([key, window], index) => {
         params.set(`periods[${index}][key]`, key);
         params.set(`periods[${index}][from]`, window.from);
         params.set(`periods[${index}][to]`, window.to);

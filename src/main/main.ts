@@ -8,6 +8,7 @@ import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
 import { registerCalendarHandlers } from './ipc/calendar';
+import { registerClockHandlers } from './ipc/clock';
 import { registerGitRemotesHandlers } from './ipc/git-remotes';
 import { registerIdleHandlers } from './ipc/idle';
 import { registerLanguageHandlers } from './ipc/language';
@@ -52,6 +53,7 @@ import {
 import { showUpdateReadyNotification } from './native/notifications/updates';
 import {
     destroyTray,
+    getPopupWebContents,
     handleTimezoneChange,
     initTray,
     refreshDailyBaseline,
@@ -63,6 +65,7 @@ import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/c
 import { createCliCommandHandler } from './services/cli/commands';
 import { installCliLink } from './services/cli/install';
 import { startCliServer, stopCliServer } from './services/cli/server';
+import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
 import { getDb } from './services/db';
 import { loadEffectiveTimezone, setEffectiveTimezoneListener } from './services/effective-timezone';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
@@ -92,6 +95,11 @@ import {
     reevaluate as reevaluateTimeboxes,
     retryReports as retryTimeboxReports
 } from './services/timebox/monitor';
+import {
+    catchUpTimerCommands,
+    configureTimerCommands,
+    runTimerCommand
+} from './services/timer-commands';
 import {
     configureTrackReminder,
     noteTrackReminderTracking,
@@ -285,6 +293,7 @@ app.whenReady().then(() => {
     registerSyncHandlers(ipcMain);
     registerWebAppHandlers(ipcMain, () => mainWindow);
     registerGitRemotesHandlers(ipcMain, () => mainWindow);
+    registerClockHandlers(ipcMain, { getMainWindow: () => mainWindow, getPopupWebContents });
     registerUpdateHandlers(ipcMain, () => mainWindow);
     registerLanguageHandlers(ipcMain, () => mainWindow);
     registerCallbackProtocol();
@@ -300,9 +309,18 @@ app.whenReady().then(() => {
         onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
     });
     configureTimeboxes();
+    startClockMonitor();
     configureTrackReminder({ onRemind: pullAppToFront });
     addTrackingStateListener((snapshot) => {
         noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
+    });
+    configureTimerCommands({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
     });
     configureLiveUpdates({
         onChanged: (organizationSlug) => {
@@ -312,7 +330,9 @@ app.whenReady().then(() => {
             );
         },
         onAlertNotification: (payload) => showAlertNotification(payload),
-        onSessionInvalid: () => emitSessionInvalidated(mainWindow)
+        onSessionInvalid: () => emitSessionInvalidated(mainWindow),
+        onTimerCommand: (command) => void runTimerCommand(command),
+        onSubscribed: () => void catchUpTimerCommands()
     });
     startHeartbeat(async () => {
         await retryControlQueuePending();
@@ -406,6 +426,7 @@ app.on('before-quit', () => {
     stopCliServer();
     destroyTray();
     stopMonitoring();
+    stopClockMonitor();
     stopTrackReminder();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();

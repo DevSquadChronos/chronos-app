@@ -9,6 +9,7 @@ import type {
     SignOutResult
 } from '@/contracts/auth';
 import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
+import type { ClockNow } from '@/contracts/clock';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
@@ -264,6 +265,13 @@ contextBridge.exposeInMainWorld('api', {
 
         openPrivacySettings: (): Promise<void> =>
             ipcRenderer.invoke('git-remotes:open-privacy-settings')
+    },
+
+    clock: {
+        getNow: (): Promise<ClockNow> => ipcRenderer.invoke('clock:get-now'),
+
+        onChanged: (callback: () => void): (() => void) =>
+            subscribe('clock:on-changed', () => callback())
     },
 
     timeData: {

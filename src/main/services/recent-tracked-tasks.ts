@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
+import { TrustedDate } from '@/main/services/clock';
 
 const RECENT_TASKS_FILE_NAME = 'recent-tasks.json';
 const MAX_RECORDS = 20;
@@ -53,7 +54,10 @@ function writeRecentTasks(records: RecentTrackedTaskRecord[]): void {
 
 export function recordTaskTracked(taskId: number): void {
     const withoutTask = readRecentTasks().filter((record) => record.taskId !== taskId);
-    const record: RecentTrackedTaskRecord = { taskId, lastTrackedAt: new Date().toISOString() };
+    const record: RecentTrackedTaskRecord = {
+        taskId,
+        lastTrackedAt: new TrustedDate().toISOString()
+    };
 
     writeRecentTasks([record, ...withoutTask].slice(0, MAX_RECORDS));
 }

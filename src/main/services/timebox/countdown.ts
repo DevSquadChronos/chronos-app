@@ -1,6 +1,7 @@
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import { timeboxUsedMs } from '@/helpers/timebox';
+import { TrustedDate } from '@/main/services/clock';
 import { hasDailyBase } from '@/main/services/tracking/daily-elapsed';
 import type { CachedTimebox, TimeboxCountdown } from '@/main/types/timebox';
 import { getCachedTimebox, isFreshForToday } from './cache';
@@ -9,7 +10,7 @@ export function todayMsFor(
     snapshot: TrackingSnapshot,
     entry: CachedTimebox,
     fresh: boolean,
-    now: number = Date.now()
+    now: number = new TrustedDate().now()
 ): number {
     const sessionMs =
         snapshot.durationMs +
@@ -23,7 +24,7 @@ export function todayMsFor(
 
 export function timeboxCountdown(
     snapshot: TrackingSnapshot | null,
-    now: number = Date.now()
+    now: number = new TrustedDate().now()
 ): TimeboxCountdown | null {
     if (!snapshot) {
         return null;

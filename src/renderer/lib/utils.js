@@ -4,6 +4,7 @@ import { formatRunningShort } from '@/helpers/duration';
 import { formatZonedDate, zonedCalendarDay } from '@/helpers/timezone';
 import i18n from '@/renderer/lib/i18n';
 import { localeTag } from '@/renderer/lib/locale';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 
 export {
     formatCountdown,
@@ -40,7 +41,7 @@ export function formatTaskTime(ms, running = false) {
     return running ? formatRunningShort(ms) : formatDurationShort(ms);
 }
 
-export function formatLastTimed(iso, now = new Date()) {
+export function formatLastTimed(iso, now = new TrustedDate()) {
     const days = zonedCalendarDay(now) - zonedCalendarDay(iso);
 
     if (days === 1) {

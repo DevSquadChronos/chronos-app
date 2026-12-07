@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, toBackendTimestamp } from '@/main/services/api';
+import { getClockState, isClockVerified, resetClock } from '@/main/services/clock';
 
 const fetchMock = vi.fn();
 
@@ -178,6 +179,70 @@ describe('toBackendTimestamp', () => {
 
     it('spells UTC as an offset when there are no milliseconds', () => {
         expect(toBackendTimestamp('2026-10-05T17:03:12Z')).toBe('2026-10-05T17:03:12+00:00');
+    });
+});
+
+describe('api request feeds the trusted clock', () => {
+    const DATE_HEADER = 'Fri, 13 Nov 2026 12:00:00 GMT';
+    const DATE_MS = Date.UTC(2026, 10, 13, 12, 0, 0);
+    let mono = 0;
+
+    function datedResponse(status: number, date: string | null = DATE_HEADER): Response {
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            statusText: 'Status',
+            headers: new Headers(date ? { Date: date } : {}),
+            json: async () => ({})
+        } as unknown as Response;
+    }
+
+    beforeEach(() => {
+        resetClock();
+        mono = 1_000;
+        vi.spyOn(performance, 'now').mockImplementation(() => mono);
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        resetClock();
+    });
+
+    it.each([200, 500])('anchors on the Date header of a %s response', async (status) => {
+        fetchMock.mockImplementation(async () => {
+            mono += 80;
+
+            return datedResponse(status);
+        });
+
+        await api.get('/whatever');
+
+        expect(getClockState()).toEqual({
+            serverMs: DATE_MS + 40,
+            monoAtSync: 1_080,
+            rttMs: 80,
+            verified: true
+        });
+    });
+
+    it('stays unverified on a network error', async () => {
+        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+        await api.get('/whatever');
+
+        expect(isClockVerified()).toBe(false);
+    });
+
+    it('stays unverified when the response has no Date header', async () => {
+        fetchMock.mockResolvedValue(datedResponse(200, null));
+
+        await api.get('/whatever');
+
+        expect(isClockVerified()).toBe(false);
     });
 });
 

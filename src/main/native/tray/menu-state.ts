@@ -6,6 +6,7 @@ import type { TrayMenuState, TraySession, TrayTask } from '@/contracts/tray';
 import { startOfDay } from '@/helpers/periods';
 import { taskLabel } from '@/helpers/task-label';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
+import { TrustedDate } from '@/main/services/clock';
 import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
 import { getDailyBaselineMs, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
 import { buildTaskSections } from './recent';
@@ -86,7 +87,7 @@ export async function buildTrayMenuState(
         snapshot?.task ?? null,
         lastTrackedAt,
         getDailyBaselineMs,
-        startOfDay(new Date()).toISOString()
+        startOfDay(new TrustedDate()).toISOString()
     );
 
     return {

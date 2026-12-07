@@ -6,6 +6,7 @@ import type {
     SignOutResult
 } from '@/contracts/auth';
 import type { CreateEventTaskResult, ListCalendarEventsResult } from '@/contracts/calendar';
+import type { ClockNow } from '@/contracts/clock';
 import type { GitRemotesStatus } from '@/contracts/git-remotes';
 import type { GetIdlePromptResult, IdlePrompt, IdleResult } from '@/contracts/idle';
 import type {
@@ -152,6 +153,11 @@ export interface GitRemotesApi {
     openPrivacySettings: () => Promise<void>;
 }
 
+export interface ClockApi {
+    getNow: () => Promise<ClockNow>;
+    onChanged: (callback: () => void) => () => void;
+}
+
 export interface TimeDataApi {
     onChanged: (callback: (change: TimeDataChange) => void) => () => void;
 }
@@ -208,6 +214,7 @@ export interface WindowApi {
     screenshot: ScreenshotApi;
     sync: SyncApi;
     gitRemotes: GitRemotesApi;
+    clock: ClockApi;
     timeData: TimeDataApi;
     permissions: PermissionsApi;
     tray: TrayApi;

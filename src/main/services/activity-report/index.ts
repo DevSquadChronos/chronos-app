@@ -8,6 +8,7 @@ import {
     takeIntervalActivity,
     hasFullSample
 } from '@/main/services/activity';
+import { TrustedDate } from '@/main/services/clock';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
 import { readSession } from '@/main/services/storage';
@@ -213,7 +214,7 @@ function flushInterval(session: TrackingSession | null): void {
         organizationSlug: session.organizationSlug,
         taskId: session.taskId,
         userId: session.userId,
-        capturedAt: new Date().toISOString(),
+        capturedAt: new TrustedDate().toISOString(),
         mouseActivityPercent: interval.mousePercent,
         keyboardActivityPercent: interval.keyboardPercent,
         keystrokes: interval.keystrokes,

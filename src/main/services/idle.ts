@@ -6,6 +6,7 @@ import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingResult } from '@/contracts/tracking';
 import { DEFAULT_IDLE_REMINDER_MINUTES } from '@/main/constants/idle';
 import { emitIdlePrompt } from '@/main/ipc/idle-events';
+import { TrustedDate } from '@/main/services/clock';
 import { getDb } from '@/main/services/db';
 import {
     consumeIdleWatchSignal,
@@ -86,7 +87,7 @@ function persistEpisode(value: IdleEpisode): void {
             value.clientSessionId,
             value.prompt.episodeId,
             value.prompt.idleStartedAt,
-            new Date().toISOString()
+            new TrustedDate().toISOString()
         );
 }
 
@@ -153,7 +154,7 @@ function raiseEpisode(idleMs: number): void {
         idleStartedMono: performance.now() - idleMs,
         prompt: {
             episodeId: randomUUID(),
-            idleStartedAt: new Date(Date.now() - idleMs).toISOString(),
+            idleStartedAt: new Date(new TrustedDate().now() - idleMs).toISOString(),
             idleMs,
             task: {
                 id: session.taskId,

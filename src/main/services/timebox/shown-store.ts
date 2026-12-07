@@ -2,6 +2,7 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import { z } from 'zod';
+import { TrustedDate } from '@/main/services/clock';
 import type { ShownTimeboxEntry } from '@/main/types/timebox';
 
 const STORE_FILE_NAME = 'timebox-notifications.json';
@@ -72,7 +73,7 @@ export function hasShown(key: ShownTimeboxKey): boolean {
     return readEntries().some((entry) => matches(entry, key));
 }
 
-export function recordShown(key: ShownTimeboxKey, now: number = Date.now()): void {
+export function recordShown(key: ShownTimeboxKey, now: number = new TrustedDate().now()): void {
     const entries = readEntries();
 
     if (entries.some((entry) => matches(entry, key))) {

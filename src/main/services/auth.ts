@@ -1,6 +1,7 @@
 import { AUTH_ERROR_CODE } from '@/contracts/auth';
 import type { AuthError, SessionSummary, SignInMethod } from '@/contracts/auth';
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import { TrustedDate } from '@/main/services/clock';
 import type { Outcome } from '@/main/types/global';
 import type { BackendMember, BackendTokenResponse, Session } from '@/main/types/models';
 import { api } from './api';
@@ -13,7 +14,7 @@ function toSession(payload: BackendTokenResponse, signInMethod: SignInMethod): S
         name: payload.member.name ?? null,
         avatar: payload.member.avatar ?? null,
         signInMethod,
-        createdAt: new Date().toISOString()
+        createdAt: new TrustedDate().toISOString()
     };
 }
 

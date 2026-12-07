@@ -23,9 +23,12 @@ import {
 } from '@/renderer/contexts/TimerWorkspaceProvider';
 import { TimezoneProvider, useTimezoneState } from '@/renderer/contexts/TimezoneProvider';
 import { ToastProvider, useToastsState } from '@/renderer/contexts/ToastProvider';
+import useTrustedClock from '@/renderer/hooks/use-trusted-clock';
 import { AUTH_STATUS } from '@/renderer/lib/status';
 
 export default function App() {
+    useTrustedClock();
+
     return (
         <LocaleProvider value={useLocaleState()}>
             <ColorSchemeProvider value={useColorSchemeState()}>

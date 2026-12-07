@@ -15,6 +15,7 @@ import {
     startActivityReportTimer,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
+import { TrustedDate } from '@/main/services/clock';
 import { startIdleWatch, stopIdleWatch, takePendingIdleInstant } from '@/main/services/idle';
 import { recordTaskTracked } from '@/main/services/recent-tracked-tasks';
 import {
@@ -494,13 +495,13 @@ export async function reconcileTrackedPeriods(
 
         if (
             session.syncState !== TRACKING_SYNC_STATE.SYNCED ||
-            (acceptedAt !== null && Date.now() - acceptedAt < RECONCILE_SETTLE_MS) ||
+            (acceptedAt !== null && new TrustedDate().now() - acceptedAt < RECONCILE_SETTLE_MS) ||
             !session.periods.some((period) => period.endedAt !== null)
         ) {
             return;
         }
 
-        const window = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+        const window = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY];
         const result = await withSession(getWindow, (token) =>
             readTimeEntries(token, session.organizationSlug)
         );
