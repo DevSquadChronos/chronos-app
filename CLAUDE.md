@@ -396,6 +396,22 @@ never replacing a file or link the user put there); `~/.local/bin` is not on the
   one minute reads `<1m` (`formatTaskTime`); a running row shows the `mm:ss` clock. Recently
   timed rows from an earlier day show only the day, no time.
 
+## Localization
+
+Every user-facing label exists in all three languages: English (`en`, the default and the fallback),
+Portuguese (`pt`) and Spanish (`es`). Never add or change a label in only one of them, and never
+hardcode a literal in JSX or main.
+
+- Renderer: `t()` keys (react-i18next) in `src/renderer/locales/{en,pt,es}.json`, covering JSX text and
+  `placeholder` / `aria-label` / `title` / `alt`. Dates and numbers use `localeTag()`
+  (`src/renderer/lib/locale.js`). `tests/renderer/locales-parity.test.jsx` keeps the three files aligned
+- Main (outside React: tray menu, tooltips, confirm dialogs, notifications, `timeboxAlertText()`):
+  `translate()` from `src/main/i18n/` with `en.ts` / `pt.ts` / `es.ts`; plurals use `_one` / `_other` keys
+- The language preference is `chronos-language` (`localStorage`), allow-listed in
+  `SUPPORTED_LANGUAGES` and in `src/main/services/language`. Adding a language touches both
+  allow-lists, the Language card in Settings, the renderer JSON and the main string table
+- Tests that assert on a label cover the three languages, or go through the `WithLocale` wrapper
+
 ## Style
 
 Prettier: 4-space indent, single quotes, semicolons, 100 columns, no trailing commas.

@@ -17,6 +17,29 @@ afterEach(async () => {
     }
 });
 
+// jsdom keeps the stylesheet of every <style> a component injected (Radix ScrollArea adds one per
+// mount) in document.styleSheets after the element is removed, and the runner shares one document
+// (isolate:false). getComputedStyle, which every role query calls, matches against all of them, so
+// the suite slows down with each test. Dropping the sheets whose owner is gone keeps it flat.
+const jsdomImpl = Object.getOwnPropertySymbols(document).find(
+    (symbol) => symbol.description === 'impl'
+);
+
+afterEach(() => {
+    if (!jsdomImpl) {
+        return;
+    }
+
+    // Walks backwards because removing a sheet shifts the live list under a forward loop.
+    for (let index = document.styleSheets.length - 1; index >= 0; index--) {
+        const sheet = document.styleSheets[index];
+
+        if (!sheet.ownerNode?.isConnected) {
+            document[jsdomImpl].styleSheets._remove(sheet[jsdomImpl]);
+        }
+    }
+});
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
     globalThis.ResizeObserver = class ResizeObserver {
         observe() {}
