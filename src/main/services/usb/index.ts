@@ -1,5 +1,6 @@
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { toBackendTimestamp } from '@/main/services/api';
+import { TrustedDate } from '@/main/services/clock';
 import { isUsbMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import { USB_ACTION } from '@/main/types/usb';
@@ -35,7 +36,7 @@ function captureContext(): CaptureContext | null {
     return {
         userId: session.userId,
         organizationSlug,
-        occurredAt: toBackendTimestamp(new Date().toISOString())
+        occurredAt: toBackendTimestamp(new TrustedDate().toISOString())
     };
 }
 

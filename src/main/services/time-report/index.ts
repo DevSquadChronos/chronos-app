@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import type { QueuedTimeReport } from '@/contracts/time-report';
 import { TRACKING_STATUS } from '@/contracts/tracking';
+import { TrustedDate } from '@/main/services/clock';
 import { getDb } from '@/main/services/db';
 import { intactRows, sealRow } from '@/main/services/integrity';
 import { readSession } from '@/main/services/storage';
@@ -214,7 +215,7 @@ function flushInterval(session: TrackingSession | null): void {
         organizationSlug: session.organizationSlug,
         taskId: session.taskId,
         userId: session.userId,
-        capturedAt: new Date().toISOString(),
+        capturedAt: new TrustedDate().toISOString(),
         elapsedMs: delta(session)
     });
 }

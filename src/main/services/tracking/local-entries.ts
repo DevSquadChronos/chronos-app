@@ -1,5 +1,6 @@
 import type { TimelineEntry } from '@/contracts/time-entries';
 import { startOfDay } from '@/helpers/periods';
+import { TrustedDate } from '@/main/services/clock';
 import { readSession } from '@/main/services/storage';
 import type { AwaitingRecordSession, TrackingSession } from '@/main/types/models';
 import { localTimelineEntries } from './timeline';
@@ -28,6 +29,6 @@ export function localEntriesToday(organizationSlug: string): TimelineEntry[] {
     return localTimelineEntries({
         closed,
         live: live && live.organizationSlug === organizationSlug ? live : null,
-        dayStart: startOfDay(new Date()).getTime()
+        dayStart: startOfDay(new TrustedDate()).getTime()
     });
 }

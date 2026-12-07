@@ -2,6 +2,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { toBackendTimestamp } from '@/main/services/api';
+import { TrustedDate } from '@/main/services/clock';
 import { isGitRemoteMonitoringEnabled } from '@/main/services/monitoring-settings';
 import { readSession } from '@/main/services/storage';
 import type { GitCaptureContext, GitSidecarLine } from '@/main/types/git-remotes';
@@ -49,7 +50,7 @@ function captureContext(): GitCaptureContext | null {
     return {
         userId: session.userId,
         organizationSlug,
-        occurredAt: toBackendTimestamp(new Date().toISOString())
+        occurredAt: toBackendTimestamp(new TrustedDate().toISOString())
     };
 }
 

@@ -10,6 +10,7 @@ import type { Timebox } from '@/contracts/timebox';
 import { buildPeriodWindows, TIME_SUMMARY_PERIOD } from '@/helpers/periods';
 import { localDayKey } from '@/helpers/relative-day';
 import { HTTP_STATUS } from '@/main/constants/http-status';
+import { TrustedDate } from '@/main/services/clock';
 import type { Outcome } from '@/main/types/global';
 import { api, organizationPath, toOutcome } from './api';
 import { replaceTimeboxes } from './timebox/cache';
@@ -163,7 +164,7 @@ export async function listOrganizationTasks(
     organizationSlug: string,
     timeoutMs?: number
 ): Promise<Outcome<WorkspaceTask[], TasksError>> {
-    const { from, to } = buildPeriodWindows()[TIME_SUMMARY_PERIOD.TODAY];
+    const { from, to } = buildPeriodWindows(new TrustedDate())[TIME_SUMMARY_PERIOD.TODAY];
     const query = new URLSearchParams({ from, to });
     const result = await api.get<unknown>(
         `${organizationPath(organizationSlug, '/tasks')}?${query}`,
@@ -178,7 +179,7 @@ export async function listOrganizationTasks(
     });
 
     if (outcome.ok) {
-        replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new Date()));
+        replaceTimeboxes(organizationSlug, outcome.value, localDayKey(new TrustedDate()));
     }
 
     return outcome;

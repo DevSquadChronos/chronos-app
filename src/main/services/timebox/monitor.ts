@@ -5,6 +5,7 @@ import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import { TIMEBOX_WARNING_MS, timeboxLeftMs, timeboxUsedMs } from '@/helpers/timebox';
 import { msUntilNextZonedDay } from '@/helpers/timezone';
+import { TrustedDate } from '@/main/services/clock';
 import { getSnapshot } from '@/main/services/tracking';
 import type { CachedTimebox, TimeboxReportOutcome } from '@/main/types/timebox';
 import { getCachedTimebox, isFreshForToday } from './cache';
@@ -139,7 +140,7 @@ function evaluate(): void {
         return;
     }
 
-    const now = Date.now();
+    const now = new TrustedDate().now();
     const today = localDayKey(new Date(now));
     const fresh = isFreshForToday(entry, today);
     const { timebox } = entry;
@@ -151,7 +152,7 @@ function evaluate(): void {
         hasShown(keyFor(entry, kind, today));
 
     const usedMs = timeboxUsedMs(timebox, {
-        todayMs: todayMsFor(snapshot, entry, fresh),
+        todayMs: todayMsFor(snapshot, entry, fresh, now),
         trackedSecondsToday: fresh ? entry.trackedSecondsToday : 0,
         trackedSecondsAllTime: entry.trackedSecondsAllTime
     });

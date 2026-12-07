@@ -14,6 +14,7 @@ import {
 import { emitTrackingStateChanged, setTrayTrackingStateListener } from '@/main/ipc/tracking-events';
 import { registerTrayHandlers, unregisterTrayHandlers } from '@/main/ipc/tray';
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
+import { TrustedDate } from '@/main/services/clock';
 import { readSession } from '@/main/services/storage';
 import { onSyncStateChanged } from '@/main/services/sync/events';
 import { isOnline } from '@/main/services/sync/heartbeat';
@@ -79,7 +80,7 @@ function startTicker(runningSince: number): void {
         return;
     }
 
-    const delay = TICK_MS - ((Date.now() - runningSince) % TICK_MS);
+    const delay = TICK_MS - ((new TrustedDate().now() - runningSince) % TICK_MS);
     ticker = setTimeout(() => {
         ticker = null;
         refreshDisplay();
@@ -384,6 +385,8 @@ export function initTray(windowAccessor: () => BrowserWindow | null, openWindow:
 
     return tray;
 }
+
+export { getPopupWebContents };
 
 export function destroyTray(): void {
     stopTicker();

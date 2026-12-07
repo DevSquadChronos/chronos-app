@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { formatRelativeDay, localDayKey } from '@/helpers/relative-day';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
 import useDayKey from '@/renderer/hooks/use-day-key';
+import { TrustedDate } from '@/renderer/lib/trusted-clock';
 import { formatTaskTime } from '@/renderer/lib/utils';
 import RecentTaskRow from './RecentTaskRow';
 import SectionHeading from './SectionHeading';
@@ -40,7 +41,7 @@ export default function RecentlyTimedSection() {
                     selected={task.id === selectedTaskId}
                     tracked={task.id === trackedTaskId}
                     timeLabel={timeLabelFor(task)}
-                    relativeDay={formatRelativeDay(task.lastTrackedAt, t)}
+                    relativeDay={formatRelativeDay(task.lastTrackedAt, t, new TrustedDate())}
                     rowId={`recent:${task.id}`}
                     pinned={todayPlan.isPinned(task.id)}
                     draggable={todayPlan.drag.enabled}

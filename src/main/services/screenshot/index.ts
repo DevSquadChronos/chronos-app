@@ -12,6 +12,7 @@ import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { emitScreenshotCaptureWarning } from '@/main/ipc/tracking-events';
 import { hasPendingActivity, reportBeforeCapture } from '@/main/services/activity-report';
+import { TrustedDate } from '@/main/services/clock';
 import { getDb } from '@/main/services/db';
 import { setIdleThresholdMinutes } from '@/main/services/idle';
 import { intactRows, sealRow } from '@/main/services/integrity';
@@ -276,7 +277,7 @@ async function captureForAllDisplays(session: TrackingSession, attempt = 1): Pro
 
     reportCaptureSuccess();
 
-    const capturedAt = new Date().toISOString();
+    const capturedAt = new TrustedDate().toISOString();
 
     mkdirSync(screenshotsDir(), { recursive: true });
 
