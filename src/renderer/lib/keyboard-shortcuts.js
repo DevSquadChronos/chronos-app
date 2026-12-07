@@ -1,52 +1,47 @@
 export const KEYBOARD_SHORTCUTS = [
-    { id: 'focus-search', keys: ['/'], description: 'Focus search', when: 'always' },
+    { id: 'focus-search', keys: ['/'], when: 'always', description: 'Focus search' },
     {
         id: 'move-selection',
         keys: ['↑', '↓'],
-        description: 'Move selection between tasks',
-        when: 'always'
+        when: 'always',
+        description: 'Move selection between tasks'
     },
     {
         id: 'start-tracking',
         keys: ['Enter'],
-        description: 'Start selected task',
-        when: 'task-highlighted'
+        when: 'task-highlighted',
+        description: 'Start selected task'
     },
     {
         id: 'toggle-tracking',
         keys: ['Space'],
-        description: 'Play/pause current task',
-        when: 'tracking'
+        when: 'tracking',
+        description: 'Play/pause current task'
     },
     {
         id: 'edit-time',
         keys: ['e'],
-        description: 'Edit time (go to web app)',
-        when: 'task-highlighted'
+        when: 'task-highlighted',
+        description: 'Edit time (go to web app)'
     },
     {
         id: 'create-task',
         keys: ['c'],
-        description: 'Create new task (go to web app)',
-        when: 'always'
+        when: 'always',
+        description: 'Create new task (go to web app)'
     },
     {
         id: 'command-palette',
         keys: ['⌘/Ctrl', 'k'],
-        description: 'Open command palette',
-        when: 'always'
+        when: 'always',
+        description: 'Open command palette'
     },
     {
         id: 'toggle-sidebar',
         keys: ['⌘/Ctrl', '['],
-        description: 'Collapse/expand sidebar',
-        when: 'always'
+        when: 'always',
+        description: 'Collapse/expand sidebar'
     },
-    {
-        id: 'open-profile-menu',
-        keys: ['p'],
-        description: 'Open profile menu',
-        when: 'always'
-    },
-    { id: 'show-shortcuts', keys: ['?'], description: 'Show shortcuts overlay', when: 'always' }
+    { id: 'open-profile-menu', keys: ['p'], when: 'always', description: 'Open profile menu' },
+    { id: 'show-shortcuts', keys: ['?'], when: 'always', description: 'Show shortcuts overlay' }
 ];

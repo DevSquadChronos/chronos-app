@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react';
 import { localDayKey } from '@/helpers/relative-day';
+import { msUntilNextZonedDay } from '@/helpers/timezone';
+import { useTimezone } from '@/renderer/contexts/TimezoneProvider';
 import { onTrustedClockSynced, TrustedDate } from '@/renderer/lib/trusted-clock';
 
 const AFTER_MIDNIGHT_MS = 5_000;
 
-function msUntilNextDay(now) {
-    const nextMidnight = new Date(now);
-    nextMidnight.setHours(24, 0, 0, 0);
-
-    return nextMidnight.getTime() - now.getTime() + AFTER_MIDNIGHT_MS;
-}
-
 export default function useDayKey() {
+    const timeZone = useTimezone()?.timeZone;
     const [dayKey, setDayKey] = useState(() => localDayKey(new TrustedDate()));
 
     useEffect(() => {
@@ -23,10 +19,13 @@ export default function useDayKey() {
 
         function schedule() {
             clearTimeout(timer);
-            timer = setTimeout(() => {
-                refresh();
-                schedule();
-            }, msUntilNextDay(new TrustedDate()));
+            timer = setTimeout(
+                () => {
+                    refresh();
+                    schedule();
+                },
+                msUntilNextZonedDay(new TrustedDate().now()) + AFTER_MIDNIGHT_MS
+            );
         }
 
         function onSynced() {
@@ -44,7 +43,7 @@ export default function useDayKey() {
             window.removeEventListener('focus', refresh);
             unsubscribe();
         };
-    }, []);
+    }, [timeZone]);
 
     return dayKey;
 }

@@ -1,4 +1,5 @@
 import { memo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { taskLabel } from '@/helpers/task-label';
 import useFocusWhenSelected from '@/renderer/hooks/use-focus-when-selected';
 import { cn, formatTaskTime } from '@/renderer/lib/utils';
@@ -20,6 +21,7 @@ const TaskNode = memo(function TaskNode({
     onDragStart,
     onDragEnd
 }) {
+    const { t } = useTranslation();
     const daily = formatTaskTime(dailyMs, running);
     const buttonRef = useRef(null);
 
@@ -105,7 +107,11 @@ const TaskNode = memo(function TaskNode({
 
             <PinButton
                 pinned={pinned}
-                label={pinned ? `Unpin ${task.title}` : `Pin to today: ${task.title}`}
+                label={
+                    pinned
+                        ? t('Unpin {{title}}', { title: task.title })
+                        : t('Pin to today: {{title}}', { title: task.title })
+                }
                 onToggle={() => onTogglePin?.(task)}
             />
         </div>

@@ -2,12 +2,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SidebarFooter from '@/renderer/components/sidebar/SidebarFooter';
 import { useAuth } from '@/renderer/contexts/AuthProvider';
-import { WithAuth, WithColorScheme } from './test-utils/providers';
+import { WithAuth, WithColorScheme, WithLocale, WithOrganizations } from './test-utils/providers';
 
 const THEME_STORAGE_KEY = 'chronos-dark-mode';
 
 function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } = {}) {
     window.api = {
+        getAppInfo: vi.fn().mockResolvedValue({ name: 'Chronos', version: '1.0.0' }),
+        updates: {
+            getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+            check: vi.fn(),
+            quitAndInstall: vi.fn(),
+            onStatusChanged: vi.fn(() => () => {})
+        },
         auth: {
             getSession: vi.fn().mockResolvedValue({ signedIn: true, name, email, avatar }),
             onSessionInvalidated: vi.fn(() => () => {}),
@@ -17,6 +24,25 @@ function mockApi({ name = 'Jane Doe', email = 'jane.doe@example.com', avatar } =
         tracking: {
             getState: vi.fn().mockResolvedValue({ ok: true, tracking: null }),
             pause: vi.fn()
+        },
+        organizations: {
+            list: vi.fn().mockResolvedValue({
+                ok: true,
+                organizations: [{ id: 1, slug: 'acme', name: 'Acme', isCurrent: true }]
+            }),
+            setActive: vi.fn().mockResolvedValue({ ok: true })
+        },
+        timezone: {
+            getState: vi.fn().mockResolvedValue({
+                ok: true,
+                state: { custom: 'America/New_York' }
+            }),
+            set: vi.fn()
+        },
+        trackReminder: {
+            getSettings: vi.fn().mockResolvedValue({ ok: true, settings: { enabled: true } }),
+            setEnabled: vi.fn(),
+            onSettingsChanged: vi.fn(() => () => {})
         }
     };
 }
@@ -31,8 +57,12 @@ async function renderFooter(props = {}) {
     const result = render(
         <WithAuth>
             <WithColorScheme>
-                <AuthStatusProbe />
-                <SidebarFooter {...props} />
+                <WithLocale>
+                    <WithOrganizations>
+                        <AuthStatusProbe />
+                        <SidebarFooter {...props} />
+                    </WithOrganizations>
+                </WithLocale>
             </WithColorScheme>
         </WithAuth>
     );
@@ -66,15 +96,35 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with only Log out, without Settings or the theme item', async () => {
+    it('opens a menu with Settings and Log out, without the theme item (DTT-257)', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
 
-        expect(screen.getAllByRole('menuitem')).toHaveLength(1);
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: /settings/i })).not.toBeInTheDocument();
+        const items = screen.getAllByRole('menuitem');
+
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveAccessibleName(/settings/i);
+        expect(items[1]).toHaveAccessibleName(/log out/i);
         expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
+    });
+
+    it('opens the timezone selector from the Settings dialog (DTT-292)', async () => {
+        mockApi();
+        await renderFooter();
+        await openMenu();
+
+        await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: /settings/i })));
+        await act(async () => {});
+
+        expect(screen.getByRole('heading', { name: 'Timezone', level: 3 })).toBeInTheDocument();
+        expect(screen.getByText(/New York, America/)).toBeInTheDocument();
+
+        await act(async () => fireEvent.click(screen.getByRole('combobox', { name: 'Timezone' })));
+        await act(async () => {});
+
+        expect(screen.getByPlaceholderText(/search by city or time zone/i)).toBeInTheDocument();
+        expect(window.api.timezone.getState).toHaveBeenCalledWith('acme');
     });
 
     it('shows a Theme row above the account with Light, Dark and System (DTT-242)', async () => {

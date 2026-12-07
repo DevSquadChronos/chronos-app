@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import useAppLocale from '@/renderer/hooks/use-app-locale';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
 import useTrayMenu from '@/renderer/hooks/use-tray-menu';
 import useTrustedClock from '@/renderer/hooks/use-trusted-clock';
@@ -13,6 +14,7 @@ export default function TrayApp() {
     const [view, setView] = useState(VIEW.MENU);
 
     useAppTheme(shownCount);
+    useAppLocale();
     const scrollRef = useRef(null);
     const contentRef = useRef(null);
     const actionsRef = useRef(actions);

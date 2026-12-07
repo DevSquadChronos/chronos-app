@@ -485,6 +485,20 @@ describe('tray index on macOS (DTT-191)', () => {
         expect(listOrganizationTasks).toHaveBeenCalledWith('t', 'orbit-works');
     });
 
+    it('drops the daily totals and reseeds them when the timezone changes', async () => {
+        getSnapshot.mockReturnValue(null);
+        getActiveOrganizationSlug.mockReturnValue('orbit-works');
+        listOrganizationTasks.mockResolvedValue({ ok: true, value: [workspaceTask(502, 90)] });
+        const { handleTimezoneChange } = await setup('darwin');
+        const daily = await import('@/main/services/tracking/daily-elapsed');
+
+        daily.seedDailyMs([workspaceTask(777, 500) as never], null);
+        handleTimezoneChange();
+
+        expect(daily.getDailyBaselineMs(777)).toBe(0);
+        await vi.waitFor(() => expect(daily.getDailyBaselineMs(502)).toBe(90_000));
+    });
+
     it('skips the reseed when the refreshed organization is not the active one', async () => {
         getSnapshot.mockReturnValue(null);
         getActiveOrganizationSlug.mockReturnValue('orbit-works');

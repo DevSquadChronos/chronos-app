@@ -32,8 +32,14 @@ import type {
     TimeboxAlert,
     TimeboxDraft
 } from '@/contracts/timebox';
+import type { TimezoneResult } from '@/contracts/timezone';
+import type {
+    TrackReminderSettings,
+    TrackReminderSettingsResult
+} from '@/contracts/track-reminder';
 import type { StartTrackingInput, TrackingResult, TrackingSnapshot } from '@/contracts/tracking';
 import type { TrayMenuState } from '@/contracts/tray';
+import type { AppInfo, UpdateStatus } from '@/contracts/update';
 import type { WebAppOpenResult, WebAppOpenTimeEditInput } from '@/contracts/webapp';
 
 export interface AuthApi {
@@ -82,6 +88,13 @@ export interface TimeboxApi {
     onAlert: (callback: (alert: TimeboxAlert) => void) => () => void;
 }
 
+export interface TrackReminderApi {
+    getSettings: () => Promise<TrackReminderSettingsResult>;
+    setEnabled: (enabled: boolean) => Promise<TrackReminderSettingsResult>;
+    setFirstReminderMinutes: (minutes: number) => Promise<TrackReminderSettingsResult>;
+    onSettingsChanged: (callback: (settings: TrackReminderSettings) => void) => () => void;
+}
+
 export interface ProjectsApi {
     list: (organizationSlug: string) => Promise<ListProjectsResult>;
 }
@@ -92,6 +105,13 @@ export interface TimeSummaryApi {
 
 export interface TargetHoursApi {
     getDailyGoal: (organizationSlug: string) => Promise<GetDailyGoalResult>;
+}
+
+export interface TimezoneApi {
+    getState: (organizationSlug: string) => Promise<TimezoneResult>;
+    set: (organizationSlug: string, timezone: string | null) => Promise<TimezoneResult>;
+    getEffective: () => Promise<string | null>;
+    onChanged: (callback: (timezone: string | null) => void) => () => void;
 }
 
 export interface TimeEntriesApi {
@@ -163,16 +183,31 @@ export interface WebAppApi {
     openIntegrations: (organizationSlug: string) => Promise<WebAppOpenResult>;
 }
 
+export interface UpdatesApi {
+    getStatus: () => Promise<UpdateStatus>;
+    check: () => Promise<UpdateStatus>;
+    quitAndInstall: () => Promise<void>;
+    onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
+}
+
+export interface LanguageApi {
+    set: (language: string) => Promise<boolean>;
+}
+
 export interface WindowApi {
-    getAppInfo: () => Promise<{ name: string; version: string; platform: string }>;
+    getAppInfo: () => Promise<AppInfo>;
+    language: LanguageApi;
+    updates: UpdatesApi;
     auth: AuthApi;
     organizations: OrganizationsApi;
     projects: ProjectsApi;
     tasks: TasksApi;
     calendar: CalendarApi;
     timebox: TimeboxApi;
+    trackReminder: TrackReminderApi;
     timeSummary: TimeSummaryApi;
     targetHours: TargetHoursApi;
+    timezone: TimezoneApi;
     timeEntries: TimeEntriesApi;
     tracking: TrackingApi;
     idle: IdleApi;

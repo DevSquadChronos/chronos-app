@@ -4,6 +4,7 @@ import { TRACKING_STATUS } from '@/contracts/tracking';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 import { localDayKey } from '@/helpers/relative-day';
 import { TIMEBOX_WARNING_MS, timeboxLeftMs, timeboxUsedMs } from '@/helpers/timebox';
+import { msUntilNextZonedDay } from '@/helpers/timezone';
 import { TrustedDate } from '@/main/services/clock';
 import { getSnapshot } from '@/main/services/tracking';
 import type { CachedTimebox, TimeboxReportOutcome } from '@/main/types/timebox';
@@ -42,14 +43,6 @@ function clearTimer(): void {
 
     clearTimeout(timer);
     timer = null;
-}
-
-function msUntilNextDay(now: number): number {
-    const next = new Date(now);
-
-    next.setHours(24, 0, 0, 0);
-
-    return next.getTime() - now;
 }
 
 function keyFor(entry: CachedTimebox, kind: TimeboxAlertKind, today: string): ShownTimeboxKey {
@@ -182,7 +175,8 @@ function evaluate(): void {
     }
 
     const dueInMs = warningDue ? leftMs - TIMEBOX_WARNING_MS : limitDue ? leftMs : null;
-    const nextDayInMs = timebox.counts === 'today' ? msUntilNextDay(now) + DAY_ROLLOVER_MS : null;
+    const nextDayInMs =
+        timebox.counts === 'today' ? msUntilNextZonedDay(now) + DAY_ROLLOVER_MS : null;
     const delays = [dueInMs, nextDayInMs].filter((delay) => delay !== null);
 
     if (delays.length === 0) {

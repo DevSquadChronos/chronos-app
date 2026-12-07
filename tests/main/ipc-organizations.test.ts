@@ -6,6 +6,7 @@ const listOrganizations = vi.fn();
 const isKnownOrganization = vi.fn();
 const setActiveOrganization = vi.fn();
 const refreshAndReconcileMonitoring = vi.fn();
+const refreshEffectiveTimezone = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -21,6 +22,10 @@ vi.mock('@/main/services/workspace', () => ({
 
 vi.mock('@/main/services/monitoring', () => ({
     refreshAndReconcileMonitoring: (...args: unknown[]) => refreshAndReconcileMonitoring(...args)
+}));
+
+vi.mock('@/main/ipc/timezone', () => ({
+    refreshEffectiveTimezone: (...args: unknown[]) => refreshEffectiveTimezone(...args)
 }));
 
 vi.mock('@/main/services/active-organization', () => ({
@@ -67,6 +72,7 @@ describe('organizations IPC', () => {
         isKnownOrganization.mockReset();
         setActiveOrganization.mockReset();
         refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
+        refreshEffectiveTimezone.mockReset().mockResolvedValue(undefined);
     });
 
     it('registers the organizations:list channel', async () => {
@@ -151,6 +157,31 @@ describe('organizations IPC', () => {
             expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
             expect(setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
             expect(refreshAndReconcileMonitoring).toHaveBeenCalled();
+        });
+
+        it('loads the member timezone for the organization it activates', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+            isKnownOrganization.mockReturnValue(true);
+            const win = createWindow();
+
+            const handlers = await register(win);
+
+            await handlers['organizations:set-active']({}, { organizationSlug: 'atlas-labs' });
+
+            expect(refreshEffectiveTimezone).toHaveBeenCalledWith(
+                expect.any(Function),
+                'atlas-labs'
+            );
+        });
+
+        it('does not load a timezone when no organization is active', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+
+            const handlers = await register(createWindow());
+
+            await handlers['organizations:set-active']({}, { organizationSlug: null });
+
+            expect(refreshEffectiveTimezone).not.toHaveBeenCalled();
         });
 
         it('clears the active organization on null', async () => {

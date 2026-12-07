@@ -23,7 +23,7 @@ const options = {
     platform: 'node',
     bundle: true,
     target: 'node24',
-    external: ['electron'],
+    external: ['electron', 'electron-updater'],
     alias: {
         '@': resolve(import.meta.dirname, 'src')
     },

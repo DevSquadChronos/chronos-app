@@ -1,6 +1,7 @@
 import { cva } from 'class-variance-authority';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { ToggleGroup } from 'radix-ui';
+import { useTranslation } from 'react-i18next';
 import { useColorScheme } from '@/renderer/contexts/ColorSchemeProvider';
 import { cn } from '@/renderer/lib/utils';
 
@@ -10,12 +11,14 @@ export const THEME_OPTIONS = [
     { value: 'system', icon: Monitor }
 ];
 
-export function themeOptionLabel(value, systemDark) {
+export function themeOptionLabel(value, systemDark, t) {
     if (value === 'system') {
-        return `System (${systemDark ? 'dark' : 'light'})`;
+        return t('System ({{mode}})', {
+            mode: systemDark ? t('dark') : t('light')
+        });
     }
 
-    return value === 'dark' ? 'Dark' : 'Light';
+    return value === 'dark' ? t('Dark') : t('Light');
 }
 
 const groupVariants = cva('inline-flex items-center gap-0.5 rounded-full p-0.5', {
@@ -44,18 +47,19 @@ const itemVariants = cva(
 );
 
 export default function ThemeSwitcher({ variant, className }) {
+    const { t } = useTranslation();
     const { preference, systemDark, setPreference } = useColorScheme();
 
     return (
         <ToggleGroup.Root
             type="single"
-            aria-label="Theme"
+            aria-label={t('Theme')}
             value={preference}
             onValueChange={(value) => value && setPreference(value)}
             className={cn(groupVariants({ variant }), className)}
         >
             {THEME_OPTIONS.map(({ value, icon: Icon }) => {
-                const label = themeOptionLabel(value, systemDark);
+                const label = themeOptionLabel(value, systemDark, t);
 
                 return (
                     <ToggleGroup.Item

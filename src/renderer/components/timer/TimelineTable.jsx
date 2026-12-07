@@ -1,7 +1,9 @@
 import { Clock, Pencil, RotateCw } from 'lucide-react';
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { startOfDay } from '@/helpers/periods';
 import { formatClock } from '@/helpers/relative-day';
+import { formatZonedDate } from '@/helpers/timezone';
 import { Button } from '@/renderer/components/ui/button';
 import { Card } from '@/renderer/components/ui/card';
 import { Skeleton } from '@/renderer/components/ui/skeleton';
@@ -16,7 +18,10 @@ import {
 } from '@/renderer/components/ui/table';
 import { useOrganizations } from '@/renderer/contexts/OrganizationsProvider';
 import { useTimerWorkspace } from '@/renderer/contexts/TimerWorkspaceProvider';
+import useDayKey from '@/renderer/hooks/use-day-key';
 import useTimeEntries from '@/renderer/hooks/use-time-entries';
+import i18n from '@/renderer/lib/i18n';
+import { localeTag } from '@/renderer/lib/locale';
 import { LOAD_STATUS } from '@/renderer/lib/status';
 import { buildTimelineRows, projectColor } from '@/renderer/lib/timeline';
 import { TrustedDate } from '@/renderer/lib/trusted-clock';
@@ -25,25 +30,32 @@ import { cn, formatDurationShort } from '@/renderer/lib/utils';
 const HEADING_ID = 'todays-timeline-heading';
 
 const COLUMNS = [
-    { label: 'Project' },
-    { label: 'Task' },
-    { label: 'Started', numeric: true },
-    { label: 'Ended', numeric: true },
-    { label: 'Total', numeric: true },
-    { label: 'Action', hidden: true }
+    { id: 'project', labelKey: 'Project' },
+    { id: 'task', labelKey: 'Task' },
+    { id: 'started', labelKey: 'Started', numeric: true },
+    { id: 'ended', labelKey: 'Ended', numeric: true },
+    { id: 'total', labelKey: 'Total', numeric: true },
+    { id: 'action', labelKey: 'Action', hidden: true }
 ];
 
-function entriesLabel(count) {
+function entriesLabel(t, count) {
     if (count === 0) {
-        return 'No entries yet';
+        return t('No entries yet');
     }
 
-    const day = new TrustedDate().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    const day = formatZonedDate(
+        new TrustedDate(),
+        { month: 'long', day: 'numeric' },
+        undefined,
+        localeTag(i18n.language)
+    );
 
-    return `${count} ${count === 1 ? 'entry' : 'entries'} · ${day}`;
+    return t('{{count}} entries · {{day}}', { count, day });
 }
 
 function Shell({ meta = null, children }) {
+    const { t } = useTranslation();
+
     return (
         <section aria-labelledby={HEADING_ID} className="flex flex-col gap-3 pt-2">
             <div>
@@ -51,7 +63,7 @@ function Shell({ meta = null, children }) {
                     id={HEADING_ID}
                     className="text-xl leading-tight font-extrabold tracking-[-0.01em] text-ink"
                 >
-                    Today&apos;s timeline
+                    {t("Today's timeline")}
                 </h2>
                 {meta && <p className="mt-0.5 text-sm text-ink-body">{meta}</p>}
             </div>
@@ -71,20 +83,26 @@ function TimelineSkeleton() {
 }
 
 function EmptyTimeline() {
+    const { t } = useTranslation();
+
     return (
         <Card className="items-center gap-2 border-dashed px-6 py-10 text-center">
             <span className="flex size-10 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
                 <Clock className="size-5" aria-hidden="true" />
             </span>
-            <p className="text-base font-bold text-ink">No time tracked today</p>
+            <p className="text-base font-bold text-ink">{t('No time tracked today')}</p>
             <p className="text-sm text-ink-muted">
-                Start a task from the sidebar and its entries show up here.
+                {t('Start a task from the sidebar and its entries show up here.')}
             </p>
         </Card>
     );
 }
 
 export default function TimelineTable() {
+    const { t } = useTranslation();
+
+    useDayKey();
+
     const { activeOrganizationSlug } = useOrganizations();
     const { tracking: trackingSlice } = useTimerWorkspace();
     const { tracking, summaryToken } = trackingSlice;
@@ -120,11 +138,11 @@ export default function TimelineTable() {
             <Shell>
                 <Card className="items-center gap-3 px-5 py-6 text-center">
                     <p className="text-sm text-ink-muted">
-                        Your timeline is unavailable right now.
+                        {t('Your timeline is unavailable right now.')}
                     </p>
                     <Button variant="outline-neutral" size="sm" onClick={onRetry}>
                         <RotateCw />
-                        Try again
+                        {t('Try again')}
                     </Button>
                 </Card>
             </Shell>
@@ -141,33 +159,33 @@ export default function TimelineTable() {
 
     if (rows.length === 0) {
         return (
-            <Shell meta={entriesLabel(0)}>
+            <Shell meta={entriesLabel(t, 0)}>
                 <EmptyTimeline />
             </Shell>
         );
     }
 
     return (
-        <Shell meta={entriesLabel(rows.length)}>
+        <Shell meta={entriesLabel(t, rows.length)}>
             <div className="overflow-hidden rounded-2xl border border-line-strong bg-card">
                 <Table className="min-w-[720px] table-fixed">
                     <TableHeader className="bg-table-head [&_tr]:border-0">
                         <TableRow className="hover:bg-transparent">
                             {COLUMNS.map((column) => (
                                 <TableHead
-                                    key={column.label}
+                                    key={column.id}
                                     scope="col"
                                     className={cn(
                                         'h-11 text-xs font-bold tracking-[0.08em] text-white uppercase',
                                         column.numeric && 'w-24 text-right',
-                                        column.label === 'Project' && 'w-[30%]',
+                                        column.id === 'project' && 'w-[30%]',
                                         column.hidden && 'w-14'
                                     )}
                                 >
                                     {column.hidden ? (
-                                        <span className="sr-only">{column.label}</span>
+                                        <span className="sr-only">{t(column.labelKey)}</span>
                                     ) : (
-                                        column.label
+                                        t(column.labelKey)
                                     )}
                                 </TableHead>
                             ))}
@@ -189,7 +207,11 @@ export default function TimelineTable() {
                                             data-slot="project-swatch"
                                             aria-hidden="true"
                                             className="size-2 shrink-0 rounded-[2px]"
-                                            style={{ backgroundColor: projectColor(row.projectId) }}
+                                            style={{
+                                                backgroundColor: row.isPto
+                                                    ? 'var(--pto)'
+                                                    : projectColor(row.projectId)
+                                            }}
                                         />
                                         <span className="truncate text-ink" title={row.projectName}>
                                             {row.projectName}
@@ -222,7 +244,9 @@ export default function TimelineTable() {
                                             variant="ghost"
                                             size="icon-sm"
                                             className="text-ink-muted"
-                                            aria-label={`Edit entry for ${row.taskTitle ?? row.projectName}`}
+                                            aria-label={t('Edit entry for {{name}}', {
+                                                name: row.taskTitle ?? row.projectName
+                                            })}
                                             onClick={() => onEdit(row)}
                                         >
                                             <Pencil />
@@ -234,7 +258,7 @@ export default function TimelineTable() {
                     </TableBody>
                     <TableFooter className="border-line-strong bg-table-foot">
                         <TableRow className="hover:bg-transparent">
-                            <TableCell className="font-extrabold text-ink">Total</TableCell>
+                            <TableCell className="font-extrabold text-ink">{t('Total')}</TableCell>
                             <TableCell colSpan={3} />
                             <TableCell className="text-right font-extrabold tabular-nums text-ink">
                                 {formatDurationShort(totalMs) || '0m'}
@@ -247,9 +271,9 @@ export default function TimelineTable() {
 
             {stale && (
                 <div className="flex items-center justify-center gap-2" role="status">
-                    <span className="text-xs text-ink-muted">Not up to date</span>
+                    <span className="text-xs text-ink-muted">{t('Not up to date')}</span>
                     <Button variant="link" size="xs" onClick={onRetry}>
-                        Try again
+                        {t('Try again')}
                     </Button>
                 </div>
             )}

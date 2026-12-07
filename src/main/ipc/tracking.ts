@@ -263,6 +263,21 @@ function startTracked(): void {
     startIdleWatch();
 }
 
+export function startTrackedSession(
+    input: StartTrackingInput,
+    userId: string,
+    getWindow: () => BrowserWindow | null
+): TrackingResult {
+    const result = applyTrackingTransition(() => startTracking(input, userId), getWindow);
+
+    if (result.ok) {
+        startTracked();
+        recordTaskTracked(input.taskId);
+    }
+
+    return result;
+}
+
 function stopTracked(): void {
     stopCaptureTimer();
     stopActivityReportTimer();
@@ -390,14 +405,7 @@ export function startTrackedTask(
         return { ok: false, error: { code: TRACKING_ERROR_CODE.SESSION_EXPIRED } };
     }
 
-    const result = applyTrackingTransition(() => startTracking(input, stored.userId), getWindow);
-
-    if (result.ok) {
-        startTracked();
-        recordTaskTracked(input.taskId);
-    }
-
-    return result;
+    return startTrackedSession(input, stored.userId, getWindow);
 }
 
 export function switchTrackedTask(
