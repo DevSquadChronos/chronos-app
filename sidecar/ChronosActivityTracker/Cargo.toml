@@ -1,0 +1,46 @@
+[package]
+name = "chronos-idle-tracker"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "ChronosActivityTracker"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "CGEvent",
+    "CGEventSource",
+    "CGEventTypes",
+    "CGWindow",
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "CFArray",
+    "CFBase",
+    "CFDate",
+    "CFDictionary",
+    "CFNumber",
+    "CFRunLoop",
+    "CFString",
+    "CFURL",
+    "CFUUID",
+] }
+objc2-disk-arbitration = { version = "0.3", default-features = false, features = [
+    "std",
+    "DADisk",
+    "DASession",
+    "libc",
+] }
+objc2-core-services = { version = "0.3", default-features = false, features = [
+    "std",
+    "FSEvents",
+] }
+objc2-io-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "libc",
+] }
+
+[profile.release]
+opt-level = "s"
+strip = true

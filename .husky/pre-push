@@ -17,22 +17,42 @@ if [ $STATUS_CODE -ne 0 ]; then
     exit 1
 fi
 
-# 2. Tests
-printf "%b2. Tests%b\n" "$BBlue" "$NC"
+# 2. Lint
+printf "%b2. Lint%b\n" "$BBlue" "$NC"
+pnpm lint:check
+
+STATUS_CODE=$?
+if [ $STATUS_CODE -ne 0 ]; then
+    printf "%b2.... lint%b\n" "$BRed" "$NC"
+    exit 1
+fi
+
+# 3. Types
+printf "%b3. Types%b\n" "$BBlue" "$NC"
+pnpm typecheck
+
+STATUS_CODE=$?
+if [ $STATUS_CODE -ne 0 ]; then
+    printf "%b3.... types%b\n" "$BRed" "$NC"
+    exit 1
+fi
+
+# 4. Tests
+printf "%b4. Tests%b\n" "$BBlue" "$NC"
 pnpm test
 
 STATUS_CODE=$?
 if [ $STATUS_CODE -ne 0 ]; then
-    printf "%b2.... tests%b\n" "$BRed" "$NC"
+    printf "%b4.... tests%b\n" "$BRed" "$NC"
     exit 1
 fi
 
-# 3. Build
-printf "%b3. Build%b\n" "$BBlue" "$NC"
+# 5. Build
+printf "%b5. Build%b\n" "$BBlue" "$NC"
 pnpm build
 
 STATUS_CODE=$?
 if [ $STATUS_CODE -ne 0 ]; then
-    printf "%b3.... build%b\n" "$BRed" "$NC"
+    printf "%b5.... build%b\n" "$BRed" "$NC"
     exit 1
 fi

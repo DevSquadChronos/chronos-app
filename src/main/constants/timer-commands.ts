@@ -1,0 +1,5 @@
+export const TIMER_COMMAND_REQUEST_TIMEOUT_MS = 4_000;
+
+export const MAX_REMEMBERED_TIMER_COMMANDS = 200;
+
+export const RETRY_DELAYS_MS = [250, 750] as const;
