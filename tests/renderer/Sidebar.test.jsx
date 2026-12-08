@@ -227,7 +227,7 @@ describe('Sidebar', () => {
             key: 'ArrowDown'
         });
 
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
     });
 
     it('keeps the peek overlay open while its profile menu is open, closing once the menu closes', async () => {
@@ -242,7 +242,7 @@ describe('Sidebar', () => {
         const profileTrigger = within(overlayAside).getByRole('button', { name: /Jane Doe/ });
 
         fireEvent.keyDown(profileTrigger, { key: 'ArrowDown' });
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
 
         fireEvent.mouseLeave(overlayAside);
         expect(screen.getByPlaceholderText('Search projects & tasks')).toBeInTheDocument();
@@ -270,7 +270,7 @@ describe('Sidebar', () => {
 
         act(() => ref.current.openProfileMenu());
 
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
     });
 
     it('opens the profile menu imperatively from the collapsed rail on a narrow viewport', async () => {
@@ -280,7 +280,7 @@ describe('Sidebar', () => {
 
         act(() => ref.current.openProfileMenu());
 
-        expect(screen.getByRole('menuitem', { name: /log out/i })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
     });
 
     it('expands the collapsed rail and focuses search via an imperative focusSearch call', async () => {

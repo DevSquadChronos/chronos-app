@@ -13,6 +13,7 @@ matching skill before editing that domain — don't wait until you're stuck:
 | `ds-electron-ipc`            | main handlers, preload bridge, `window.api`, IPC contracts |
 | `ds-electron-renderer`       | anything under `src/renderer/`                             |
 | `ds-electron-security-audit` | security review, new native capability, PR security pass   |
+| `ds-translate`               | any change to `src/renderer/locales/{en,pt,es}.json`       |
 
 ## Foundational context
 

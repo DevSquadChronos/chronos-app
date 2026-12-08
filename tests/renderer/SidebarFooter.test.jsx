@@ -96,7 +96,7 @@ describe('SidebarFooter', () => {
         expect(screen.getByText('jane.doe@example.com')).toBeInTheDocument();
     });
 
-    it('opens a menu with Settings and Log out, without the theme item (DTT-257)', async () => {
+    it('opens a menu with Settings and Sign out, without the theme item (DTT-257)', async () => {
         mockApi();
         await renderFooter();
         await openMenu();
@@ -105,7 +105,7 @@ describe('SidebarFooter', () => {
 
         expect(items).toHaveLength(2);
         expect(items[0]).toHaveAccessibleName(/settings/i);
-        expect(items[1]).toHaveAccessibleName(/log out/i);
+        expect(items[1]).toHaveAccessibleName(/sign out/i);
         expect(screen.queryByRole('menuitem', { name: /switch to/i })).not.toBeInTheDocument();
     });
 
@@ -181,7 +181,7 @@ describe('SidebarFooter', () => {
         await renderFooter();
         await openMenu();
 
-        fireEvent.click(screen.getByRole('menuitem', { name: /log out/i }));
+        fireEvent.click(screen.getByRole('menuitem', { name: /sign out/i }));
 
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Sign out?' })).toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('SidebarFooter', () => {
         fireEvent.keyDown(screen.getByRole('button', { name: /jane.doe@example.com/i }), {
             key: 'ArrowDown'
         });
-        fireEvent.click(await screen.findByRole('menuitem', { name: /log out/i }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: /sign out/i }));
         await screen.findByRole('dialog');
 
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));

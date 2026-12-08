@@ -13,6 +13,7 @@ Activate before editing the matching domain (`.ai/skills/`, also under `.claude/
 - `ds-electron-ipc` — main / preload / `window.api` / IPC contracts
 - `ds-electron-renderer` — `src/renderer/**`
 - `ds-electron-security-audit` — security review / new native capability
+- `ds-translate` — translation changes to `src/renderer/locales/{en,pt,es}.json`
 
 ## Overview
 

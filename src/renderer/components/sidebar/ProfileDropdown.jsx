@@ -79,7 +79,7 @@ export default function ProfileDropdown({ compact = false, onOpenChange, ref }) 
                             onSelect={(event) => event.preventDefault()}
                         >
                             <LogOut />
-                            {t('Log out')}
+                            {t('Sign out')}
                         </DropdownMenuItem>
                     }
                 />

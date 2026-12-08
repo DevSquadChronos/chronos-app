@@ -108,7 +108,7 @@ export default function CommandPalette() {
 
     return (
         <CommandDialog open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen}>
-            <CommandInput placeholder={t('Search actions...')} />
+            <CommandInput placeholder={t('Search actions…')} />
             <CommandList>
                 <CommandEmpty>{t('No matching action.')}</CommandEmpty>
                 <CommandGroup>
