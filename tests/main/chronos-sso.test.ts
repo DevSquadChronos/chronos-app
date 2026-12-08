@@ -31,7 +31,7 @@ async function flush() {
 }
 
 function callback(params: Record<string, string>): string {
-    return `dtt-app://auth/callback?${new URLSearchParams(params).toString()}`;
+    return `chronos-app://auth/callback?${new URLSearchParams(params).toString()}`;
 }
 
 describe('chronos-sso (DTT-201)', () => {
@@ -66,7 +66,7 @@ describe('chronos-sso (DTT-201)', () => {
             expect(url.searchParams.get('state')).toMatch(BASE64URL_43);
             expect(url.searchParams.get('code_challenge')).toMatch(BASE64URL_43);
             expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-            expect(url.searchParams.get('redirect_uri')).toBe('dtt-app://auth/callback');
+            expect(url.searchParams.get('redirect_uri')).toBe('chronos-app://auth/callback');
             expect(url.searchParams.has('code_verifier')).toBe(false);
         });
 
@@ -127,8 +127,8 @@ describe('chronos-sso (DTT-201)', () => {
             ['a different state', callback({ code: 'c', state: 'not-the-state' })],
             ['no state', callback({ code: 'c' })],
             ['an unparsable url', 'not a url'],
-            ['another host', 'dtt-app://evil/callback?code=c&state=STATE'],
-            ['another path', 'dtt-app://auth/elsewhere?code=c&state=STATE'],
+            ['another host', 'chronos-app://evil/callback?code=c&state=STATE'],
+            ['another path', 'chronos-app://auth/elsewhere?code=c&state=STATE'],
             ['another scheme', 'https://auth/callback?code=c&state=STATE']
         ])('ignores a callback with %s and keeps waiting', async (_label, raw) => {
             const { startSignIn, handleCallbackUrl } = await load();
@@ -296,7 +296,7 @@ describe('chronos-sso (DTT-201)', () => {
             expect(text).not.toContain(state);
             expect(text).not.toContain('secret-code');
             expect(text).not.toContain(settled.codeVerifier);
-            expect(text).not.toContain('dtt-app://');
+            expect(text).not.toContain('chronos-app://');
         });
     });
 });

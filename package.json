@@ -29,7 +29,7 @@
             {
                 "name": "Chronos",
                 "schemes": [
-                    "dtt-app"
+                    "chronos-app"
                 ]
             }
         ],

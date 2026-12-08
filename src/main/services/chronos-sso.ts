@@ -3,7 +3,7 @@ import { resolve as resolvePath } from 'node:path';
 import { app, shell } from 'electron';
 import { apiBaseUrl } from './api';
 
-const CALLBACK_PROTOCOL = 'dtt-app';
+const CALLBACK_PROTOCOL = 'chronos-app';
 const CALLBACK_HOST = 'auth';
 const CALLBACK_PATH = '/callback';
 const CALLBACK_URI = `${CALLBACK_PROTOCOL}://${CALLBACK_HOST}${CALLBACK_PATH}`;

@@ -766,7 +766,7 @@ describe('main', () => {
         it('hands a second launch to the deep-link handler and focuses the main window', async () => {
             await boot();
             const mainWindow = await currentWindow();
-            const argv = ['Chronos', 'dtt-app://auth/callback?code=abc'];
+            const argv = ['Chronos', 'chronos-app://auth/callback?code=abc'];
 
             appEvents['second-instance']({}, argv);
 
