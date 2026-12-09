@@ -30,6 +30,10 @@ export function emitTrackingStateChanged(
     }
 }
 
+export function emitProjectArchived(win: BrowserWindow | null): void {
+    send(win, 'tracking:on-project-archived', null);
+}
+
 export function emitScreenshotCaptureWarning(
     win: BrowserWindow | null,
     warning: ScreenshotWarning | null

@@ -125,6 +125,17 @@ export function useTimerWorkspaceState() {
         []
     );
 
+    useEffect(
+        () =>
+            window.api?.tracking?.onProjectArchived?.(() =>
+                notify(
+                    t('This project was archived. Time can no longer be tracked on it.'),
+                    'neutral'
+                )
+            ),
+        [notify, t]
+    );
+
     const [newTaskState, setNewTaskState] = useState({
         open: false,
         initialName: '',

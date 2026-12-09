@@ -157,6 +157,7 @@
     "No internet connection — buffering.": "Sin conexión a internet — almacenando en búfer.",
     "Can't reach the server — buffering.": "No se puede contactar al servidor — almacenando en búfer.",
     "The server refused this session. It will not be saved.": "El servidor rechazó esta sesión. No se guardará.",
+    "This project was archived. Time can no longer be tracked on it.": "Este proyecto fue archivado. Ya no se puede registrar tiempo en él.",
     "Not saved to the server yet.": "Aún no se guardó en el servidor.",
     "Screenshots have stopped working. Tracking continues normally.": "Las capturas de pantalla dejaron de funcionar. El registro continúa con normalidad.",
     "Set timebox": "Definir timebox",

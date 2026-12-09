@@ -64,7 +64,7 @@ import type { Outcome } from '@/main/types/global';
 import type { Instant, TrackingSession } from '@/main/types/models';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTimeDataChanged } from './time-data-events';
-import { emitTrackingStateChanged } from './tracking-events';
+import { emitProjectArchived, emitTrackingStateChanged } from './tracking-events';
 import { withSession } from './with-session';
 
 const displayTextSchema = z.string().min(1).max(255);
@@ -119,6 +119,8 @@ function scheduleSettledReconcile(
     }, RECONCILE_SETTLE_MS);
 }
 
+type SyncOutcome = TrackingSyncState | typeof TRACKING_ERROR_CODE.PROJECT_ARCHIVED | null;
+
 const upsertChains = new Map<string, Promise<unknown>>();
 
 function syncTracking(
@@ -126,7 +128,7 @@ function syncTracking(
     token: string,
     getWindow: () => BrowserWindow | null,
     failureTarget: string = tracking.clientSessionId
-): Promise<TrackingSyncState | null> {
+): Promise<SyncOutcome> {
     const previous = upsertChains.get(tracking.clientSessionId) ?? Promise.resolve();
     const run = previous.then(() => sendTracking(tracking, token, getWindow, failureTarget));
     const tail = run.then(
@@ -144,12 +146,32 @@ function syncTracking(
     return run;
 }
 
+function rejectArchivedSession(
+    tracking: TrackingSession,
+    getWindow: () => BrowserWindow | null
+): void {
+    applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.REJECTED, getWindow);
+
+    if (getTracking()?.clientSessionId === tracking.clientSessionId) {
+        stopCaptureTimer();
+        stopActivityReportTimer();
+        stopTimeReportTimer();
+        discardCurrentSession(tracking.clientSessionId);
+        stopIdleWatch();
+        emitTrackingStateChanged(getWindow(), null);
+    }
+
+    discardTimeReportEntries(tracking.clientSessionId);
+    emitProjectArchived(getWindow());
+    emitTimeDataChanged(getWindow(), { organizationSlug: tracking.organizationSlug });
+}
+
 async function sendTracking(
     tracking: TrackingSession,
     token: string,
     getWindow: () => BrowserWindow | null,
     failureTarget: string
-): Promise<TrackingSyncState | null> {
+): Promise<SyncOutcome> {
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
@@ -173,6 +195,12 @@ async function sendTracking(
         emitSessionInvalidated(getWindow());
 
         return null;
+    }
+
+    if (result.error.code === TRACKING_ERROR_CODE.PROJECT_ARCHIVED) {
+        rejectArchivedSession(tracking, getWindow);
+
+        return TRACKING_ERROR_CODE.PROJECT_ARCHIVED;
     }
 
     const syncState =
@@ -229,7 +257,11 @@ async function syncSwitch(
 
     const openedState = await syncTracking(opened, token, getWindow);
 
-    if (openedState === TRACKING_SYNC_STATE.SYNCED && closedState !== TRACKING_SYNC_STATE.SYNCED) {
+    if (
+        openedState === TRACKING_SYNC_STATE.SYNCED &&
+        closedState !== TRACKING_SYNC_STATE.SYNCED &&
+        closedState !== TRACKING_ERROR_CODE.PROJECT_ARCHIVED
+    ) {
         applySyncState(opened.clientSessionId, closedState, getWindow);
     }
 }
