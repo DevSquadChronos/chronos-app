@@ -146,21 +146,25 @@ function syncTracking(
     return run;
 }
 
+function discardIfLive(clientSessionId: string, getWindow: () => BrowserWindow | null): void {
+    if (getTracking()?.clientSessionId !== clientSessionId) {
+        return;
+    }
+
+    stopCaptureTimer();
+    stopActivityReportTimer();
+    stopTimeReportTimer();
+    discardCurrentSession(clientSessionId);
+    stopIdleWatch();
+    emitTrackingStateChanged(getWindow(), null);
+}
+
 function rejectArchivedSession(
     tracking: TrackingSession,
     getWindow: () => BrowserWindow | null
 ): void {
     applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.REJECTED, getWindow);
-
-    if (getTracking()?.clientSessionId === tracking.clientSessionId) {
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        discardCurrentSession(tracking.clientSessionId);
-        stopIdleWatch();
-        emitTrackingStateChanged(getWindow(), null);
-    }
-
+    discardIfLive(tracking.clientSessionId, getWindow);
     discardTimeReportEntries(tracking.clientSessionId);
     emitProjectArchived(getWindow());
     emitTimeDataChanged(getWindow(), { organizationSlug: tracking.organizationSlug });
@@ -210,19 +214,8 @@ async function sendTracking(
 
     applySyncState(failureTarget, syncState, getWindow);
 
-    if (
-        syncState === TRACKING_SYNC_STATE.REJECTED &&
-        getTracking()?.clientSessionId === failureTarget
-    ) {
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        discardCurrentSession(failureTarget);
-        stopIdleWatch();
-        emitTrackingStateChanged(getWindow(), null);
-    }
-
     if (syncState === TRACKING_SYNC_STATE.REJECTED) {
+        discardIfLive(failureTarget, getWindow);
         discardTimeReportEntries(tracking.clientSessionId);
         discardActivityEntries(tracking.clientSessionId);
         discardScreenshotEntries(tracking.clientSessionId);
