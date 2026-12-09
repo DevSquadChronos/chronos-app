@@ -262,19 +262,34 @@ function TimeboxForm({ initialTaskId }) {
                         <Select value={taskId ? String(taskId) : ''} onValueChange={pickTask}>
                             <SelectTrigger
                                 id="timebox-task"
-                                className="w-full"
+                                className="w-full *:data-[slot=select-value]:min-w-0"
                                 aria-required="true"
                                 aria-invalid={serverErrors.taskId ? true : undefined}
                                 aria-describedby={
                                     serverErrors.taskId ? 'timebox-task-error' : undefined
                                 }
                             >
-                                <SelectValue placeholder={t('Select a task')} />
+                                <SelectValue placeholder={t('Select a task')}>
+                                    {task && (
+                                        <span className="truncate">
+                                            {task.title} · {task.project.name}
+                                        </span>
+                                    )}
+                                </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent
+                                position="popper"
+                                className="w-(--radix-select-trigger-width)"
+                            >
                                 {orderedTasks(tasks, todayPlan.isPinned).map((candidate) => (
-                                    <SelectItem key={candidate.id} value={String(candidate.id)}>
-                                        {candidate.title} · {candidate.project.name}
+                                    <SelectItem
+                                        key={candidate.id}
+                                        value={String(candidate.id)}
+                                        className="*:[span]:last:min-w-0"
+                                    >
+                                        <span className="line-clamp-2 break-words">
+                                            {candidate.title} · {candidate.project.name}
+                                        </span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>
