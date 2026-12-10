@@ -162,19 +162,16 @@ describe('tracking api', () => {
         expect(fetchMock.mock.calls[0][0]).toContain('/api/organizations/atlas%20labs/tracking');
     });
 
-    it.each([401, 403])(
-        'reports session_expired on %i, an account-level problem (DTT-103)',
-        async (status) => {
-            fetchMock.mockResolvedValue(jsonResponse({}, status));
+    it('reports session_expired on 401, an account-level problem (DTT-103)', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
 
-            await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-                ok: false,
-                error: { code: 'session_expired' }
-            });
-        }
-    );
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+    });
 
-    it.each([404, 422])(
+    it.each([403, 404, 422])(
         'reports session_rejected on %i, an item-level problem (DTT-103)',
         async (status) => {
             fetchMock.mockResolvedValue(jsonResponse({}, status));

@@ -128,8 +128,8 @@ describe('time report api', () => {
         });
     });
 
-    it.each([401, 403])('classifies %i as an account-level failure', async (status) => {
-        fetchMock.mockResolvedValue(jsonResponse({}, status));
+    it('classifies 401 as an account-level failure', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
 
         await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({
             ok: false,
@@ -137,7 +137,7 @@ describe('time report api', () => {
         });
     });
 
-    it.each([404, 422])('classifies %i as rejected', async (status) => {
+    it.each([403, 404, 422])('classifies %i as rejected', async (status) => {
         fetchMock.mockResolvedValue(jsonResponse({}, status));
 
         await expect(uploadTimeReport('token-123', entry())).resolves.toEqual({

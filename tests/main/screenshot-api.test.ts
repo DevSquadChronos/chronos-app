@@ -237,18 +237,15 @@ describe('screenshot api', () => {
             });
         });
 
-        it.each([401, 403])(
-            'classifies a %i as an account-level error (DTT-103)',
-            async (status) => {
-                fetchMock.mockResolvedValue(jsonResponse({}, status));
+        it('classifies a 401 as an account-level error (DTT-103)', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({}, 401));
 
-                await expect(
-                    uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
-                ).resolves.toEqual({ ok: false, errorKind: 'account' });
-            }
-        );
+            await expect(
+                uploadQueuedScreenshot('token-123', entry(), Buffer.from([1]))
+            ).resolves.toEqual({ ok: false, errorKind: 'account' });
+        });
 
-        it.each([404, 422])(
+        it.each([403, 404, 422])(
             'classifies a %i as a rejected, item-level error (DTT-103)',
             async (status) => {
                 fetchMock.mockResolvedValue(jsonResponse({}, status));
