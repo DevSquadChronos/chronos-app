@@ -127,6 +127,7 @@ export interface TrackingApi {
     stop: () => Promise<TrackingResult>;
     switchTask: (input: StartTrackingInput) => Promise<TrackingResult>;
     onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void) => () => void;
+    onProjectArchived: (callback: () => void) => () => void;
 }
 
 export interface IdleApi {

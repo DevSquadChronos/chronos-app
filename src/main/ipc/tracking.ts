@@ -64,7 +64,7 @@ import type { Outcome } from '@/main/types/global';
 import type { Instant, TrackingSession } from '@/main/types/models';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTimeDataChanged } from './time-data-events';
-import { emitTrackingStateChanged } from './tracking-events';
+import { emitProjectArchived, emitTrackingStateChanged } from './tracking-events';
 import { withSession } from './with-session';
 
 const displayTextSchema = z.string().min(1).max(255);
@@ -119,6 +119,8 @@ function scheduleSettledReconcile(
     }, RECONCILE_SETTLE_MS);
 }
 
+type SyncOutcome = TrackingSyncState | typeof TRACKING_ERROR_CODE.PROJECT_ARCHIVED | null;
+
 const upsertChains = new Map<string, Promise<unknown>>();
 
 function syncTracking(
@@ -126,7 +128,7 @@ function syncTracking(
     token: string,
     getWindow: () => BrowserWindow | null,
     failureTarget: string = tracking.clientSessionId
-): Promise<TrackingSyncState | null> {
+): Promise<SyncOutcome> {
     const previous = upsertChains.get(tracking.clientSessionId) ?? Promise.resolve();
     const run = previous.then(() => sendTracking(tracking, token, getWindow, failureTarget));
     const tail = run.then(
@@ -144,12 +146,36 @@ function syncTracking(
     return run;
 }
 
+function discardIfLive(clientSessionId: string, getWindow: () => BrowserWindow | null): void {
+    if (getTracking()?.clientSessionId !== clientSessionId) {
+        return;
+    }
+
+    stopCaptureTimer();
+    stopActivityReportTimer();
+    stopTimeReportTimer();
+    discardCurrentSession(clientSessionId);
+    stopIdleWatch();
+    emitTrackingStateChanged(getWindow(), null);
+}
+
+function rejectArchivedSession(
+    tracking: TrackingSession,
+    getWindow: () => BrowserWindow | null
+): void {
+    applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.REJECTED, getWindow);
+    discardIfLive(tracking.clientSessionId, getWindow);
+    discardTimeReportEntries(tracking.clientSessionId);
+    emitProjectArchived(getWindow());
+    emitTimeDataChanged(getWindow(), { organizationSlug: tracking.organizationSlug });
+}
+
 async function sendTracking(
     tracking: TrackingSession,
     token: string,
     getWindow: () => BrowserWindow | null,
     failureTarget: string
-): Promise<TrackingSyncState | null> {
+): Promise<SyncOutcome> {
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
@@ -175,6 +201,12 @@ async function sendTracking(
         return null;
     }
 
+    if (result.error.code === TRACKING_ERROR_CODE.PROJECT_ARCHIVED) {
+        rejectArchivedSession(tracking, getWindow);
+
+        return TRACKING_ERROR_CODE.PROJECT_ARCHIVED;
+    }
+
     const syncState =
         result.error.code === TRACKING_ERROR_CODE.SESSION_REJECTED
             ? TRACKING_SYNC_STATE.REJECTED
@@ -182,19 +214,8 @@ async function sendTracking(
 
     applySyncState(failureTarget, syncState, getWindow);
 
-    if (
-        syncState === TRACKING_SYNC_STATE.REJECTED &&
-        getTracking()?.clientSessionId === failureTarget
-    ) {
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        discardCurrentSession(failureTarget);
-        stopIdleWatch();
-        emitTrackingStateChanged(getWindow(), null);
-    }
-
     if (syncState === TRACKING_SYNC_STATE.REJECTED) {
+        discardIfLive(failureTarget, getWindow);
         discardTimeReportEntries(tracking.clientSessionId);
         discardActivityEntries(tracking.clientSessionId);
         discardScreenshotEntries(tracking.clientSessionId);
@@ -229,7 +250,11 @@ async function syncSwitch(
 
     const openedState = await syncTracking(opened, token, getWindow);
 
-    if (openedState === TRACKING_SYNC_STATE.SYNCED && closedState !== TRACKING_SYNC_STATE.SYNCED) {
+    if (
+        openedState === TRACKING_SYNC_STATE.SYNCED &&
+        closedState !== TRACKING_SYNC_STATE.SYNCED &&
+        closedState !== TRACKING_ERROR_CODE.PROJECT_ARCHIVED
+    ) {
         applySyncState(opened.clientSessionId, closedState, getWindow);
     }
 }

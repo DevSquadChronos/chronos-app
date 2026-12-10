@@ -216,7 +216,10 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('tracking:switch', input),
 
         onStateChanged: (callback: (snapshot: TrackingSnapshot | null) => void): (() => void) =>
-            subscribe('tracking:on-state-changed', callback)
+            subscribe('tracking:on-state-changed', callback),
+
+        onProjectArchived: (callback: () => void): (() => void) =>
+            subscribe('tracking:on-project-archived', () => callback())
     },
 
     idle: {

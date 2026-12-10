@@ -183,6 +183,36 @@ describe('tracking api', () => {
         }
     );
 
+    it('reports project_archived on a 422 that names the archived project (DTT-337)', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse(
+                {
+                    message: 'This project was archived. Time can no longer be tracked on it.',
+                    errors: {
+                        project: ['This project was archived. Time can no longer be tracked on it.']
+                    }
+                },
+                422
+            )
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'project_archived' }
+        });
+    });
+
+    it('keeps session_rejected on a 422 about another field (DTT-337)', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({ errors: { task_id: ['The selected task is not available.'] } }, 422)
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_rejected' }
+        });
+    });
+
     it('reports unknown_error on a server fault, which stays retryable', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 500));
 
