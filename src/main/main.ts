@@ -1,4 +1,4 @@
-import { join, resolve } from 'path';
+import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
