@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import { endsWithLineContinuation } from '@/helpers/line-continuation';
 import { HISTORY_MAX_BYTES, HISTORY_MAX_LINE_LENGTH } from '@/main/constants/suspicious-activity';
 import { toBackendTimestamp } from '@/main/services/api';
 import type { HistoryCommand, HistoryShell } from '@/main/types/suspicious-activity';
@@ -24,19 +25,13 @@ type Snapshot =
 const ZSH_EXTENDED = /^: (\d{1,12}):\d{1,12};([\s\S]*)$/;
 const BASH_TIMESTAMP = /^#(\d{9,12})$/;
 
-function endsWithContinuation(line: string): boolean {
-    const trailing = line.length - line.replace(/\\+$/, '').length;
-
-    return trailing % 2 === 1;
-}
-
 function parseZsh(lines: string[]): HistoryEntry[] {
     const entries: HistoryEntry[] = [];
 
     for (let index = 0; index < lines.length; index += 1) {
         let raw = lines[index];
 
-        while (endsWithContinuation(raw) && index + 1 < lines.length) {
+        while (endsWithLineContinuation(raw) && index + 1 < lines.length) {
             index += 1;
             raw = `${raw}\n${lines[index]}`;
         }

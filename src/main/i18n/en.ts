@@ -36,5 +36,8 @@ export const en: Record<string, string> = {
     '{{duration}} over': '{{duration}} over',
     'Update ready': 'Update ready',
     'Chronos {{version}} is available. Install it from Settings → Updates.':
-        'Chronos {{version}} is available. Install it from Settings → Updates.'
+        'Chronos {{version}} is available. Install it from Settings → Updates.',
+    'Chronos could not start': 'Chronos could not start',
+    'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.':
+        'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
 };

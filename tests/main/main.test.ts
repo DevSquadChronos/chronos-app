@@ -516,6 +516,7 @@ vi.mock('electron', () => ({
             appEvents[event] = cb;
         }),
         quit: vi.fn(),
+        exit: vi.fn(),
         focus: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
@@ -552,6 +553,7 @@ vi.mock('electron', () => ({
             handlers[channel] = cb;
         })
     },
+    dialog: { showErrorBox: vi.fn() },
     powerMonitor: { on: vi.fn(), removeListener: vi.fn() },
     shell: {
         openExternal: vi.fn().mockResolvedValue(undefined)
@@ -939,6 +941,40 @@ describe('main', () => {
 
             expect(mainWindow.show).toHaveBeenCalledTimes(1);
             expect(app.focus).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('startup failure', () => {
+        it('logs the error, tells the user and exits when startup throws', async () => {
+            const { app, dialog } = await import('electron');
+            const error = new Error('db locked');
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw error;
+            });
+
+            await boot();
+
+            expect(errorSpy).toHaveBeenCalledWith('[startup] failed', error);
+            expect(dialog.showErrorBox).toHaveBeenCalledWith(
+                'Chronos could not start',
+                'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
+            );
+            expect(app.exit).toHaveBeenCalledWith(1);
+            errorSpy.mockRestore();
+        });
+
+        it('neither shows the error nor exits when startup succeeds', async () => {
+            const { app, dialog } = await import('electron');
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+
+            await boot();
+
+            expect(dialog.showErrorBox).not.toHaveBeenCalled();
+            expect(app.exit).not.toHaveBeenCalled();
         });
     });
 
