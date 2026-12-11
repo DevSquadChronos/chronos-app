@@ -533,8 +533,8 @@ vi.mock('electron', () => ({
                 show: vi.fn(),
                 moveTop: vi.fn(),
                 focus: vi.fn(),
-                loadURL: vi.fn(),
-                loadFile: vi.fn(),
+                loadURL: vi.fn().mockResolvedValue(undefined),
+                loadFile: vi.fn().mockResolvedValue(undefined),
                 webContents: {
                     openDevTools: vi.fn(),
                     setWindowOpenHandler: vi.fn(),
@@ -825,6 +825,31 @@ describe('main', () => {
             );
             expect(mainWindow.loadURL).not.toHaveBeenCalled();
         });
+
+        it.each([
+            ['development', 'loadURL'],
+            ['production', 'loadFile']
+        ] as const)(
+            'logs a failed page load in %s instead of leaving it unhandled',
+            async (env, method) => {
+                process.env.NODE_ENV = env;
+                const { BrowserWindow } = await import('electron');
+                const error = new Error('ERR_FILE_NOT_FOUND');
+                const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+                const create = vi.mocked(BrowserWindow).getMockImplementation()!;
+                vi.mocked(BrowserWindow).mockImplementationOnce(function (this: unknown, ...args) {
+                    const win = create.apply(this, args);
+                    win[method] = vi.fn().mockRejectedValue(error);
+
+                    return win;
+                });
+
+                await boot();
+
+                expect(errorSpy).toHaveBeenCalledWith('[window] load failed', error);
+                errorSpy.mockRestore();
+            }
+        );
 
         it('denies every window.open request', async () => {
             await boot();

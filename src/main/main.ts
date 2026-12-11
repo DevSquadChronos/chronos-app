@@ -177,11 +177,15 @@ function createWindow(): BrowserWindow {
         void revalidateSessionOnResume(win);
     });
 
+    const logLoadFailure = (error: unknown): void => {
+        console.error('[window] load failed', error);
+    };
+
     if (isDev) {
-        win.loadURL(`http://localhost:${devServerPort}`);
+        win.loadURL(`http://localhost:${devServerPort}`).catch(logLoadFailure);
         win.webContents.openDevTools({ mode: 'detach' });
     } else {
-        win.loadFile(resolve(__dirname, 'app/index.html'));
+        win.loadFile(resolve(__dirname, 'app/index.html')).catch(logLoadFailure);
     }
 
     return win;
