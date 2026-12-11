@@ -1205,6 +1205,118 @@ describe('tracking IPC', () => {
         );
     });
 
+    describe('a session whose project was archived (DTT-337)', () => {
+        it('stops and discards the live session like any rejection', async () => {
+            const session = trackingSession();
+
+            startTracking.mockReturnValue({ ok: true, value: session });
+            getTracking.mockReturnValue(session);
+            setSyncState.mockReturnValue(trackingSession({ syncState: 'rejected' }));
+            upsertTrackingSession.mockResolvedValue({
+                ok: false,
+                error: { code: 'project_archived' }
+            });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:start']({}, VALID_START);
+
+            await vi.waitFor(() =>
+                expect(discardCurrentSession).toHaveBeenCalledWith(session.clientSessionId)
+            );
+
+            expect(stopCaptureTimer).toHaveBeenCalled();
+            expect(stopActivityReportTimer).toHaveBeenCalled();
+            expect(stopTimeReportTimer).toHaveBeenCalled();
+            expect(stopIdleWatch).toHaveBeenCalled();
+            expect(setSyncState).toHaveBeenCalledWith(session.clientSessionId, 'rejected');
+        });
+
+        it('keeps the queued activity and screenshots so the time before the archive keeps them', async () => {
+            const session = trackingSession();
+
+            startTracking.mockReturnValue({ ok: true, value: session });
+            getTracking.mockReturnValue(session);
+            upsertTrackingSession.mockResolvedValue({
+                ok: false,
+                error: { code: 'project_archived' }
+            });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:start']({}, VALID_START);
+
+            await vi.waitFor(() => expect(discardCurrentSession).toHaveBeenCalled());
+
+            expect(discardActivitySession).not.toHaveBeenCalled();
+            expect(discardScreenshotSession).not.toHaveBeenCalled();
+        });
+
+        it('tells the renderer and refreshes the task list', async () => {
+            const session = trackingSession();
+
+            startTracking.mockReturnValue({ ok: true, value: session });
+            getTracking.mockReturnValue(session);
+            upsertTrackingSession.mockResolvedValue({
+                ok: false,
+                error: { code: 'project_archived' }
+            });
+
+            const win = createWindow();
+            const handlers = await register(win);
+            await handlers['tracking:start']({}, VALID_START);
+
+            await vi.waitFor(() =>
+                expect(win.webContents.send).toHaveBeenCalledWith(
+                    'tracking:on-project-archived',
+                    null
+                )
+            );
+
+            expect(win.webContents.send).toHaveBeenCalledWith('time-data:on-changed', {
+                organizationSlug: 'atlas-labs'
+            });
+        });
+
+        it('on a switch, rejects only the closed session and keeps the one just opened', async () => {
+            const closed = trackingSession({
+                clientSessionId: 'closed-0000-4000-8000-000000000000',
+                status: 'paused',
+                runningSince: null,
+                runningSinceMono: null,
+                periods: [
+                    { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:00:30.000Z' }
+                ]
+            });
+            const opened = trackingSession({
+                clientSessionId: 'opened-0000-4000-8000-000000000000',
+                taskId: 502,
+                taskTitle: 'Retry queue',
+                startedAt: '2026-09-04T13:00:30.000Z',
+                periods: [{ startedAt: '2026-09-04T13:00:30.000Z', endedAt: null }]
+            });
+
+            getTracking.mockReturnValue(opened);
+            switchTracking.mockReturnValue({ ok: true, value: { closed, opened } });
+            upsertTrackingSession
+                .mockResolvedValueOnce({ ok: false, error: { code: 'project_archived' } })
+                .mockResolvedValue({ ok: true, value: undefined });
+
+            const handlers = await register(createWindow());
+            await handlers['tracking:switch'](
+                {},
+                { ...VALID_START, taskId: 502, taskTitle: 'Retry queue' }
+            );
+
+            await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
+            await new Promise((resolve) => setTimeout(resolve, 10));
+
+            expect(discardCurrentSession).not.toHaveBeenCalled();
+            expect(setSyncState).toHaveBeenCalledWith(closed.clientSessionId, 'rejected');
+            expect(setSyncState).not.toHaveBeenCalledWith(opened.clientSessionId, 'rejected');
+            expect(setSyncState).toHaveBeenCalledWith(opened.clientSessionId, 'synced');
+        });
+    });
+
     it.each([
         ['a retryable failure', { code: 'unknown_error' }],
         ['an expired token', { code: 'session_expired' }]

@@ -162,19 +162,16 @@ describe('tracking api', () => {
         expect(fetchMock.mock.calls[0][0]).toContain('/api/organizations/atlas%20labs/tracking');
     });
 
-    it.each([401, 403])(
-        'reports session_expired on %i, an account-level problem (DTT-103)',
-        async (status) => {
-            fetchMock.mockResolvedValue(jsonResponse({}, status));
+    it('reports session_expired on 401, an account-level problem (DTT-103)', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
 
-            await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
-                ok: false,
-                error: { code: 'session_expired' }
-            });
-        }
-    );
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_expired' }
+        });
+    });
 
-    it.each([404, 422])(
+    it.each([403, 404, 422])(
         'reports session_rejected on %i, an item-level problem (DTT-103)',
         async (status) => {
             fetchMock.mockResolvedValue(jsonResponse({}, status));
@@ -185,6 +182,36 @@ describe('tracking api', () => {
             });
         }
     );
+
+    it('reports project_archived on a 422 that names the archived project (DTT-337)', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse(
+                {
+                    message: 'This project was archived. Time can no longer be tracked on it.',
+                    errors: {
+                        project: ['This project was archived. Time can no longer be tracked on it.']
+                    }
+                },
+                422
+            )
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'project_archived' }
+        });
+    });
+
+    it('keeps session_rejected on a 422 about another field (DTT-337)', async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({ errors: { task_id: ['The selected task is not available.'] } }, 422)
+        );
+
+        await expect(upsertTrackingSession('token-123', session())).resolves.toEqual({
+            ok: false,
+            error: { code: 'session_rejected' }
+        });
+    });
 
     it('reports unknown_error on a server fault, which stays retryable', async () => {
         fetchMock.mockResolvedValue(jsonResponse({}, 500));

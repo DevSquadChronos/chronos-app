@@ -1,8 +1,9 @@
+import { z } from 'zod';
 import { SYNC_FAILURE_KIND } from '@/contracts/sync';
 import type { SyncFailureKind } from '@/contracts/sync';
 import { TRACKING_ERROR_CODE } from '@/contracts/tracking';
 import type { TrackingError, TrackingErrorCode, TrackingStatus } from '@/contracts/tracking';
-import { classifyHttpFailure } from '@/main/constants/http-status';
+import { HTTP_STATUS, classifyHttpFailure } from '@/main/constants/http-status';
 import { organizationPath, toOutcome } from '@/main/services/api';
 import { signedApi } from '@/main/services/signing/signed-api';
 import { noteThrottled } from '@/main/services/sync/backoff';
@@ -17,7 +18,18 @@ const ERROR_CODE_BY_FAILURE: Record<SyncFailureKind, TrackingErrorCode> = {
     [SYNC_FAILURE_KIND.RETRYABLE]: TRACKING_ERROR_CODE.UNKNOWN_ERROR
 };
 
-function errorCode(status: number): TrackingErrorCode {
+const projectArchivedSchema = z.object({
+    errors: z.object({ project: z.array(z.string()).min(1) })
+});
+
+function errorCode(status: number, data: unknown): TrackingErrorCode {
+    if (
+        status === HTTP_STATUS.UNPROCESSABLE_ENTITY &&
+        projectArchivedSchema.safeParse(data).success
+    ) {
+        return TRACKING_ERROR_CODE.PROJECT_ARCHIVED;
+    }
+
     return ERROR_CODE_BY_FAILURE[classifyHttpFailure(status)];
 }
 
@@ -56,12 +68,12 @@ export async function upsertTrackingSession(
     return toOutcome(result, {
         value: () => undefined,
         networkError: TRACKING_ERROR_CODE.UNKNOWN_ERROR,
-        httpError: (status) => {
+        httpError: (status, data) => {
             if (classifyHttpFailure(status) === SYNC_FAILURE_KIND.THROTTLED) {
                 noteThrottled(tracking.clientSessionId);
             }
 
-            return errorCode(status);
+            return errorCode(status, data);
         }
     });
 }

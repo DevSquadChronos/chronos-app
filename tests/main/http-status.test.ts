@@ -9,11 +9,11 @@ describe('classifyHttpFailure', () => {
         }
     );
 
-    it.each([401, 403])('treats %i as an account-level failure', (status) => {
-        expect(classifyHttpFailure(status)).toBe('account');
+    it('treats 401 as an account-level failure', () => {
+        expect(classifyHttpFailure(401)).toBe('account');
     });
 
-    it.each([404, 422])('treats %i as a rejected item', (status) => {
+    it.each([403, 404, 422])('treats %i as a rejected item', (status) => {
         expect(classifyHttpFailure(status)).toBe('rejected');
     });
 

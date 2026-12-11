@@ -40,6 +40,7 @@ export const TRACKING_ERROR_CODE = {
     SESSION_EXPIRED: BASE_ERROR_CODE.SESSION_EXPIRED,
     UNKNOWN_ERROR: BASE_ERROR_CODE.UNKNOWN_ERROR,
     SESSION_REJECTED: 'session_rejected',
+    PROJECT_ARCHIVED: 'project_archived',
     ALREADY_TRACKING: 'already_tracking',
     NOT_TRACKING: 'not_tracking',
     NOT_RUNNING: 'not_running',

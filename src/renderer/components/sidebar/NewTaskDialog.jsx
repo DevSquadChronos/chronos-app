@@ -54,6 +54,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
     const projects = useCreatableProjects(activeOrganizationSlug, true);
     const [title, setTitle] = useState(initialName);
     const [projectId, setProjectId] = useState(null);
+    const selectedProject = projects.projects.find((project) => project.id === projectId);
     const [description, setDescription] = useState('');
     const [tried, setTried] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -175,7 +176,7 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                         >
                             <SelectTrigger
                                 id="new-task-project"
-                                className="h-11! w-full rounded-full border-input px-4"
+                                className="h-11! w-full rounded-full border-input px-4 *:data-[slot=select-value]:min-w-0"
                                 aria-required="true"
                                 aria-invalid={projectError ? true : undefined}
                                 aria-describedby={
@@ -188,12 +189,25 @@ function NewTaskForm({ initialName, onClose, onCreate }) {
                                             ? t('Loading projects…')
                                             : t('Select a project')
                                     }
-                                />
+                                >
+                                    {selectedProject && (
+                                        <span className="truncate">{selectedProject.name}</span>
+                                    )}
+                                </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent
+                                position="popper"
+                                className="w-(--radix-select-trigger-width)"
+                            >
                                 {projects.projects.map((project) => (
-                                    <SelectItem key={project.id} value={String(project.id)}>
-                                        {project.name}
+                                    <SelectItem
+                                        key={project.id}
+                                        value={String(project.id)}
+                                        className="*:[span]:last:min-w-0"
+                                    >
+                                        <span className="line-clamp-2 break-words">
+                                            {project.name}
+                                        </span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>

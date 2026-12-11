@@ -30,7 +30,7 @@ export function toOutcome<Data, Value, Code extends string>(
     map: {
         value: (data: Data) => Value;
         networkError: Code;
-        httpError: (status: number) => Code;
+        httpError: (status: number, data: unknown) => Code;
     }
 ): Outcome<Value, BaseError<Code>> {
     switch (result.kind) {
@@ -39,7 +39,7 @@ export function toOutcome<Data, Value, Code extends string>(
         case 'network-error':
             return { ok: false, error: { code: map.networkError } };
         case 'http-error':
-            return { ok: false, error: { code: map.httpError(result.status) } };
+            return { ok: false, error: { code: map.httpError(result.status, result.data) } };
     }
 }
 

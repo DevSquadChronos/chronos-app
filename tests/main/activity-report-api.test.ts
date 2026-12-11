@@ -168,12 +168,21 @@ describe('activity report api', () => {
         });
     });
 
-    it('classifies a 403 as an account failure', async () => {
-        fetchMock.mockResolvedValue(jsonResponse({}, 403));
+    it('classifies a 401 as an account failure', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
 
         await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
             ok: false,
             errorKind: 'account'
+        });
+    });
+
+    it('classifies a 403 as rejected, since the organization refused this member', async () => {
+        fetchMock.mockResolvedValue(jsonResponse({}, 403));
+
+        await expect(uploadActivityReport('token-123', entry())).resolves.toEqual({
+            ok: false,
+            errorKind: 'rejected'
         });
     });
 

@@ -264,6 +264,7 @@ describe('preload', () => {
 
         expect(Object.keys(tracking).sort()).toEqual([
             'getState',
+            'onProjectArchived',
             'onStateChanged',
             'pause',
             'resume',
@@ -358,6 +359,38 @@ describe('preload', () => {
 
         expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
             'tracking:on-state-changed',
+            handler
+        );
+    });
+
+    it('calls back with no payload when the project of the session was archived (DTT-337)', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/preload.ts');
+
+        const calls: unknown[][] = [];
+        const tracking = (
+            exposed.api as {
+                tracking: { onProjectArchived: (cb: (...args: unknown[]) => void) => () => void };
+            }
+        ).tracking;
+
+        const unsubscribe = tracking.onProjectArchived((...args) => calls.push(args));
+
+        const [channel, handler] = vi.mocked(ipcRenderer.on).mock.calls.at(-1) as [
+            string,
+            (event: unknown, payload: unknown) => void
+        ];
+
+        expect(channel).toBe('tracking:on-project-archived');
+
+        handler({ sender: 'ipc-event' }, null);
+
+        expect(calls).toEqual([[]]);
+
+        unsubscribe();
+
+        expect(ipcRenderer.removeListener).toHaveBeenCalledWith(
+            'tracking:on-project-archived',
             handler
         );
     });
