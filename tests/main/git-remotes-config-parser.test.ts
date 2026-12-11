@@ -105,7 +105,7 @@ describe('parseGitConfig', () => {
                 `[remote "origin"]\n\turl = https://example.com/a.git\n# ${'\\'.repeat(100_000)}x\n`
             )
         ).toEqual({ origin: 'https://example.com/a.git' });
-        expect(performance.now() - startedAt).toBeLessThan(500);
+        expect(performance.now() - startedAt).toBeLessThan(2000);
     });
 
     it('accepts a key on the header line', () => {

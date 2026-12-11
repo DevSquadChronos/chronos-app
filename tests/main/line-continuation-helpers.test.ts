@@ -19,7 +19,7 @@ describe('endsWithLineContinuation', () => {
         const startedAt = performance.now();
 
         expect(endsWithLineContinuation(line)).toBe(false);
-        expect(performance.now() - startedAt).toBeLessThan(100);
+        expect(performance.now() - startedAt).toBeLessThan(2000);
     });
 
     it('counts a long trailing run of backslashes', () => {

@@ -991,6 +991,42 @@ describe('main', () => {
             errorSpy.mockRestore();
         });
 
+        it('stops what startup already started before exiting, without touching tracking', async () => {
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw new Error('db locked');
+            });
+
+            await boot();
+
+            expect(destroyTray).toHaveBeenCalledTimes(1);
+            expect(stopMonitoring).toHaveBeenCalledTimes(1);
+            expect(stopTrackReminder).toHaveBeenCalledTimes(1);
+            expect(pauseTracking).not.toHaveBeenCalled();
+            expect(syncOnQuit).not.toHaveBeenCalled();
+            errorSpy.mockRestore();
+        });
+
+        it('still exits when stopping the started services throws', async () => {
+            const { app, dialog } = await import('electron');
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw new Error('db locked');
+            });
+            destroyTray.mockImplementationOnce(() => {
+                throw new Error('tray gone');
+            });
+
+            await boot();
+
+            expect(errorSpy).toHaveBeenCalledWith('[startup] cleanup failed', expect.any(Error));
+            expect(dialog.showErrorBox).toHaveBeenCalledTimes(1);
+            expect(app.exit).toHaveBeenCalledWith(1);
+            errorSpy.mockRestore();
+        });
+
         it('neither shows the error nor exits when startup succeeds', async () => {
             const { app, dialog } = await import('electron');
             vi.mocked(app.exit).mockClear();
@@ -1367,7 +1403,7 @@ describe('main', () => {
 
         appEvents['activate']({}, false);
 
-        expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
+        expect(vi.mocked(BrowserWindow).mock.calls).toHaveLength(created + 1);
     });
 
     it('keeps the main window on the app page and refuses any other navigation', async () => {

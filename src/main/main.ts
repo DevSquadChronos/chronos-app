@@ -270,183 +270,196 @@ function configureTimezone(): void {
     });
 }
 
-app.whenReady()
-    .then(() => {
-        getDb();
-        configureTimezone();
+function startApp(): void {
+    getDb();
+    configureTimezone();
 
-        ipcMain.handle('app:info', () => ({
-            name: app.getName(),
-            version: app.getVersion(),
-            platform: process.platform,
-            copyright: APP_COPYRIGHT
-        }));
+    ipcMain.handle('app:info', () => ({
+        name: app.getName(),
+        version: app.getVersion(),
+        platform: process.platform,
+        copyright: APP_COPYRIGHT
+    }));
 
-        registerAuthHandlers(ipcMain, () => mainWindow);
-        registerOrganizationHandlers(ipcMain, () => mainWindow);
-        registerPermissionHandlers(ipcMain);
-        registerTaskHandlers(ipcMain, () => mainWindow);
-        registerCalendarHandlers(ipcMain, () => mainWindow);
-        registerProjectHandlers(ipcMain, () => mainWindow);
-        registerTimeboxHandlers(ipcMain, () => mainWindow);
-        registerTrackReminderHandlers(ipcMain, () => mainWindow);
-        registerTimeSummaryHandlers(ipcMain, () => mainWindow);
-        registerTargetHoursHandlers(ipcMain, () => mainWindow);
-        registerTimezoneHandlers(ipcMain, () => mainWindow);
-        registerTimeEntriesHandlers(ipcMain, () => mainWindow);
-        registerTrackingHandlers(ipcMain, () => mainWindow);
-        registerIdleHandlers(ipcMain);
-        registerSyncHandlers(ipcMain);
-        registerWebAppHandlers(ipcMain, () => mainWindow);
-        registerGitRemotesHandlers(ipcMain, () => mainWindow);
-        registerClockHandlers(ipcMain, { getMainWindow: () => mainWindow, getPopupWebContents });
-        registerUpdateHandlers(ipcMain, () => mainWindow);
-        registerLanguageHandlers(ipcMain, () => mainWindow);
-        registerCallbackProtocol();
-        setMainWindowProvider(() => mainWindow);
-        setIdleWindowProvider(() => mainWindow);
-        setIdleAttentionHandler(pullAppToFront);
-        setIdleTransitions({
-            pauseAt: pauseTrackedSessionAt,
-            excludeIdleSpan: excludeIdleSpanFrom
-        });
-        configureAlertNotifications({
-            onOpenTask: (input) => {
-                pullAppToFront();
-                emitOpenTask(mainWindow, input);
-            },
-            onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
-        });
-        configureTimeboxes();
-        startClockMonitor();
-        configureTrackReminder({ onRemind: pullAppToFront });
-        addTrackingStateListener((snapshot) => {
-            noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
-        });
-        configureTimerCommands({
-            withSession: (read) => withSession(() => mainWindow, read),
-            startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
-            switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
-            pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
-            resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
-            canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
-        });
-        configureLiveUpdates({
-            onChanged: (organizationSlug) => {
-                emitTimeDataChanged(mainWindow, { organizationSlug });
-                void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
-                    refreshDailyBaseline(organizationSlug)
-                );
-            },
-            onAlertNotification: (payload) => showAlertNotification(payload),
-            onSessionInvalid: () => emitSessionInvalidated(mainWindow),
-            onTimerCommand: (command) => void runTimerCommand(command),
-            onSubscribed: () => void catchUpTimerCommands()
-        });
-        startHeartbeat(async () => {
-            await retryControlQueuePending();
-            await refreshAndReconcileMonitoring().catch((error: unknown) => {
-                console.error('[monitoring] setting refresh failed', error);
-            });
-            await syncTrackReminderPreferences().catch((error: unknown) => {
-                console.error('[track-reminder] preferences sync failed', error);
-            });
-            await retryQueuedActivityUploads();
-            await Promise.all([
-                retryQueuedUploads(),
-                flushUsbQueue(),
-                flushGitRemoteQueue(),
-                flushSuspiciousActivityQueue(),
-                retryQueuedTimeReportUploads(),
-                retryTimeboxReports()
-            ]);
-            emitSyncStatusChanged(mainWindow, getSyncStatus());
-        }, syncHeartbeatIntervalMs);
-        onSyncStateChanged(() => {
-            emitSyncStatusChanged(mainWindow, getSyncStatus());
-            reconcileLiveConnection();
-        });
-
-        initUpdater();
-
-        let previousUpdateState = getUpdateStatus().state;
-
-        onUpdateStateChanged(() => {
-            const status = getUpdateStatus();
-            const readyMoment = isUpdateReadyMoment(previousUpdateState, status);
-
-            previousUpdateState = status.state;
-            emitUpdateStatusChanged(mainWindow, status);
-
-            if (readyMoment && status.version && takeDownloadedNotification(status.version)) {
-                showUpdateReadyNotification(status.version, { onOpen: pullAppToFront });
-            }
-        });
-
-        if (app.isPackaged) {
-            startUpdateScheduler();
-        }
-
-        const storedSession = readSession();
-
-        if (storedSession) {
-            restoreTracking(storedSession.userId);
-            applyPersistedIdleEpisode();
-            syncRestoredTracking(() => mainWindow);
-            void syncTrackReminderPreferences();
-            startTrackReminder();
-        }
-
-        void checkConnectivity().then(reconcileLiveConnection);
-
-        mainWindow = createWindow();
-        initTray(() => mainWindow, pullAppToFront);
-
-        if (isMac) {
-            startCliServer(
-                join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
-                createCliCommandHandler({
-                    withSession: (read) => withSession(() => mainWindow, read),
-                    startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
-                    switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
-                    stopTrackedSession: () => stopTrackedSession(() => mainWindow),
-                    pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
-                    resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
-                    localEntriesToday,
-                    isSignedIn: () => readSession() !== null,
-                    sessionUserId: () => readSession()?.userId ?? null,
-                    canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
-                })
+    registerAuthHandlers(ipcMain, () => mainWindow);
+    registerOrganizationHandlers(ipcMain, () => mainWindow);
+    registerPermissionHandlers(ipcMain);
+    registerTaskHandlers(ipcMain, () => mainWindow);
+    registerCalendarHandlers(ipcMain, () => mainWindow);
+    registerProjectHandlers(ipcMain, () => mainWindow);
+    registerTimeboxHandlers(ipcMain, () => mainWindow);
+    registerTrackReminderHandlers(ipcMain, () => mainWindow);
+    registerTimeSummaryHandlers(ipcMain, () => mainWindow);
+    registerTargetHoursHandlers(ipcMain, () => mainWindow);
+    registerTimezoneHandlers(ipcMain, () => mainWindow);
+    registerTimeEntriesHandlers(ipcMain, () => mainWindow);
+    registerTrackingHandlers(ipcMain, () => mainWindow);
+    registerIdleHandlers(ipcMain);
+    registerSyncHandlers(ipcMain);
+    registerWebAppHandlers(ipcMain, () => mainWindow);
+    registerGitRemotesHandlers(ipcMain, () => mainWindow);
+    registerClockHandlers(ipcMain, { getMainWindow: () => mainWindow, getPopupWebContents });
+    registerUpdateHandlers(ipcMain, () => mainWindow);
+    registerLanguageHandlers(ipcMain, () => mainWindow);
+    registerCallbackProtocol();
+    setMainWindowProvider(() => mainWindow);
+    setIdleWindowProvider(() => mainWindow);
+    setIdleAttentionHandler(pullAppToFront);
+    setIdleTransitions({
+        pauseAt: pauseTrackedSessionAt,
+        excludeIdleSpan: excludeIdleSpanFrom
+    });
+    configureAlertNotifications({
+        onOpenTask: (input) => {
+            pullAppToFront();
+            emitOpenTask(mainWindow, input);
+        },
+        onOpenChronos: (organizationSlug) => void openDashboard(organizationSlug)
+    });
+    configureTimeboxes();
+    startClockMonitor();
+    configureTrackReminder({ onRemind: pullAppToFront });
+    addTrackingStateListener((snapshot) => {
+        noteTrackReminderTracking(snapshot?.status === TRACKING_STATUS.RUNNING);
+    });
+    configureTimerCommands({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+    });
+    configureLiveUpdates({
+        onChanged: (organizationSlug) => {
+            emitTimeDataChanged(mainWindow, { organizationSlug });
+            void reconcileTrackedPeriods(() => mainWindow, organizationSlug).finally(() =>
+                refreshDailyBaseline(organizationSlug)
             );
-
-            if (app.isPackaged) {
-                installCliLink(process.resourcesPath);
-            }
-        }
-
-        app.on('activate', (_event, hasVisibleWindows) => {
-            if (!hasVisibleWindows) {
-                showMainWindow();
-            }
+        },
+        onAlertNotification: (payload) => showAlertNotification(payload),
+        onSessionInvalid: () => emitSessionInvalidated(mainWindow),
+        onTimerCommand: (command) => void runTimerCommand(command),
+        onSubscribed: () => void catchUpTimerCommands()
+    });
+    startHeartbeat(async () => {
+        await retryControlQueuePending();
+        await refreshAndReconcileMonitoring().catch((error: unknown) => {
+            console.error('[monitoring] setting refresh failed', error);
         });
-    })
-    .catch((error: unknown) => {
-        console.error('[startup] failed', error);
-        dialog.showErrorBox(
-            t('Chronos could not start'),
-            t(
-                'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
-            )
-        );
-        app.exit(1);
+        await syncTrackReminderPreferences().catch((error: unknown) => {
+            console.error('[track-reminder] preferences sync failed', error);
+        });
+        await retryQueuedActivityUploads();
+        await Promise.all([
+            retryQueuedUploads(),
+            flushUsbQueue(),
+            flushGitRemoteQueue(),
+            flushSuspiciousActivityQueue(),
+            retryQueuedTimeReportUploads(),
+            retryTimeboxReports()
+        ]);
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+    }, syncHeartbeatIntervalMs);
+    onSyncStateChanged(() => {
+        emitSyncStatusChanged(mainWindow, getSyncStatus());
+        reconcileLiveConnection();
     });
 
-app.on('before-quit', () => {
+    initUpdater();
+
+    let previousUpdateState = getUpdateStatus().state;
+
+    onUpdateStateChanged(() => {
+        const status = getUpdateStatus();
+        const readyMoment = isUpdateReadyMoment(previousUpdateState, status);
+
+        previousUpdateState = status.state;
+        emitUpdateStatusChanged(mainWindow, status);
+
+        if (readyMoment && status.version && takeDownloadedNotification(status.version)) {
+            showUpdateReadyNotification(status.version, { onOpen: pullAppToFront });
+        }
+    });
+
+    if (app.isPackaged) {
+        startUpdateScheduler();
+    }
+
+    const storedSession = readSession();
+
+    if (storedSession) {
+        restoreTracking(storedSession.userId);
+        applyPersistedIdleEpisode();
+        syncRestoredTracking(() => mainWindow);
+        void syncTrackReminderPreferences();
+        startTrackReminder();
+    }
+
+    void checkConnectivity().then(reconcileLiveConnection);
+
+    mainWindow = createWindow();
+    initTray(() => mainWindow, pullAppToFront);
+
+    if (isMac) {
+        startCliServer(
+            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
+            createCliCommandHandler({
+                withSession: (read) => withSession(() => mainWindow, read),
+                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+                localEntriesToday,
+                isSignedIn: () => readSession() !== null,
+                sessionUserId: () => readSession()?.userId ?? null,
+                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+            })
+        );
+
+        if (app.isPackaged) {
+            installCliLink(process.resourcesPath);
+        }
+    }
+
+    app.on('activate', (_event, hasVisibleWindows) => {
+        if (!hasVisibleWindows) {
+            showMainWindow();
+        }
+    });
+}
+
+function stopBackgroundServices(): void {
     stopCliServer();
     destroyTray();
     stopMonitoring();
     stopClockMonitor();
     stopTrackReminder();
+}
+
+function onStartupFailure(error: unknown): void {
+    console.error('[startup] failed', error);
+
+    try {
+        stopBackgroundServices();
+    } catch (cleanupError) {
+        console.error('[startup] cleanup failed', cleanupError);
+    }
+
+    dialog.showErrorBox(
+        t('Chronos could not start'),
+        t(
+            'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
+        )
+    );
+    app.exit(1);
+}
+
+app.whenReady().then(startApp).catch(onStartupFailure);
+
+app.on('before-quit', () => {
+    stopBackgroundServices();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

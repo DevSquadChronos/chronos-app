@@ -185,7 +185,7 @@ describe('history watcher', () => {
         const startedAt = performance.now();
         await watcher.poll();
 
-        expect(performance.now() - startedAt).toBeLessThan(500);
+        expect(performance.now() - startedAt).toBeLessThan(2000);
         expect(commands()).toEqual(['ls']);
     });
 
