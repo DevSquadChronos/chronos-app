@@ -7,6 +7,7 @@ export default defineConfig({
         silent: 'passed-only',
         coverage: {
             provider: 'v8',
+            reporter: ['text', 'html', 'lcov'],
             include: ['src/**'],
             exclude: [
                 'src/renderer/components/ui/**',
