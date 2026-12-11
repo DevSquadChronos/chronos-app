@@ -1,0 +1,200 @@
+import type { BrowserWindow, IpcMain } from 'electron';
+import { z } from 'zod';
+import {
+    TASK_CREATE_ERROR_CODE,
+    TASK_PIN_ERROR_CODE,
+    TASKS_ERROR_CODE
+} from '@/contracts/organizations';
+import type {
+    CreateTaskResult,
+    ListTasksResult,
+    SetTaskPinnedResult,
+    TaskLocalOverlayEntry,
+    WorkspaceTask
+} from '@/contracts/organizations';
+import { createPinnedTask } from '@/main/services/new-task';
+import { getLastTrackedAtByTaskId } from '@/main/services/recent-tracked-tasks';
+import { readSession } from '@/main/services/storage';
+import { setTaskPinned } from '@/main/services/task-pins';
+import { getSnapshot, listClosedUnsyncedToday } from '@/main/services/tracking';
+import { hasDailyBase, seedDailyMs } from '@/main/services/tracking/daily-elapsed';
+import { isKnownOrganization, listOrganizationTasks } from '@/main/services/workspace';
+import { emitTrackingStateChanged } from './tracking-events';
+import { withSession } from './with-session';
+
+function withRecency(tasks: WorkspaceTask[]): WorkspaceTask[] {
+    let lastTrackedAtByTaskId: Map<number, string>;
+
+    try {
+        lastTrackedAtByTaskId = getLastTrackedAtByTaskId();
+    } catch {
+        lastTrackedAtByTaskId = new Map();
+    }
+
+    return tasks.map((task) => ({
+        ...task,
+        lastTrackedAt: lastTrackedAtByTaskId.get(task.id) ?? null
+    }));
+}
+
+function localOverlay(organizationSlug: string): TaskLocalOverlayEntry[] {
+    const entries = new Map<number, TaskLocalOverlayEntry>();
+
+    try {
+        for (const [taskId, lastTrackedAt] of getLastTrackedAtByTaskId()) {
+            entries.set(taskId, { taskId, lastTrackedAt, unsyncedTodaySeconds: 0 });
+        }
+    } catch {}
+
+    const stored = readSession();
+
+    if (stored) {
+        try {
+            for (const session of listClosedUnsyncedToday(stored.userId, organizationSlug)) {
+                const entry = entries.get(session.taskId) ?? {
+                    taskId: session.taskId,
+                    lastTrackedAt: null,
+                    unsyncedTodaySeconds: 0
+                };
+
+                entry.unsyncedTodaySeconds += Math.max(1, Math.round(session.durationMs / 1000));
+                entries.set(session.taskId, entry);
+            }
+        } catch {}
+    }
+
+    return [...entries.values()];
+}
+
+const organizationSlugSchema = z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+function seedDailiesFrom(tasks: WorkspaceTask[], getWindow: () => BrowserWindow | null): void {
+    const snapshot = getSnapshot();
+    const runningTaskWasUnseeded = snapshot !== null && !hasDailyBase(snapshot.task.id);
+
+    seedDailyMs(tasks, snapshot);
+
+    if (runningTaskWasUnseeded) {
+        emitTrackingStateChanged(getWindow(), getSnapshot());
+    }
+}
+
+const listTasksPayloadSchema = z.object({
+    organizationSlug: organizationSlugSchema
+});
+
+const createTaskPayloadSchema = z
+    .object({
+        organizationSlug: organizationSlugSchema,
+        title: z.string().trim().min(1).max(255),
+        projectId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        description: z.string().max(1000).optional()
+    })
+    .strict();
+
+const setPinnedPayloadSchema = z
+    .object({
+        organizationSlug: organizationSlugSchema,
+        taskId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        pinned: z.boolean()
+    })
+    .strict();
+
+export function registerTaskHandlers(ipc: IpcMain, getWindow: () => BrowserWindow | null): void {
+    ipc.handle('tasks:list', async (_event, payload: unknown): Promise<ListTasksResult> => {
+        const parsed = listTasksPayloadSchema.safeParse(payload);
+
+        if (!parsed.success) {
+            return { ok: false, error: { code: TASKS_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+
+        const { organizationSlug } = parsed.data;
+        const result = await withSession(getWindow, (token) =>
+            listOrganizationTasks(token, organizationSlug)
+        );
+
+        if (!result.ok) {
+            return { ok: false, error: result.error };
+        }
+
+        seedDailiesFrom(result.value, getWindow);
+
+        return { ok: true, tasks: withRecency(result.value) };
+    });
+
+    ipc.handle(
+        'tasks:local-overlay',
+        async (_event, payload: unknown): Promise<TaskLocalOverlayEntry[]> => {
+            const parsed = listTasksPayloadSchema.safeParse(payload);
+
+            return parsed.success ? localOverlay(parsed.data.organizationSlug) : [];
+        }
+    );
+
+    ipc.handle(
+        'tasks:set-pinned',
+        async (_event, payload: unknown): Promise<SetTaskPinnedResult> => {
+            const parsed = setPinnedPayloadSchema.safeParse(payload);
+
+            if (!parsed.success) {
+                return { ok: false, error: { code: TASK_PIN_ERROR_CODE.UNKNOWN_ERROR } };
+            }
+
+            const { organizationSlug, taskId, pinned } = parsed.data;
+
+            if (!isKnownOrganization(organizationSlug)) {
+                return { ok: false, error: { code: TASK_PIN_ERROR_CODE.FORBIDDEN } };
+            }
+
+            try {
+                const result = await withSession(getWindow, (token) =>
+                    setTaskPinned(token, organizationSlug, taskId, pinned)
+                );
+
+                return result.ok
+                    ? { ok: true, ...result.value }
+                    : { ok: false, error: result.error };
+            } catch (error) {
+                console.error('[tasks:set-pinned]', 'failed', error);
+
+                return { ok: false, error: { code: TASK_PIN_ERROR_CODE.UNKNOWN_ERROR } };
+            }
+        }
+    );
+    ipc.handle('tasks:create', async (_event, payload: unknown): Promise<CreateTaskResult> => {
+        const parsed = createTaskPayloadSchema.safeParse(payload);
+
+        if (!parsed.success) {
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+
+        const { organizationSlug, title, projectId } = parsed.data;
+        const description = parsed.data.description?.trim();
+
+        if (!isKnownOrganization(organizationSlug)) {
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.FORBIDDEN } };
+        }
+
+        try {
+            const result = await withSession(getWindow, (token) =>
+                createPinnedTask(token, organizationSlug, {
+                    title,
+                    projectId,
+                    ...(description ? { description } : {})
+                })
+            );
+
+            return result.ok
+                ? { ok: true, task: result.value }
+                : { ok: false, error: result.error };
+        } catch (error) {
+            console.error('[tasks:create]', 'failed', error);
+
+            return { ok: false, error: { code: TASK_CREATE_ERROR_CODE.UNKNOWN_ERROR } };
+        }
+    });
+}

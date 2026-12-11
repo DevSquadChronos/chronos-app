@@ -8,26 +8,65 @@
     "type": "module",
     "scripts": {
         "postinstall": "electron-builder install-app-deps",
-        "dev": "concurrently \"vite\" \"node build.js --dev && electron .\"",
+        "dev": "concurrently \"vite\" \"pnpm build:sidecar && node build.js --dev && electron .\"",
         "build": "vite build && node build.js --prod",
-        "build:mac": "pnpm build && electron-builder --mac --universal",
+        "build:sidecar": "bash sidecar/with-cargo.sh build --release --manifest-path sidecar/ChronosActivityTracker/Cargo.toml",
+        "build:sidecar:universal": "bash sidecar/build-universal.sh",
+        "build:mac": "pnpm build && pnpm build:sidecar:universal && electron-builder --mac --universal",
         "format": "prettier . --write",
+        "lint": "eslint . --fix",
+        "lint:check": "eslint .",
         "test": "vitest run",
+        "typecheck": "tsc --noEmit",
+        "test:coverage": "vitest run --coverage",
         "test:watch": "vitest",
         "prepare": "husky"
     },
     "build": {
         "appId": "com.devsquad.chronos-app",
         "productName": "Chronos",
+        "protocols": [
+            {
+                "name": "Chronos",
+                "schemes": [
+                    "chronos-app"
+                ]
+            }
+        ],
         "files": [
-            "**/*",
-            "!node_modules${/*}"
+            "dist/**/*",
+            "package.json"
         ],
         "directories": {
             "output": "release"
         },
+        "publish": [
+            {
+                "provider": "github",
+                "owner": "DevSquadTimeTracker",
+                "repo": "chronos-releases"
+            }
+        ],
+        "extraResources": [
+            {
+                "from": "dist/sidecar",
+                "to": "sidecar"
+            },
+            {
+                "from": "bin",
+                "to": "bin"
+            }
+        ],
         "mac": {
-            "icon": "./build/icon.png",
+            "icon": "./build/icon.icns",
+            "identity": "-",
+            "hardenedRuntime": false,
+            "extendInfo": {
+                "NSDocumentsFolderUsageDescription": "Chronos checks git repositories in your Documents folder for remote changes, for your organization's security audit. Only repository settings are read.",
+                "NSDesktopFolderUsageDescription": "Chronos checks git repositories on your Desktop for remote changes, for your organization's security audit. Only repository settings are read.",
+                "NSDownloadsFolderUsageDescription": "Chronos checks git repositories in your Downloads folder for remote changes, for your organization's security audit. Only repository settings are read.",
+                "NSRemovableVolumesUsageDescription": "Chronos lists file names on drives connected to this Mac for your organization's security audit. File contents are never read."
+            },
             "target": [
                 {
                     "target": "dmg",
@@ -47,31 +86,51 @@
     "dependencies": {
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
+        "cmdk": "^1.1.1",
+        "electron-updater": "^6.8.11",
+        "i18next": "^27.1.3",
+        "laravel-echo": "^2.5.0",
         "lucide-react": "^1.33.0",
+        "pusher-js": "^8.6.0",
         "radix-ui": "^1.6.7",
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
+        "react-i18next": "^18.0.2",
         "tailwind-merge": "^3.6.0",
-        "tw-animate-css": "^1.4.0"
+        "tw-animate-css": "^1.4.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
+        "@eslint/js": "^9.39.5",
+        "@stylistic/eslint-plugin": "^5.10.0",
         "@tailwindcss/vite": "^4.3.3",
         "@testing-library/jest-dom": "^7.0.1",
         "@testing-library/react": "^16.3.3",
         "@types/node": "^26.2.0",
         "@types/react": "^19.2.18",
         "@types/react-dom": "^19.2.4",
+        "@typescript/typescript6": "^6.0.2",
         "@vitejs/plugin-react": "^6.0.5",
-        "concurrently": "^10.0.5",
-        "electron": "^40.10.6",
-        "electron-builder": "^26.15.3",
+        "@vitest/coverage-v8": "^4.1.12",
+        "concurrently": "^10.0.6",
+        "electron": "^42.11.18",
+        "electron-builder": "^26.18.0",
         "esbuild": "^0.28.2",
+        "eslint": "^9.39.5",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-import-resolver-typescript": "^4.4.5",
+        "eslint-plugin-import": "^2.32.0",
+        "eslint-plugin-jsx-a11y": "^6.10.2",
+        "eslint-plugin-react": "^7.37.5",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "globals": "^17.14.0",
         "husky": "^9.1.7",
         "jsdom": "^30.0.1",
         "prettier": "^3.9.6",
         "tailwindcss": "^4.3.3",
         "typescript": "^7.0.2",
-        "vite": "^8.2.1",
-        "vitest": "^4.1.11"
+        "typescript-eslint": "^8.72.2",
+        "vite": "^8.3.5",
+        "vitest": "^4.1.12"
     }
 }

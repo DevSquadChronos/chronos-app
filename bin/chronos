@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+SELF="$0"
+while [ -L "$SELF" ]; do
+    LINK="$(readlink "$SELF")"
+    case "$LINK" in
+        /*) SELF="$LINK" ;;
+        *) SELF="$(dirname -- "$SELF")/$LINK" ;;
+    esac
+done
+
+RESOURCES="$(CDPATH= cd -P -- "$(dirname -- "$SELF")/.." && pwd -P)"
+APP_BINARY="$(CDPATH= cd -P -- "$RESOURCES/../MacOS" && pwd -P)/Chronos"
+
+ELECTRON_RUN_AS_NODE=1 exec "$APP_BINARY" "$RESOURCES/app.asar/dist/cli.cjs" "$@"

@@ -1,0 +1,20 @@
+@layer components {
+    .input {
+        @apply h-11 w-full min-w-0 rounded-full border border-solid border-input bg-card px-4 py-3 text-base text-ink transition-[color,box-shadow] outline-none selection:bg-indigo-700 selection:text-white file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-slate-700 placeholder:text-ink-muted md:text-sm dark:bg-white/5;
+    }
+    .input:focus-visible {
+        @apply border-ring ring-3 ring-ring/25;
+    }
+    .input:disabled {
+        @apply pointer-events-none cursor-not-allowed border-slate-300 bg-slate-50 text-slate-300 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-500;
+    }
+    .input[aria-invalid='true'] {
+        @apply border-danger-400;
+    }
+    .input[aria-invalid='true']:focus-visible {
+        @apply border-2 border-danger-400;
+    }
+    .input-sm {
+        @apply h-10 py-2;
+    }
+}
