@@ -77,6 +77,7 @@ describe('organizations IPC', () => {
         isKnownOrganization.mockReset();
         setActiveOrganization.mockReset();
         refreshAndReconcileMonitoring.mockReset().mockResolvedValue(undefined);
+        maybeReportDevice.mockReset().mockResolvedValue(undefined);
         refreshEffectiveTimezone.mockReset().mockResolvedValue(undefined);
     });
 
@@ -173,6 +174,25 @@ describe('organizations IPC', () => {
             await handlers['organizations:set-active']({}, { organizationSlug: 'atlas-labs' });
 
             expect(maybeReportDevice).toHaveBeenCalledWith({ force: true });
+        });
+
+        it('logs an unexpected device report error instead of leaving it unhandled', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+            isKnownOrganization.mockReturnValue(true);
+            const error = new Error('boom');
+            maybeReportDevice.mockRejectedValueOnce(error);
+            const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+            const handlers = await register(createWindow());
+
+            await expect(
+                handlers['organizations:set-active']({}, { organizationSlug: 'atlas-labs' })
+            ).resolves.toEqual({ ok: true });
+            await vi.waitFor(() =>
+                expect(consoleError).toHaveBeenCalledWith('[device] report failed', error)
+            );
+
+            consoleError.mockRestore();
         });
 
         it('loads the member timezone for the organization it activates', async () => {

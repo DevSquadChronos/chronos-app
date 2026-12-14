@@ -176,6 +176,15 @@ describe('device reporter', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    it('logs the HTTP status of a failed report', async () => {
+        const { maybeReportDevice } = await loadReporter();
+
+        fetchMock.mockResolvedValueOnce(response(500));
+        await maybeReportDevice();
+
+        expect(console.error).toHaveBeenCalledWith('[device] report failed', 'atlas', 500);
+    });
+
     it('never logs the token', async () => {
         const { maybeReportDevice } = await loadReporter();
 

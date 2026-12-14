@@ -40,7 +40,11 @@ export async function maybeReportDevice({
         return;
     }
 
-    const outcome = await reportDevice(session.token, organizationSlug, getDeviceInfo());
+    const { outcome, status } = await reportDevice(
+        session.token,
+        organizationSlug,
+        getDeviceInfo()
+    );
 
     if (outcome === DEVICE_REPORT_OUTCOME.ACCEPTED) {
         clearBackoff(BACKOFF_KEY);
@@ -55,5 +59,5 @@ export async function maybeReportDevice({
         noteThrottled(BACKOFF_KEY);
     }
 
-    console.error('[device] report failed', organizationSlug, outcome);
+    console.error('[device] report failed', organizationSlug, status ?? 'network error');
 }

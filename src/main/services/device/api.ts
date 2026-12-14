@@ -13,25 +13,32 @@ export const DEVICE_REPORT_OUTCOME = {
 export type DeviceReportOutcome =
     (typeof DEVICE_REPORT_OUTCOME)[keyof typeof DEVICE_REPORT_OUTCOME];
 
+/** `status` is the HTTP status, or null when the request never got a response. */
+export type DeviceReportResult = { outcome: DeviceReportOutcome; status: number | null };
+
 export async function reportDevice(
     token: string,
     organizationSlug: string,
     info: DeviceInfo
-): Promise<DeviceReportOutcome> {
+): Promise<DeviceReportResult> {
     const result = await api.put(organizationPath(organizationSlug, '/device'), {
         token,
         body: info
     });
 
     if (result.kind === 'success') {
-        return DEVICE_REPORT_OUTCOME.ACCEPTED;
+        return { outcome: DEVICE_REPORT_OUTCOME.ACCEPTED, status: null };
     }
 
     if (result.kind !== 'http-error') {
-        return DEVICE_REPORT_OUTCOME.FAILED;
+        return { outcome: DEVICE_REPORT_OUTCOME.FAILED, status: null };
     }
 
-    switch (classifyHttpFailure(result.status)) {
+    return { outcome: outcomeForStatus(result.status), status: result.status };
+}
+
+function outcomeForStatus(status: number): DeviceReportOutcome {
+    switch (classifyHttpFailure(status)) {
         case SYNC_FAILURE_KIND.THROTTLED:
             return DEVICE_REPORT_OUTCOME.THROTTLED;
         case SYNC_FAILURE_KIND.ACCOUNT:

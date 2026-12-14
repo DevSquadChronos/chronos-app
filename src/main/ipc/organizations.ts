@@ -51,7 +51,9 @@ export function registerOrganizationHandlers(
 
             setActiveOrganizationSlug(slug);
             void refreshAndReconcileMonitoring();
-            void maybeReportDevice({ force: true });
+            void maybeReportDevice({ force: true }).catch((error: unknown) => {
+                console.error('[device] report failed', error);
+            });
 
             if (slug !== null) {
                 void refreshEffectiveTimezone(getWindow, slug);
