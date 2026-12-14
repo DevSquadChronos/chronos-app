@@ -1,5 +1,5 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'fs';
-import { resolve } from 'path';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 
 const dev = process.argv[2] === '--dev';

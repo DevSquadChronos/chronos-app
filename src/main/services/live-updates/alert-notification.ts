@@ -22,14 +22,14 @@ const alertNotificationSchema = z
 
         if (needsTask && value.taskId === undefined) {
             ctx.addIssue({
-                code: z.ZodIssueCode.custom,
+                code: 'custom',
                 message: 'taskId required for task alerts'
             });
         }
 
         if (!needsTask && value.taskId !== undefined) {
             ctx.addIssue({
-                code: z.ZodIssueCode.custom,
+                code: 'custom',
                 message: 'taskId not allowed for non-task alerts'
             });
         }

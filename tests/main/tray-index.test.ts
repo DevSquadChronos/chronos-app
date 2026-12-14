@@ -444,7 +444,7 @@ describe('tray index on macOS (DTT-191)', () => {
 
         refreshTrayTitle();
 
-        expect(trayTitles.length).toBe(count);
+        expect(trayTitles).toHaveLength(count);
     });
 
     it('keeps the daily totals when tracking stops while signed in', async () => {
@@ -572,7 +572,7 @@ describe('tray index on macOS (DTT-191)', () => {
         const titleCount = tray.titles.length;
         await vi.advanceTimersByTimeAsync(120_000);
 
-        expect(tray.titles.length).toBe(titleCount);
+        expect(tray.titles).toHaveLength(titleCount);
     });
 
     it('destroys the popup and unregisters the handlers on destroy', async () => {

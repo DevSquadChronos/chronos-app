@@ -39,5 +39,8 @@ export const en: Record<string, string> = {
         'Chronos {{version}} is available. Install it from Settings → Updates.',
     'Update required': 'Update required',
     'This version of Chronos is no longer supported. Update it to keep sending your time.':
-        'This version of Chronos is no longer supported. Update it to keep sending your time.'
+        'This version of Chronos is no longer supported. Update it to keep sending your time.',
+    'Chronos could not start': 'Chronos could not start',
+    'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.':
+        'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
 };

@@ -51,8 +51,8 @@ describe('parseAlertNotification', () => {
         expect(parseAlertNotification({ ...base, kind: 'other', taskId: 1 })).toBeNull();
     });
 
-    it('rejects a task kind without taskId', () => {
-        expect(parseAlertNotification({ ...base, kind: 'hours_on_task' })).toBeNull();
+    it.each(['hours_on_task', 'task_estimate'])('rejects a %s payload without taskId', (kind) => {
+        expect(parseAlertNotification({ ...base, kind })).toBeNull();
     });
 
     it('rejects an idle_time payload carrying a taskId', () => {

@@ -101,7 +101,7 @@ function macTools(): Tools {
         // only ditto puts them back as symlinks.
         unzip: (zip, dir) =>
             new Promise((resolve, reject) =>
-                execFile('ditto', ['-x', '-k', zip, dir], (error) =>
+                execFile('/usr/bin/ditto', ['-x', '-k', zip, dir], (error) =>
                     error ? reject(error) : resolve()
                 )
             ),

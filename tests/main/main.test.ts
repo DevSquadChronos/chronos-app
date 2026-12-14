@@ -516,6 +516,7 @@ vi.mock('electron', () => ({
             appEvents[event] = cb;
         }),
         quit: vi.fn(),
+        exit: vi.fn(),
         focus: vi.fn(),
         requestSingleInstanceLock: vi.fn().mockReturnValue(true),
         isDefaultProtocolClient: vi.fn().mockReturnValue(false),
@@ -532,8 +533,8 @@ vi.mock('electron', () => ({
                 show: vi.fn(),
                 moveTop: vi.fn(),
                 focus: vi.fn(),
-                loadURL: vi.fn(),
-                loadFile: vi.fn(),
+                loadURL: vi.fn().mockResolvedValue(undefined),
+                loadFile: vi.fn().mockResolvedValue(undefined),
                 webContents: {
                     openDevTools: vi.fn(),
                     setWindowOpenHandler: vi.fn(),
@@ -552,6 +553,7 @@ vi.mock('electron', () => ({
             handlers[channel] = cb;
         })
     },
+    dialog: { showErrorBox: vi.fn() },
     powerMonitor: { on: vi.fn(), removeListener: vi.fn() },
     shell: {
         openExternal: vi.fn().mockResolvedValue(undefined)
@@ -824,6 +826,31 @@ describe('main', () => {
             expect(mainWindow.loadURL).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ['development', 'loadURL'],
+            ['production', 'loadFile']
+        ] as const)(
+            'logs a failed page load in %s instead of leaving it unhandled',
+            async (env, method) => {
+                process.env.NODE_ENV = env;
+                const { BrowserWindow } = await import('electron');
+                const error = new Error('ERR_FILE_NOT_FOUND');
+                const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+                const create = vi.mocked(BrowserWindow).getMockImplementation()!;
+                vi.mocked(BrowserWindow).mockImplementationOnce(function (this: unknown, ...args) {
+                    const win = create.apply(this, args);
+                    win[method] = vi.fn().mockRejectedValue(error);
+
+                    return win;
+                });
+
+                await boot();
+
+                expect(errorSpy).toHaveBeenCalledWith('[window] load failed', error);
+                errorSpy.mockRestore();
+            }
+        );
+
         it('denies every window.open request', async () => {
             await boot();
             const mainWindow = await currentWindow();
@@ -939,6 +966,76 @@ describe('main', () => {
 
             expect(mainWindow.show).toHaveBeenCalledTimes(1);
             expect(app.focus).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('startup failure', () => {
+        it('logs the error, tells the user and exits when startup throws', async () => {
+            const { app, dialog } = await import('electron');
+            const error = new Error('db locked');
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw error;
+            });
+
+            await boot();
+
+            expect(errorSpy).toHaveBeenCalledWith('[startup] failed', error);
+            expect(dialog.showErrorBox).toHaveBeenCalledWith(
+                'Chronos could not start',
+                'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
+            );
+            expect(app.exit).toHaveBeenCalledWith(1);
+            errorSpy.mockRestore();
+        });
+
+        it('stops what startup already started before exiting, without touching tracking', async () => {
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw new Error('db locked');
+            });
+
+            await boot();
+
+            expect(destroyTray).toHaveBeenCalledTimes(1);
+            expect(stopMonitoring).toHaveBeenCalledTimes(1);
+            expect(stopTrackReminder).toHaveBeenCalledTimes(1);
+            expect(pauseTracking).not.toHaveBeenCalled();
+            expect(syncOnQuit).not.toHaveBeenCalled();
+            errorSpy.mockRestore();
+        });
+
+        it('still exits when stopping the started services throws', async () => {
+            const { app, dialog } = await import('electron');
+            const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+            configureTimeboxMonitor.mockImplementationOnce(() => {
+                throw new Error('db locked');
+            });
+            destroyTray.mockImplementationOnce(() => {
+                throw new Error('tray gone');
+            });
+
+            await boot();
+
+            expect(errorSpy).toHaveBeenCalledWith('[startup] cleanup failed', expect.any(Error));
+            expect(dialog.showErrorBox).toHaveBeenCalledTimes(1);
+            expect(app.exit).toHaveBeenCalledWith(1);
+            errorSpy.mockRestore();
+        });
+
+        it('neither shows the error nor exits when startup succeeds', async () => {
+            const { app, dialog } = await import('electron');
+            vi.mocked(app.exit).mockClear();
+            vi.mocked(dialog.showErrorBox).mockClear();
+
+            await boot();
+
+            expect(dialog.showErrorBox).not.toHaveBeenCalled();
+            expect(app.exit).not.toHaveBeenCalled();
         });
     });
 
@@ -1306,7 +1403,7 @@ describe('main', () => {
 
         appEvents['activate']({}, false);
 
-        expect(vi.mocked(BrowserWindow).mock.calls.length).toBe(created + 1);
+        expect(vi.mocked(BrowserWindow).mock.calls).toHaveLength(created + 1);
     });
 
     it('keeps the main window on the app page and refuses any other navigation', async () => {
