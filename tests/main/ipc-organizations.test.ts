@@ -7,6 +7,7 @@ const isKnownOrganization = vi.fn();
 const setActiveOrganization = vi.fn();
 const refreshAndReconcileMonitoring = vi.fn();
 const refreshEffectiveTimezone = vi.fn();
+const maybeReportDevice = vi.fn();
 
 vi.mock('@/main/services/storage', () => ({
     readSession: (...args: unknown[]) => readSession(...args),
@@ -26,6 +27,10 @@ vi.mock('@/main/services/monitoring', () => ({
 
 vi.mock('@/main/ipc/timezone', () => ({
     refreshEffectiveTimezone: (...args: unknown[]) => refreshEffectiveTimezone(...args)
+}));
+
+vi.mock('@/main/services/device/reporter', () => ({
+    maybeReportDevice: (...args: unknown[]) => maybeReportDevice(...args)
 }));
 
 vi.mock('@/main/services/active-organization', () => ({
@@ -157,6 +162,17 @@ describe('organizations IPC', () => {
             expect(isKnownOrganization).toHaveBeenCalledWith('atlas-labs');
             expect(setActiveOrganization).toHaveBeenCalledWith('atlas-labs');
             expect(refreshAndReconcileMonitoring).toHaveBeenCalled();
+        });
+
+        it('reports the device to the organization it activates', async () => {
+            readSession.mockReturnValue({ token: 'token-123' });
+            isKnownOrganization.mockReturnValue(true);
+
+            const handlers = await register(createWindow());
+
+            await handlers['organizations:set-active']({}, { organizationSlug: 'atlas-labs' });
+
+            expect(maybeReportDevice).toHaveBeenCalledWith({ force: true });
         });
 
         it('loads the member timezone for the organization it activates', async () => {
