@@ -1,10 +1,12 @@
-import { HTTP_STATUS } from '@/main/constants/http-status';
+import { SYNC_FAILURE_KIND } from '@/contracts/sync';
+import { classifyHttpFailure } from '@/main/constants/http-status';
 import { api, organizationPath } from '@/main/services/api';
 import type { DeviceInfo } from './identity';
 
 export const DEVICE_REPORT_OUTCOME = {
     ACCEPTED: 'accepted',
     THROTTLED: 'throttled',
+    REJECTED: 'rejected',
     FAILED: 'failed'
 } as const;
 
@@ -25,7 +27,17 @@ export async function reportDevice(
         return DEVICE_REPORT_OUTCOME.ACCEPTED;
     }
 
-    return result.kind === 'http-error' && result.status === HTTP_STATUS.TOO_MANY_REQUESTS
-        ? DEVICE_REPORT_OUTCOME.THROTTLED
-        : DEVICE_REPORT_OUTCOME.FAILED;
+    if (result.kind !== 'http-error') {
+        return DEVICE_REPORT_OUTCOME.FAILED;
+    }
+
+    switch (classifyHttpFailure(result.status)) {
+        case SYNC_FAILURE_KIND.THROTTLED:
+            return DEVICE_REPORT_OUTCOME.THROTTLED;
+        case SYNC_FAILURE_KIND.ACCOUNT:
+        case SYNC_FAILURE_KIND.REJECTED:
+            return DEVICE_REPORT_OUTCOME.REJECTED;
+        default:
+            return DEVICE_REPORT_OUTCOME.FAILED;
+    }
 }

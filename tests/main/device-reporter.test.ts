@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const readSession = vi.fn();
 const getActiveOrganizationSlug = vi.fn();
 const fetchMock = vi.fn();
+const isOnline = vi.fn();
 
 const DEVICE_INFO = {
     identifier: '8f0c3a5e-2b1d-4c7a-9e55-0d3b6f1a2c44',
@@ -16,6 +17,10 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/active-organization', () => ({
     getActiveOrganizationSlug: (...args: unknown[]) => getActiveOrganizationSlug(...args)
+}));
+
+vi.mock('@/main/services/sync/heartbeat', () => ({
+    isOnline: () => isOnline()
 }));
 
 vi.mock('@/main/services/device/identity', () => ({
@@ -50,6 +55,7 @@ describe('device reporter', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         readSession.mockReturnValue({ token: 'secret-token' });
         getActiveOrganizationSlug.mockReturnValue('atlas');
+        isOnline.mockReturnValue(true);
     });
 
     afterEach(() => {
@@ -118,15 +124,44 @@ describe('device reporter', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('retries on the next tick after a failure', async () => {
+    it('does nothing while offline', async () => {
+        const { maybeReportDevice } = await loadReporter();
+
+        isOnline.mockReturnValue(false);
+        await maybeReportDevice({ force: true });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('backs off after a server error', async () => {
         const { maybeReportDevice } = await loadReporter();
 
         fetchMock.mockResolvedValueOnce(response(500));
         await maybeReportDevice();
         await maybeReportDevice();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
 
+        vi.advanceTimersByTime(30_000);
+        await maybeReportDevice();
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+
+    it.each([401, 403, 404, 422])(
+        'waits for the next hourly report after a %i refusal',
+        async (status) => {
+            const { maybeReportDevice } = await loadReporter();
+
+            fetchMock.mockResolvedValueOnce(response(status));
+            await maybeReportDevice();
+            vi.advanceTimersByTime(54 * MINUTE);
+            await maybeReportDevice();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+
+            vi.advanceTimersByTime(MINUTE);
+            await maybeReportDevice();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+        }
+    );
 
     it('backs off after being throttled', async () => {
         const { maybeReportDevice } = await loadReporter();

@@ -1,6 +1,7 @@
 import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { readSession } from '@/main/services/storage';
 import { clearBackoff, isBackedOff, noteThrottled } from '@/main/services/sync/backoff';
+import { isOnline } from '@/main/services/sync/heartbeat';
 import { DEVICE_REPORT_OUTCOME, reportDevice } from './api';
 import { getDeviceInfo } from './identity';
 
@@ -20,7 +21,8 @@ function isDue(organizationSlug: string, force: boolean): boolean {
 
 /**
  * Tells the server this computer is running the app for the active organization,
- * at most once an hour unless forced or the organization changed.
+ * at most once an hour unless forced or the organization changed. Failures back off,
+ * and a refusal (401/403/404/422) waits for the next hourly report.
  */
 export async function maybeReportDevice({
     force = false
@@ -31,6 +33,7 @@ export async function maybeReportDevice({
     if (
         !session ||
         !organizationSlug ||
+        !isOnline() ||
         !isDue(organizationSlug, force) ||
         isBackedOff(BACKOFF_KEY)
     ) {
@@ -46,7 +49,9 @@ export async function maybeReportDevice({
         return;
     }
 
-    if (outcome === DEVICE_REPORT_OUTCOME.THROTTLED) {
+    if (outcome === DEVICE_REPORT_OUTCOME.REJECTED) {
+        lastReport = { organizationSlug, at: Date.now() };
+    } else {
         noteThrottled(BACKOFF_KEY);
     }
 
