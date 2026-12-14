@@ -1,3 +1,4 @@
+import { endsWithLineContinuation } from '@/main/services/line-continuation';
 import type { ParsedRemotes } from '@/main/types/git-remotes';
 import { stripUrlCredentials } from './url';
 
@@ -22,12 +23,6 @@ interface Section {
     subsection: string | null;
 }
 
-function endsWithContinuation(line: string): boolean {
-    const trailing = /\\+$/.exec(line)?.[0].length ?? 0;
-
-    return trailing % 2 === 1;
-}
-
 function logicalLines(text: string): { text: string; line: number }[] {
     const physical = text.split(/\r?\n/);
     const lines: { text: string; line: number }[] = [];
@@ -36,7 +31,7 @@ function logicalLines(text: string): { text: string; line: number }[] {
         const start = index;
         let current = physical[index];
 
-        while (endsWithContinuation(current) && index + 1 < physical.length) {
+        while (endsWithLineContinuation(current) && index + 1 < physical.length) {
             index += 1;
             current = current.slice(0, -1) + physical[index];
         }

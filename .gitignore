@@ -10,3 +10,4 @@ sidecar/ChronosActivityTracker/target/
 .DS_Store
 *.log
 .idea
+.scannerwork/

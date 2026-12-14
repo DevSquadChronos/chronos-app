@@ -194,7 +194,7 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
             );
         });
 
-        expect(window.api.tasks.list.mock.calls.length).toBe(listCallsAfterMount);
+        expect(window.api.tasks.list.mock.calls).toHaveLength(listCallsAfterMount);
         expect(window.api.tasks.localOverlay.mock.calls.length).toBeGreaterThan(
             overlayCallsAfterMount
         );
@@ -213,7 +213,7 @@ describe('TimerWorkspaceProvider summaryToken (DTT-179)', () => {
             );
         });
 
-        expect(window.api.tasks.list.mock.calls.length).toBe(callsAfterMount);
+        expect(window.api.tasks.list.mock.calls).toHaveLength(callsAfterMount);
     });
 
     it('does not call the tasks endpoint on tracking changes, only the local overlay, and refetches when time data changes', async () => {
@@ -317,7 +317,7 @@ describe('TimerWorkspaceProvider live time data (DTT-164)', () => {
         });
 
         expect(summaryToken()).toBe(before + 1);
-        expect(window.api.tasks.list.mock.calls.length).toBe(callsBefore + 1);
+        expect(window.api.tasks.list.mock.calls).toHaveLength(callsBefore + 1);
     });
 
     it('reloads once when the change is not tied to an organization', async () => {
