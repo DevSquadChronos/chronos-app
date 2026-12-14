@@ -176,6 +176,7 @@ describe('history watcher', () => {
     });
 
     it('skips a zsh line with a long run of backslashes without stalling', async () => {
+        vi.useRealTimers();
         write('');
         const { watcher, commands } = await loadWatcher();
         await watcher.start();

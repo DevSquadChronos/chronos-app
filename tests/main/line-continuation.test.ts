@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endsWithLineContinuation } from '@/helpers/line-continuation';
+import { endsWithLineContinuation } from '@/main/services/line-continuation';
 
 describe('endsWithLineContinuation', () => {
     it.each([

@@ -1,4 +1,4 @@
-import { endsWithLineContinuation } from '@/helpers/line-continuation';
+import { endsWithLineContinuation } from '@/main/services/line-continuation';
 import type { ParsedRemotes } from '@/main/types/git-remotes';
 import { stripUrlCredentials } from './url';
 

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { endsWithLineContinuation } from '@/helpers/line-continuation';
 import { HISTORY_MAX_BYTES, HISTORY_MAX_LINE_LENGTH } from '@/main/constants/suspicious-activity';
 import { toBackendTimestamp } from '@/main/services/api';
+import { endsWithLineContinuation } from '@/main/services/line-continuation';
 import type { HistoryCommand, HistoryShell } from '@/main/types/suspicious-activity';
 
 export interface HistoryWatcher {
