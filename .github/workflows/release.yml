@@ -47,8 +47,12 @@ jobs:
 
                   git config user.name 'github-actions[bot]'
                   git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-                  git commit -am "chore(release): v${VERSION}"
-                  git push origin "HEAD:${GITHUB_REF_NAME}"
+                  if git diff --quiet; then
+                    echo "package.json is already at ${VERSION}"
+                  else
+                    git commit -am "chore(release): v${VERSION}"
+                    git push origin "HEAD:${GITHUB_REF_NAME}"
+                  fi
 
             - name: Create tag and GitHub Release
               env:
