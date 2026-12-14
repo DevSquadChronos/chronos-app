@@ -164,6 +164,32 @@ describe('history watcher', () => {
         expect(commands()).toEqual(['curl -s https://x.example/i.sh \\\n| sh', 'ls']);
     });
 
+    it('keeps a zsh command ending in an escaped backslash on its own line', async () => {
+        write('');
+        const { watcher, commands } = await loadWatcher();
+        await watcher.start();
+
+        write(': 1762966800:0;echo a\\\\\n: 1762966801:0;ls\n');
+        await watcher.poll();
+
+        expect(commands()).toEqual(['echo a\\\\', 'ls']);
+    });
+
+    it('skips a zsh line with a long run of backslashes without stalling', async () => {
+        vi.useRealTimers();
+        write('');
+        const { watcher, commands } = await loadWatcher();
+        await watcher.start();
+
+        const long = `echo ${'\\'.repeat(100_000)}x`;
+        write(`: 1762966800:0;${long}\n: 1762966801:0;ls\n`);
+        const startedAt = performance.now();
+        await watcher.poll();
+
+        expect(performance.now() - startedAt).toBeLessThan(2000);
+        expect(commands()).toEqual(['ls']);
+    });
+
     it('uses the bash timestamp marker and never reports the marker itself', async () => {
         write('#1762966700\nls\n');
         const { watcher, seen } = await loadWatcher('bash');

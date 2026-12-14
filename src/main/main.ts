@@ -1,9 +1,10 @@
-import { join, resolve } from 'path';
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { join, resolve } from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { APP_COPYRIGHT } from './constants/app';
+import { t } from './i18n';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
@@ -176,11 +177,15 @@ function createWindow(): BrowserWindow {
         void revalidateSessionOnResume(win);
     });
 
+    const logLoadFailure = (error: unknown): void => {
+        console.error('[window] load failed', error);
+    };
+
     if (isDev) {
-        win.loadURL(`http://localhost:${devServerPort}`);
+        win.loadURL(`http://localhost:${devServerPort}`).catch(logLoadFailure);
         win.webContents.openDevTools({ mode: 'detach' });
     } else {
-        win.loadFile(resolve(__dirname, 'app/index.html'));
+        win.loadFile(resolve(__dirname, 'app/index.html')).catch(logLoadFailure);
     }
 
     return win;
@@ -265,7 +270,7 @@ function configureTimezone(): void {
     });
 }
 
-app.whenReady().then(() => {
+function startApp(): void {
     getDb();
     configureTimezone();
 
@@ -300,7 +305,10 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
+    setIdleTransitions({
+        pauseAt: pauseTrackedSessionAt,
+        excludeIdleSpan: excludeIdleSpanFrom
+    });
     configureAlertNotifications({
         onOpenTask: (input) => {
             pullAppToFront();
@@ -420,14 +428,38 @@ app.whenReady().then(() => {
             showMainWindow();
         }
     });
-});
+}
 
-app.on('before-quit', () => {
+function stopBackgroundServices(): void {
     stopCliServer();
     destroyTray();
     stopMonitoring();
     stopClockMonitor();
     stopTrackReminder();
+}
+
+function onStartupFailure(error: unknown): void {
+    console.error('[startup] failed', error);
+
+    try {
+        stopBackgroundServices();
+    } catch (cleanupError) {
+        console.error('[startup] cleanup failed', cleanupError);
+    }
+
+    dialog.showErrorBox(
+        t('Chronos could not start'),
+        t(
+            'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
+        )
+    );
+    app.exit(1);
+}
+
+app.whenReady().then(startApp).catch(onStartupFailure);
+
+app.on('before-quit', () => {
+    stopBackgroundServices();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

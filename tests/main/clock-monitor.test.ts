@@ -343,7 +343,7 @@ describe('clock resync', () => {
         for (const delay of [2_000, 5_000, 15_000, 30_000]) {
             const calls = fetchMock.mock.calls.length;
             advance(delay);
-            await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBe(calls + 1));
+            await vi.waitFor(() => expect(fetchMock.mock.calls).toHaveLength(calls + 1));
             await settle();
         }
 

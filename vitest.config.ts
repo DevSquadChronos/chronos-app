@@ -1,4 +1,4 @@
-import { resolve } from 'path';
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
@@ -7,6 +7,7 @@ export default defineConfig({
         silent: 'passed-only',
         coverage: {
             provider: 'v8',
+            reporter: ['text', 'html', 'lcov'],
             include: ['src/**'],
             exclude: [
                 'src/renderer/components/ui/**',
