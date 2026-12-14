@@ -364,14 +364,8 @@ app.whenReady().then(() => {
 
     initUpdater();
 
-    let upgradeRequiredHandled = false;
-
     onUpgradeRequired(() => {
-        if (upgradeRequiredHandled) {
-            return;
-        }
-
-        upgradeRequiredHandled = true;
+        onUpgradeRequired(null);
         showUpdateRequiredNotification({ onOpen: pullAppToFront });
         void checkForUpdates();
     });
