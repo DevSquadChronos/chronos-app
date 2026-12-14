@@ -25,3 +25,21 @@ export function showUpdateReadyNotification(
     notification.on('click', handlers.onOpen);
     notification.show();
 }
+
+export function showUpdateRequiredNotification(handlers: UpdateNotificationHandlers): void {
+    if (!Notification.isSupported()) {
+        console.warn('[updates] OS notifications unsupported; dropping update-required');
+
+        return;
+    }
+
+    const notification = new Notification({
+        title: t('Update required'),
+        body: t(
+            'This version of Chronos is no longer supported. Update it to keep sending your time.'
+        )
+    });
+
+    notification.on('click', handlers.onOpen);
+    notification.show();
+}

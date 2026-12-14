@@ -36,5 +36,8 @@ export const en: Record<string, string> = {
     '{{duration}} over': '{{duration}} over',
     'Update ready': 'Update ready',
     'Chronos {{version}} is available. Install it from Settings → Updates.':
-        'Chronos {{version}} is available. Install it from Settings → Updates.'
+        'Chronos {{version}} is available. Install it from Settings → Updates.',
+    'Update required': 'Update required',
+    'This version of Chronos is no longer supported. Update it to keep sending your time.':
+        'This version of Chronos is no longer supported. Update it to keep sending your time.'
 };

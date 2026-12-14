@@ -1,8 +1,24 @@
 import type { BaseError } from '@/contracts/errors';
+import { HTTP_STATUS } from '@/main/constants/http-status';
 import { recordServerDate } from '@/main/services/clock';
 import type { BackendResult, Outcome } from '@/main/types/global';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
+
+export const APP_VERSION_HEADER = 'X-Chronos-App-Version';
+
+let upgradeRequiredHandler: (() => void) | null = null;
+
+/** Called on every 426: the server no longer accepts this app version. */
+export function onUpgradeRequired(handler: (() => void) | null): void {
+    upgradeRequiredHandler = handler;
+}
+
+function appVersionHeader(): Record<string, string> {
+    const version = process.env.CHRONOS_APP_VERSION;
+
+    return version ? { [APP_VERSION_HEADER]: version } : {};
+}
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -75,6 +91,7 @@ async function request<T>(
             headers: {
                 ...(sendsForm ? {} : { 'Content-Type': 'application/json' }),
                 Accept: 'application/json',
+                ...appVersionHeader(),
                 ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
                 ...options.headers
             },
@@ -96,6 +113,10 @@ async function request<T>(
 
     if (!response.ok) {
         console.error('[api]', method, path, response.status, response.statusText);
+
+        if (response.status === HTTP_STATUS.UPGRADE_REQUIRED) {
+            upgradeRequiredHandler?.();
+        }
 
         return { kind: 'http-error', status: response.status, data: await readJson(response) };
     }
