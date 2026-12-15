@@ -1,10 +1,11 @@
 import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
-import { CLI_COMMAND, CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
 import type { CliResponse } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { APP_COPYRIGHT } from './constants/app';
+import { CLI_REQUEST_TIMEOUT_MS } from './constants/cli';
 import { t } from './i18n';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
@@ -78,7 +79,12 @@ import {
     setIdleWindowProvider,
     takePendingIdleInstant
 } from './services/idle';
-import { findStartLink, parseStartLink, startLinkErrorKey } from './services/jira-start-link';
+import {
+    createStartLinkReceiver,
+    findStartLink,
+    startLinkErrorKey
+} from './services/jira-start-link';
+import type { StartLinkErrorCode } from './services/jira-start-link';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
@@ -121,7 +127,7 @@ import {
 import { initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
-import { listOrganizations } from './services/workspace';
+import { isKnownOrganization, listOrganizations } from './services/workspace';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -130,7 +136,7 @@ const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERV
 
 let mainWindow: BrowserWindow | null = null;
 let cliCommandHandler: ((payload: unknown) => Promise<CliResponse>) | null = null;
-let pendingStartLink: string | null = null;
+const startLinkReceiver = createStartLinkReceiver();
 
 const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
 
@@ -143,7 +149,7 @@ if (!gotSingleInstanceLock) {
         const startLink = findStartLink(argv);
 
         if (startLink) {
-            void startTimerFromLink(startLink);
+            startLinkReceiver.receive(startLink);
         }
 
         if (mainWindow) {
@@ -228,56 +234,19 @@ function pullAppToFront(): void {
 
 // macOS delivers the Jira start link here, also when the link launches the app (before `ready`).
 app.on('open-url', (event, url) => {
-    if (parseStartLink(url) === null) {
-        return;
+    if (startLinkReceiver.receive(url)) {
+        event.preventDefault();
     }
-
-    event.preventDefault();
-    void startTimerFromLink(url);
 });
 
-async function startTimerFromLink(url: string): Promise<void> {
-    const link = parseStartLink(url);
-
-    if (!link) {
-        return;
-    }
-
-    if (!cliCommandHandler) {
-        pendingStartLink = url;
-
-        return;
-    }
-
-    pullAppToFront();
-
-    // The CLI resolves the organization slug against the member's organization list, so load it first.
-    const organizations = await withSession(
-        () => mainWindow,
-        (token) => listOrganizations(token)
-    );
-
-    if (!organizations.ok) {
-        dialog.showErrorBox(
-            t('Could not start the task'),
-            t(startLinkErrorKey(organizations.error.code))
-        );
-
-        return;
-    }
-
-    const response = await cliCommandHandler({
-        command: CLI_COMMAND.START,
-        organization: link.organization,
-        task: String(link.taskId)
+async function showStartLinkError(code: StartLinkErrorCode): Promise<void> {
+    await dialog.showMessageBox({
+        type: 'error',
+        buttons: [t('OK')],
+        defaultId: 0,
+        message: t('Could not start the task'),
+        detail: t(startLinkErrorKey(code))
     });
-
-    if (!response.ok) {
-        dialog.showErrorBox(
-            t('Could not start the task'),
-            t(startLinkErrorKey(response.error.code))
-        );
-    }
 }
 
 function isTrackedTask(taskId: number, status: string): boolean {
@@ -479,12 +448,22 @@ function startApp(): void {
         canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
     });
 
-    const launchStartLink = pendingStartLink ?? (isMac ? null : findStartLink(process.argv));
+    startLinkReceiver.ready({
+        bringAppToFront: pullAppToFront,
+        isKnownOrganization,
+        listOrganizations: () =>
+            withSession(
+                () => mainWindow,
+                (token) => listOrganizations(token, CLI_REQUEST_TIMEOUT_MS)
+            ),
+        runCliCommand: cliCommandHandler,
+        showError: showStartLinkError
+    });
 
-    pendingStartLink = null;
+    const launchStartLink = isMac ? null : findStartLink(process.argv);
 
     if (launchStartLink) {
-        void startTimerFromLink(launchStartLink);
+        startLinkReceiver.receive(launchStartLink);
     }
 
     if (isMac) {

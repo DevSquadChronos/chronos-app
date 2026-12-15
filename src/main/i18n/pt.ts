@@ -43,8 +43,8 @@ export const pt: Record<string, string> = {
     'Could not start the task': 'Não foi possível iniciar a tarefa',
     'Chronos needs Screen Recording permission to track time. Allow it, then click the link again.':
         'O Chronos precisa da permissão de gravação de tela para registrar o tempo. Permita o acesso e clique no link de novo.',
-    'You are signed out of Chronos. Sign in, then click the link again.':
-        'Você saiu do Chronos. Entre de novo e clique no link outra vez.',
+    'You are not signed in to Chronos. Sign in, then click the link again.':
+        'Você não está conectado ao Chronos. Entre e clique no link de novo.',
     'Chronos could not reach the server. Try again.':
         'O Chronos não conseguiu acessar o servidor. Tente novamente.',
     'You do not have access to that organization in Chronos.':
