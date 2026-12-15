@@ -39,5 +39,17 @@ export const es: Record<string, string> = {
         'Chronos {{version}} está disponible. Instálala en Ajustes → Actualizaciones.',
     'Chronos could not start': 'No se pudo iniciar Chronos',
     'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.':
-        'Algo salió mal al iniciar Chronos. Vuelve a abrirlo y contacta con soporte si sigue pasando.'
+        'Algo salió mal al iniciar Chronos. Vuelve a abrirlo y contacta con soporte si sigue pasando.',
+    'Could not start the task': 'No se pudo iniciar la tarea',
+    'Chronos needs Screen Recording permission to track time. Allow it, then click the link again.':
+        'Chronos necesita el permiso de grabación de pantalla para registrar el tiempo. Permítelo y vuelve a hacer clic en el enlace.',
+    'You are signed out of Chronos. Sign in, then click the link again.':
+        'Cerraste sesión en Chronos. Inicia sesión y vuelve a hacer clic en el enlace.',
+    'Chronos could not reach the server. Try again.':
+        'Chronos no pudo conectar con el servidor. Vuelve a intentarlo.',
+    'You do not have access to that organization in Chronos.':
+        'No tienes acceso a esa organización en Chronos.',
+    'This task is not in your Chronos task list. Check that you are a member of its project.':
+        'Esta tarea no está en tu lista de tareas de Chronos. Revisa que seas miembro de su proyecto.',
+    'Something went wrong. Try again.': 'Algo salió mal. Vuelve a intentarlo.'
 };

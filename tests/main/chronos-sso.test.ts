@@ -147,6 +147,18 @@ describe('chronos-sso (DTT-201)', () => {
             expect(settled).toHaveBeenCalledWith(expect.objectContaining({ code: 'real' }));
         });
 
+        it('leaves a pending attempt alone when a Jira start link arrives', async () => {
+            const { startSignIn, handleCallbackUrl } = await load();
+
+            const result = startSignIn();
+            await flush();
+            const state = openedUrl().searchParams.get('state')!;
+            handleCallbackUrl('chronos-app://start-task?org=acme&task=1');
+            handleCallbackUrl(callback({ code: 'the-code', state }));
+
+            await expect(result).resolves.toMatchObject({ kind: 'code', code: 'the-code' });
+        });
+
         it('ignores a callback when no attempt is pending', async () => {
             const { handleCallbackUrl } = await load();
 
