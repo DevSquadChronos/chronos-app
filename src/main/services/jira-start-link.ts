@@ -1,5 +1,7 @@
 import { CLI_ERROR_CODE } from '@/contracts/cli';
 import type { CliError } from '@/contracts/cli';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
+import type { TasksErrorCode } from '@/contracts/organizations';
 
 const START_LINK_PROTOCOL = 'chronos-app:';
 const START_LINK_HOST = 'start-task';
@@ -43,11 +45,12 @@ export function findStartLink(argv: string[]): string | null {
     return argv.find((arg) => parseStartLink(arg) !== null) ?? null;
 }
 
-export function startLinkErrorKey(code: CliError['code']): string {
+export function startLinkErrorKey(code: CliError['code'] | TasksErrorCode): string {
     switch (code) {
         case CLI_ERROR_CODE.SCREEN_RECORDING_REQUIRED:
             return 'Chronos needs Screen Recording permission to track time. Allow it, then click the link again.';
         case CLI_ERROR_CODE.SIGNED_OUT:
+        case TASKS_ERROR_CODE.SESSION_EXPIRED:
             return 'You are signed out of Chronos. Sign in, then click the link again.';
         case CLI_ERROR_CODE.NETWORK_ERROR:
             return 'Chronos could not reach the server. Try again.';

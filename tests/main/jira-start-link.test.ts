@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLI_ERROR_CODE } from '@/contracts/cli';
+import { TASKS_ERROR_CODE } from '@/contracts/organizations';
 import { findStartLink, parseStartLink, startLinkErrorKey } from '@/main/services/jira-start-link';
 
 describe('parseStartLink', () => {
@@ -54,7 +55,10 @@ describe('startLinkErrorKey', () => {
         [CLI_ERROR_CODE.NETWORK_ERROR, 'could not reach the server'],
         [CLI_ERROR_CODE.FORBIDDEN, 'do not have access'],
         [CLI_ERROR_CODE.TASK_NOT_FOUND, 'not in your Chronos task list'],
-        [CLI_ERROR_CODE.UNKNOWN_ERROR, 'Something went wrong']
+        [CLI_ERROR_CODE.UNKNOWN_ERROR, 'Something went wrong'],
+        [TASKS_ERROR_CODE.SESSION_EXPIRED, 'signed out'],
+        [TASKS_ERROR_CODE.NETWORK_ERROR, 'could not reach the server'],
+        [TASKS_ERROR_CODE.UNKNOWN_ERROR, 'Something went wrong']
     ])('explains %s', (code, text) => {
         expect(startLinkErrorKey(code)).toContain(text);
     });

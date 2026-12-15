@@ -252,10 +252,19 @@ async function startTimerFromLink(url: string): Promise<void> {
     pullAppToFront();
 
     // The CLI resolves the organization slug against the member's organization list, so load it first.
-    await withSession(
+    const organizations = await withSession(
         () => mainWindow,
         (token) => listOrganizations(token)
     );
+
+    if (!organizations.ok) {
+        dialog.showErrorBox(
+            t('Could not start the task'),
+            t(startLinkErrorKey(organizations.error.code))
+        );
+
+        return;
+    }
 
     const response = await cliCommandHandler({
         command: CLI_COMMAND.START,
