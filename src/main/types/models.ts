@@ -50,6 +50,11 @@ export interface AwaitingRecordSession {
     acceptedAt: number;
 }
 
+export interface SentTrackingState {
+    status: TrackingStatus;
+    periods: RunningPeriod[];
+}
+
 export interface TrackingSession {
     clientSessionId: string;
     userId: string;
