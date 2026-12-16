@@ -79,6 +79,7 @@ describe('monitoring', () => {
         await monitoring.refreshAndReconcileMonitoring();
 
         expect(gitRemotes.applyGitRemoteMonitoringSetting).toHaveBeenCalled();
+        expect(refreshScreenshotSettings).toHaveBeenCalledTimes(1);
     });
 
     it('still applies the usb setting when the git remote setting fails', async () => {
@@ -93,16 +94,6 @@ describe('monitoring', () => {
             '[git-remotes] setting refresh failed',
             expect.any(Error)
         );
-    });
-
-    it('refreshes the screenshot settings even when the usb setting fails', async () => {
-        usb.applyUsbMonitoringSetting.mockRejectedValue(new Error('usb broke'));
-        const monitoring = await load();
-
-        monitoring.setActiveOrganization('atlas-labs');
-        await monitoring.refreshAndReconcileMonitoring();
-
-        expect(refreshScreenshotSettings).toHaveBeenCalledTimes(1);
     });
 
     it('still applies the other settings when the screenshot refresh fails', async () => {
