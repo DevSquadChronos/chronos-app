@@ -31,14 +31,14 @@ Be concise in replies — focus on what matters.
 
 ## Commands
 
-| Command                             | Purpose                                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .` |
-| `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
-| `pnpm build:mac`                   | Universal macOS package into `release/`                                                                            |
-| `pnpm format`                       | Prettier over the repo                                                                                             |
-| `pnpm lint` / `pnpm lint:check`     | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
-| `pnpm typecheck`                    | `tsc --noEmit` over `src/`                                                                                         |
+| Command                         | Purpose                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                      | Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .` |
+| `pnpm build`                    | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
+| `pnpm build:mac`                | Universal macOS package into `release/`                                                                            |
+| `pnpm format`                   | Prettier over the repo                                                                                             |
+| `pnpm lint` / `pnpm lint:check` | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
+| `pnpm typecheck`                | `tsc --noEmit` over `src/`                                                                                         |
 
 Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `pnpm build` and
 `pnpm test` are the verification gates — esbuild and Vite strip types without checking
