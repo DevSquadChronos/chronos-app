@@ -369,6 +369,55 @@ describe('screenshot service', () => {
 
             expect(screenshot.getQueue()).toHaveLength(1);
         });
+
+        it('follows the capture setting on each refresh while the timer runs', async () => {
+            getTracking.mockReturnValue(trackingSession());
+            uploadQueuedScreenshot.mockResolvedValue({ ok: false });
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(captureAllDisplays).toHaveBeenCalledTimes(1);
+
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: false,
+                screenshotIntervalMinutes: 1
+            });
+            await screenshot.refreshScreenshotSettings();
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(captureAllDisplays).toHaveBeenCalledTimes(1);
+
+            fetchMonitoringSettings.mockResolvedValue({
+                screenshotCapture: true,
+                screenshotIntervalMinutes: 1
+            });
+            await screenshot.refreshScreenshotSettings();
+            await vi.advanceTimersByTimeAsync(DEFAULT_INTERVAL_MS);
+            expect(captureAllDisplays).toHaveBeenCalledTimes(2);
+        });
+
+        it('refreshes the settings of the organization being tracked', async () => {
+            getTracking.mockReturnValue(trackingSession({ organizationSlug: 'orbit-works' }));
+
+            const screenshot = await loadService();
+
+            await startTimer(screenshot);
+            fetchMonitoringSettings.mockClear();
+            await screenshot.refreshScreenshotSettings();
+
+            expect(fetchMonitoringSettings).toHaveBeenCalledWith('token-123', 'orbit-works');
+        });
+
+        it('skips the refresh while the timer is stopped', async () => {
+            getTracking.mockReturnValue(trackingSession());
+
+            const screenshot = await loadService();
+
+            await screenshot.refreshScreenshotSettings();
+
+            expect(fetchMonitoringSettings).not.toHaveBeenCalled();
+        });
     });
 
     describe('durable queue recovery (US2)', () => {
@@ -623,6 +672,7 @@ describe('screenshot service', () => {
 
             expect(screenshot.getQueue()).toHaveLength(0);
             expect(existsSync(join(SCREENSHOTS_DIR, 'shot-1.png'))).toBe(false);
+            expect((await loadMediaQueue()).getMediaQueueState()).not.toBe('paused');
         });
 
         it('stops the whole tick and leaves the item queued on an account-level error (DTT-103)', async () => {

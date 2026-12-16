@@ -242,7 +242,8 @@ credentials, diffs against an in-memory known state and queues `git_remote_event
 made while monitoring runs are reported: every start (and every sidecar respawn) begins with a
 silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git remote settings
 share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
-`src/main/services/monitoring.ts`.
+`src/main/services/monitoring.ts`. The same heartbeat refreshes the screenshot settings of the running
+timer's organization (`refreshScreenshotSettings`), so turning capture off or on applies within a minute.
 
 Suspicious activity (DTT-268) lives in `src/main/services/suspicious-activity/`. It reports the two patterns
 the app detects itself to `POST …/suspicious-activity-events`, through plain `api` (the route is not
