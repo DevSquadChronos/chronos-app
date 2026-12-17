@@ -649,6 +649,39 @@ describe('tracking service', () => {
             ]);
         });
 
+        it('keeps a closed session queued when the accepted state is older than its row (DTT-356)', async () => {
+            const { service, id } = await switchedAway();
+
+            const updated = service.setSyncState(id, 'synced', {
+                status: 'running',
+                periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }]
+            });
+
+            expect(updated).toBeNull();
+            expect(service.isSessionSynced(id)).toBe(false);
+            expect(
+                service.listPendingSessions().map((session) => session.clientSessionId)
+            ).toContain(id);
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
+        });
+
+        it('removes a closed session once the accepted state matches its row (DTT-356)', async () => {
+            const { service, id } = await switchedAway();
+            const stored = service
+                .listPendingSessions()
+                .find((session) => session.clientSessionId === id)!;
+
+            service.setSyncState(id, 'synced', { status: stored.status, periods: stored.periods });
+
+            expect(service.isSessionSynced(id)).toBe(true);
+            expect(
+                service.listPendingSessions().map((session) => session.clientSessionId)
+            ).not.toContain(id);
+            expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([
+                expect.objectContaining({ clientSessionId: id })
+            ]);
+        });
+
         it('does not keep the live session, nor a session still waiting to sync', async () => {
             const { service, id } = await switchedAway();
 

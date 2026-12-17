@@ -577,7 +577,10 @@ describe('tracking IPC', () => {
             expect(setSyncState).toHaveBeenCalledWith(
                 '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
                 'synced',
-                expect.objectContaining({ status: expect.any(String), periods: expect.any(Array) })
+                expect.objectContaining({
+                    status: 'running',
+                    periods: [expect.objectContaining({ endedAt: null })]
+                })
             )
         );
         expect(markPeriodsAccepted).not.toHaveBeenCalled();
@@ -1317,7 +1320,10 @@ describe('tracking IPC', () => {
             expect(setSyncState).toHaveBeenCalledWith(
                 opened.clientSessionId,
                 'synced',
-                expect.objectContaining({ status: expect.any(String), periods: expect.any(Array) })
+                expect.objectContaining({
+                    status: 'running',
+                    periods: [expect.objectContaining({ endedAt: null })]
+                })
             );
         });
     });
