@@ -51,7 +51,10 @@ import {
     showAlertNotification,
     showTimeboxNotification
 } from './native/notifications';
-import { showUpdateReadyNotification } from './native/notifications/updates';
+import {
+    showUpdateReadyNotification,
+    showUpdateRequiredNotification
+} from './native/notifications/updates';
 import {
     destroyTray,
     getPopupWebContents,
@@ -62,6 +65,7 @@ import {
 } from './native/tray';
 import { getActiveOrganizationSlug } from './services/active-organization';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
+import { onUpgradeRequired } from './services/api';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { createCliCommandHandler } from './services/cli/commands';
 import { installCliLink } from './services/cli/install';
@@ -117,7 +121,7 @@ import {
     onUpdateStateChanged,
     takeDownloadedNotification
 } from './services/updates/store';
-import { initUpdater, startUpdateScheduler } from './services/updates/updater';
+import { checkForUpdates, initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
 
@@ -371,6 +375,12 @@ function startApp(): void {
     });
 
     initUpdater();
+
+    onUpgradeRequired(() => {
+        onUpgradeRequired(null);
+        showUpdateRequiredNotification({ onOpen: pullAppToFront });
+        void checkForUpdates();
+    });
 
     let previousUpdateState = getUpdateStatus().state;
 

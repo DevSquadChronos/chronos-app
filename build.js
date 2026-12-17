@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 
@@ -10,6 +10,7 @@ try {
     // no local .env, fall back to the default dev server port
 }
 
+const appVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const devServerPort = process.env.DEV_SERVER_PORT || '5174';
 const dttAdminApiUrl = process.env.DTT_ADMIN_API_URL || 'http://localhost:8000';
 const syncHeartbeatIntervalMs = process.env.SYNC_HEARTBEAT_INTERVAL_MS || '60000';
@@ -28,6 +29,7 @@ const options = {
         '@': resolve(import.meta.dirname, 'src')
     },
     define: {
+        'process.env.CHRONOS_APP_VERSION': `"${appVersion}"`,
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,
         'process.env.DEV_SERVER_PORT': `"${devServerPort}"`,

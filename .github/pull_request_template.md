@@ -1,6 +1,6 @@
 ## What?
 
-<!-- Link to the task (e.g., SPT-427) -->
+<!-- Link the Jira task (e.g., DTT-123) or close the GitHub issue (e.g., Closes #123) -->
 
 ## Checklist:
 

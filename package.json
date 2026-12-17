@@ -45,7 +45,7 @@
             {
                 "provider": "github",
                 "owner": "DevSquadTimeTracker",
-                "repo": "chronos-releases"
+                "repo": "dtt-app"
             }
         ],
         "extraResources": [

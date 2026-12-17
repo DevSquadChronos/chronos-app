@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, toBackendTimestamp } from '@/main/services/api';
+import {
+    api,
+    APP_VERSION_HEADER,
+    onUpgradeRequired,
+    toBackendTimestamp
+} from '@/main/services/api';
 import { getClockState, isClockVerified, resetClock } from '@/main/services/clock';
 
 const fetchMock = vi.fn();
@@ -275,5 +280,61 @@ describe('api request timeouts', () => {
         await api.get('/fast');
 
         expect(fetchMock.mock.calls[0][1].signal).toBeUndefined();
+    });
+});
+
+describe('api app version', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        onUpgradeRequired(null);
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+    });
+
+    it('sends the app version on every request', async () => {
+        vi.stubEnv('CHRONOS_APP_VERSION', '1.2.0');
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.get('/api/auth/me', { token: 'token-123' });
+
+        expect(fetchMock.mock.calls[0][1].headers[APP_VERSION_HEADER]).toBe('1.2.0');
+    });
+
+    it('sends no version header when the build has no version', async () => {
+        vi.stubEnv('CHRONOS_APP_VERSION', '');
+        fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+        await api.get('/api/auth/me');
+
+        expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty(APP_VERSION_HEADER);
+    });
+
+    it('reports a 426 to the upgrade handler and still returns it as an http-error', async () => {
+        const handler = vi.fn();
+        onUpgradeRequired(handler);
+        fetchMock.mockResolvedValue(jsonResponse({ minimum_version: '1.2.0' }, 426));
+
+        const result = await api.post('/api/organizations/atlas/tracking/sessions');
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({
+            kind: 'http-error',
+            status: 426,
+            data: { minimum_version: '1.2.0' }
+        });
+    });
+
+    it('does not call the upgrade handler for other errors', async () => {
+        const handler = vi.fn();
+        onUpgradeRequired(handler);
+        fetchMock.mockResolvedValue(jsonResponse({}, 401));
+
+        await api.get('/api/auth/me');
+
+        expect(handler).not.toHaveBeenCalled();
     });
 });
