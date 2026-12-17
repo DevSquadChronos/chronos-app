@@ -68,6 +68,7 @@ import { installCliLink } from './services/cli/install';
 import { startCliServer, stopCliServer } from './services/cli/server';
 import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
 import { getDb } from './services/db';
+import { maybeReportDevice } from './services/device/reporter';
 import { loadEffectiveTimezone, setEffectiveTimezoneListener } from './services/effective-timezone';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import {
@@ -349,6 +350,9 @@ function startApp(): void {
         });
         await syncTrackReminderPreferences().catch((error: unknown) => {
             console.error('[track-reminder] preferences sync failed', error);
+        });
+        await maybeReportDevice().catch((error: unknown) => {
+            console.error('[device] report failed', error);
         });
         await retryQueuedActivityUploads();
         await Promise.all([

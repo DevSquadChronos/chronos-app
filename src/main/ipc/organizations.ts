@@ -6,6 +6,7 @@ import type {
     SetActiveOrganizationResult
 } from '@/contracts/organizations';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
+import { maybeReportDevice } from '@/main/services/device/reporter';
 import { refreshAndReconcileMonitoring } from '@/main/services/monitoring';
 import { readSession } from '@/main/services/storage';
 import { isKnownOrganization, listOrganizations } from '@/main/services/workspace';
@@ -50,6 +51,9 @@ export function registerOrganizationHandlers(
 
             setActiveOrganizationSlug(slug);
             void refreshAndReconcileMonitoring();
+            void maybeReportDevice({ force: true }).catch((error: unknown) => {
+                console.error('[device] report failed', error);
+            });
 
             if (slug !== null) {
                 void refreshEffectiveTimezone(getWindow, slug);
