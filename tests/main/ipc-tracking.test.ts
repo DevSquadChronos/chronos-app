@@ -576,7 +576,11 @@ describe('tracking IPC', () => {
         await vi.waitFor(() =>
             expect(setSyncState).toHaveBeenCalledWith(
                 '0d6d7f8e-1a2b-4c3d-9e0f-112233445566',
-                'synced'
+                'synced',
+                expect.objectContaining({
+                    status: 'running',
+                    periods: [expect.objectContaining({ endedAt: null })]
+                })
             )
         );
         expect(markPeriodsAccepted).not.toHaveBeenCalled();
@@ -1313,7 +1317,14 @@ describe('tracking IPC', () => {
             expect(discardCurrentSession).not.toHaveBeenCalled();
             expect(setSyncState).toHaveBeenCalledWith(closed.clientSessionId, 'rejected');
             expect(setSyncState).not.toHaveBeenCalledWith(opened.clientSessionId, 'rejected');
-            expect(setSyncState).toHaveBeenCalledWith(opened.clientSessionId, 'synced');
+            expect(setSyncState).toHaveBeenCalledWith(
+                opened.clientSessionId,
+                'synced',
+                expect.objectContaining({
+                    status: 'running',
+                    periods: [expect.objectContaining({ endedAt: null })]
+                })
+            );
         });
     });
 

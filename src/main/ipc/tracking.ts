@@ -61,7 +61,7 @@ import {
     matchPeriodEntries
 } from '@/main/services/tracking/reconcile';
 import type { Outcome } from '@/main/types/global';
-import type { Instant, TrackingSession } from '@/main/types/models';
+import type { Instant, SentTrackingState, TrackingSession } from '@/main/types/models';
 import { emitSessionInvalidated } from './auth-events';
 import { emitTimeDataChanged } from './time-data-events';
 import { emitProjectArchived, emitTrackingStateChanged } from './tracking-events';
@@ -88,18 +88,31 @@ function currentWindow(): BrowserWindow | null {
     return windowProvider?.() ?? null;
 }
 
-function applySyncState(
-    clientSessionId: string,
-    syncState: TrackingSyncState,
+function publishSyncState(
+    updated: TrackingSession | null,
     getWindow: () => BrowserWindow | null
 ): void {
-    const updated = setSyncState(clientSessionId, syncState);
-
     notifySyncStateChanged();
 
     if (updated) {
         emitTrackingStateChanged(getWindow(), toSnapshot(updated));
     }
+}
+
+function applySyncState(
+    clientSessionId: string,
+    syncState: TrackingSyncState,
+    getWindow: () => BrowserWindow | null
+): void {
+    publishSyncState(setSyncState(clientSessionId, syncState), getWindow);
+}
+
+function applyAcceptedState(
+    clientSessionId: string,
+    sent: SentTrackingState,
+    getWindow: () => BrowserWindow | null
+): void {
+    publishSyncState(setSyncState(clientSessionId, TRACKING_SYNC_STATE.SYNCED, sent), getWindow);
 }
 
 let settledReconcileTimer: ReturnType<typeof setTimeout> | null = null;
@@ -176,12 +189,16 @@ async function sendTracking(
     getWindow: () => BrowserWindow | null,
     failureTarget: string
 ): Promise<SyncOutcome> {
+    const sent: SentTrackingState = {
+        status: tracking.status,
+        periods: tracking.periods.map((period) => ({ ...period }))
+    };
     const result = await upsertTrackingSession(token, tracking);
 
     if (result.ok) {
         clearBackoff(tracking.clientSessionId);
         markUpsertAccepted(tracking.clientSessionId);
-        applySyncState(tracking.clientSessionId, TRACKING_SYNC_STATE.SYNCED, getWindow);
+        applyAcceptedState(tracking.clientSessionId, sent, getWindow);
         scheduleSettledReconcile(getWindow, tracking.organizationSlug);
 
         return TRACKING_SYNC_STATE.SYNCED;

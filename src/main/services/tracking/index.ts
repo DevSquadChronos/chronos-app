@@ -19,6 +19,7 @@ import type {
     AwaitingRecordSession,
     Instant,
     RunningPeriod,
+    SentTrackingState,
     TrackingSession
 } from '@/main/types/models';
 
@@ -314,9 +315,14 @@ export function listClosedUnsyncedToday(
     return intactRows('tracking_sessions', rows).map(rowToSession);
 }
 
+function storesSentState(row: TrackedSessionRow, sent: SentTrackingState): boolean {
+    return row.status === sent.status && row.periods_json === JSON.stringify(sent.periods);
+}
+
 export function setSyncState(
     clientSessionId: string,
-    syncState: TrackingSyncState
+    syncState: TrackingSyncState,
+    sent?: SentTrackingState
 ): TrackingSession | null {
     const db = getDb();
     const row = db
@@ -324,6 +330,15 @@ export function setSyncState(
         .get(clientSessionId) as TrackedSessionRow | undefined;
 
     if (!row) {
+        return null;
+    }
+
+    if (
+        syncState === TRACKING_SYNC_STATE.SYNCED &&
+        row.is_current === 0 &&
+        sent !== undefined &&
+        !storesSentState(row, sent)
+    ) {
         return null;
     }
 
