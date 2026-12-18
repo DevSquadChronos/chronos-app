@@ -352,6 +352,18 @@ limits). The CLI strips terminal control characters from everything the server s
 never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
 `src/contracts/cli.ts`.
 
+Jira start link (DTT-331): `chronos-app://start-task?org=<slug>&task=<id>` starts the timer on a task, opened by the
+portal's `/{org}/jira/start/{key}` page after a member clicks the link a Jira automation rule adds to a work item. It
+arrives through `open-url` on macOS (also when it launches the app) and through the launch arguments and
+`second-instance` on Windows and Linux. `services/jira-start-link.ts` validates it (`org` a slug, `task` 1 to 15
+digits; anything else is ignored), holds a link received before `ready`, loads the organization list only for a slug
+`isKnownOrganization()` does not know (with `CLI_REQUEST_TIMEOUT_MS`), then runs the same `start` as the CLI, so
+switching, resuming, Screen Recording and the offline task list behave alike. A failure logs `[start-link]` and shows
+a non-blocking error dialog with a translated reason; the SSO callback ignores start links. Trust model (accepted
+risk): any website or app can open the link, as with any custom scheme; it can only start or switch the signed-in
+member's timer on one of their own tasks, needs the org slug and task id, and the browser or OS asks before opening
+the app.
+
 ## Renderer conventions
 
 - Vite root is `src/renderer/` (`index.html` there, `base: './'`); `tray.html` is the second entry for the macOS tray popup window (`src/renderer/components/tray/`)

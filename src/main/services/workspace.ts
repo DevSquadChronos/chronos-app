@@ -142,9 +142,13 @@ export function httpErrorCode(status: number): TasksErrorCode {
 }
 
 export async function listOrganizations(
-    token: string
+    token: string,
+    timeoutMs?: number
 ): Promise<Outcome<OrganizationSummary[], TasksError>> {
-    const result = await api.get<unknown>('/api/organizations', { token });
+    const result = await api.get<unknown>('/api/organizations', {
+        token,
+        ...(timeoutMs ? { timeoutMs } : {})
+    });
 
     const outcome = toOutcome(result, {
         value: (data) =>

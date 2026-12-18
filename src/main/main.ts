@@ -1,9 +1,11 @@
 import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import type { CliResponse } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { APP_COPYRIGHT } from './constants/app';
+import { CLI_REQUEST_TIMEOUT_MS } from './constants/cli';
 import { t } from './i18n';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
@@ -82,6 +84,12 @@ import {
     setIdleWindowProvider,
     takePendingIdleInstant
 } from './services/idle';
+import {
+    createStartLinkReceiver,
+    findStartLink,
+    startLinkErrorKey
+} from './services/jira-start-link';
+import type { StartLinkErrorCode } from './services/jira-start-link';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
@@ -124,6 +132,7 @@ import {
 import { checkForUpdates, initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
+import { isKnownOrganization, listOrganizations } from './services/workspace';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -131,6 +140,8 @@ const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
 const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || 60_000;
 
 let mainWindow: BrowserWindow | null = null;
+let cliCommandHandler: ((payload: unknown) => Promise<CliResponse>) | null = null;
+const startLinkReceiver = createStartLinkReceiver();
 
 const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
 
@@ -139,6 +150,12 @@ if (!gotSingleInstanceLock) {
 } else {
     app.on('second-instance', (_event, argv) => {
         handleSecondInstanceArgv(argv);
+
+        const startLink = findStartLink(argv);
+
+        if (startLink) {
+            startLinkReceiver.receive(startLink);
+        }
 
         if (mainWindow) {
             if (mainWindow.isMinimized()) {
@@ -218,6 +235,23 @@ function pullAppToFront(): void {
     if (isMac) {
         app.focus({ steal: true });
     }
+}
+
+// macOS delivers the Jira start link here, also when the link launches the app (before `ready`).
+app.on('open-url', (event, url) => {
+    if (startLinkReceiver.receive(url)) {
+        event.preventDefault();
+    }
+});
+
+async function showStartLinkError(code: StartLinkErrorCode): Promise<void> {
+    await dialog.showMessageBox({
+        type: 'error',
+        buttons: [t('OK')],
+        defaultId: 0,
+        message: t('Could not start the task'),
+        detail: t(startLinkErrorKey(code))
+    });
 }
 
 function isTrackedTask(taskId: number, status: string): boolean {
@@ -415,22 +449,39 @@ function startApp(): void {
     mainWindow = createWindow();
     initTray(() => mainWindow, pullAppToFront);
 
+    cliCommandHandler = createCliCommandHandler({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        localEntriesToday,
+        isSignedIn: () => readSession() !== null,
+        sessionUserId: () => readSession()?.userId ?? null,
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+    });
+
+    startLinkReceiver.ready({
+        bringAppToFront: pullAppToFront,
+        isKnownOrganization,
+        listOrganizations: () =>
+            withSession(
+                () => mainWindow,
+                (token) => listOrganizations(token, CLI_REQUEST_TIMEOUT_MS)
+            ),
+        runCliCommand: cliCommandHandler,
+        showError: showStartLinkError
+    });
+
+    const launchStartLink = isMac ? null : findStartLink(process.argv);
+
+    if (launchStartLink) {
+        startLinkReceiver.receive(launchStartLink);
+    }
+
     if (isMac) {
-        startCliServer(
-            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
-            createCliCommandHandler({
-                withSession: (read) => withSession(() => mainWindow, read),
-                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
-                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
-                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
-                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
-                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
-                localEntriesToday,
-                isSignedIn: () => readSession() !== null,
-                sessionUserId: () => readSession()?.userId ?? null,
-                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
-            })
-        );
+        startCliServer(join(app.getPath('userData'), CLI_SOCKET_FILE_NAME), cliCommandHandler);
 
         if (app.isPackaged) {
             installCliLink(process.resourcesPath);
