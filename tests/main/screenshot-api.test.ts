@@ -245,7 +245,7 @@ describe('screenshot api', () => {
             ).resolves.toEqual({ ok: false, errorKind: 'account' });
         });
 
-        it.each([403, 404, 422])(
+        it.each([403, 404, 413, 422])(
             'classifies a %i as a rejected, item-level error (DTT-103)',
             async (status) => {
                 fetchMock.mockResolvedValue(jsonResponse({}, status));
