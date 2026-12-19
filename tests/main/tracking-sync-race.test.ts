@@ -134,7 +134,7 @@ describe('tracking sync while an earlier upsert of the session is in flight (DTT
         await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
         await flush();
 
-        const pending = service.listPendingSessions();
+        const pending = service.listPendingSessions('member-1');
 
         expect(pending).toHaveLength(1);
         expect(pending[0].status).toBe('paused');
@@ -148,7 +148,7 @@ describe('tracking sync while an earlier upsert of the session is in flight (DTT
             clientSessionId: pending[0].clientSessionId,
             status: 'paused'
         });
-        expect(service.listPendingSessions()).toHaveLength(0);
+        expect(service.listPendingSessions('member-1')).toHaveLength(0);
     });
 
     it('keeps the closed session of a switch queued when only its earlier running upsert was accepted', async () => {
@@ -172,7 +172,9 @@ describe('tracking sync while an earlier upsert of the session is in flight (DTT
         await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(3));
         await flush();
 
-        const closed = service.listPendingSessions().find((s) => s.clientSessionId === closedId);
+        const closed = service
+            .listPendingSessions('member-1')
+            .find((s) => s.clientSessionId === closedId);
 
         expect(closed).toBeDefined();
         expect(closed?.status).toBe('paused');
@@ -190,7 +192,7 @@ describe('tracking sync while an earlier upsert of the session is in flight (DTT
         await flush();
 
         expect(upsertTrackingSession).toHaveBeenCalledTimes(2);
-        expect(service.listPendingSessions()).toHaveLength(0);
+        expect(service.listPendingSessions('member-1')).toHaveLength(0);
     });
 
     it('still removes a stopped session when its stop is accepted right after the running upsert', async () => {
@@ -208,6 +210,6 @@ describe('tracking sync while an earlier upsert of the session is in flight (DTT
         await vi.waitFor(() => expect(upsertTrackingSession).toHaveBeenCalledTimes(2));
         await flush();
 
-        expect(service.listPendingSessions()).toHaveLength(0);
+        expect(service.listPendingSessions('member-1')).toHaveLength(0);
     });
 });

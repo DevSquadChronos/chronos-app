@@ -421,6 +421,17 @@ describe('screenshot service', () => {
     });
 
     describe('durable queue recovery (US2)', () => {
+        it("counts only the given member's queued screenshots (DTT-360)", async () => {
+            const screenshot = await loadService();
+            const db = await getDb();
+
+            insertPendingScreenshot(db, queuedEntry());
+            insertPendingScreenshot(db, queuedEntry({ id: 'shot-2', userId: 'member-2' }));
+
+            expect(screenshot.countQueue('member-1')).toBe(1);
+            expect(screenshot.countQueue('member-3')).toBe(0);
+        });
+
         it('recovers a queue previously persisted to the db', async () => {
             const screenshot = await loadService();
             insertPendingScreenshot(await getDb(), queuedEntry());

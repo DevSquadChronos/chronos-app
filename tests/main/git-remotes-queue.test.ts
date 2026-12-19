@@ -162,13 +162,15 @@ describe('git remote queue', () => {
             queue.persistEvents(context({ organizationSlug: 'orbit-works' }), [added()]);
             queue.persistEvents(context({ userId: 'member-2' }), [added()]);
 
-            expect(queue.countPendingEvents()).toBe(3);
+            expect(queue.countPendingEvents('member-1')).toBe(2);
+            expect(queue.countPendingEvents('member-2')).toBe(1);
 
             queue.discardFor('member-1', 'atlas-labs');
-            expect(queue.countPendingEvents()).toBe(2);
+            expect(queue.countPendingEvents('member-1')).toBe(1);
 
             queue.discardAll();
-            expect(queue.countPendingEvents()).toBe(0);
+            expect(queue.countPendingEvents('member-1')).toBe(0);
+            expect(queue.countPendingEvents('member-2')).toBe(0);
         });
     });
 

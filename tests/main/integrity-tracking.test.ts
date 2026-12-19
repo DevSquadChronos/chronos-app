@@ -113,7 +113,7 @@ describe('tracking session integrity', () => {
         db.exec('UPDATE tracking_sessions SET duration_ms = 360000000');
         const service = await loadService();
 
-        expect(service.listPendingSessions()).toHaveLength(0);
+        expect(service.listPendingSessions('member-1')).toHaveLength(0);
         expect(db.prepare('SELECT COUNT(*) AS n FROM tracking_sessions').get()?.n).toBe(0);
     });
 
@@ -130,7 +130,7 @@ describe('tracking session integrity', () => {
     it('keeps listing an untouched pending session', async () => {
         await pausedSession();
 
-        expect((await loadService()).listPendingSessions()).toHaveLength(1);
+        expect((await loadService()).listPendingSessions('member-1')).toHaveLength(1);
     });
 
     it('excludes an edited closed session from the unsynced-today list', async () => {
@@ -154,7 +154,7 @@ describe('tracking session integrity', () => {
 
         service.setSyncState(id, 'failed');
 
-        expect((await loadService()).listPendingSessions()).toHaveLength(1);
+        expect((await loadService()).listPendingSessions('member-1')).toHaveLength(1);
     });
 
     it('re-seals when the session is updated later', async () => {

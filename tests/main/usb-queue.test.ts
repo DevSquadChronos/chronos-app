@@ -145,7 +145,17 @@ describe('usb queue', () => {
 
             expect(eventCount()).toBe(1);
             expect(fileCount()).toBe(3);
-            expect(queue.countPendingEvents()).toBe(1);
+            expect(queue.countPendingEvents('member-1')).toBe(1);
+        });
+
+        it("leaves another member's events out of the count (DTT-360)", async () => {
+            const queue = await loadQueue();
+
+            queue.persistConnected(newEvent(), files(1));
+            queue.persistConnected(newEvent({ userId: 'member-2' }), files(1));
+
+            expect(queue.countPendingEvents('member-1')).toBe(1);
+            expect(queue.countPendingEvents('member-3')).toBe(0);
         });
 
         it('discards everything', async () => {

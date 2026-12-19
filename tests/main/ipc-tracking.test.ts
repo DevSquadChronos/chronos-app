@@ -1497,6 +1497,7 @@ describe('tracking IPC', () => {
         setSyncState.mockImplementation((...args: Parameters<typeof actualTracking.setSyncState>) =>
             actualTracking.setSyncState(...args)
         );
+        getTracking.mockImplementation(() => actualTracking.getTracking());
 
         upsertTrackingSession
             .mockResolvedValueOnce({ ok: false, error: { code: 'unknown_error' } })
