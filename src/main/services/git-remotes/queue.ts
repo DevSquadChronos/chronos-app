@@ -129,10 +129,10 @@ export function listPendingEvents(): QueuedGitRemoteEvent[] {
     return rows.map(rowToEvent);
 }
 
-export function countPendingEvents(): number {
-    const row = getDb().prepare('SELECT COUNT(*) AS count FROM git_remote_events').get() as {
-        count: number;
-    };
+export function countPendingEvents(userId: string): number {
+    const row = getDb()
+        .prepare('SELECT COUNT(*) AS count FROM git_remote_events WHERE user_id = ?')
+        .get(userId) as { count: number };
 
     return row.count;
 }

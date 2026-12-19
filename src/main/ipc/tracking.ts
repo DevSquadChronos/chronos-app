@@ -134,6 +134,12 @@ function scheduleSettledReconcile(
 
 type SyncOutcome = TrackingSyncState | typeof TRACKING_ERROR_CODE.PROJECT_ARCHIVED | null;
 
+function isCurrentToken(token: string): boolean {
+    const stored = readSession();
+
+    return !stored || stored.token === token;
+}
+
 const upsertChains = new Map<string, Promise<unknown>>();
 
 function syncTracking(
@@ -204,7 +210,7 @@ async function sendTracking(
         return TRACKING_SYNC_STATE.SYNCED;
     }
 
-    if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
+    if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED && isCurrentToken(token)) {
         pauseAllSync();
         clearSession();
         stopCaptureTimer();

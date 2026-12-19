@@ -164,6 +164,10 @@ export function getQueue(): readonly QueuedScreenshot[] {
     );
 }
 
+export function countQueue(userId: string): number {
+    return getQueue().filter((entry) => entry.userId === userId).length;
+}
+
 setMediaQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
 
 function removeCaptureFile(id: string, filePath: string): void {
