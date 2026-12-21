@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-language-store';
+const DIR = '/tmp/chronos-app-test-language-store';
 const FILE = join(DIR, 'language.json');
 
 vi.mock('electron', () => ({ app: { getPath: () => DIR } }));

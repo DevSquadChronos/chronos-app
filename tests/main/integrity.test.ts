@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-integrity';
+const USER_DATA_DIR = '/tmp/chronos-app-test-integrity';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 
 const reverse = (value: string) => value.split('').reverse().join('');

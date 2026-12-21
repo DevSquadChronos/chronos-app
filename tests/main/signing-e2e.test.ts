@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-signing-e2e';
+const USER_DATA_DIR = '/tmp/chronos-app-test-signing-e2e';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const TOKEN = 'token-123';
 const SESSION_ID = 'a1b2c3d4-1a2b-4c3d-9e0f-112233445566';

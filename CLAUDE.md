@@ -17,7 +17,7 @@ Activate before editing the matching domain (`.ai/skills/`, also under `.claude/
 
 ## Overview
 
-`dtt-app` is an Electron desktop application with a React 19 renderer bundled by
+`chronos-app` is an Electron desktop application with a React 19 renderer bundled by
 Vite 8 and styled with Tailwind CSS 4. The Electron main and preload processes are TypeScript,
 bundled separately by esbuild through `build.js`.
 

@@ -14,7 +14,7 @@ Electron desktop application built with React 19, Vite and Tailwind CSS 4.
 
     ```bash
     git clone <repository-url>
-    cd dtt-app
+    cd chronos-app
     ```
 
 2. Create your local env file from the example:

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Chronos. This guide covers the desktop app (`dtt-app`). The admin portal and API live in `dtt-admin` and have their own guide.
+Thanks for helping with Chronos. This guide covers the desktop app (`chronos-app`). The admin portal and API live in `dtt-admin` and have their own guide.
 
 ## Setup
 

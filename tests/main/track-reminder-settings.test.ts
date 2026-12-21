@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-track-reminder';
+const DIR = '/tmp/chronos-app-test-track-reminder';
 const FILE = join(DIR, 'track-reminder.json');
 
 const getPath = vi.fn(() => DIR);

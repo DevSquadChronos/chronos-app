@@ -2,7 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 
-const DB_DIR = '/tmp/dtt-app-test-main';
+const DB_DIR = '/tmp/chronos-app-test-main';
 const handlers: Record<string, (...args: unknown[]) => unknown> = {};
 const appEvents: Record<string, (...args: unknown[]) => unknown> = {};
 const windowGetters = new Map<string, () => unknown>();

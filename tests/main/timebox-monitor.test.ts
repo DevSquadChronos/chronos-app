@@ -4,7 +4,7 @@ import type { WorkspaceTask } from '@/contracts/organizations';
 import type { Timebox } from '@/contracts/timebox';
 import type { TrackingSnapshot } from '@/contracts/tracking';
 
-const DIR = '/tmp/dtt-app-test-timebox-monitor';
+const DIR = '/tmp/chronos-app-test-timebox-monitor';
 const MINUTE = 60_000;
 const START = new Date(2026, 9, 27, 10, 0, 0).getTime();
 

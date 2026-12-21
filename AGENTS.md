@@ -17,7 +17,7 @@ matching skill before editing that domain — don't wait until you're stuck:
 
 ## Foundational context
 
-`dtt-app` is an Electron desktop app with a React 19 renderer (Vite 8, Tailwind 4,
+`chronos-app` is an Electron desktop app with a React 19 renderer (Vite 8, Tailwind 4,
 shadcn/ui). Main and preload are strict TypeScript, bundled by esbuild via `build.js`.
 
 Follow existing conventions. Check sibling files for structure, naming, and approach
