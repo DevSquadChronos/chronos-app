@@ -4,6 +4,11 @@ release/
 coverage/
 sidecar/ChronosActivityTracker/target/
 /specs
+/.ds
+/.ai/skills/ds-*
+/.claude/skills/ds-*
+/.agents/skills/ds-*
+/.claude/commands/ds-*
 .env
 .env.*
 !.env.example
