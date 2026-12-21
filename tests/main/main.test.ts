@@ -11,6 +11,8 @@ const pauseTracking = vi.fn();
 const checkpointNow = vi.fn();
 const syncOnQuit = vi.fn();
 const initTray = vi.fn();
+const installAppMenu = vi.fn();
+const showAboutWindow = vi.fn();
 const destroyTray = vi.fn();
 const startHeartbeat = vi.fn();
 const flushUsbQueue = vi.fn();
@@ -134,6 +136,14 @@ vi.mock('@/main/services/storage', async () => {
 
     return { ...actual, readSession: (...args: unknown[]) => readSession(...args) };
 });
+
+vi.mock('@/main/native/app-menu', () => ({
+    installAppMenu: (...args: unknown[]) => installAppMenu(...args)
+}));
+
+vi.mock('@/main/native/about/window', () => ({
+    showAboutWindow: (...args: unknown[]) => showAboutWindow(...args)
+}));
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
@@ -626,6 +636,8 @@ describe('main', () => {
         checkpointNow.mockReset();
         syncOnQuit.mockReset();
         initTray.mockReset();
+        installAppMenu.mockReset();
+        showAboutWindow.mockReset();
         destroyTray.mockReset();
         startHeartbeat.mockReset();
         flushUsbQueue.mockReset().mockResolvedValue(undefined);
@@ -1335,6 +1347,18 @@ describe('main', () => {
 
         expect(initTray).toHaveBeenCalledTimes(1);
         expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+    });
+
+    it('installs the app menu wired to the About window once the app is ready', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(installAppMenu).toHaveBeenCalledTimes(1);
+
+        installAppMenu.mock.calls[0][0]();
+
+        expect(showAboutWindow).toHaveBeenCalledTimes(1);
     });
 
     it('brings the app to the front when the tray opens the main window on macOS', async () => {

@@ -10,7 +10,19 @@ try {
     // no local .env, fall back to the default dev server port
 }
 
-const appVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
+const appVersion = packageJson.version;
+const repositoryField = packageJson.repository;
+const repositoryUrl = (
+    typeof repositoryField === 'string' ? repositoryField : (repositoryField?.url ?? '')
+)
+    .replace(/^git\+/, '')
+    .replace(/\.git$/, '');
+
+if (!/^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(repositoryUrl)) {
+    throw new Error('package.json "repository" must be an https://github.com/<owner>/<repo> url');
+}
+
 const devServerPort = process.env.DEV_SERVER_PORT || '5174';
 const dttAdminApiUrl = process.env.DTT_ADMIN_API_URL || 'http://localhost:8000';
 const syncHeartbeatIntervalMs = process.env.SYNC_HEARTBEAT_INTERVAL_MS || '60000';
@@ -30,6 +42,7 @@ const options = {
     },
     define: {
         'process.env.CHRONOS_APP_VERSION': `"${appVersion}"`,
+        'process.env.CHRONOS_REPOSITORY_URL': `"${repositoryUrl}"`,
         'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`,
         'process.platform': `"${process.platform}"`,
         'process.env.DEV_SERVER_PORT': `"${devServerPort}"`,

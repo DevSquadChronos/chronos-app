@@ -54,5 +54,7 @@ export const pt: Record<string, string> = {
         'Você não tem acesso a essa organização no Chronos.',
     'This task is not in your Chronos task list. Check that you are a member of its project.':
         'Esta tarefa não está na sua lista de tarefas do Chronos. Verifique se você é membro do projeto dela.',
-    'Something went wrong. Try again.': 'Algo deu errado. Tente novamente.'
+    'Something went wrong. Try again.': 'Algo deu errado. Tente novamente.',
+    'About Chronos': 'Sobre o Chronos',
+    Help: 'Ajuda'
 };

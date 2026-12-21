@@ -26,7 +26,8 @@ export default defineConfig(({ mode }) => {
             rollupOptions: {
                 input: {
                     main: resolve(import.meta.dirname, 'src/renderer/index.html'),
-                    tray: resolve(import.meta.dirname, 'src/renderer/tray.html')
+                    tray: resolve(import.meta.dirname, 'src/renderer/tray.html'),
+                    about: resolve(import.meta.dirname, 'src/renderer/about.html')
                 }
             }
         }

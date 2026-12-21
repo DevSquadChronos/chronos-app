@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
+import type { AboutInfo, AboutOpenResult } from '@/contracts/about';
 import type { OpenTaskInput } from '@/contracts/alerts';
 import type {
     GetSessionResult,
@@ -55,6 +56,17 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 
 contextBridge.exposeInMainWorld('api', {
     getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
+
+    about: {
+        getInfo: (): Promise<AboutInfo> => ipcRenderer.invoke('about:get-info'),
+
+        openLicense: (): Promise<AboutOpenResult> => ipcRenderer.invoke('about:open-license'),
+
+        openSource: (): Promise<AboutOpenResult> => ipcRenderer.invoke('about:open-source'),
+
+        setHeight: (height: number): Promise<void> =>
+            ipcRenderer.invoke('about:set-height', { height })
+    },
 
     language: {
         set: (language: string): Promise<boolean> => ipcRenderer.invoke('language:set', language)

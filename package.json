@@ -5,6 +5,10 @@
     "description": "Chronos is a desktop application for tracking time, managing tasks, and monitoring productivity.",
     "author": "DevSquad",
     "license": "SEE LICENSE IN LICENSE",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/DevSquadChronos/chronos-app"
+    },
     "main": "dist/main.cjs",
     "type": "module",
     "scripts": {

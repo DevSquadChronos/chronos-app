@@ -1,3 +1,4 @@
+import type { AboutInfo, AboutOpenResult } from '@/contracts/about';
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
@@ -191,12 +192,20 @@ export interface UpdatesApi {
     onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
 }
 
+export interface AboutApi {
+    getInfo: () => Promise<AboutInfo>;
+    openLicense: () => Promise<AboutOpenResult>;
+    openSource: () => Promise<AboutOpenResult>;
+    setHeight: (height: number) => Promise<void>;
+}
+
 export interface LanguageApi {
     set: (language: string) => Promise<boolean>;
 }
 
 export interface WindowApi {
     getAppInfo: () => Promise<AppInfo>;
+    about: AboutApi;
     language: LanguageApi;
     updates: UpdatesApi;
     auth: AuthApi;
