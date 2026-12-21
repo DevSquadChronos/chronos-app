@@ -9,6 +9,14 @@ function sha256Hex(data: string | Uint8Array): string {
     return createHash('sha256').update(data).digest('hex');
 }
 
+function byCodeUnit(a: string, b: string): number {
+    if (a === b) {
+        return 0;
+    }
+
+    return a < b ? -1 : 1;
+}
+
 export function digestJson(body: string): string {
     return sha256Hex(body);
 }
@@ -19,10 +27,10 @@ export function digestMultipart(
 ): string {
     const lines = [
         ...Object.keys(fields)
-            .sort()
+            .sort(byCodeUnit)
             .map((name) => `${name}=${fields[name]}`),
         ...Object.keys(files)
-            .sort()
+            .sort(byCodeUnit)
             .map((name) => `${name}_sha256=${sha256Hex(files[name])}`)
     ];
 

@@ -1,5 +1,5 @@
-import { resolve } from 'path';
-import { pathToFileURL } from 'url';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, powerMonitor, screen } from 'electron';
 import type { Rectangle, WebContents } from 'electron';
 import type { TrayMenuState } from '@/contracts/tray';

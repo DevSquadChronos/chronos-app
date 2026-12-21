@@ -1,9 +1,12 @@
-import { join, resolve } from 'path';
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { join, resolve } from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { CLI_SOCKET_FILE_NAME } from '@/contracts/cli';
+import type { CliResponse } from '@/contracts/cli';
 import { SCREEN_RECORDING_STATUS } from '@/contracts/permissions';
 import { TRACKING_STATUS } from '@/contracts/tracking';
 import { APP_COPYRIGHT } from './constants/app';
+import { CLI_REQUEST_TIMEOUT_MS } from './constants/cli';
+import { t } from './i18n';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
@@ -50,7 +53,10 @@ import {
     showAlertNotification,
     showTimeboxNotification
 } from './native/notifications';
-import { showUpdateReadyNotification } from './native/notifications/updates';
+import {
+    showUpdateReadyNotification,
+    showUpdateRequiredNotification
+} from './native/notifications/updates';
 import {
     destroyTray,
     getPopupWebContents,
@@ -61,12 +67,14 @@ import {
 } from './native/tray';
 import { getActiveOrganizationSlug } from './services/active-organization';
 import { retryQueuedUploads as retryQueuedActivityUploads } from './services/activity-report';
+import { onUpgradeRequired } from './services/api';
 import { handleSecondInstanceArgv, registerCallbackProtocol } from './services/chronos-sso';
 import { createCliCommandHandler } from './services/cli/commands';
 import { installCliLink } from './services/cli/install';
 import { startCliServer, stopCliServer } from './services/cli/server';
 import { startClockMonitor, stopClockMonitor } from './services/clock/monitor';
 import { getDb } from './services/db';
+import { maybeReportDevice } from './services/device/reporter';
 import { loadEffectiveTimezone, setEffectiveTimezoneListener } from './services/effective-timezone';
 import { flushGitRemoteQueue } from './services/git-remotes/queue';
 import {
@@ -76,6 +84,12 @@ import {
     setIdleWindowProvider,
     takePendingIdleInstant
 } from './services/idle';
+import {
+    createStartLinkReceiver,
+    findStartLink,
+    startLinkErrorKey
+} from './services/jira-start-link';
+import type { StartLinkErrorCode } from './services/jira-start-link';
 import { configureLiveUpdates, reconcileLiveConnection } from './services/live-updates';
 import { refreshAndReconcileMonitoring, stopMonitoring } from './services/monitoring';
 import { getScreenRecordingStatus } from './services/permissions/screen-recording';
@@ -115,9 +129,10 @@ import {
     onUpdateStateChanged,
     takeDownloadedNotification
 } from './services/updates/store';
-import { initUpdater, startUpdateScheduler } from './services/updates/updater';
+import { checkForUpdates, initUpdater, startUpdateScheduler } from './services/updates/updater';
 import { flushUsbQueue } from './services/usb/queue';
 import { openDashboard } from './services/webapp';
+import { isKnownOrganization, listOrganizations } from './services/workspace';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -125,6 +140,8 @@ const devServerPort: string = process.env.DEV_SERVER_PORT ?? '5174';
 const syncHeartbeatIntervalMs: number = Number(process.env.SYNC_HEARTBEAT_INTERVAL_MS) || 60_000;
 
 let mainWindow: BrowserWindow | null = null;
+let cliCommandHandler: ((payload: unknown) => Promise<CliResponse>) | null = null;
+const startLinkReceiver = createStartLinkReceiver();
 
 const gotSingleInstanceLock = isMac ? true : app.requestSingleInstanceLock();
 
@@ -133,6 +150,12 @@ if (!gotSingleInstanceLock) {
 } else {
     app.on('second-instance', (_event, argv) => {
         handleSecondInstanceArgv(argv);
+
+        const startLink = findStartLink(argv);
+
+        if (startLink) {
+            startLinkReceiver.receive(startLink);
+        }
 
         if (mainWindow) {
             if (mainWindow.isMinimized()) {
@@ -176,11 +199,15 @@ function createWindow(): BrowserWindow {
         void revalidateSessionOnResume(win);
     });
 
+    const logLoadFailure = (error: unknown): void => {
+        console.error('[window] load failed', error);
+    };
+
     if (isDev) {
-        win.loadURL(`http://localhost:${devServerPort}`);
+        win.loadURL(`http://localhost:${devServerPort}`).catch(logLoadFailure);
         win.webContents.openDevTools({ mode: 'detach' });
     } else {
-        win.loadFile(resolve(__dirname, 'app/index.html'));
+        win.loadFile(resolve(__dirname, 'app/index.html')).catch(logLoadFailure);
     }
 
     return win;
@@ -208,6 +235,23 @@ function pullAppToFront(): void {
     if (isMac) {
         app.focus({ steal: true });
     }
+}
+
+// macOS delivers the Jira start link here, also when the link launches the app (before `ready`).
+app.on('open-url', (event, url) => {
+    if (startLinkReceiver.receive(url)) {
+        event.preventDefault();
+    }
+});
+
+async function showStartLinkError(code: StartLinkErrorCode): Promise<void> {
+    await dialog.showMessageBox({
+        type: 'error',
+        buttons: [t('OK')],
+        defaultId: 0,
+        message: t('Could not start the task'),
+        detail: t(startLinkErrorKey(code))
+    });
 }
 
 function isTrackedTask(taskId: number, status: string): boolean {
@@ -265,7 +309,7 @@ function configureTimezone(): void {
     });
 }
 
-app.whenReady().then(() => {
+function startApp(): void {
     getDb();
     configureTimezone();
 
@@ -300,7 +344,10 @@ app.whenReady().then(() => {
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
     setIdleAttentionHandler(pullAppToFront);
-    setIdleTransitions({ pauseAt: pauseTrackedSessionAt, excludeIdleSpan: excludeIdleSpanFrom });
+    setIdleTransitions({
+        pauseAt: pauseTrackedSessionAt,
+        excludeIdleSpan: excludeIdleSpanFrom
+    });
     configureAlertNotifications({
         onOpenTask: (input) => {
             pullAppToFront();
@@ -342,6 +389,9 @@ app.whenReady().then(() => {
         await syncTrackReminderPreferences().catch((error: unknown) => {
             console.error('[track-reminder] preferences sync failed', error);
         });
+        await maybeReportDevice().catch((error: unknown) => {
+            console.error('[device] report failed', error);
+        });
         await retryQueuedActivityUploads();
         await Promise.all([
             retryQueuedUploads(),
@@ -359,6 +409,12 @@ app.whenReady().then(() => {
     });
 
     initUpdater();
+
+    onUpgradeRequired(() => {
+        onUpgradeRequired(null);
+        showUpdateRequiredNotification({ onOpen: pullAppToFront });
+        void checkForUpdates();
+    });
 
     let previousUpdateState = getUpdateStatus().state;
 
@@ -393,22 +449,39 @@ app.whenReady().then(() => {
     mainWindow = createWindow();
     initTray(() => mainWindow, pullAppToFront);
 
+    cliCommandHandler = createCliCommandHandler({
+        withSession: (read) => withSession(() => mainWindow, read),
+        startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
+        switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
+        stopTrackedSession: () => stopTrackedSession(() => mainWindow),
+        pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
+        resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
+        localEntriesToday,
+        isSignedIn: () => readSession() !== null,
+        sessionUserId: () => readSession()?.userId ?? null,
+        canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
+    });
+
+    startLinkReceiver.ready({
+        bringAppToFront: pullAppToFront,
+        isKnownOrganization,
+        listOrganizations: () =>
+            withSession(
+                () => mainWindow,
+                (token) => listOrganizations(token, CLI_REQUEST_TIMEOUT_MS)
+            ),
+        runCliCommand: cliCommandHandler,
+        showError: showStartLinkError
+    });
+
+    const launchStartLink = isMac ? null : findStartLink(process.argv);
+
+    if (launchStartLink) {
+        startLinkReceiver.receive(launchStartLink);
+    }
+
     if (isMac) {
-        startCliServer(
-            join(app.getPath('userData'), CLI_SOCKET_FILE_NAME),
-            createCliCommandHandler({
-                withSession: (read) => withSession(() => mainWindow, read),
-                startTrackedTask: (input) => startTrackedTask(input, () => mainWindow),
-                switchTrackedTask: (input) => switchTrackedTask(input, () => mainWindow),
-                stopTrackedSession: () => stopTrackedSession(() => mainWindow),
-                pauseTrackedSession: () => pauseTrackedSession(() => mainWindow),
-                resumeTrackedSession: () => resumeTrackedSession(() => mainWindow),
-                localEntriesToday,
-                isSignedIn: () => readSession() !== null,
-                sessionUserId: () => readSession()?.userId ?? null,
-                canTrack: () => getScreenRecordingStatus() === SCREEN_RECORDING_STATUS.GRANTED
-            })
-        );
+        startCliServer(join(app.getPath('userData'), CLI_SOCKET_FILE_NAME), cliCommandHandler);
 
         if (app.isPackaged) {
             installCliLink(process.resourcesPath);
@@ -420,14 +493,38 @@ app.whenReady().then(() => {
             showMainWindow();
         }
     });
-});
+}
 
-app.on('before-quit', () => {
+function stopBackgroundServices(): void {
     stopCliServer();
     destroyTray();
     stopMonitoring();
     stopClockMonitor();
     stopTrackReminder();
+}
+
+function onStartupFailure(error: unknown): void {
+    console.error('[startup] failed', error);
+
+    try {
+        stopBackgroundServices();
+    } catch (cleanupError) {
+        console.error('[startup] cleanup failed', cleanupError);
+    }
+
+    dialog.showErrorBox(
+        t('Chronos could not start'),
+        t(
+            'Something went wrong while starting Chronos. Open it again, and contact support if it keeps happening.'
+        )
+    );
+    app.exit(1);
+}
+
+app.whenReady().then(startApp).catch(onStartupFailure);
+
+app.on('before-quit', () => {
+    stopBackgroundServices();
     pauseTracking(takePendingIdleInstant() ?? undefined);
     checkpointNow();
     syncOnQuit();

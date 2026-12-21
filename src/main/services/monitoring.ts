@@ -2,6 +2,7 @@ import { getActiveOrganizationSlug } from '@/main/services/active-organization';
 import { readSession } from '@/main/services/storage';
 import * as gitRemotes from './git-remotes';
 import { refreshMonitoringSettings } from './monitoring-settings';
+import { refreshScreenshotSettings } from './screenshot';
 import * as usb from './usb';
 
 export async function refreshAndReconcileMonitoring(): Promise<void> {
@@ -18,6 +19,9 @@ export async function refreshAndReconcileMonitoring(): Promise<void> {
         }),
         gitRemotes.applyGitRemoteMonitoringSetting().catch((error: unknown) => {
             console.error('[git-remotes] setting refresh failed', error);
+        }),
+        refreshScreenshotSettings().catch((error: unknown) => {
+            console.error('[screenshot] setting refresh failed', error);
         })
     ]);
 }

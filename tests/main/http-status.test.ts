@@ -13,7 +13,7 @@ describe('classifyHttpFailure', () => {
         expect(classifyHttpFailure(401)).toBe('account');
     });
 
-    it.each([403, 404, 422])('treats %i as a rejected item', (status) => {
+    it.each([403, 404, 413, 422])('treats %i as a rejected item', (status) => {
         expect(classifyHttpFailure(status)).toBe('rejected');
     });
 

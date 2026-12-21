@@ -31,14 +31,14 @@ Be concise in replies — focus on what matters.
 
 ## Commands
 
-| Command                             | Purpose                                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .` |
-| `pnpm build`                        | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
-| `pnpm build-mac` / `pnpm build:mac` | Universal macOS package into `release/`                                                                            |
-| `pnpm format`                       | Prettier over the repo                                                                                             |
-| `pnpm lint` / `pnpm lint:check`     | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
-| `pnpm typecheck`                    | `tsc --noEmit` over `src/`                                                                                         |
+| Command                         | Purpose                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                      | Vite on `DEV_SERVER_PORT` + `cargo build` the ChronosActivityTracker sidecar + esbuild main/preload + `electron .` |
+| `pnpm build`                    | Vite → `dist/app/`, then `node build.js --prod` → `dist/*.cjs`                                                     |
+| `pnpm build:mac`                | Universal macOS package into `release/`                                                                            |
+| `pnpm format`                   | Prettier over the repo                                                                                             |
+| `pnpm lint` / `pnpm lint:check` | ESLint with `--fix` / without fixing (fails on any error; what the hook runs)                                      |
+| `pnpm typecheck`                | `tsc --noEmit` over `src/`                                                                                         |
 
 Use **pnpm** only — never npm or yarn. `pnpm lint:check`, `pnpm typecheck`, `pnpm build` and
 `pnpm test` are the verification gates — esbuild and Vite strip types without checking
@@ -242,7 +242,8 @@ credentials, diffs against an in-memory known state and queues `git_remote_event
 made while monitoring runs are reported: every start (and every sidecar respawn) begins with a
 silent scan of `$HOME`. Its `403` drops git remote data only. The USB and git remote settings
 share one cache (`src/main/services/monitoring-settings.ts`), refreshed once per heartbeat by
-`src/main/services/monitoring.ts`.
+`src/main/services/monitoring.ts`. The same heartbeat refreshes the screenshot settings of the running
+timer's organization (`refreshScreenshotSettings`), so turning capture off or on applies within a minute.
 
 Suspicious activity (DTT-268) lives in `src/main/services/suspicious-activity/`. It reports the two patterns
 the app detects itself to `POST …/suspicious-activity-events`, through plain `api` (the route is not
@@ -350,6 +351,18 @@ limits). The CLI strips terminal control characters from everything the server s
 `~/.local/bin/chronos` to the shim on start (`services/cli/install.ts`; never from a DMG or App Translocation,
 never replacing a file or link the user put there); `~/.local/bin` is not on the default macOS PATH. Protocol types:
 `src/contracts/cli.ts`.
+
+Jira start link (DTT-331): `chronos-app://start-task?org=<slug>&task=<id>` starts the timer on a task, opened by the
+portal's `/{org}/jira/start/{key}` page after a member clicks the link a Jira automation rule adds to a work item. It
+arrives through `open-url` on macOS (also when it launches the app) and through the launch arguments and
+`second-instance` on Windows and Linux. `services/jira-start-link.ts` validates it (`org` a slug, `task` 1 to 15
+digits; anything else is ignored), holds a link received before `ready`, loads the organization list only for a slug
+`isKnownOrganization()` does not know (with `CLI_REQUEST_TIMEOUT_MS`), then runs the same `start` as the CLI, so
+switching, resuming, Screen Recording and the offline task list behave alike. A failure logs `[start-link]` and shows
+a non-blocking error dialog with a translated reason; the SSO callback ignores start links. Trust model (accepted
+risk): any website or app can open the link, as with any custom scheme; it can only start or switch the signed-in
+member's timer on one of their own tasks, needs the org slug and task id, and the browser or OS asks before opening
+the app.
 
 ## Renderer conventions
 

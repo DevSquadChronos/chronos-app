@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readSession = vi.fn();
 const refreshMonitoringSettings = vi.fn();
+const refreshScreenshotSettings = vi.fn();
 const usb = {
     applyUsbMonitoringSetting: vi.fn(),
     reconcileUsbMonitoring: vi.fn(),
@@ -19,6 +20,10 @@ vi.mock('@/main/services/storage', () => ({
 
 vi.mock('@/main/services/monitoring-settings', () => ({
     refreshMonitoringSettings: (...args: unknown[]) => refreshMonitoringSettings(...args)
+}));
+
+vi.mock('@/main/services/screenshot', () => ({
+    refreshScreenshotSettings: (...args: unknown[]) => refreshScreenshotSettings(...args)
 }));
 
 vi.mock('@/main/services/usb', () => usb);
@@ -40,6 +45,7 @@ describe('monitoring', () => {
         vi.clearAllMocks();
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         refreshMonitoringSettings.mockResolvedValue(undefined);
+        refreshScreenshotSettings.mockResolvedValue(undefined);
         usb.applyUsbMonitoringSetting.mockResolvedValue(undefined);
         gitRemotes.applyGitRemoteMonitoringSetting.mockResolvedValue(undefined);
         usb.reconcileUsbMonitoring.mockResolvedValue(undefined);
@@ -73,6 +79,7 @@ describe('monitoring', () => {
         await monitoring.refreshAndReconcileMonitoring();
 
         expect(gitRemotes.applyGitRemoteMonitoringSetting).toHaveBeenCalled();
+        expect(refreshScreenshotSettings).toHaveBeenCalledTimes(1);
     });
 
     it('still applies the usb setting when the git remote setting fails', async () => {
@@ -85,6 +92,20 @@ describe('monitoring', () => {
         expect(usb.applyUsbMonitoringSetting).toHaveBeenCalled();
         expect(console.error).toHaveBeenCalledWith(
             '[git-remotes] setting refresh failed',
+            expect.any(Error)
+        );
+    });
+
+    it('still applies the other settings when the screenshot refresh fails', async () => {
+        refreshScreenshotSettings.mockRejectedValue(new Error('screenshot broke'));
+        const monitoring = await load();
+
+        monitoring.setActiveOrganization('atlas-labs');
+        await expect(monitoring.refreshAndReconcileMonitoring()).resolves.toBeUndefined();
+
+        expect(usb.applyUsbMonitoringSetting).toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalledWith(
+            '[screenshot] setting refresh failed',
             expect.any(Error)
         );
     });

@@ -89,6 +89,25 @@ describe('parseGitConfig', () => {
         });
     });
 
+    it('keeps an even run of trailing backslashes on its own line', () => {
+        expect(
+            remotes(
+                '[remote "origin"]\n\turl = https://example.com/a\\\\\n[remote "b"]\n\turl = x\n'
+            )
+        ).toEqual({ origin: 'https://example.com/a\\', b: 'x' });
+    });
+
+    it('parses a line with a long run of backslashes without stalling', () => {
+        const startedAt = performance.now();
+
+        expect(
+            remotes(
+                `[remote "origin"]\n\turl = https://example.com/a.git\n# ${'\\'.repeat(100_000)}x\n`
+            )
+        ).toEqual({ origin: 'https://example.com/a.git' });
+        expect(performance.now() - startedAt).toBeLessThan(2000);
+    });
+
     it('accepts a key on the header line', () => {
         expect(remotes('[remote "origin"] url = https://example.com/a.git\n')).toEqual({
             origin: 'https://example.com/a.git'

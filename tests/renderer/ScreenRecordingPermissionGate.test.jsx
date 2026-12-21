@@ -87,7 +87,7 @@ describe('ScreenRecordingPermissionGate', () => {
             await vi.advanceTimersByTimeAsync(30_000);
         });
 
-        expect(window.api.permissions.getScreenRecordingStatus.mock.calls.length).toBe(
+        expect(window.api.permissions.getScreenRecordingStatus.mock.calls).toHaveLength(
             callsAfterGranted
         );
     });
@@ -110,7 +110,9 @@ describe('ScreenRecordingPermissionGate', () => {
             await vi.advanceTimersByTimeAsync(9000);
         });
 
-        expect(window.api.permissions.getScreenRecordingStatus.mock.calls.length).toBe(callsBefore);
+        expect(window.api.permissions.getScreenRecordingStatus.mock.calls).toHaveLength(
+            callsBefore
+        );
     });
 
     it('cancels Escape so the blocking dialog cannot be dismissed', async () => {

@@ -740,10 +740,10 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
             expect(pusher().disconnect).toHaveBeenCalled();
 
             await vi.advanceTimersByTimeAsync(delay - 1);
-            expect(pusher().connect.mock.calls.length).toBe(attempts);
+            expect(pusher().connect.mock.calls).toHaveLength(attempts);
 
             await vi.advanceTimersByTimeAsync(1);
-            expect(pusher().connect.mock.calls.length).toBe(attempts + 1);
+            expect(pusher().connect.mock.calls).toHaveLength(attempts + 1);
         }
     });
 
@@ -780,7 +780,7 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
 
         await vi.advanceTimersByTimeAsync(1_000);
 
-        expect(pusher().connect.mock.calls.length).toBe(attempts + 1);
+        expect(pusher().connect.mock.calls).toHaveLength(attempts + 1);
     });
 
     it.each([
@@ -808,10 +808,10 @@ describe('live updates service: recovery after a dropped connection (US3)', () =
             expect(clearSession).not.toHaveBeenCalled();
 
             await vi.advanceTimersByTimeAsync(delay - 1);
-            expect(pusher().connect.mock.calls.length).toBe(attempts);
+            expect(pusher().connect.mock.calls).toHaveLength(attempts);
 
             await vi.advanceTimersByTimeAsync(1);
-            expect(pusher().connect.mock.calls.length).toBe(attempts + 1);
+            expect(pusher().connect.mock.calls).toHaveLength(attempts + 1);
         }
     });
 

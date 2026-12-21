@@ -427,11 +427,11 @@ function scheduleNextTick(): void {
     }, getScreenshotIntervalMs());
 }
 
-async function bootstrapMonitoringSettings(): Promise<void> {
+export async function refreshScreenshotSettings(): Promise<void> {
     const session = getTracking();
     const stored = readSession();
 
-    if (!session || !stored) {
+    if (!timerRunning || !session || !stored) {
         return;
     }
 
@@ -446,7 +446,7 @@ export function startCaptureTimer(): void {
     stopCaptureTimer();
     timerRunning = true;
 
-    void bootstrapMonitoringSettings().finally(() => {
+    void refreshScreenshotSettings().finally(() => {
         if (timerRunning) {
             scheduleNextTick();
         }

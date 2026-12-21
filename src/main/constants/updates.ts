@@ -2,7 +2,7 @@
 // `build.publish` block in package.json; electron-updater reads the same feed
 // from the bundled app-update.yml. Keep it secret-free (no token in the app).
 export const RELEASES_OWNER = 'DevSquadTimeTracker';
-export const RELEASES_REPO = 'chronos-releases';
+export const RELEASES_REPO = 'dtt-app';
 
 /** The asset download URL for a release file (e.g. the universal `-mac.zip`). */
 export function releaseAssetUrl(version: string, fileName: string): string {
