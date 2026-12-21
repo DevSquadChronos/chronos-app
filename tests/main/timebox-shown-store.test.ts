@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-timebox-shown-store';
+const DIR = '/tmp/chronos-app-test-timebox-shown-store';
 const FILE = join(DIR, 'timebox-notifications.json');
 const DAY_MS = 86_400_000;
 

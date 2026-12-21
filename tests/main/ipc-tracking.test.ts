@@ -38,7 +38,7 @@ const discardTimeReportSession = vi.fn();
 const setTaskPinned = vi.fn();
 
 vi.mock('electron', () => ({
-    app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
+    app: { getPath: vi.fn().mockReturnValue('/tmp/chronos-app-test') }
 }));
 
 vi.mock('@/main/services/storage', () => ({
@@ -1480,7 +1480,7 @@ describe('tracking IPC', () => {
     });
 
     it('marks the session pending on failure, and a later retry (heartbeat) succeeds with no further action (DTT-103)', async () => {
-        const dbDir = '/tmp/dtt-app-test-dtt103';
+        const dbDir = '/tmp/chronos-app-test-dtt103';
         rmSync(dbDir, { recursive: true, force: true });
         mkdirSync(dbDir, { recursive: true });
 

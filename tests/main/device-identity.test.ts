@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-device-identity';
+const USER_DATA_DIR = '/tmp/chronos-app-test-device-identity';
 const DEVICE_ID_PATH = join(USER_DATA_DIR, 'device-id');
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

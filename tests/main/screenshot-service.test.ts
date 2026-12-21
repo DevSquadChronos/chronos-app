@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedScreenshot } from '@/contracts/screenshots';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-screenshot';
+const USER_DATA_DIR = '/tmp/chronos-app-test-screenshot';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const SCREENSHOTS_DIR = join(USER_DATA_DIR, 'screenshots');
 const DEFAULT_INTERVAL_MS = 60_000;

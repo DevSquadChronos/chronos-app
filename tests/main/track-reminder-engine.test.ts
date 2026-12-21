@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-track-reminder-engine';
+const DIR = '/tmp/chronos-app-test-track-reminder-engine';
 const STATE_FILE = join(DIR, 'track-reminder-state.json');
 const NOW = new Date(2026, 5, 10, 10, 0, 0).getTime();
 

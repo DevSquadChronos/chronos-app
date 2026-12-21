@@ -26,7 +26,7 @@ function entry(overrides: Partial<QueuedScreenshot> = {}): QueuedScreenshot {
         userId: 'member-1',
         capturedAt: '2026-09-04T13:00:00.000Z',
         displayIndex: 0,
-        filePath: '/tmp/dtt-app-test/screenshots/0d6d7f8e.png',
+        filePath: '/tmp/chronos-app-test/screenshots/0d6d7f8e.png',
         uploadAttempts: 0,
         ...overrides
     };

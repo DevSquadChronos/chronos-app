@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-track-reminder-preferences';
+const DIR = '/tmp/chronos-app-test-track-reminder-preferences';
 
 const get = vi.fn();
 const patch = vi.fn();
