@@ -1,6 +1,7 @@
 import { ArrowUpRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ABOUT_MAX_HEIGHT, ABOUT_MIN_HEIGHT } from '@/contracts/about';
 import { Button } from '@/renderer/components/ui/button';
 import useAppLocale from '@/renderer/hooks/use-app-locale';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
@@ -12,6 +13,7 @@ const SHADOW_INSET = 24;
 export default function AboutApp() {
     const { t } = useTranslation();
     const [info, setInfo] = useState(null);
+    const [actionFailed, setActionFailed] = useState(false);
     const cardRef = useRef(null);
 
     useAppTheme();
@@ -27,7 +29,9 @@ export default function AboutApp() {
                     setInfo(next);
                 }
             })
-            .catch(() => {});
+            .catch((error) => {
+                console.error('[about] could not load the app info', error);
+            });
 
         return () => {
             active = false;
@@ -54,9 +58,12 @@ export default function AboutApp() {
         }
 
         const report = () => {
-            const height = Math.ceil(card.getBoundingClientRect().height) + 2 * SHADOW_INSET;
+            const content = Math.ceil(card.getBoundingClientRect().height) + 2 * SHADOW_INSET;
+            const height = Math.min(ABOUT_MAX_HEIGHT, Math.max(ABOUT_MIN_HEIGHT, content));
 
-            window.api?.about?.setHeight(height);
+            window.api?.about?.setHeight(height).catch((error) => {
+                console.error('[about] could not set the window height', error);
+            });
         };
         const observer = new ResizeObserver(report);
 
@@ -66,8 +73,15 @@ export default function AboutApp() {
         return () => observer.disconnect();
     }, []);
 
-    const open = (method) => {
-        Promise.resolve(window.api?.about?.[method]()).catch(() => {});
+    const open = async (method) => {
+        setActionFailed(false);
+
+        try {
+            await window.api.about[method]();
+        } catch (error) {
+            console.error(`[about] ${method} failed`, error);
+            setActionFailed(true);
+        }
     };
 
     return (
@@ -107,7 +121,7 @@ export default function AboutApp() {
                         Chronos
                     </p>
                     <span className="font-mono text-xs leading-4 font-medium text-muted-foreground">
-                        {info ? t('Version {{version}}', { version: info.version }) : ' '}
+                        {info ? t('Version {{version}}', { version: info.version }) : '—'}
                     </span>
                     <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-border py-1.5 pr-3 pl-1.5 text-sm font-semibold text-card-foreground">
                         <img
@@ -149,6 +163,11 @@ export default function AboutApp() {
                             <ArrowUpRight aria-hidden="true" />
                         </Button>
                     </div>
+                    {actionFailed && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {t('Could not open the link. Try again.')}
+                        </p>
+                    )}
                 </div>
             </div>
         </div>

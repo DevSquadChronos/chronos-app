@@ -1,4 +1,4 @@
-import type { AboutInfo, AboutOpenResult } from '@/contracts/about';
+import type { AboutInfo } from '@/contracts/about';
 import type {
     GetSessionResult,
     SessionInvalidatedPayload,
@@ -194,8 +194,8 @@ export interface UpdatesApi {
 
 export interface AboutApi {
     getInfo: () => Promise<AboutInfo>;
-    openLicense: () => Promise<AboutOpenResult>;
-    openSource: () => Promise<AboutOpenResult>;
+    openLicense: () => Promise<void>;
+    openSource: () => Promise<void>;
     setHeight: (height: number) => Promise<void>;
 }
 

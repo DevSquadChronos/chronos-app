@@ -28,6 +28,7 @@ vi.mock('@/main/services/clock', () => ({
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>;
 
 const aboutEvent = { sender: aboutContents, senderFrame: aboutFrame };
+const foreignEvent = { sender: {}, senderFrame: {} };
 
 async function register() {
     const { registerAboutHandlers } = await import('@/main/ipc/about');
@@ -42,6 +43,11 @@ async function register() {
 
     return handlers;
 }
+
+const OPEN_CHANNELS = [
+    ['about:open-license', 'https://github.com/DevSquadChronos/chronos-app/blob/HEAD/LICENSE'],
+    ['about:open-source', 'https://github.com/DevSquadChronos/chronos-app']
+] as const;
 
 describe('about IPC (DTT-374)', () => {
     beforeEach(() => {
@@ -65,23 +71,38 @@ describe('about IPC (DTT-374)', () => {
     });
 
     describe('sender guard', () => {
-        it.each([
-            ['the main window', { sender: {}, senderFrame: {} }],
-            ['a child frame of the about window', { sender: aboutContents, senderFrame: {} }],
-            ['an event without a frame', { sender: aboutContents, senderFrame: null }]
-        ])('rejects %s', async (_label, event) => {
+        const CHANNELS = [
+            'about:get-info',
+            'about:set-height',
+            'about:open-license',
+            'about:open-source'
+        ];
+
+        it.each(CHANNELS)('rejects a foreign sender on %s and logs it', async (channel) => {
             const handlers = await register();
 
-            await expect(handlers['about:get-info'](event)).rejects.toThrow(
+            await expect(handlers[channel](foreignEvent, { height: 300 })).rejects.toThrow(
                 'about: unauthorized sender'
             );
-            await expect(handlers['about:set-height'](event, { height: 300 })).rejects.toThrow(
-                'about: unauthorized sender'
-            );
+            expect(openExternal).not.toHaveBeenCalled();
             expect(setAboutHeight).not.toHaveBeenCalled();
-            expect(console.error).toHaveBeenCalledWith(
-                '[about] rejected sender for about:get-info'
-            );
+            expect(console.error).toHaveBeenCalledWith(`[about] rejected sender for ${channel}`);
+        });
+
+        it('rejects a child frame of the about window', async () => {
+            const handlers = await register();
+
+            await expect(
+                handlers['about:get-info']({ sender: aboutContents, senderFrame: {} })
+            ).rejects.toThrow('about: unauthorized sender');
+        });
+
+        it('rejects an event without a frame', async () => {
+            const handlers = await register();
+
+            await expect(
+                handlers['about:get-info']({ sender: aboutContents, senderFrame: null })
+            ).rejects.toThrow('about: unauthorized sender');
         });
 
         it('rejects every channel when no about window is open', async () => {
@@ -133,14 +154,11 @@ describe('about IPC (DTT-374)', () => {
         });
     });
 
-    describe.each([
-        ['about:open-license', 'https://github.com/DevSquadChronos/chronos-app/blob/HEAD/LICENSE'],
-        ['about:open-source', 'https://github.com/DevSquadChronos/chronos-app']
-    ])('%s', (channel, url) => {
-        it('opens the fixed url and resolves ok', async () => {
+    describe.each(OPEN_CHANNELS)('%s', (channel, url) => {
+        it('opens the fixed url and resolves', async () => {
             const handlers = await register();
 
-            await expect(handlers[channel](aboutEvent)).resolves.toEqual({ ok: true });
+            await expect(handlers[channel](aboutEvent)).resolves.toBeUndefined();
             expect(openExternal).toHaveBeenCalledTimes(1);
             expect(openExternal).toHaveBeenCalledWith(url);
         });
@@ -153,39 +171,24 @@ describe('about IPC (DTT-374)', () => {
             expect(openExternal).toHaveBeenCalledWith(url);
         });
 
-        it('answers forbidden to a foreign sender and opens nothing', async () => {
-            const handlers = await register();
-
-            await expect(handlers[channel]({ sender: {}, senderFrame: {} })).resolves.toEqual({
-                ok: false,
-                error: { code: 'forbidden' }
-            });
-            expect(openExternal).not.toHaveBeenCalled();
-            expect(console.error).toHaveBeenCalledWith(`[about] rejected sender for ${channel}`);
-        });
-
-        it('answers unknown_error when the build define is missing', async () => {
+        it('rejects when the build define is missing and opens nothing', async () => {
             vi.stubEnv('CHRONOS_REPOSITORY_URL', '');
 
             const handlers = await register();
 
-            await expect(handlers[channel](aboutEvent)).resolves.toEqual({
-                ok: false,
-                error: { code: 'unknown_error' }
-            });
+            await expect(handlers[channel](aboutEvent)).rejects.toThrow('about: no url configured');
             expect(openExternal).not.toHaveBeenCalled();
             expect(console.error).toHaveBeenCalledWith(`[about] no url configured for ${channel}`);
         });
 
-        it('answers unknown_error and logs when the OS refuses to open the url', async () => {
+        it('rejects and logs when the OS refuses to open the url', async () => {
             openExternal.mockRejectedValue(new Error('no browser'));
 
             const handlers = await register();
 
-            await expect(handlers[channel](aboutEvent)).resolves.toEqual({
-                ok: false,
-                error: { code: 'unknown_error' }
-            });
+            await expect(handlers[channel](aboutEvent)).rejects.toThrow(
+                'about: could not open the link'
+            );
             expect(console.error).toHaveBeenCalledWith(
                 `[about] could not open the url for ${channel}`,
                 expect.any(Error)

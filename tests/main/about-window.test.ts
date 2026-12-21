@@ -91,7 +91,7 @@ describe('about window (DTT-374)', () => {
             nodeIntegration: false,
             sandbox: true
         });
-        expect((options.webPreferences as { webSecurity?: boolean }).webSecurity).not.toBe(false);
+        expect(options.webPreferences).toMatchObject({ webSecurity: true });
     });
 
     it('shows the window once its content is ready', async () => {

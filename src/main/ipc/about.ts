@@ -1,22 +1,17 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { app, shell } from 'electron';
 import { z } from 'zod';
-import { ABOUT_ERROR_CODE } from '@/contracts/about';
-import type { AboutInfo, AboutOpenResult } from '@/contracts/about';
-import {
-    ABOUT_MAX_HEIGHT,
-    ABOUT_MIN_HEIGHT,
-    licenseUrl,
-    repositoryUrl
-} from '@/main/constants/about';
+import type { AboutInfo } from '@/contracts/about';
+import { ABOUT_MAX_HEIGHT, ABOUT_MIN_HEIGHT } from '@/contracts/about';
 import { getAboutWebContents, setAboutHeight } from '@/main/native/about/window';
+import { licenseUrl, repositoryUrl } from '@/main/services/about/links';
 import { TrustedDate } from '@/main/services/clock';
 
 const setHeightPayloadSchema = z
     .object({ height: z.number().int().min(ABOUT_MIN_HEIGHT).max(ABOUT_MAX_HEIGHT) })
     .strict();
 
-function isAboutSender(event: IpcMainInvokeEvent, channel: string): boolean {
+function assertAboutSender(event: IpcMainInvokeEvent, channel: string): void {
     const about = getAboutWebContents();
 
     if (
@@ -25,43 +20,33 @@ function isAboutSender(event: IpcMainInvokeEvent, channel: string): boolean {
         event.senderFrame &&
         event.senderFrame === about.mainFrame
     ) {
-        return true;
+        return;
     }
 
     console.error(`[about] rejected sender for ${channel}`);
 
-    return false;
-}
-
-function assertAboutSender(event: IpcMainInvokeEvent, channel: string): void {
-    if (!isAboutSender(event, channel)) {
-        throw new Error('about: unauthorized sender');
-    }
+    throw new Error('about: unauthorized sender');
 }
 
 async function openFixedUrl(
     event: IpcMainInvokeEvent,
     channel: string,
     url: string | null
-): Promise<AboutOpenResult> {
-    if (!isAboutSender(event, channel)) {
-        return { ok: false, error: { code: ABOUT_ERROR_CODE.FORBIDDEN } };
-    }
+): Promise<void> {
+    assertAboutSender(event, channel);
 
     if (url === null) {
         console.error(`[about] no url configured for ${channel}`);
 
-        return { ok: false, error: { code: ABOUT_ERROR_CODE.UNKNOWN_ERROR } };
+        throw new Error('about: no url configured');
     }
 
     try {
         await shell.openExternal(url);
-
-        return { ok: true };
     } catch (error) {
         console.error(`[about] could not open the url for ${channel}`, error);
 
-        return { ok: false, error: { code: ABOUT_ERROR_CODE.UNKNOWN_ERROR } };
+        throw new Error('about: could not open the link');
     }
 }
 

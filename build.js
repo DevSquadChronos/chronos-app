@@ -19,7 +19,7 @@ const repositoryUrl = (
     .replace(/^git\+/, '')
     .replace(/\.git$/, '');
 
-if (!/^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(repositoryUrl)) {
+if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repositoryUrl)) {
     throw new Error('package.json "repository" must be an https://github.com/<owner>/<repo> url');
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { licenseUrl, repositoryUrl } from '@/main/constants/about';
+import { licenseUrl, repositoryUrl } from '@/main/services/about/links';
 
-describe('about link constants (DTT-374)', () => {
+describe('about links (DTT-374)', () => {
     afterEach(() => {
         vi.unstubAllEnvs();
     });

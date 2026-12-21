@@ -69,6 +69,7 @@ export function showAboutWindow(): void {
             preload: resolve(__dirname, 'about-preload.cjs'),
             contextIsolation: true,
             nodeIntegration: false,
+            webSecurity: true,
             sandbox: true
         }
     });

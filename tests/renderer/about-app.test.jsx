@@ -13,8 +13,8 @@ function mockApi(overrides = {}) {
         about: {
             getInfo: vi.fn().mockResolvedValue(INFO),
             setHeight: vi.fn().mockResolvedValue(undefined),
-            openLicense: vi.fn().mockResolvedValue({ ok: true }),
-            openSource: vi.fn().mockResolvedValue({ ok: true }),
+            openLicense: vi.fn().mockResolvedValue(undefined),
+            openSource: vi.fn().mockResolvedValue(undefined),
             ...overrides
         }
     };
@@ -39,6 +39,7 @@ describe('AboutApp (DTT-374)', () => {
             disconnect() {}
         };
         window.close = vi.fn();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         localStorage.removeItem(LANGUAGE_STORAGE_KEY);
         await act(async () => {
             await i18n.changeLanguage('en');
@@ -49,6 +50,7 @@ describe('AboutApp (DTT-374)', () => {
         cleanup();
         delete window.api;
         localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+        vi.restoreAllMocks();
     });
 
     it('shows the logo, name, version, DevSquad credit and the license line', async () => {
@@ -74,6 +76,22 @@ describe('AboutApp (DTT-374)', () => {
 
         expect(logo).toHaveAttribute('alt', '');
         expect(logo).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('shows a dash for the version and logs when the info request fails', async () => {
+        mockApi({ getInfo: vi.fn().mockRejectedValue(new Error('boom')) });
+
+        render(<AboutApp />);
+
+        await waitFor(() =>
+            expect(console.error).toHaveBeenCalledWith(
+                '[about] could not load the app info',
+                expect.any(Error)
+            )
+        );
+        expect(screen.getByText('—')).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('undefined');
     });
 
     it('renders without crashing or showing undefined before the info arrives', () => {
@@ -104,7 +122,7 @@ describe('AboutApp (DTT-374)', () => {
         expect(window.close).toHaveBeenCalledTimes(1);
     });
 
-    it('reports its height to main when its size changes', async () => {
+    it('reports its height to main, clamped to the bounds main accepts', async () => {
         const about = mockApi();
         await renderAbout();
 
@@ -112,6 +130,31 @@ describe('AboutApp (DTT-374)', () => {
 
         await waitFor(() => expect(about.setHeight).toHaveBeenCalled());
         expect(Number.isInteger(about.setHeight.mock.calls.at(-1)[0])).toBe(true);
+    });
+
+    it('clamps an oversized card to 2000', async () => {
+        const about = mockApi();
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 5000 });
+
+        await renderAbout();
+
+        await waitFor(() => expect(about.setHeight).toHaveBeenCalledWith(2000));
+    });
+
+    it('logs a rejected height report and stays open', async () => {
+        const about = mockApi({ setHeight: vi.fn().mockRejectedValue(new Error('range')) });
+
+        await renderAbout();
+        act(() => resizeCallback?.([{ target: document.body }]));
+
+        await waitFor(() =>
+            expect(console.error).toHaveBeenCalledWith(
+                '[about] could not set the window height',
+                expect.any(Error)
+            )
+        );
+        expect(about.setHeight).toHaveBeenCalled();
+        expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
     });
 
     it.each([
@@ -143,10 +186,8 @@ describe('AboutApp (DTT-374)', () => {
     it.each([
         ['View license', 'openLicense'],
         ['Source code', 'openSource']
-    ])('runs %s through the bridge and survives a failure', async (label, method) => {
-        const about = mockApi({
-            [method]: vi.fn().mockResolvedValue({ ok: false, error: { code: 'unknown_error' } })
-        });
+    ])('runs %s through the bridge', async (label, method) => {
+        const about = mockApi();
         await renderAbout();
 
         const button = screen.getByRole('button', { name: label });
@@ -157,17 +198,39 @@ describe('AboutApp (DTT-374)', () => {
         fireEvent.click(button);
 
         await waitFor(() => expect(about[method]).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each([
+        ['View license', 'openLicense', 'Could not open the link. Try again.'],
+        ['Source code', 'openSource', 'Could not open the link. Try again.']
+    ])('shows an inline error when %s is rejected, and logs it', async (label, method, message) => {
+        const cause = new Error('about: could not open the link');
+        const about = mockApi({ [method]: vi.fn().mockRejectedValue(cause) });
+        await renderAbout();
+
+        fireEvent.click(screen.getByRole('button', { name: label }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(message);
+        expect(console.error).toHaveBeenCalledWith(`[about] ${method} failed`, cause);
+        expect(about[method]).toHaveBeenCalledTimes(1);
         expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
     });
 
-    it('survives a rejected open call', async () => {
-        const about = mockApi({ openSource: vi.fn().mockRejectedValue(new Error('boom')) });
+    it('clears the inline error when the next open succeeds', async () => {
+        const openSource = vi
+            .fn()
+            .mockRejectedValueOnce(new Error('first'))
+            .mockResolvedValueOnce(undefined);
+        mockApi({ openSource });
         await renderAbout();
 
         fireEvent.click(screen.getByRole('button', { name: 'Source code' }));
+        await screen.findByRole('alert');
 
-        await waitFor(() => expect(about.openSource).toHaveBeenCalledTimes(1));
-        expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Source code' }));
+
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
 
     it('marks Source code with the external-link arrow only', async () => {
@@ -189,15 +252,5 @@ describe('AboutApp (DTT-374)', () => {
         for (const name of ['View license', 'Source code']) {
             expect(screen.getByRole('button', { name })).not.toHaveAttribute('tabindex', '-1');
         }
-    });
-
-    it('stays usable when the info request fails', async () => {
-        mockApi({ getInfo: vi.fn().mockRejectedValue(new Error('boom')) });
-
-        render(<AboutApp />);
-
-        await waitFor(() => expect(window.api.about.getInfo).toHaveBeenCalledTimes(1));
-        expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
-        expect(document.body.textContent).not.toContain('undefined');
     });
 });
