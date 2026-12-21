@@ -66,18 +66,26 @@ export function showAboutWindow(): void {
         maximizable: false,
         fullscreenable: false,
         webPreferences: {
-            preload: resolve(__dirname, 'preload.cjs'),
+            preload: resolve(__dirname, 'about-preload.cjs'),
             contextIsolation: true,
             nodeIntegration: false,
-            sandbox: false
+            sandbox: true
         }
     });
     const entry = entryUrl();
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', (event, url) => {
+    const blockForeignNavigation = (event: { preventDefault: () => void }, url: string): void => {
         if (stripUrlSuffix(url) !== stripUrlSuffix(entry)) {
             event.preventDefault();
+        }
+    };
+
+    win.webContents.on('will-navigate', blockForeignNavigation);
+    win.webContents.on('will-redirect', blockForeignNavigation);
+    win.webContents.on('will-frame-navigate', (details) => {
+        if (stripUrlSuffix(details.url) !== stripUrlSuffix(entry)) {
+            details.preventDefault();
         }
     });
     win.once('ready-to-show', () => win.show());

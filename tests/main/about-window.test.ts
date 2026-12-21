@@ -86,9 +86,10 @@ describe('about window (DTT-374)', () => {
             show: false
         });
         expect(options.webPreferences).toMatchObject({
+            preload: expect.stringMatching(/about-preload\.cjs$/),
             contextIsolation: true,
             nodeIntegration: false,
-            sandbox: false
+            sandbox: true
         });
         expect((options.webPreferences as { webSecurity?: boolean }).webSecurity).not.toBe(false);
     });
@@ -175,6 +176,44 @@ describe('about window (DTT-374)', () => {
 
         const allowed = { preventDefault: vi.fn() };
         webContents.listeners['will-navigate'](allowed, `${loadedUrl}#x`);
+
+        expect(allowed.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it.each(['will-navigate', 'will-redirect'])('blocks %s away from the entry', async (event) => {
+        const about = await load();
+
+        about.showAboutWindow();
+
+        const { webContents, loadedUrl } = FakeWindow.all[0];
+        const blocked = { preventDefault: vi.fn() };
+
+        webContents.listeners[event](blocked, 'https://example.com/');
+
+        expect(blocked.preventDefault).toHaveBeenCalled();
+
+        const allowed = { preventDefault: vi.fn() };
+
+        webContents.listeners[event](allowed, loadedUrl);
+
+        expect(allowed.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it('blocks subframe navigation away from the entry', async () => {
+        const about = await load();
+
+        about.showAboutWindow();
+
+        const { webContents, loadedUrl } = FakeWindow.all[0];
+        const blocked = { url: 'https://example.com/', preventDefault: vi.fn() };
+
+        webContents.listeners['will-frame-navigate'](blocked);
+
+        expect(blocked.preventDefault).toHaveBeenCalled();
+
+        const allowed = { url: loadedUrl, preventDefault: vi.fn() };
+
+        webContents.listeners['will-frame-navigate'](allowed);
 
         expect(allowed.preventDefault).not.toHaveBeenCalled();
     });

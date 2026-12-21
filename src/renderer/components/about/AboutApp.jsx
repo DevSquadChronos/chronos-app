@@ -20,11 +20,14 @@ export default function AboutApp() {
     useEffect(() => {
         let active = true;
 
-        window.api?.about?.getInfo().then((next) => {
-            if (active) {
-                setInfo(next);
-            }
-        });
+        window.api?.about
+            ?.getInfo()
+            .then((next) => {
+                if (active) {
+                    setInfo(next);
+                }
+            })
+            .catch(() => {});
 
         return () => {
             active = false;
@@ -93,7 +96,7 @@ export default function AboutApp() {
                 <div className="flex flex-col items-center gap-2 px-8 pt-4 pb-6 text-center">
                     <div
                         role="img"
-                        aria-label="Chronos logo"
+                        aria-label={t('Chronos logo')}
                         className="h-[62px] w-16 bg-card-foreground"
                         style={{
                             WebkitMask: `url(${aboutMark}) center / contain no-repeat`,

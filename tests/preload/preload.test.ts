@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const exposed: Record<string, unknown> = {};
 
@@ -975,8 +975,24 @@ describe('preload', () => {
 });
 
 describe('preload about bridge (DTT-374)', () => {
-    it('exposes the about bridge as named methods only', async () => {
+    beforeEach(() => {
+        vi.resetModules();
+
+        for (const key of Object.keys(exposed)) {
+            delete exposed[key];
+        }
+    });
+
+    it('keeps about out of the main window bridge', async () => {
         await import('@/preload/preload.ts');
+
+        expect(exposed.api).not.toHaveProperty('about');
+    });
+
+    it('exposes only the about namespace on its own bridge', async () => {
+        await import('@/preload/about-preload.ts');
+
+        expect(Object.keys(exposed.api as object)).toEqual(['about']);
 
         const about = (exposed.api as { about: Record<string, unknown> }).about;
 
@@ -993,7 +1009,7 @@ describe('preload about bridge (DTT-374)', () => {
 
     it('wires about.getInfo and about.setHeight to their channels', async () => {
         const { ipcRenderer } = await import('electron');
-        await import('@/preload/preload.ts');
+        await import('@/preload/about-preload.ts');
 
         const about = (
             exposed.api as {
@@ -1013,7 +1029,7 @@ describe('preload about bridge (DTT-374)', () => {
         ['openSource', 'about:open-source']
     ])('wires about.%s to %s without forwarding arguments', async (method, channel) => {
         const { ipcRenderer } = await import('electron');
-        await import('@/preload/preload.ts');
+        await import('@/preload/about-preload.ts');
 
         const about = (exposed.api as { about: Record<string, (...args: unknown[]) => unknown> })
             .about;

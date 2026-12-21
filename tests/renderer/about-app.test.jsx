@@ -115,9 +115,16 @@ describe('AboutApp (DTT-374)', () => {
     });
 
     it.each([
-        ['pt', 'Sobre o Chronos', 'Versão 1.4.0', 'por DevSquad', 'Fechar'],
-        ['es', 'Acerca de Chronos', 'Versión 1.4.0', 'por DevSquad', 'Cerrar']
-    ])('shows every label in %s', async (language, title, version, credit, close) => {
+        ['pt', 'Sobre o Chronos', 'Versão 1.4.0', 'por DevSquad', 'Fechar', 'Logotipo do Chronos'],
+        [
+            'es',
+            'Acerca de Chronos',
+            'Versión 1.4.0',
+            'por DevSquad',
+            'Cerrar',
+            'Logotipo de Chronos'
+        ]
+    ])('shows every label in %s', async (language, title, version, credit, close, logo) => {
         mockApi();
         await act(async () => {
             await i18n.changeLanguage(language);
@@ -129,6 +136,7 @@ describe('AboutApp (DTT-374)', () => {
         expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
         expect(screen.getByText(credit)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: close })).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: logo })).toBeInTheDocument();
         expect(screen.getByText(/© 2027 DevSquad\./)).toBeInTheDocument();
     });
 
@@ -181,5 +189,15 @@ describe('AboutApp (DTT-374)', () => {
         for (const name of ['View license', 'Source code']) {
             expect(screen.getByRole('button', { name })).not.toHaveAttribute('tabindex', '-1');
         }
+    });
+
+    it('stays usable when the info request fails', async () => {
+        mockApi({ getInfo: vi.fn().mockRejectedValue(new Error('boom')) });
+
+        render(<AboutApp />);
+
+        await waitFor(() => expect(window.api.about.getInfo).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: 'About Chronos' })).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('undefined');
     });
 });

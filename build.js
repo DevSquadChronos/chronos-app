@@ -73,6 +73,13 @@ buildSync({
 });
 
 buildSync({
+    entryPoints: ['src/preload/about-preload.ts'],
+    outfile: 'dist/about-preload.cjs',
+    ...options,
+    minify: !dev
+});
+
+buildSync({
     entryPoints: ['src/cli/index.ts'],
     outfile: 'dist/cli.cjs',
     ...options,
