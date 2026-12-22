@@ -41,7 +41,11 @@ class FakeWindow {
 
         return Promise.resolve();
     });
-    show = vi.fn();
+    visible = false;
+    show = vi.fn(() => {
+        this.visible = true;
+    });
+    isVisible = vi.fn(() => this.visible);
     focus = vi.fn();
     restore = vi.fn();
     isMinimized = vi.fn(() => this.minimized);
@@ -94,13 +98,35 @@ describe('about window (DTT-374)', () => {
         expect(options.webPreferences).toMatchObject({ webSecurity: true });
     });
 
-    it('shows the window once its content is ready', async () => {
+    it('stays hidden until the renderer reports its first height', async () => {
         const about = await load();
 
         about.showAboutWindow();
-        FakeWindow.all[0].listeners['ready-to-show']();
 
-        expect(FakeWindow.all[0].show).toHaveBeenCalled();
+        expect(FakeWindow.all[0].show).not.toHaveBeenCalled();
+
+        about.setAboutHeight(300);
+
+        expect(FakeWindow.all[0].show).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows after the fallback delay when no height report arrives', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const about = await load();
+
+            about.showAboutWindow();
+            vi.advanceTimersByTime(999);
+
+            expect(FakeWindow.all[0].show).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(1);
+
+            expect(FakeWindow.all[0].show).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('focuses the open window instead of creating a second one', async () => {
@@ -110,7 +136,6 @@ describe('about window (DTT-374)', () => {
         about.showAboutWindow();
 
         expect(FakeWindow.all).toHaveLength(1);
-        expect(FakeWindow.all[0].show).toHaveBeenCalled();
         expect(FakeWindow.all[0].focus).toHaveBeenCalled();
     });
 

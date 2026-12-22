@@ -6,6 +6,7 @@ import {
     ABOUT_INITIAL_HEIGHT,
     ABOUT_MAX_HEIGHT,
     ABOUT_MIN_HEIGHT,
+    ABOUT_SHOW_FALLBACK_MS,
     ABOUT_WINDOW_WIDTH
 } from '@/main/constants/about';
 
@@ -40,6 +41,13 @@ export function setAboutHeight(height: number): void {
     const { x, y } = aboutWindow.getBounds();
 
     aboutWindow.setBounds({ x, y, width: ABOUT_WINDOW_WIDTH, height: clamped });
+    showOnce(aboutWindow);
+}
+
+function showOnce(win: BrowserWindow): void {
+    if (!win.isDestroyed() && !win.isVisible()) {
+        win.show();
+    }
 }
 
 export function showAboutWindow(): void {
@@ -48,7 +56,6 @@ export function showAboutWindow(): void {
             aboutWindow.restore();
         }
 
-        aboutWindow.show();
         aboutWindow.focus();
 
         return;
@@ -89,12 +96,12 @@ export function showAboutWindow(): void {
             details.preventDefault();
         }
     });
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
         if (aboutWindow === win) {
             aboutWindow = null;
         }
     });
+    setTimeout(() => showOnce(win), ABOUT_SHOW_FALLBACK_MS);
 
     win.loadURL(entry).catch((error: unknown) => {
         console.error('[about] load failed', error);

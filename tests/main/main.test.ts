@@ -539,6 +539,7 @@ vi.mock('electron', () => ({
                 on: vi.fn(),
                 isMinimized: vi.fn().mockReturnValue(false),
                 isDestroyed: vi.fn().mockReturnValue(false),
+                isVisible: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
                 show: vi.fn(),
                 moveTop: vi.fn(),
@@ -1404,16 +1405,30 @@ describe('main', () => {
         expect(mainWindow.focus).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves the windows alone when the Dock icon is clicked while one is visible', async () => {
+    it('leaves the main window alone when the Dock icon is clicked while it is visible', async () => {
         const { BrowserWindow } = await import('electron');
         await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
         const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isVisible.mockReturnValue(true);
 
         appEvents['activate']({}, true);
 
         expect(mainWindow.show).not.toHaveBeenCalled();
+    });
+
+    it('shows the main window when the Dock icon is clicked while only the About window is open', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isVisible.mockReturnValue(false);
+
+        appEvents['activate']({}, true);
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
     });
 
     it('creates a new main window when the Dock icon is clicked after the old one was closed', async () => {

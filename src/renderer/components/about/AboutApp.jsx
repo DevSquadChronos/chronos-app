@@ -1,17 +1,20 @@
 import { ArrowUpRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ABOUT_MAX_HEIGHT, ABOUT_MIN_HEIGHT } from '@/contracts/about';
+import {
+    ABOUT_CARD_WIDTH,
+    ABOUT_MAX_HEIGHT,
+    ABOUT_MIN_HEIGHT,
+    ABOUT_SHADOW_INSET
+} from '@/contracts/about';
 import { Button } from '@/renderer/components/ui/button';
 import useAppLocale from '@/renderer/hooks/use-app-locale';
 import useAppTheme from '@/renderer/hooks/use-app-theme';
 import aboutMark from '@/renderer/images/about-mark.png';
 import devsquadLogo from '@/renderer/images/devsquad-logo.png';
 
-const SHADOW_INSET = 24;
-
 export default function AboutApp() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [info, setInfo] = useState(null);
     const [actionFailed, setActionFailed] = useState(false);
     const cardRef = useRef(null);
@@ -39,6 +42,11 @@ export default function AboutApp() {
     }, []);
 
     useEffect(() => {
+        document.documentElement.lang = i18n.language;
+        document.title = t('About Chronos');
+    }, [i18n.language, t]);
+
+    useEffect(() => {
         const handleKeyDown = (event) => {
             if (event.key === 'Escape') {
                 window.close();
@@ -58,7 +66,7 @@ export default function AboutApp() {
         }
 
         const report = () => {
-            const content = Math.ceil(card.getBoundingClientRect().height) + 2 * SHADOW_INSET;
+            const content = Math.ceil(card.getBoundingClientRect().height) + 2 * ABOUT_SHADOW_INSET;
             const height = Math.min(ABOUT_MAX_HEIGHT, Math.max(ABOUT_MIN_HEIGHT, content));
 
             window.api?.about?.setHeight(height).catch((error) => {
@@ -85,9 +93,10 @@ export default function AboutApp() {
     };
 
     return (
-        <div className="p-6">
+        <div style={{ padding: ABOUT_SHADOW_INSET }}>
             <div
                 ref={cardRef}
+                style={{ width: ABOUT_CARD_WIDTH }}
                 role="dialog"
                 aria-labelledby="about-title"
                 className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_24px_56px_-20px_rgba(14,23,42,0.35),0_2px_8px_-2px_rgba(14,23,42,0.08)]"

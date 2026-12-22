@@ -253,4 +253,17 @@ describe('AboutApp (DTT-374)', () => {
             expect(screen.getByRole('button', { name })).not.toHaveAttribute('tabindex', '-1');
         }
     });
+
+    it('follows the app language for the document language and title', async () => {
+        mockApi();
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, 'pt');
+        render(<AboutApp />);
+
+        await waitFor(() => expect(document.documentElement.lang).toBe('pt'));
+        expect(document.title).toBe('Sobre o Chronos');
+
+        await act(async () => {
+            await i18n.changeLanguage('en');
+        });
+    });
 });

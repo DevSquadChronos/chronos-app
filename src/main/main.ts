@@ -493,8 +493,8 @@ function startApp(): void {
         }
     }
 
-    app.on('activate', (_event, hasVisibleWindows) => {
-        if (!hasVisibleWindows) {
+    app.on('activate', () => {
+        if (mainWindow === null || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
             showMainWindow();
         }
     });

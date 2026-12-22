@@ -1,4 +1,5 @@
-import { app, Menu } from 'electron';
+import { Menu } from 'electron';
+import { APP_NAME } from '@/main/constants/app';
 import { getLanguage } from '@/main/services/language';
 import { buildAppMenuTemplate } from './menu';
 
@@ -13,7 +14,7 @@ export function rebuildAppMenu(): void {
         Menu.buildFromTemplate(
             buildAppMenuTemplate({
                 platform: process.platform,
-                appName: app.getName(),
+                appName: APP_NAME,
                 language: getLanguage(),
                 showAbout: showAboutCallback
             })
