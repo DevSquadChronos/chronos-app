@@ -11,6 +11,8 @@ const pauseTracking = vi.fn();
 const checkpointNow = vi.fn();
 const syncOnQuit = vi.fn();
 const initTray = vi.fn();
+const installAppMenu = vi.fn();
+const showAboutWindow = vi.fn();
 const destroyTray = vi.fn();
 const startHeartbeat = vi.fn();
 const flushUsbQueue = vi.fn();
@@ -134,6 +136,14 @@ vi.mock('@/main/services/storage', async () => {
 
     return { ...actual, readSession: (...args: unknown[]) => readSession(...args) };
 });
+
+vi.mock('@/main/native/app-menu', () => ({
+    installAppMenu: (...args: unknown[]) => installAppMenu(...args)
+}));
+
+vi.mock('@/main/native/about/window', () => ({
+    showAboutWindow: (...args: unknown[]) => showAboutWindow(...args)
+}));
 
 vi.mock('@/main/native/tray', () => ({
     initTray: (...args: unknown[]) => initTray(...args),
@@ -529,6 +539,7 @@ vi.mock('electron', () => ({
                 on: vi.fn(),
                 isMinimized: vi.fn().mockReturnValue(false),
                 isDestroyed: vi.fn().mockReturnValue(false),
+                isVisible: vi.fn().mockReturnValue(false),
                 restore: vi.fn(),
                 show: vi.fn(),
                 moveTop: vi.fn(),
@@ -626,6 +637,8 @@ describe('main', () => {
         checkpointNow.mockReset();
         syncOnQuit.mockReset();
         initTray.mockReset();
+        installAppMenu.mockReset();
+        showAboutWindow.mockReset();
         destroyTray.mockReset();
         startHeartbeat.mockReset();
         flushUsbQueue.mockReset().mockResolvedValue(undefined);
@@ -1337,6 +1350,18 @@ describe('main', () => {
         expect(initTray).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
     });
 
+    it('installs the app menu wired to the About window once the app is ready', async () => {
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(installAppMenu).toHaveBeenCalledTimes(1);
+
+        installAppMenu.mock.calls[0][0]();
+
+        expect(showAboutWindow).toHaveBeenCalledTimes(1);
+    });
+
     it('brings the app to the front when the tray opens the main window on macOS', async () => {
         const platform = process.platform;
         Object.defineProperty(process, 'platform', { value: 'darwin' });
@@ -1380,16 +1405,30 @@ describe('main', () => {
         expect(mainWindow.focus).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves the windows alone when the Dock icon is clicked while one is visible', async () => {
+    it('leaves the main window alone when the Dock icon is clicked while it is visible', async () => {
         const { BrowserWindow } = await import('electron');
         await import('@/main/main.ts');
         await Promise.resolve();
         await Promise.resolve();
         const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isVisible.mockReturnValue(true);
 
         appEvents['activate']({}, true);
 
         expect(mainWindow.show).not.toHaveBeenCalled();
+    });
+
+    it('shows the main window when the Dock icon is clicked while only the About window is open', async () => {
+        const { BrowserWindow } = await import('electron');
+        await import('@/main/main.ts');
+        await Promise.resolve();
+        await Promise.resolve();
+        const mainWindow = vi.mocked(BrowserWindow).mock.results.at(-1)!.value;
+        mainWindow.isVisible.mockReturnValue(false);
+
+        appEvents['activate']({}, true);
+
+        expect(mainWindow.show).toHaveBeenCalledTimes(1);
     });
 
     it('creates a new main window when the Dock icon is clicked after the old one was closed', async () => {

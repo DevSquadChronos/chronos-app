@@ -1,4 +1,5 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
+import { rebuildAppMenu } from '@/main/native/app-menu';
 import { refreshTrayTitle } from '@/main/native/tray';
 import { setLanguage } from '@/main/services/language';
 import { syncLanguage } from '@/main/services/language-sync';
@@ -25,6 +26,7 @@ export function registerLanguageHandlers(
 
         if (changed) {
             refreshTrayTitle();
+            rebuildAppMenu();
             void syncLanguage();
         }
 

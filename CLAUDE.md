@@ -59,12 +59,13 @@ reformatted) and `pnpm-lock.yaml`.
 
 ## Architecture
 
-| Process  | Source                   | Bundler | Output             | Module |
-| -------- | ------------------------ | ------- | ------------------ | ------ |
-| main     | `src/main/main.ts`       | esbuild | `dist/main.cjs`    | CJS    |
-| preload  | `src/preload/preload.ts` | esbuild | `dist/preload.cjs` | CJS    |
-| renderer | `src/renderer/`          | Vite    | `dist/app/`        | ESM    |
-| cli      | `src/cli/index.ts`       | esbuild | `dist/cli.cjs`     | CJS    |
+| Process       | Source                         | Bundler | Output                   | Module |
+| ------------- | ------------------------------ | ------- | ------------------------ | ------ |
+| main          | `src/main/main.ts`             | esbuild | `dist/main.cjs`          | CJS    |
+| preload       | `src/preload/preload.ts`       | esbuild | `dist/preload.cjs`       | CJS    |
+| about-preload | `src/preload/about-preload.ts` | esbuild | `dist/about-preload.cjs` | CJS    |
+| renderer      | `src/renderer/`                | Vite    | `dist/app/`              | ESM    |
+| cli           | `src/cli/index.ts`             | esbuild | `dist/cli.cjs`           | CJS    |
 
 - `package.json` is `"type": "module"` → esbuild outputs MUST keep `.cjs`
 - `build.js` hardcodes `process.platform`, `NODE_ENV`, `DEV_SERVER_PORT`, `DTT_ADMIN_API_URL`,
@@ -137,6 +138,8 @@ only; the push has no payload and fires on a material re-anchor or an OS clock c
 `timebox:create` / `timebox:update` / `timebox:remove` → `window.api.timebox.create()` / `update()` / `remove()` (DTT-220: a member's private time limit on one task, `POST`/`PATCH`/`DELETE …/tasks/{id}/timebox`; strict zod payload, whole minutes, ≤ 24h Today / ≤ 1000h All time, known organizations only; `422` → `validation_failed` with per-field messages, update `404` → `not_found`, remove `404` counts as removed) and `timebox:on-alert` → `window.api.timebox.onAlert()` (push for the in-app toast). `tasks:list` tasks carry `trackedSecondsAllTime` and `timebox`;
 `track-reminder:get-settings` / `track-reminder:set-enabled` / `track-reminder:set-first-reminder-minutes` / `track-reminder:on-settings-changed` → `window.api.trackReminder.getSettings()` / `setEnabled()` / `setFirstReminderMinutes()` / `onSettingsChanged()` (DTT-282: main window only; strict `{ enabled }` / `{ minutes }` (whole number 1–120) zod payloads; errors `forbidden` / `validation_failed` / `unknown_error`; drives the "Reminders" section of the Settings dialog next to the update check — the "Remind me to track time" switch and the "Remind me after" minutes input — both optimistic and rolled back to the last confirmed value);
 `tray:*` → `window.api.tray.*` (macOS tray popup only; each handler accepts the popup window as sender and nothing else; `getMenuState`, `onMenuState`, `onShown`, `setHeight`, `setFlyouts`, `signOut`, `quit`, `dismiss`). The popup shows a header card (status, ticking time, pause/resume), a flat "Recently timed" list, an "All tasks" selector (cascading side menus: project → task; the popup window widens only while they are open), Sign out and Quit; the macOS menu bar shows the white logo, transparent, no background (`src/main/assets/tray/logo*.png`) with the running-time title beside it. When the current task has a timebox (DTT-260) the title appends its countdown in ANSI gray (`ESC[1;30m` … `ESC[0m`, the only lighter tint `Tray.setTitle` parses): `+` overtime for Notify me, held at `00:00` for Notify me and pause. `services/timebox/countdown.ts` computes it with the monitor's formula; saves, removals and list refreshes call `refreshTrayTitle()` so a paused title updates too. Pause/resume/switch reuse `window.api.tracking.*`. The popup follows the app theme (`chronos-dark-mode`: `light`, `dark` or `system`; none means light) live through the `storage` event.
+
+About window (DTT-374): Chronos > About Chronos (macOS app menu; `Help > About Chronos` on Windows and Linux) opens a frameless transparent window (`src/main/native/about/window.ts`, single instance, entry `about.html` / `components/about/AboutApp.jsx`) with the logo, version, DevSquad credit and license line. The app menu is ours (`src/main/native/app-menu/`: `menu.ts` template, `index.ts` install and `rebuildAppMenu()`, rebuilt from `language:set`); it keeps the `editMenu` / `viewMenu` / `windowMenu` roles, so any new top-level menu item goes in that template. Channels `about:get-info` / `about:open-license` / `about:open-source` / `about:set-height` → `window.api.about.getInfo()` / `openLicense()` / `openSource()` / `setHeight()` (About window main frame only; the window loads its own sandboxed `about-preload.cjs`, which exposes only `window.api.about`, so the rest of the bridge is not reachable from it; `get-info` returns `{ version, year }`, the year from trusted time; the open channels take no payload and open the fixed `https://github.com/...` urls of `src/main/constants/about.ts` with `shell.openExternal`, never a renderer value; `set-height` is a strict zod int 1–2000). The repository url comes from `package.json` `repository` through the `CHRONOS_REPOSITORY_URL` build define (`build.js` fails the build without an https github.com url), separate from the updater feed in `build.publish`; the license link is `<repository>/blob/HEAD/LICENSE`.
 
 Sync signing: every sync request carrying tracked data (session upsert, time report, activity
 report, screenshot upload) goes through `signedApi` (`src/main/services/signing/`), never plain `api`.
@@ -351,7 +354,7 @@ the app.
 
 ## Renderer conventions
 
-- Vite `root` is `src/renderer/` (`base: './'`); two HTML entries: `index.html` (app) and `tray.html` (macOS tray popup window, `src/renderer/components/tray/`)
+- Vite `root` is `src/renderer/` (`base: './'`); three HTML entries: `index.html` (app), `tray.html` (macOS tray popup window, `src/renderer/components/tray/`) and `about.html` (About window, `src/renderer/components/about/`)
 - Alias `@` → `src/` (project-wide, not just renderer) synced in `vite.config.js`,
   `tsconfig.json`, `vitest.config.ts` (both projects), `build.js` (esbuild `alias` option),
   and `components.json` (whose `aliases.*` point at `@/renderer/...`)

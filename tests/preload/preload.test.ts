@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const exposed: Record<string, unknown> = {};
 
@@ -972,4 +972,70 @@ describe('preload', () => {
             expect(ipcRenderer.removeListener).toHaveBeenCalledWith(channel, handler);
         }
     );
+});
+
+describe('preload about bridge (DTT-374)', () => {
+    beforeEach(() => {
+        vi.resetModules();
+
+        for (const key of Object.keys(exposed)) {
+            delete exposed[key];
+        }
+    });
+
+    it('keeps about out of the main window bridge', async () => {
+        await import('@/preload/preload.ts');
+
+        expect(exposed.api).not.toHaveProperty('about');
+    });
+
+    it('exposes only the about namespace on its own bridge', async () => {
+        await import('@/preload/about-preload.ts');
+
+        expect(Object.keys(exposed.api as object)).toEqual(['about']);
+
+        const about = (exposed.api as { about: Record<string, unknown> }).about;
+
+        expect(Object.keys(about).sort()).toEqual([
+            'getInfo',
+            'openLicense',
+            'openSource',
+            'setHeight'
+        ]);
+        expect(about.invoke).toBeUndefined();
+        expect(about.send).toBeUndefined();
+        expect(about.on).toBeUndefined();
+    });
+
+    it('wires about.getInfo and about.setHeight to their channels', async () => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/about-preload.ts');
+
+        const about = (
+            exposed.api as {
+                about: { getInfo: () => Promise<unknown>; setHeight: (h: number) => Promise<void> };
+            }
+        ).about;
+
+        await about.getInfo();
+        await about.setHeight(321);
+
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('about:get-info');
+        expect(ipcRenderer.invoke).toHaveBeenCalledWith('about:set-height', { height: 321 });
+    });
+
+    it.each([
+        ['openLicense', 'about:open-license'],
+        ['openSource', 'about:open-source']
+    ])('wires about.%s to %s without forwarding arguments', async (method, channel) => {
+        const { ipcRenderer } = await import('electron');
+        await import('@/preload/about-preload.ts');
+
+        const about = (exposed.api as { about: Record<string, (...args: unknown[]) => unknown> })
+            .about;
+
+        await about[method]('https://evil.example/');
+
+        expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(channel);
+    });
 });

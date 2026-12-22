@@ -7,6 +7,7 @@ import { TRACKING_STATUS } from '@/contracts/tracking';
 import { APP_COPYRIGHT } from './constants/app';
 import { CLI_REQUEST_TIMEOUT_MS } from './constants/cli';
 import { t } from './i18n';
+import { registerAboutHandlers } from './ipc/about';
 import { emitOpenTask } from './ipc/alerts-events';
 import { registerAuthHandlers, revalidateSessionOnResume } from './ipc/auth';
 import { emitSessionInvalidated } from './ipc/auth-events';
@@ -48,6 +49,8 @@ import { emitUpdateStatusChanged } from './ipc/update-events';
 import { registerUpdateHandlers } from './ipc/updates';
 import { registerWebAppHandlers } from './ipc/webapp';
 import { withSession } from './ipc/with-session';
+import { showAboutWindow } from './native/about/window';
+import { installAppMenu } from './native/app-menu';
 import {
     configureAlertNotifications,
     showAlertNotification,
@@ -340,6 +343,8 @@ function startApp(): void {
     registerClockHandlers(ipcMain, { getMainWindow: () => mainWindow, getPopupWebContents });
     registerUpdateHandlers(ipcMain, () => mainWindow);
     registerLanguageHandlers(ipcMain, () => mainWindow);
+    registerAboutHandlers(ipcMain);
+    installAppMenu(showAboutWindow);
     registerCallbackProtocol();
     setMainWindowProvider(() => mainWindow);
     setIdleWindowProvider(() => mainWindow);
@@ -488,8 +493,8 @@ function startApp(): void {
         }
     }
 
-    app.on('activate', (_event, hasVisibleWindows) => {
-        if (!hasVisibleWindows) {
+    app.on('activate', () => {
+        if (mainWindow === null || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
             showMainWindow();
         }
     });

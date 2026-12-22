@@ -319,5 +319,13 @@
     "Too many requests. Wait a moment and try again.": "Muitas solicitações. Aguarde um momento e tente novamente.",
     "No connection. Check that you are online and try again.": "Sem conexão. Verifique se você está online e tente novamente.",
     "Your session expired. Sign in again to change your timezone.": "Sua sessão expirou. Entre novamente para alterar seu fuso horário.",
-    "Could not save your timezone. Try again.": "Não foi possível salvar seu fuso horário. Tente novamente."
+    "Could not save your timezone. Try again.": "Não foi possível salvar seu fuso horário. Tente novamente.",
+    "About Chronos": "Sobre o Chronos",
+    "Version {{version}}": "Versão {{version}}",
+    "by DevSquad": "por DevSquad",
+    "© {{year}} DevSquad. Source available under Apache 2.0 with the Commons Clause.": "© {{year}} DevSquad. Código-fonte disponível sob Apache 2.0 com a Commons Clause.",
+    "View license": "Ver licença",
+    "Source code": "Código-fonte",
+    "Chronos logo": "Logotipo do Chronos",
+    "Could not open the link. Try again.": "Não foi possível abrir o link. Tente novamente."
 }
