@@ -36,6 +36,7 @@ export function buildAppMenuTemplate({
                     { role: 'quit' }
                 ]
             },
+            { role: 'fileMenu' },
             { role: 'editMenu' },
             { role: 'viewMenu' },
             { role: 'windowMenu' }

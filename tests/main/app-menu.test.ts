@@ -49,6 +49,7 @@ describe('app menu template (DTT-374)', () => {
             expect.arrayContaining(['services', 'hide', 'hideOthers', 'unhide', 'quit'])
         );
         expect(template.map((item) => item.role).filter(Boolean)).toEqual([
+            'fileMenu',
             'editMenu',
             'viewMenu',
             'windowMenu'
