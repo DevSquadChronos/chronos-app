@@ -8,6 +8,15 @@ export default function useTasks(organizationSlug, organizationsStatus, reloadTo
     const [error, setError] = useState(null);
     const [stale, setStale] = useState(false);
     const [retryToken, setRetryToken] = useState(0);
+    const [tasksSlug, setTasksSlug] = useState(organizationSlug);
+
+    if (tasksSlug !== organizationSlug) {
+        setTasksSlug(organizationSlug);
+        setTasks([]);
+        setStale(false);
+        setError(null);
+        setStatus(LOAD_STATUS.LOADING);
+    }
 
     const loadedOrganizationSlugRef = useRef(null);
     const tasksRef = useRef([]);

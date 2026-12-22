@@ -2119,3 +2119,64 @@ describe('TimerWorkspaceProvider timebox alerts (DTT-220)', () => {
         expect(window.api.tracking.pause).toHaveBeenCalledTimes(1);
     });
 });
+
+function OrgSwitchProbe({ onSwitch }) {
+    const { todayPlan, taskSelection } = useTimerWorkspace();
+    onSwitch(useOrganizations().setActiveOrganizationId);
+    const first = todayPlan.tasks[0];
+
+    return (
+        <>
+            <span data-testid="today">{todayPlan.tasks.map((task) => task.id).join(',')}</span>
+            <button type="button" onClick={() => first && taskSelection.selectTodayTask(first)}>
+                first today row
+            </button>
+        </>
+    );
+}
+
+describe('TimerWorkspaceProvider organization switch (DTT-365)', () => {
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+        localStorage.clear();
+    });
+
+    it('never starts the previous organization task while the new list is loading', async () => {
+        let switchOrganization;
+        const tasksList = vi.fn((slug) =>
+            slug === 'acme'
+                ? Promise.resolve({ ok: true, tasks: [planTask(1, { pinnedToday: true })] })
+                : new Promise(() => {})
+        );
+
+        mockApi({ tasksList });
+        window.api.organizations.list = vi.fn().mockResolvedValue({
+            ok: true,
+            organizations: [
+                ...ORGANIZATIONS,
+                { id: 2, slug: 'other', name: 'Other', isCurrent: false }
+            ]
+        });
+        render(
+            <WithTimerWorkspace>
+                <OrgSwitchProbe onSwitch={(fn) => (switchOrganization = fn)} />
+            </WithTimerWorkspace>
+        );
+        await act(async () => {});
+        await act(async () => {});
+        expect(screen.getByTestId('today').textContent).toBe('1');
+
+        await act(async () => switchOrganization(2));
+
+        expect(tasksList).toHaveBeenCalledWith('other');
+        expect(screen.getByTestId('today').textContent).toBe('');
+
+        await act(async () => screen.getByRole('button', { name: 'first today row' }).click());
+
+        expect(window.api.tracking.start).not.toHaveBeenCalled();
+        expect(window.api.tracking.switchTask).not.toHaveBeenCalled();
+    });
+});

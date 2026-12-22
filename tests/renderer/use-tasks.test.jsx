@@ -110,3 +110,93 @@ describe('useTasks addTask on an empty list', () => {
         expect(result.current.status).toBe('error');
     });
 });
+
+describe('useTasks organization switch (DTT-365)', () => {
+    const BETA_TASKS = [
+        { id: 9, title: 'Beta task', project: { id: 8, name: 'Beta' }, pinnedToday: true }
+    ];
+
+    afterEach(() => {
+        cleanup();
+        delete window.api;
+    });
+
+    function deferred() {
+        let resolve;
+        const promise = new Promise((done) => {
+            resolve = done;
+        });
+
+        return { promise, resolve };
+    }
+
+    async function renderAcme(betaList) {
+        const list = vi.fn((slug) =>
+            slug === 'acme' ? Promise.resolve({ ok: true, tasks: TASKS }) : betaList(slug)
+        );
+
+        window.api = { tasks: { list } };
+        const hook = renderHook(({ slug, reloadToken }) => useTasks(slug, 'ready', reloadToken), {
+            initialProps: { slug: 'acme', reloadToken: 0 }
+        });
+        await waitFor(() => expect(hook.result.current.tasks).toHaveLength(2));
+
+        return { ...hook, list };
+    }
+
+    it('drops the previous organization tasks as soon as the organization changes', async () => {
+        const beta = deferred();
+        const { result, rerender } = await renderAcme(() => beta.promise);
+
+        rerender({ slug: 'beta', reloadToken: 0 });
+
+        expect(result.current.tasks).toEqual([]);
+        expect(result.current.status).toBe('loading');
+
+        await act(async () => beta.resolve({ ok: true, tasks: BETA_TASKS }));
+
+        expect(result.current.tasks).toEqual(BETA_TASKS);
+        expect(result.current.status).toBe('ready');
+    });
+
+    it('ignores a late answer for an organization the user already left', async () => {
+        const beta = deferred();
+        const { result, rerender } = await renderAcme(() => beta.promise);
+
+        rerender({ slug: 'beta', reloadToken: 0 });
+        rerender({ slug: 'acme', reloadToken: 0 });
+        await waitFor(() => expect(result.current.tasks).toHaveLength(2));
+
+        await act(async () => beta.resolve({ ok: true, tasks: BETA_TASKS }));
+
+        expect(result.current.tasks).toEqual(TASKS);
+    });
+
+    it('shows the error state, not the previous organization tasks, when the new list fails', async () => {
+        let betaResult = { ok: false, error: { code: 'network_error' } };
+        const { result, rerender } = await renderAcme(() => Promise.resolve(betaResult));
+
+        rerender({ slug: 'beta', reloadToken: 0 });
+        await waitFor(() => expect(result.current.status).toBe('error'));
+
+        expect(result.current.error).toBe('network_error');
+        expect(result.current.stale).toBe(false);
+        expect(result.current.tasks).toEqual([]);
+
+        betaResult = { ok: true, tasks: BETA_TASKS };
+        act(() => result.current.retry());
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        expect(result.current.tasks).toEqual(BETA_TASKS);
+    });
+
+    it('keeps the loaded tasks marked stale when a same-organization refresh fails', async () => {
+        const { result, rerender, list } = await renderAcme(() => Promise.resolve(null));
+
+        list.mockResolvedValueOnce({ ok: false, error: { code: 'network_error' } });
+        rerender({ slug: 'acme', reloadToken: 1 });
+        await waitFor(() => expect(result.current.stale).toBe(true));
+
+        expect(result.current.tasks).toEqual(TASKS);
+    });
+});
