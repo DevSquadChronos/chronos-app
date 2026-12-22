@@ -3,8 +3,8 @@ import { AUTH_ERROR_CODE, SIGN_OUT_ERROR_CODE } from '@/contracts/auth';
 import type { AuthError, GetSessionResult, SignInResult, SignOutResult } from '@/contracts/auth';
 import { setActiveOrganizationSlug } from '@/main/services/active-organization';
 import {
+    countQueue as countActivityQueue,
     discardQueue as discardActivityQueue,
-    getQueue as getActivityQueue,
     retryQueuedUploads as retryQueuedActivityUploads,
     stopActivityReportTimer
 } from '@/main/services/activity-report';
@@ -32,8 +32,8 @@ import { reconcileLiveConnection, stopLiveConnection } from '@/main/services/liv
 import { reconcileMonitoring, stopMonitoring } from '@/main/services/monitoring';
 import { clearMonitoringSettings } from '@/main/services/monitoring-settings';
 import {
+    countQueue as countScreenshotQueue,
     discardQueue as discardScreenshotQueue,
-    getQueue as getScreenshotQueue,
     retryQueuedUploads,
     stopCaptureTimer
 } from '@/main/services/screenshot';
@@ -46,7 +46,7 @@ import {
 import { resumeAllSync } from '@/main/services/sync/account';
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import {
-    discardPending as discardControlQueuePending,
+    countPending as countControlQueuePending,
     isControlQueuePaused,
     retryPending as retryControlQueuePending
 } from '@/main/services/sync/control-queue';
@@ -62,12 +62,7 @@ import {
     stopTrackReminder
 } from '@/main/services/track-reminder';
 import { syncTrackReminderPreferences } from '@/main/services/track-reminder/preferences';
-import {
-    abandonTracking,
-    listPendingSessions,
-    pauseTracking,
-    restoreTracking
-} from '@/main/services/tracking';
+import { abandonTracking, pauseTracking, restoreTracking } from '@/main/services/tracking';
 import {
     countPendingEvents as countPendingUsbEvents,
     discardAll as discardUsbQueue,
@@ -75,17 +70,23 @@ import {
 } from '@/main/services/usb/queue';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
-import { syncRestoredTracking } from './tracking';
+import { abandonOtherMemberTracking, syncRestoredTracking } from './tracking';
 import { emitTrackingStateChanged } from './tracking-events';
 
 function pendingSyncCount(): number {
+    const userId = readSession()?.userId;
+
+    if (!userId) {
+        return 0;
+    }
+
     return (
-        listPendingSessions().length +
-        getScreenshotQueue().length +
-        getActivityQueue().length +
-        countPendingUsbEvents() +
-        countPendingGitRemoteEvents() +
-        countPendingSuspiciousOccurrences()
+        countControlQueuePending() +
+        countScreenshotQueue(userId) +
+        countActivityQueue(userId) +
+        countPendingUsbEvents(userId) +
+        countPendingGitRemoteEvents(userId) +
+        countPendingSuspiciousOccurrences(userId)
     );
 }
 
@@ -100,8 +101,7 @@ function isSyncPausedForAccount(): boolean {
     );
 }
 
-function discardAllPendingSync(): void {
-    discardControlQueuePending();
+function discardPendingUploads(): void {
     discardScreenshotQueue();
     discardActivityQueue();
     discardUsbQueue();
@@ -153,6 +153,7 @@ async function signInWithChronos(getWindow: () => BrowserWindow | null): Promise
 
 function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | null): void {
     resumeAllSync();
+    abandonOtherMemberTracking(userId, getWindow);
     restoreTracking(userId);
     applyPersistedIdleEpisode();
     syncRestoredTracking(getWindow);
@@ -230,7 +231,7 @@ export async function attemptSignOut(
             '[auth] discarding pending sync data blocked by an account-level error',
             remaining
         );
-        discardAllPendingSync();
+        discardPendingUploads();
     }
 
     signOutCurrentSession(getWindow);

@@ -65,6 +65,10 @@ export function getQueue(): readonly QueuedActivityReport[] {
     return intactRows('activities', rows).map(rowToEntry);
 }
 
+export function countQueue(userId: string): number {
+    return getQueue().filter((entry) => entry.userId === userId).length;
+}
+
 setActivityQueuePendingProvider(() => getQueue().some((entry) => entry.uploadAttempts > 0));
 
 export function hasPendingActivity(clientSessionId: string, upTo: string): boolean {

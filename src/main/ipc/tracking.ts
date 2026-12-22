@@ -65,7 +65,7 @@ import type { Instant, SentTrackingState, TrackingSession } from '@/main/types/m
 import { emitSessionInvalidated } from './auth-events';
 import { emitTimeDataChanged } from './time-data-events';
 import { emitProjectArchived, emitTrackingStateChanged } from './tracking-events';
-import { withSession } from './with-session';
+import { isCurrentToken, withSession } from './with-session';
 
 const displayTextSchema = z.string().min(1).max(255);
 
@@ -204,15 +204,10 @@ async function sendTracking(
         return TRACKING_SYNC_STATE.SYNCED;
     }
 
-    if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED) {
+    if (result.error.code === TRACKING_ERROR_CODE.SESSION_EXPIRED && isCurrentToken(token)) {
         pauseAllSync();
         clearSession();
-        stopCaptureTimer();
-        stopActivityReportTimer();
-        stopTimeReportTimer();
-        abandonTracking();
-        stopIdleWatch();
-        emitTrackingStateChanged(getWindow(), null);
+        abandonTracked(getWindow);
         emitSessionInvalidated(getWindow());
 
         return null;
@@ -325,6 +320,25 @@ function stopTracked(): void {
     stopActivityReportTimer();
     stopTimeReportTimer();
     stopIdleWatch();
+}
+
+function abandonTracked(getWindow: () => BrowserWindow | null): void {
+    const idleStart = takePendingIdleInstant();
+
+    stopTracked();
+    abandonTracking(idleStart ?? undefined);
+    emitTrackingStateChanged(getWindow(), null);
+}
+
+export function abandonOtherMemberTracking(
+    userId: string,
+    getWindow: () => BrowserWindow | null
+): void {
+    const live = getTracking();
+
+    if (live && live.userId !== userId) {
+        abandonTracked(getWindow);
+    }
 }
 
 export function applyTrackingSwitch(

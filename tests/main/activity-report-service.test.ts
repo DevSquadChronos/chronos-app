@@ -363,6 +363,17 @@ describe('activity report service', () => {
     });
 
     describe('durable queue recovery', () => {
+        it("counts only the given member's queued reports (DTT-360)", async () => {
+            const activityReport = await loadService();
+            const db = await getDb();
+
+            insertPendingReport(db, queuedEntry());
+            insertPendingReport(db, queuedEntry({ id: 'report-2', userId: 'member-2' }));
+
+            expect(activityReport.countQueue('member-1')).toBe(1);
+            expect(activityReport.countQueue('member-3')).toBe(0);
+        });
+
         it('recovers a queue previously persisted to the db', async () => {
             const activityReport = await loadService();
             insertPendingReport(await getDb(), queuedEntry());

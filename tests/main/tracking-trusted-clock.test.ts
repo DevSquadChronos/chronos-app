@@ -141,8 +141,8 @@ describe('tracking with trusted server time', () => {
         expect(closed.periods).toEqual([
             { startedAt: SERVER_NOW, endedAt: '2026-09-04T13:15:00.000Z' }
         ]);
-        expect(tracking.listPendingSessions().map((session) => session.startedAt)).toEqual([
-            SERVER_NOW
-        ]);
+        expect(
+            tracking.listPendingSessions('member-1').map((session) => session.startedAt)
+        ).toEqual([SERVER_NOW]);
     });
 });

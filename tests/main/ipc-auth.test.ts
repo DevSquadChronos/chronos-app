@@ -11,15 +11,15 @@ const restoreTracking = vi.fn();
 const pauseTracking = vi.fn();
 const takePendingIdleInstant = vi.fn();
 const applyPersistedIdleEpisode = vi.fn();
-const listPendingSessions = vi.fn();
+const countControlQueuePending = vi.fn();
 const startSignIn = vi.fn();
 const cancelSignIn = vi.fn();
 const resumeControlQueue = vi.fn();
 const resumeMediaQueue = vi.fn();
 const retryControlQueuePending = vi.fn();
-const getScreenshotQueue = vi.fn();
+const countScreenshotQueue = vi.fn();
 const retryQueuedUploads = vi.fn();
-const getActivityQueue = vi.fn();
+const countActivityQueue = vi.fn();
 const retryQueuedActivityUploads = vi.fn();
 const stopActivityReportTimer = vi.fn();
 const syncRestoredTracking = vi.fn();
@@ -33,7 +33,7 @@ const isOnline = vi.fn();
 const isControlQueuePaused = vi.fn();
 const isMediaQueuePaused = vi.fn();
 const isActivityQueuePaused = vi.fn();
-const discardControlQueuePending = vi.fn();
+const abandonOtherMemberTracking = vi.fn();
 const discardScreenshotQueue = vi.fn();
 const discardActivityQueue = vi.fn();
 const countPendingUsbEvents = vi.fn();
@@ -82,8 +82,7 @@ vi.mock('@/main/services/storage', () => ({
 vi.mock('@/main/services/tracking', () => ({
     abandonTracking: (...args: unknown[]) => abandonTracking(...args),
     restoreTracking: (...args: unknown[]) => restoreTracking(...args),
-    pauseTracking: (...args: unknown[]) => pauseTracking(...args),
-    listPendingSessions: (...args: unknown[]) => listPendingSessions(...args)
+    pauseTracking: (...args: unknown[]) => pauseTracking(...args)
 }));
 
 vi.mock('@/main/services/idle', () => ({
@@ -100,14 +99,14 @@ vi.mock('@/main/services/track-reminder', () => ({
 
 vi.mock('@/main/services/screenshot', () => ({
     stopCaptureTimer: (...args: unknown[]) => stopCaptureTimer(...args),
-    getQueue: (...args: unknown[]) => getScreenshotQueue(...args),
+    countQueue: (...args: unknown[]) => countScreenshotQueue(...args),
     retryQueuedUploads: (...args: unknown[]) => retryQueuedUploads(...args),
     discardQueue: (...args: unknown[]) => discardScreenshotQueue(...args)
 }));
 
 vi.mock('@/main/services/activity-report', () => ({
     stopActivityReportTimer: (...args: unknown[]) => stopActivityReportTimer(...args),
-    getQueue: (...args: unknown[]) => getActivityQueue(...args),
+    countQueue: (...args: unknown[]) => countActivityQueue(...args),
     retryQueuedUploads: (...args: unknown[]) => retryQueuedActivityUploads(...args),
     discardQueue: (...args: unknown[]) => discardActivityQueue(...args)
 }));
@@ -118,10 +117,10 @@ vi.mock('@/main/services/chronos-sso', () => ({
 }));
 
 vi.mock('@/main/services/sync/control-queue', () => ({
+    countPending: (...args: unknown[]) => countControlQueuePending(...args),
     resumeAccountSync: (...args: unknown[]) => resumeControlQueue(...args),
     retryPending: (...args: unknown[]) => retryControlQueuePending(...args),
-    isControlQueuePaused: (...args: unknown[]) => isControlQueuePaused(...args),
-    discardPending: (...args: unknown[]) => discardControlQueuePending(...args)
+    isControlQueuePaused: (...args: unknown[]) => isControlQueuePaused(...args)
 }));
 
 vi.mock('@/main/services/sync/media-queue', () => ({
@@ -203,6 +202,7 @@ vi.mock('@/main/ipc/auth-events', () => ({
 }));
 
 vi.mock('@/main/ipc/tracking', () => ({
+    abandonOtherMemberTracking: (...args: unknown[]) => abandonOtherMemberTracking(...args),
     syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
 }));
 
@@ -266,13 +266,13 @@ describe('auth IPC (DTT-103)', () => {
         takePendingIdleInstant.mockReset();
         takePendingIdleInstant.mockReturnValue(null);
         applyPersistedIdleEpisode.mockReset();
-        listPendingSessions.mockReset();
+        countControlQueuePending.mockReset();
         resumeControlQueue.mockReset();
         resumeMediaQueue.mockReset();
         retryControlQueuePending.mockReset();
-        getScreenshotQueue.mockReset();
+        countScreenshotQueue.mockReset();
         retryQueuedUploads.mockReset();
-        getActivityQueue.mockReset();
+        countActivityQueue.mockReset();
         retryQueuedActivityUploads.mockReset();
         stopActivityReportTimer.mockReset();
         syncRestoredTracking.mockReset();
@@ -290,7 +290,7 @@ describe('auth IPC (DTT-103)', () => {
         isControlQueuePaused.mockReset();
         isMediaQueuePaused.mockReset();
         isActivityQueuePaused.mockReset();
-        discardControlQueuePending.mockReset();
+        abandonOtherMemberTracking.mockReset();
         discardScreenshotQueue.mockReset();
         discardActivityQueue.mockReset();
         countPendingUsbEvents.mockReset().mockReturnValue(0);
@@ -327,9 +327,9 @@ describe('auth IPC (DTT-103)', () => {
         writeSession.mockReturnValue(true);
         isOnline.mockReturnValue(true);
         readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
-        listPendingSessions.mockReturnValue([]);
-        getScreenshotQueue.mockReturnValue([]);
-        getActivityQueue.mockReturnValue([]);
+        countControlQueuePending.mockReturnValue(0);
+        countScreenshotQueue.mockReturnValue(0);
+        countActivityQueue.mockReturnValue(0);
         retryControlQueuePending.mockResolvedValue(undefined);
         retryQueuedUploads.mockResolvedValue(undefined);
         retryQueuedActivityUploads.mockResolvedValue(undefined);
@@ -664,9 +664,9 @@ describe('auth IPC (DTT-103)', () => {
         });
 
         it('drains pending work before signing out, and completes once it clears (US5)', async () => {
-            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+            countControlQueuePending.mockReturnValue(1);
             retryControlQueuePending.mockImplementation(async () => {
-                listPendingSessions.mockReturnValue([]);
+                countControlQueuePending.mockReturnValue(0);
             });
 
             const handlers = await register(createWindow());
@@ -682,12 +682,12 @@ describe('auth IPC (DTT-103)', () => {
 
         it('syncs the sessions before the data that depends on them when draining', async () => {
             const order: string[] = [];
-            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+            countControlQueuePending.mockReturnValue(1);
             retryControlQueuePending.mockImplementation(async () => {
                 order.push('sessions:start');
                 await new Promise((resolve) => setTimeout(resolve, 5));
                 order.push('sessions:end');
-                listPendingSessions.mockReturnValue([]);
+                countControlQueuePending.mockReturnValue(0);
             });
             retryQueuedUploads.mockImplementation(async () => void order.push('screenshots'));
             retryQueuedActivityUploads.mockImplementation(async () => void order.push('activity'));
@@ -700,7 +700,7 @@ describe('auth IPC (DTT-103)', () => {
         });
 
         it('blocks sign-out and keeps the session alive when pending work will not sync (US5)', async () => {
-            listPendingSessions.mockReturnValue([{ clientSessionId: 's-1' }]);
+            countControlQueuePending.mockReturnValue(1);
 
             const handlers = await register(createWindow());
 
@@ -715,7 +715,7 @@ describe('auth IPC (DTT-103)', () => {
         });
 
         it('discards pending work and signs out anyway when sync is paused for an account-level reason', async () => {
-            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+            countActivityQueue.mockReturnValue(1);
             isActivityQueuePaused.mockReturnValue(true);
 
             const handlers = await register(createWindow());
@@ -727,7 +727,7 @@ describe('auth IPC (DTT-103)', () => {
         });
 
         it('does not discard anything when the block is not paused for account reasons', async () => {
-            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+            countActivityQueue.mockReturnValue(1);
 
             const handlers = await register(createWindow());
 
@@ -738,11 +738,10 @@ describe('auth IPC (DTT-103)', () => {
 
             expect(discardActivityQueue).not.toHaveBeenCalled();
             expect(discardScreenshotQueue).not.toHaveBeenCalled();
-            expect(discardControlQueuePending).not.toHaveBeenCalled();
         });
 
         it('counts pending screenshots toward the block too (US5)', async () => {
-            getScreenshotQueue.mockReturnValue([{ id: 'shot-1' }, { id: 'shot-2' }]);
+            countScreenshotQueue.mockReturnValue(2);
 
             const handlers = await register(createWindow());
 
@@ -753,7 +752,7 @@ describe('auth IPC (DTT-103)', () => {
         });
 
         it('counts pending activity reports toward the block too (US5)', async () => {
-            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+            countActivityQueue.mockReturnValue(1);
 
             const handlers = await register(createWindow());
 
@@ -761,6 +760,22 @@ describe('auth IPC (DTT-103)', () => {
                 ok: false,
                 error: { code: 'sync_pending', pendingCount: 1 }
             });
+        });
+
+        it("counts only the signed-in member's queued data toward the block (DTT-360)", async () => {
+            const handlers = await register(createWindow());
+
+            await expect(handlers['auth:sign-out']({}, {})).resolves.toEqual({ ok: true });
+
+            for (const count of [
+                countScreenshotQueue,
+                countActivityQueue,
+                countPendingUsbEvents,
+                countPendingGitRemoteEvents,
+                countPendingSuspiciousOccurrences
+            ]) {
+                expect(count).toHaveBeenCalledWith('member-1');
+            }
         });
 
         it('stops the activity report timer alongside the capture timer', async () => {
@@ -790,7 +805,7 @@ describe('auth IPC (DTT-103)', () => {
 
         it('reports the pending count alongside the offline block', async () => {
             isOnline.mockReturnValue(false);
-            getActivityQueue.mockReturnValue([{ id: 'report-1' }]);
+            countActivityQueue.mockReturnValue(1);
 
             const handlers = await register(createWindow());
 

@@ -104,10 +104,10 @@ function listPendingOccurrences(): QueuedSuspiciousOccurrence[] {
     return intactRows(TABLE, rows).map(rowToOccurrence);
 }
 
-export function countPendingOccurrences(): number {
-    const row = getDb().prepare(`SELECT COUNT(*) AS count FROM ${TABLE}`).get() as {
-        count: number;
-    };
+export function countPendingOccurrences(userId: string): number {
+    const row = getDb()
+        .prepare(`SELECT COUNT(*) AS count FROM ${TABLE} WHERE user_id = ?`)
+        .get(userId) as { count: number };
 
     return row.count;
 }

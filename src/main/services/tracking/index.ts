@@ -288,12 +288,14 @@ export function getSnapshot(): TrackingSnapshot | null {
     return toSnapshot(tracking);
 }
 
-export function listPendingSessions(): TrackingSession[] {
+export function listPendingSessions(userId: string): TrackingSession[] {
     const rows = getDb()
         .prepare(
-            `SELECT * FROM tracking_sessions WHERE sync_state IN ('pending', 'failed') ORDER BY updated_at ASC`
+            `SELECT * FROM tracking_sessions
+             WHERE user_id = ? AND sync_state IN ('pending', 'failed')
+             ORDER BY updated_at ASC`
         )
-        .all() as unknown as TrackedSessionRow[];
+        .all(userId) as unknown as TrackedSessionRow[];
 
     return intactRows('tracking_sessions', rows).map(rowToSession);
 }
@@ -315,8 +317,14 @@ export function listClosedUnsyncedToday(
     return intactRows('tracking_sessions', rows).map(rowToSession);
 }
 
-function storesSentState(row: TrackedSessionRow, sent: SentTrackingState): boolean {
-    return row.status === sent.status && row.periods_json === JSON.stringify(sent.periods);
+function holdsSentState(row: TrackedSessionRow, sent: SentTrackingState): boolean {
+    const sentPeriods = JSON.stringify(sent.periods);
+
+    if (tracking?.clientSessionId === row.client_session_id) {
+        return tracking.status === sent.status && JSON.stringify(tracking.periods) === sentPeriods;
+    }
+
+    return row.status === sent.status && row.periods_json === sentPeriods;
 }
 
 export function setSyncState(
@@ -335,9 +343,8 @@ export function setSyncState(
 
     if (
         syncState === TRACKING_SYNC_STATE.SYNCED &&
-        row.is_current === 0 &&
         sent !== undefined &&
-        !storesSentState(row, sent)
+        !holdsSentState(row, sent)
     ) {
         return null;
     }
@@ -580,14 +587,19 @@ export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSessio
     return { ok: true, value: closed };
 }
 
-export function abandonTracking(): TrackingSession | null {
+export function abandonTracking(at?: Instant): TrackingSession | null {
     awaitingRecord = [];
 
     if (!tracking) {
         return null;
     }
 
-    writeCheckpoint();
+    if (tracking.status === TRACKING_STATUS.RUNNING) {
+        pauseTracking(at);
+    } else {
+        writeCheckpoint();
+    }
+
     stopCheckpointTimer();
 
     const abandoned = tracking;

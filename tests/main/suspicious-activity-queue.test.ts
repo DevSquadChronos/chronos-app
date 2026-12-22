@@ -272,10 +272,19 @@ describe('suspicious activity queue', () => {
         queue.persistOccurrence(CONTEXT, command());
         queue.persistOccurrence(CONTEXT, command({ occurredAt: '2026-11-12T17:04:00+00:00' }));
 
-        expect(queue.countPendingOccurrences()).toBe(2);
+        expect(queue.countPendingOccurrences('member-1')).toBe(2);
 
         queue.discardAll();
 
-        expect(queue.countPendingOccurrences()).toBe(0);
+        expect(queue.countPendingOccurrences('member-1')).toBe(0);
+    });
+
+    it("leaves another member's occurrences out of the count (DTT-360)", async () => {
+        const queue = await loadQueue();
+        queue.persistOccurrence(CONTEXT, command());
+        queue.persistOccurrence({ ...CONTEXT, userId: 'member-2' }, command());
+
+        expect(queue.countPendingOccurrences('member-1')).toBe(1);
+        expect(queue.countPendingOccurrences('member-2')).toBe(1);
     });
 });

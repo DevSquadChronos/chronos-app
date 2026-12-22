@@ -454,7 +454,7 @@ describe('tracking service', () => {
                 service.switchTracking({ ...START, organizationSlug: 'counting-works' }, 'member-1')
             );
 
-            const pending = service.listPendingSessions();
+            const pending = service.listPendingSessions('member-1');
             const closedRow = pending.find((s) => s.clientSessionId === closed?.clientSessionId);
             const openedRow = pending.find((s) => s.clientSessionId === opened.clientSessionId);
 
@@ -552,7 +552,7 @@ describe('tracking service', () => {
 
             const { closed } = expectOk<Switched>(service.switchTracking(SWITCH_TO, 'member-1'));
 
-            const pending = service.listPendingSessions();
+            const pending = service.listPendingSessions('member-1');
             const closedRow = pending.find((s) => s.clientSessionId === closed?.clientSessionId);
 
             expect(closedRow).toBeDefined();
@@ -612,6 +612,90 @@ describe('tracking service', () => {
                 service.setSyncState('0d6d7f8e-1a2b-4c3d-9e0f-112233445566', 'synced')
             ).toBeNull();
         });
+
+        it('keeps the open session pending when an older state is accepted (DTT-360)', async () => {
+            const service = await loadService();
+            const session = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(60_000);
+            service.pauseTracking();
+
+            const updated = service.setSyncState(session.clientSessionId, 'synced', {
+                status: 'running',
+                periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }]
+            });
+
+            expect(updated).toBeNull();
+            expect(service.getSnapshot()?.syncState).toBe('pending');
+            expect(service.isSessionSynced(session.clientSessionId)).toBe(false);
+        });
+
+        it('marks the open session synced when its latest state is accepted (DTT-360)', async () => {
+            const service = await loadService();
+            const session = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(60_000);
+            service.checkpointNow();
+
+            const live = service.getTracking()!;
+            const updated = service.setSyncState(session.clientSessionId, 'synced', {
+                status: live.status,
+                periods: live.periods
+            });
+
+            expect(updated?.syncState).toBe('synced');
+            expect(service.isSessionSynced(session.clientSessionId)).toBe(true);
+        });
+
+        it('keeps an abandoned session pending when an older state is accepted (DTT-360)', async () => {
+            const service = await loadService();
+            const session = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(60_000);
+            service.pauseTracking();
+            service.abandonTracking();
+            service.setSyncState(session.clientSessionId, 'synced', {
+                status: 'running',
+                periods: [{ startedAt: '2026-09-04T13:00:00.000Z', endedAt: null }]
+            });
+
+            expect(await readCurrentRow()).toMatchObject({
+                client_session_id: session.clientSessionId,
+                status: 'paused',
+                sync_state: 'pending'
+            });
+        });
+
+        it('marks an abandoned session synced when its stored state is accepted (DTT-360)', async () => {
+            const service = await loadService();
+            const session = expectOk<{ clientSessionId: string }>(
+                service.startTracking(START, 'member-1')
+            );
+
+            vi.advanceTimersByTime(60_000);
+            service.pauseTracking();
+            service.abandonTracking();
+
+            const stored = service
+                .listPendingSessions('member-1')
+                .find((pending) => pending.clientSessionId === session.clientSessionId)!;
+
+            service.setSyncState(session.clientSessionId, 'synced', {
+                status: stored.status,
+                periods: stored.periods
+            });
+
+            expect(await readCurrentRow()).toMatchObject({
+                client_session_id: session.clientSessionId,
+                sync_state: 'synced'
+            });
+        });
     });
 
     describe('sessions awaiting their record (DTT-211)', () => {
@@ -660,7 +744,7 @@ describe('tracking service', () => {
             expect(updated).toBeNull();
             expect(service.isSessionSynced(id)).toBe(false);
             expect(
-                service.listPendingSessions().map((session) => session.clientSessionId)
+                service.listPendingSessions('member-1').map((session) => session.clientSessionId)
             ).toContain(id);
             expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([]);
         });
@@ -668,14 +752,14 @@ describe('tracking service', () => {
         it('removes a closed session once the accepted state matches its row (DTT-356)', async () => {
             const { service, id } = await switchedAway();
             const stored = service
-                .listPendingSessions()
+                .listPendingSessions('member-1')
                 .find((session) => session.clientSessionId === id)!;
 
             service.setSyncState(id, 'synced', { status: stored.status, periods: stored.periods });
 
             expect(service.isSessionSynced(id)).toBe(true);
             expect(
-                service.listPendingSessions().map((session) => session.clientSessionId)
+                service.listPendingSessions('member-1').map((session) => session.clientSessionId)
             ).not.toContain(id);
             expect(service.listAwaitingRecordToday('member-1', 'atlas-labs')).toEqual([
                 expect.objectContaining({ clientSessionId: id })
@@ -1145,9 +1229,45 @@ describe('tracking service', () => {
 
             const abandoned = service.abandonTracking();
 
-            expect(abandoned?.durationMs).toBe(0);
+            expect(abandoned?.durationMs).toBe(60_000);
             expect(service.getTracking()).toBeNull();
             expect((await readCurrentRow())?.duration_ms).toBe(60_000);
+        });
+
+        it('pauses a running session so it is kept to be sent as paused (DTT-360)', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(60_000);
+            service.setSyncState(service.getTracking()!.clientSessionId, 'synced');
+            service.abandonTracking();
+
+            expect(await readCurrentRow()).toMatchObject({
+                status: 'paused',
+                sync_state: 'pending',
+                periods_json: JSON.stringify([
+                    { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
+                ])
+            });
+        });
+
+        it('ends the open period at the given instant (DTT-360)', async () => {
+            const service = await loadService();
+
+            service.startTracking(START, 'member-1');
+            vi.advanceTimersByTime(60_000);
+            const idleStart = service.instantNow();
+
+            vi.advanceTimersByTime(140 * 60_000);
+
+            expect(service.abandonTracking(idleStart)?.durationMs).toBe(60_000);
+            expect(await readCurrentRow()).toMatchObject({
+                status: 'paused',
+                duration_ms: 60_000,
+                periods_json: JSON.stringify([
+                    { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
+                ])
+            });
         });
 
         it('gives the session back on the next launch of the same member', async () => {
@@ -1219,7 +1339,7 @@ describe('tracking service', () => {
             service.stopTracking();
 
             expect(await readCurrentRow()).toBeUndefined();
-            const pending = service.listPendingSessions();
+            const pending = service.listPendingSessions('member-1');
             expect(pending.map((row) => [row.clientSessionId, row.durationMs])).toEqual([
                 [session.clientSessionId, 30_000]
             ]);

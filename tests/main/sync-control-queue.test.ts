@@ -6,8 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const DB_DIR = '/tmp/chronos-app-test-control-queue';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
 
+const readSession = vi.fn();
+
 vi.mock('electron', () => ({
     app: { getPath: vi.fn().mockReturnValue(DB_DIR) }
+}));
+
+vi.mock('@/main/services/storage', () => ({
+    readSession: (...args: unknown[]) => readSession(...args)
 }));
 
 function removeDbFiles() {
@@ -34,6 +40,7 @@ function insertRow(
         isCurrent?: number;
         updatedAt?: string;
         organizationSlug?: string;
+        userId?: string;
     } = {}
 ) {
     db.prepare(
@@ -41,11 +48,12 @@ function insertRow(
             client_session_id, organization_slug, user_id, task_id, task_title,
             project_name, status, started_at, duration_ms, periods_json,
             sync_state, is_current, updated_at
-        ) VALUES (?, ?, 'member-1', 501, 'Offline sync', 'Mobile App', 'running',
+        ) VALUES (?, ?, ?, 501, 'Offline sync', 'Mobile App', 'running',
             '2026-09-04T13:00:00.000Z', 0, '[]', ?, ?, ?)`
     ).run(
         overrides.clientSessionId ?? 'session-1',
         overrides.organizationSlug ?? 'atlas-labs',
+        overrides.userId ?? 'member-1',
         overrides.syncState ?? 'pending',
         overrides.isCurrent ?? 1,
         overrides.updatedAt ?? '2026-09-04T13:00:00.000Z'
@@ -54,6 +62,7 @@ function insertRow(
 
 describe('control queue', () => {
     beforeEach(() => {
+        readSession.mockReturnValue({ token: 'token-123', userId: 'member-1' });
         mkdirSync(DB_DIR, { recursive: true });
         removeDbFiles();
     });
@@ -116,6 +125,40 @@ describe('control queue', () => {
         expect(handler).toHaveBeenCalledTimes(2);
         const ids = handler.mock.calls.map(([session]) => session.clientSessionId).sort();
         expect(ids).toEqual(['session-a', 'session-b']);
+    });
+
+    it("leaves another member's pending rows for that member (DTT-360)", async () => {
+        const queue = await loadQueue();
+        const handler = vi.fn().mockResolvedValue(undefined);
+
+        insertRow(queue.db, { clientSessionId: 'session-a', userId: 'member-2' });
+        queue.setRetryHandler(handler);
+        await queue.retryPending();
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(queue.countPending()).toBe(0);
+        expect(queue.getControlQueueState()).toBe('idle');
+
+        readSession.mockReturnValue({ token: 'token-456', userId: 'member-2' });
+        await queue.retryPending();
+
+        expect(handler).toHaveBeenCalledWith(
+            expect.objectContaining({ clientSessionId: 'session-a', userId: 'member-2' })
+        );
+        expect(queue.countPending()).toBe(1);
+    });
+
+    it('reports nothing pending while nobody is signed in (DTT-360)', async () => {
+        const queue = await loadQueue();
+        const handler = vi.fn().mockResolvedValue(undefined);
+
+        insertRow(queue.db, { syncState: 'pending' });
+        readSession.mockReturnValue(null);
+        queue.setRetryHandler(handler);
+        await queue.retryPending();
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(queue.countPending()).toBe(0);
     });
 
     it('retries oldest first', async () => {
@@ -232,35 +275,6 @@ describe('control queue', () => {
         queue.pauseAccountSync();
 
         expect(listener).toHaveBeenCalledTimes(2);
-    });
-
-    it('discards every pending row and keeps the synced ones', async () => {
-        const queue = await loadQueue();
-
-        insertRow(queue.db, { clientSessionId: 'pending-a', syncState: 'pending' });
-        insertRow(queue.db, { clientSessionId: 'failed-b', syncState: 'failed', isCurrent: 0 });
-        insertRow(queue.db, { clientSessionId: 'synced-c', syncState: 'synced', isCurrent: 0 });
-
-        queue.discardPending();
-
-        const remaining = queue.db
-            .prepare('SELECT client_session_id AS id FROM tracking_sessions ORDER BY id')
-            .all() as { id: string }[];
-        expect(remaining).toEqual([{ id: 'synced-c' }]);
-        expect(queue.getControlQueueState()).toBe('idle');
-    });
-
-    it('discards nothing when no row is pending', async () => {
-        const queue = await loadQueue();
-
-        insertRow(queue.db, { clientSessionId: 'synced-only', syncState: 'synced' });
-
-        queue.discardPending();
-
-        const count = queue.db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get() as {
-            count: number;
-        };
-        expect(count.count).toBe(1);
     });
 
     it('resumes retrying pending rows after resumeAccountSync', async () => {
