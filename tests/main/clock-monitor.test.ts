@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DIR = '/tmp/dtt-app-test-clock-monitor';
+const DIR = '/tmp/chronos-app-test-clock-monitor';
 const LOG = join(DIR, 'clock-changes.log');
 const LOG_MAX_BYTES = 256 * 1024;
 

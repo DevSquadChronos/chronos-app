@@ -1,8 +1,8 @@
 // GitHub release host the macOS self-install downloads from. Mirrors the
 // `build.publish` block in package.json; electron-updater reads the same feed
 // from the bundled app-update.yml. Keep it secret-free (no token in the app).
-export const RELEASES_OWNER = 'DevSquadTimeTracker';
-export const RELEASES_REPO = 'dtt-app';
+export const RELEASES_OWNER = 'DevSquadChronos';
+export const RELEASES_REPO = 'chronos-app';
 
 /** The asset download URL for a release file (e.g. the universal `-mac.zip`). */
 export function releaseAssetUrl(version: string, fileName: string): string {

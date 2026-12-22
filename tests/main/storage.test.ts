@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const USER_DATA = '/tmp/dtt-app-test-storage';
+const USER_DATA = '/tmp/chronos-app-test-storage';
 
 const safe = vi.hoisted(() => ({
     available: true,

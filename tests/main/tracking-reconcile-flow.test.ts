@@ -2,7 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DB_DIR = '/tmp/dtt-app-test-reconcile-flow';
+const DB_DIR = '/tmp/chronos-app-test-reconcile-flow';
 const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
 
 const upserts: { periods: { startedAt: string; endedAt: string | null }[] }[] = [];

@@ -62,7 +62,7 @@ const stopLiveConnection = vi.fn();
 const emitSessionUpdated = vi.fn();
 
 vi.mock('electron', () => ({
-    app: { getPath: vi.fn().mockReturnValue('/tmp/dtt-app-test') }
+    app: { getPath: vi.fn().mockReturnValue('/tmp/chronos-app-test') }
 }));
 
 vi.mock('@/main/services/auth', () => ({
