@@ -259,6 +259,9 @@ describe('updates/updater (macOS self-install path)', () => {
         expect(opts.sha512).toBe('emlwLXNoYQ==');
         expect(opts.downloadUrl).toContain('Chronos-1.2.3-universal-mac.zip');
         expect(opts.downloadUrl).toContain('/releases/download/v1.2.3/');
+        expect(opts.downloadUrl.startsWith('https://github.com/DevSquadChronos/chronos-app/')).toBe(
+            true
+        );
         expect(store.getUpdateStatus()).toEqual({
             state: 'downloaded',
             version: '1.2.3',

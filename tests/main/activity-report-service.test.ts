@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedActivityReport } from '@/contracts/activity';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-activity-report';
+const USER_DATA_DIR = '/tmp/chronos-app-test-activity-report';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const REPORT_INTERVAL_MS = 60_000;
 

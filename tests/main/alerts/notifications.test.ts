@@ -32,7 +32,7 @@ const { notifications, FakeNotification, DIR } = vi.hoisted(() => {
         }
     }
 
-    return { notifications, FakeNotification, DIR: '/tmp/dtt-app-test-alerts-notif' };
+    return { notifications, FakeNotification, DIR: '/tmp/chronos-app-test-alerts-notif' };
 });
 
 vi.mock('electron', () => ({ app: { getPath: () => DIR }, Notification: FakeNotification }));

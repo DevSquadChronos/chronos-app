@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const USER_DATA_DIR = '/tmp/dtt-app-test-integrity-queues';
+const USER_DATA_DIR = '/tmp/chronos-app-test-integrity-queues';
 const DB_PATH = join(USER_DATA_DIR, 'chronos.sqlite3');
 const INTERVAL_MS = 60_000;
 

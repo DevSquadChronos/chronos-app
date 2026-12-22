@@ -4,7 +4,7 @@ import { en } from '@/main/i18n/en';
 import { es } from '@/main/i18n/es';
 import { pt } from '@/main/i18n/pt';
 
-vi.mock('electron', () => ({ app: { getPath: () => '/tmp/dtt-app-test-i18n' } }));
+vi.mock('electron', () => ({ app: { getPath: () => '/tmp/chronos-app-test-i18n' } }));
 
 describe('main i18n', () => {
     const BLOCKED_DETAIL =
