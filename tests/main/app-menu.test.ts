@@ -7,7 +7,7 @@ const buildFromTemplate = vi.fn((template: unknown) => ({ template }));
 let language: Language = 'en';
 
 vi.mock('electron', () => ({
-    app: { getName: () => 'Chronos', getPath: () => '/tmp/dtt-app-test-app-menu' },
+    app: { getName: () => 'Chronos', getPath: () => '/tmp/chronos-app-test-app-menu' },
     Menu: {
         buildFromTemplate: (template: unknown) => buildFromTemplate(template),
         setApplicationMenu: (menu: unknown) => setApplicationMenu(menu)
