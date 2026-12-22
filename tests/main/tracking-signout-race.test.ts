@@ -7,8 +7,14 @@ const DB_PATH = join(DB_DIR, 'chronos.sqlite3');
 
 const state = vi.hoisted(() => ({
     stored: null as { token: string; userId: string } | null,
-    signInAs: null as { token: string; userId: string } | null
+    signInAs: null as { token: string; userId: string } | null,
+    idleStart: null as { iso: string; mono: number } | null
 }));
+
+const stopIdleWatch = vi.fn();
+const stopTimeReportTimer = vi.fn();
+const stopActivityReportTimer = vi.fn();
+const stopCaptureTimer = vi.fn();
 
 const upsertTrackingSession = vi.fn();
 
@@ -35,8 +41,16 @@ vi.mock('@/main/services/tracking/api', () => ({
 vi.mock('@/main/services/idle', () => ({
     applyPersistedIdleEpisode: vi.fn(),
     startIdleWatch: vi.fn(),
-    stopIdleWatch: vi.fn(),
-    takePendingIdleInstant: vi.fn().mockReturnValue(null)
+    stopIdleWatch: () => {
+        state.idleStart = null;
+        stopIdleWatch();
+    },
+    takePendingIdleInstant: () => {
+        const at = state.idleStart;
+        state.idleStart = null;
+
+        return at;
+    }
 }));
 
 vi.mock('@/main/services/screenshot', () => ({
@@ -45,7 +59,7 @@ vi.mock('@/main/services/screenshot', () => ({
     countQueue: () => 0,
     retryQueuedUploads: vi.fn().mockResolvedValue(undefined),
     startCaptureTimer: vi.fn(),
-    stopCaptureTimer: vi.fn()
+    stopCaptureTimer: () => stopCaptureTimer()
 }));
 
 vi.mock('@/main/services/activity-report', () => ({
@@ -55,14 +69,14 @@ vi.mock('@/main/services/activity-report', () => ({
     reportNowFor: vi.fn(),
     retryQueuedUploads: vi.fn().mockResolvedValue(undefined),
     startActivityReportTimer: vi.fn(),
-    stopActivityReportTimer: vi.fn()
+    stopActivityReportTimer: () => stopActivityReportTimer()
 }));
 
 vi.mock('@/main/services/time-report', () => ({
     discardSessionEntries: vi.fn(),
     reportNowFor: vi.fn(),
     startTimeReportTimer: vi.fn(),
-    stopTimeReportTimer: vi.fn()
+    stopTimeReportTimer: () => stopTimeReportTimer()
 }));
 
 vi.mock('@/main/services/recent-tracked-tasks', () => ({ recordTaskTracked: vi.fn() }));
@@ -239,6 +253,7 @@ async function loadApp() {
         service,
         retryPending,
         win,
+        send: webContents.send,
         signIn: async (member: { token: string; userId: string }) => {
             state.signInAs = member;
             await handlers.get('auth:sign-in')!({ sender: webContents });
@@ -264,6 +279,11 @@ describe('tracking sync across sign-out and member switches (DTT-360)', () => {
         upsertTrackingSession.mockReset();
         state.stored = { ...MEMBER_1 };
         state.signInAs = null;
+        state.idleStart = null;
+        stopIdleWatch.mockReset();
+        stopTimeReportTimer.mockReset();
+        stopActivityReportTimer.mockReset();
+        stopCaptureTimer.mockReset();
         mkdirSync(DB_DIR, { recursive: true });
         removeDbFiles();
     });
@@ -448,6 +468,91 @@ describe('tracking sync across sign-out and member switches (DTT-360)', () => {
             clientSessionId: id,
             status: 'paused'
         });
+        expect(server.accepted.get(id)?.status).toBe('paused');
+    });
+
+    it("stops the previous member's monitoring when another member signs in", async () => {
+        fakeServer(ACCEPTED);
+
+        const app = await loadApp();
+
+        await startedSession(app);
+        state.stored = null;
+        app.send.mockClear();
+        await app.signIn(MEMBER_2);
+
+        expect(stopCaptureTimer).toHaveBeenCalledTimes(1);
+        expect(stopActivityReportTimer).toHaveBeenCalledTimes(1);
+        expect(stopTimeReportTimer).toHaveBeenCalledTimes(1);
+        expect(stopIdleWatch).toHaveBeenCalledTimes(1);
+        expect(app.send).toHaveBeenCalledWith('tracking:on-state-changed', null);
+    });
+
+    it('ends an idle session at the idle start when another member signs in', async () => {
+        const server = fakeServer(ACCEPTED);
+        const app = await loadApp();
+        const id = await startedSession(app);
+        const idleStart = app.service.instantNow();
+
+        state.idleStart = idleStart;
+        await flush();
+        state.stored = null;
+        await app.signIn(MEMBER_2);
+
+        expect(JSON.parse(app.rowOf(id)!.periods_json).at(-1).endedAt).toBe(idleStart.iso);
+
+        expect(await app.auth.attemptSignOut(app.win)).toEqual({ ok: true });
+        await app.signIn(MEMBER_1);
+
+        expect(JSON.parse(server.accepted.get(id)!.periods).at(-1).endedAt).toBe(idleStart.iso);
+    });
+
+    it('ends an idle session at the idle start when its upsert answers 401', async () => {
+        const server = fakeServer(ACCEPTED);
+        const running = deferred<unknown>();
+
+        server.answer(running.promise);
+
+        const app = await loadApp();
+        const id = await startedSession(app);
+        const idleStart = app.service.instantNow();
+
+        state.idleStart = idleStart;
+        await flush();
+        running.settle(EXPIRED);
+        await flush();
+
+        expect(state.stored).toBeNull();
+        expect(JSON.parse(app.rowOf(id)!.periods_json).at(-1).endedAt).toBe(idleStart.iso);
+    });
+
+    it('keeps the pause queued when sign-out goes through with sync blocked for the account', async () => {
+        const server = fakeServer(ACCEPTED);
+        const app = await loadApp();
+        const { pauseAllSync } = await import('@/main/services/sync/account');
+        const id = await startedSession(app);
+
+        server.answer(FAILED);
+        app.ipc.pauseTrackedSession(app.win);
+        await flush();
+        pauseAllSync();
+
+        expect(await app.auth.attemptSignOut(app.win)).toEqual({ ok: true });
+        expect(app.rowOf(id)).toMatchObject({ status: 'paused', sync_state: 'failed' });
+
+        await app.signIn(MEMBER_2);
+
+        expect(app.ipc.startTrackedTask(TASK_B, app.win).ok).toBe(true);
+        await flush();
+        app.ipc.pauseTrackedSession(app.win);
+        await flush();
+
+        expect(await app.auth.attemptSignOut(app.win)).toEqual({ ok: true });
+
+        await app.signIn(MEMBER_1);
+        await app.retryPending();
+        await flush();
+
         expect(server.accepted.get(id)?.status).toBe('paused');
     });
 

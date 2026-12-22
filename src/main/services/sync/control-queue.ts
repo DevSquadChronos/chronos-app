@@ -1,7 +1,7 @@
 import { SYNC_QUEUE_STATE } from '@/contracts/sync';
 import type { SyncQueueState } from '@/contracts/sync';
 import { readSession } from '@/main/services/storage';
-import { discardCurrentSession, listPendingSessions } from '@/main/services/tracking';
+import { listPendingSessions } from '@/main/services/tracking';
 import type { TrackingSession } from '@/main/types/models';
 import { isBackedOff } from './backoff';
 import { notifySyncStateChanged } from './events';
@@ -61,10 +61,4 @@ export async function retryPending(): Promise<void> {
 
 export function isControlQueuePaused(): boolean {
     return paused;
-}
-
-export function discardPending(): void {
-    for (const session of memberPendingSessions()) {
-        discardCurrentSession(session.clientSessionId);
-    }
 }

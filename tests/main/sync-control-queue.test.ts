@@ -134,7 +134,6 @@ describe('control queue', () => {
         insertRow(queue.db, { clientSessionId: 'session-a', userId: 'member-2' });
         queue.setRetryHandler(handler);
         await queue.retryPending();
-        queue.discardPending();
 
         expect(handler).not.toHaveBeenCalled();
         expect(queue.countPending()).toBe(0);
@@ -276,35 +275,6 @@ describe('control queue', () => {
         queue.pauseAccountSync();
 
         expect(listener).toHaveBeenCalledTimes(2);
-    });
-
-    it('discards every pending row and keeps the synced ones', async () => {
-        const queue = await loadQueue();
-
-        insertRow(queue.db, { clientSessionId: 'pending-a', syncState: 'pending' });
-        insertRow(queue.db, { clientSessionId: 'failed-b', syncState: 'failed', isCurrent: 0 });
-        insertRow(queue.db, { clientSessionId: 'synced-c', syncState: 'synced', isCurrent: 0 });
-
-        queue.discardPending();
-
-        const remaining = queue.db
-            .prepare('SELECT client_session_id AS id FROM tracking_sessions ORDER BY id')
-            .all() as { id: string }[];
-        expect(remaining).toEqual([{ id: 'synced-c' }]);
-        expect(queue.getControlQueueState()).toBe('idle');
-    });
-
-    it('discards nothing when no row is pending', async () => {
-        const queue = await loadQueue();
-
-        insertRow(queue.db, { clientSessionId: 'synced-only', syncState: 'synced' });
-
-        queue.discardPending();
-
-        const count = queue.db.prepare('SELECT COUNT(*) AS count FROM tracking_sessions').get() as {
-            count: number;
-        };
-        expect(count.count).toBe(1);
     });
 
     it('resumes retrying pending rows after resumeAccountSync', async () => {

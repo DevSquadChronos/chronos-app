@@ -33,7 +33,7 @@ const isOnline = vi.fn();
 const isControlQueuePaused = vi.fn();
 const isMediaQueuePaused = vi.fn();
 const isActivityQueuePaused = vi.fn();
-const discardControlQueuePending = vi.fn();
+const abandonOtherMemberTracking = vi.fn();
 const discardScreenshotQueue = vi.fn();
 const discardActivityQueue = vi.fn();
 const countPendingUsbEvents = vi.fn();
@@ -120,8 +120,7 @@ vi.mock('@/main/services/sync/control-queue', () => ({
     countPending: (...args: unknown[]) => countControlQueuePending(...args),
     resumeAccountSync: (...args: unknown[]) => resumeControlQueue(...args),
     retryPending: (...args: unknown[]) => retryControlQueuePending(...args),
-    isControlQueuePaused: (...args: unknown[]) => isControlQueuePaused(...args),
-    discardPending: (...args: unknown[]) => discardControlQueuePending(...args)
+    isControlQueuePaused: (...args: unknown[]) => isControlQueuePaused(...args)
 }));
 
 vi.mock('@/main/services/sync/media-queue', () => ({
@@ -203,6 +202,7 @@ vi.mock('@/main/ipc/auth-events', () => ({
 }));
 
 vi.mock('@/main/ipc/tracking', () => ({
+    abandonOtherMemberTracking: (...args: unknown[]) => abandonOtherMemberTracking(...args),
     syncRestoredTracking: (...args: unknown[]) => syncRestoredTracking(...args)
 }));
 
@@ -290,7 +290,7 @@ describe('auth IPC (DTT-103)', () => {
         isControlQueuePaused.mockReset();
         isMediaQueuePaused.mockReset();
         isActivityQueuePaused.mockReset();
-        discardControlQueuePending.mockReset();
+        abandonOtherMemberTracking.mockReset();
         discardScreenshotQueue.mockReset();
         discardActivityQueue.mockReset();
         countPendingUsbEvents.mockReset().mockReturnValue(0);
@@ -738,7 +738,6 @@ describe('auth IPC (DTT-103)', () => {
 
             expect(discardActivityQueue).not.toHaveBeenCalled();
             expect(discardScreenshotQueue).not.toHaveBeenCalled();
-            expect(discardControlQueuePending).not.toHaveBeenCalled();
         });
 
         it('counts pending screenshots toward the block too (US5)', async () => {

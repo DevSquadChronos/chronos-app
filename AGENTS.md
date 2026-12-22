@@ -191,10 +191,12 @@ toward the time-report discard cap. Per session the upsert goes first: dependent
 activity, screenshot) wait for `isSessionSynced`, upserts never overlap, and a rejected upsert purges
 its queued dependents. A `202` marks a session synced only when the state it sent is still its latest
 (the live session, else its stored row); otherwise it stays queued. A session cut off by a `401`, or
-still live when another member signs in, is paused and kept. The control queue (retry, sync status,
-discard) and the sign-out count cover only the signed-in member's data: another member's stays
-queued until that member signs in again, because the backend answers `403` (REJECTED, which drops
-the row) to another member's token.
+still live when another member signs in, is paused (at the idle start when the idle prompt is open)
+and kept, and its timers and idle watch stop. The control queue (retry, sync status) and the sign-out
+count cover only the signed-in member's data: another member's stays queued until that member signs
+in again, because the backend answers `403` (REJECTED, which drops the row) to another member's token.
+A sign-out with sync blocked by an account-level error discards queued uploads, never sessions.
+A `401` signs out only the member whose token it was (`isCurrentToken`).
 Release this app before or with the backend change (an old app resends time reports on `202`).
 
 Activity raw counts (DTT-221): each activity sample also carries `keystrokes` / `mouse_movements`,

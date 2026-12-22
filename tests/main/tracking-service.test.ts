@@ -1251,18 +1251,22 @@ describe('tracking service', () => {
             });
         });
 
-        it("sets another member's live session aside before restoring (DTT-360)", async () => {
+        it('ends the open period at the given instant (DTT-360)', async () => {
             const service = await loadService();
 
             service.startTracking(START, 'member-1');
             vi.advanceTimersByTime(60_000);
+            const idleStart = service.instantNow();
 
-            expect(service.restoreTracking('member-2')).toBeNull();
-            expect(service.getTracking()).toBeNull();
+            vi.advanceTimersByTime(140 * 60_000);
+
+            expect(service.abandonTracking(idleStart)?.durationMs).toBe(60_000);
             expect(await readCurrentRow()).toMatchObject({
-                user_id: 'member-1',
                 status: 'paused',
-                sync_state: 'pending'
+                duration_ms: 60_000,
+                periods_json: JSON.stringify([
+                    { startedAt: '2026-09-04T13:00:00.000Z', endedAt: '2026-09-04T13:01:00.000Z' }
+                ])
             });
         });
 

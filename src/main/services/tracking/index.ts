@@ -209,10 +209,6 @@ export function checkpointNow(): void {
 }
 
 export function restoreTracking(userId: string): TrackingSession | null {
-    if (tracking && tracking.userId !== userId) {
-        abandonTracking();
-    }
-
     const row = getDb()
         .prepare('SELECT * FROM tracking_sessions WHERE user_id = ? AND is_current = 1')
         .get(userId) as TrackedSessionRow | undefined;
@@ -591,7 +587,7 @@ export function stopTracking(at: Instant = instantNow()): Outcome<TrackingSessio
     return { ok: true, value: closed };
 }
 
-export function abandonTracking(): TrackingSession | null {
+export function abandonTracking(at?: Instant): TrackingSession | null {
     awaitingRecord = [];
 
     if (!tracking) {
@@ -599,7 +595,7 @@ export function abandonTracking(): TrackingSession | null {
     }
 
     if (tracking.status === TRACKING_STATUS.RUNNING) {
-        pauseTracking();
+        pauseTracking(at);
     } else {
         writeCheckpoint();
     }

@@ -47,7 +47,6 @@ import { resumeAllSync } from '@/main/services/sync/account';
 import { isActivityQueuePaused } from '@/main/services/sync/activity-queue';
 import {
     countPending as countControlQueuePending,
-    discardPending as discardControlQueuePending,
     isControlQueuePaused,
     retryPending as retryControlQueuePending
 } from '@/main/services/sync/control-queue';
@@ -71,7 +70,7 @@ import {
 } from '@/main/services/usb/queue';
 import { forgetKnownOrganizations } from '@/main/services/workspace';
 import { emitSessionInvalidated, emitSessionUpdated } from './auth-events';
-import { syncRestoredTracking } from './tracking';
+import { abandonOtherMemberTracking, syncRestoredTracking } from './tracking';
 import { emitTrackingStateChanged } from './tracking-events';
 
 function pendingSyncCount(): number {
@@ -102,8 +101,7 @@ function isSyncPausedForAccount(): boolean {
     );
 }
 
-function discardAllPendingSync(): void {
-    discardControlQueuePending();
+function discardPendingUploads(): void {
     discardScreenshotQueue();
     discardActivityQueue();
     discardUsbQueue();
@@ -155,6 +153,7 @@ async function signInWithChronos(getWindow: () => BrowserWindow | null): Promise
 
 function resumeSyncAfterSignIn(userId: string, getWindow: () => BrowserWindow | null): void {
     resumeAllSync();
+    abandonOtherMemberTracking(userId, getWindow);
     restoreTracking(userId);
     applyPersistedIdleEpisode();
     syncRestoredTracking(getWindow);
@@ -232,7 +231,7 @@ export async function attemptSignOut(
             '[auth] discarding pending sync data blocked by an account-level error',
             remaining
         );
-        discardAllPendingSync();
+        discardPendingUploads();
     }
 
     signOutCurrentSession(getWindow);

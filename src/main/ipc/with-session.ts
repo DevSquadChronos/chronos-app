@@ -7,6 +7,12 @@ import { clearSession, readSession } from '@/main/services/storage';
 import type { Outcome } from '@/main/types/global';
 import { emitSessionInvalidated } from './auth-events';
 
+export function isCurrentToken(token: string): boolean {
+    const stored = readSession();
+
+    return !stored || stored.token === token;
+}
+
 export async function withSession<T, E extends BaseError<string> = TasksError>(
     getWindow: () => BrowserWindow | null,
     read: (token: string) => Promise<Outcome<T, E>>
@@ -19,7 +25,11 @@ export async function withSession<T, E extends BaseError<string> = TasksError>(
 
     const result = await read(session.token);
 
-    if (!result.ok && result.error.code === TASKS_ERROR_CODE.SESSION_EXPIRED) {
+    if (
+        !result.ok &&
+        result.error.code === TASKS_ERROR_CODE.SESSION_EXPIRED &&
+        isCurrentToken(session.token)
+    ) {
         clearSession();
         emitSessionInvalidated(getWindow());
         stopLiveConnection();
